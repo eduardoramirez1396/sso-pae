@@ -4,9 +4,17 @@ import { EstadoRecurso, ModuloApp } from '../../models/estructura.model';
 import { ConsultaAplicativosService } from '../../services/consulta-aplicativos.service';
 import { EdicionAplicativoService } from '../../services/edicion-aplicativo.service';
 import { PerfilesService } from '../../services/perfiles.service';
-import { rutasDe } from '../../utils/estructura.util';
+import { accionesDe, contarOpciones, elementoEn, filasDe, listaDe, resolver, subopciones } from '../../utils/estructura.util';
 import { NOMBRE_NIVEL } from './nivel.data';
 import { Nivel } from './nodo.model';
+
+export interface HijoNodo {
+  ruta: string;
+  codigo: string;
+  nombre: string;
+  estado: EstadoRecurso;
+  tipo: Exclude<Nivel, 'app'>;
+}
 
 @Injectable()
 export class EstructuraEditorStore {
@@ -19,6 +27,8 @@ export class EstructuraEditorStore {
   readonly colapsados = signal<Set<string>>(new Set());
   readonly sel = signal('');
   readonly modo = signal<'ver' | 'editar' | 'agregar'>('ver');
+  /** En una opción se puede agregar una subopción o acciones. */
+  readonly agregarQue = signal<'opcion' | 'accion'>('opcion');
   readonly borrando = signal(false);
   readonly soloVer = computed(() => this.consultaAplicativosService.deBaja(this.app()));
   readonly mods = computed(() => this.edicionAplicativoService.estructura(this.app()));
@@ -27,42 +37,63 @@ export class EstructuraEditorStore {
   readonly info = computed(() => {
     const r = this.sel();
     const mods = this.mods();
-    const [m, o, a] = r ? r.split('/') : [];
-    const mod = m ? mods.find((x) => x.codigo === m) : undefined;
-    const op = o ? mod?.opciones.find((x) => x.codigo === o) : undefined;
-    const ac = a ? op?.acciones.find((x) => x.codigo === a) : undefined;
+    const res = r ? resolver(mods, r) : undefined;
+    const ok = !!res?.completa;
+    const mod = ok ? res!.modulo : undefined;
+    const op = ok ? res!.cadena.at(-1) : undefined;
+    const ac = ok ? res!.accion : undefined;
     const nivel: Nivel = ac ? 'accion' : op ? 'opcion' : mod ? 'modulo' : 'app';
     const item = ac ?? op ?? mod;
     const base = nivel === 'app' ? '' : r;
-    const hijos =
+    const hijos: HijoNodo[] =
       nivel === 'app'
-        ? mods.map((x) => ({ ruta: x.codigo, codigo: x.codigo, nombre: x.nombre, estado: x.estado }))
+        ? mods.map((x) => ({ ruta: x.codigo, codigo: x.codigo, nombre: x.nombre, estado: x.estado, tipo: 'modulo' as const }))
         : nivel === 'modulo'
-          ? mod!.opciones.map((x) => ({ ruta: `${m}/${x.codigo}`, codigo: x.codigo, nombre: x.nombre, estado: x.estado }))
+          ? mod!.opciones.map((x) => ({ ruta: `${r}/${x.codigo}`, codigo: x.codigo, nombre: x.nombre, estado: x.estado, tipo: 'opcion' as const }))
           : nivel === 'opcion'
-            ? op!.acciones.map((x) => ({ ruta: `${m}/${o}/${x.codigo}`, codigo: x.codigo, nombre: x.nombre, estado: x.estado }))
+            ? [
+                ...subopciones(op!).map((x) => ({
+                  ruta: `${r}/${x.codigo}`,
+                  codigo: x.codigo,
+                  nombre: x.nombre,
+                  estado: x.estado,
+                  tipo: 'opcion' as const,
+                })),
+                ...op!.acciones.map((x) => ({
+                  ruta: `${r}/${x.codigo}`,
+                  codigo: x.codigo,
+                  nombre: x.nombre,
+                  estado: x.estado,
+                  tipo: 'accion' as const,
+                })),
+              ]
             : [];
-    const rutas = rutasDe(mods).filter((x) => !base || x === base || x.startsWith(base + '/'));
+    const filas = mod ? filasDe(mod).filter((f) => nivel === 'modulo' || f.ruta === r || f.ruta.startsWith(r + '/')) : [];
+    const nAcc = filas.reduce((n, f) => n + f.opcion.acciones.length, 0);
     const resumen =
       nivel === 'app'
-        ? `${mods.length} módulos · ${rutas.length} acciones`
+        ? `${mods.length} módulos · ${contarOpciones(mods)} opciones · ${accionesDe(mods).length} acciones`
         : nivel === 'modulo'
-          ? `${mod!.opciones.length} opciones · ${rutas.length} acciones`
+          ? `${filas.length} opciones · ${nAcc} acciones`
           : nivel === 'opcion'
-            ? `${rutas.length} acciones`
+            ? filas.length > 1 || nAcc
+              ? `${filas.length - 1} subopciones · ${nAcc} acciones`
+              : 'Sin acciones: el permiso es entrar a la opción.'
             : '';
     const perfiles = this.perfilesService
       .catalogo()
       .filter((p) => p.app === this.app() && (p.permisos ?? []).some((x) => !base || x === base || x.startsWith(base + '/')))
       .map((p) => p.nombre);
+    const cadena = ok ? res!.cadena : [];
+    const padresApagados = mod?.estado === 'inactivo' || cadena.slice(0, nivel === 'accion' ? undefined : -1).some((o) => o.estado === 'inactivo');
     return {
       nivel,
       nombre: item?.nombre ?? this.nombreApp(),
       codigo: item?.codigo ?? '',
       estado: (item?.estado ?? 'activo') as EstadoRecurso,
-      apagado:
-        (nivel === 'opcion' || nivel === 'accion') && (mod?.estado === 'inactivo' || (nivel === 'accion' && op?.estado === 'inactivo')),
-      camino: [this.nombreApp(), mod?.nombre, op?.nombre, ac?.nombre].filter(Boolean).join(' › '),
+      apagado: (nivel === 'opcion' || nivel === 'accion') && padresApagados,
+      camino: [this.nombreApp(), mod?.nombre, ...cadena.map((o) => o.nombre), ac?.nombre].filter(Boolean).join(' › '),
+      profundidad: cadena.length,
       hijos,
       resumen,
       perfiles,
@@ -73,13 +104,13 @@ export class EstructuraEditorStore {
     this.fuente.set(app);
   }
 
-  hermanosDe(mods: ModuloApp[], ruta: string): { codigo: string; nombre: string }[] {
-    const [m, o] = ruta.split('/');
-    const n = ruta.split('/').length;
-    if (n === 1) return mods;
-    const mod = mods.find((x) => x.codigo === m);
-    if (n === 2) return mod?.opciones ?? [];
-    return mod?.opciones.find((x) => x.codigo === o)?.acciones ?? [];
+  hermanosDe(mods: ModuloApp[], ruta: string): { codigo: string; nombre: string; estado: EstadoRecurso }[] {
+    return listaDe(mods, ruta) ?? [];
+  }
+
+  nivelDe(mods: ModuloApp[], ruta: string): Nivel {
+    const r = resolver(mods, ruta);
+    return r.accion ? 'accion' : r.cadena.length ? 'opcion' : r.modulo ? 'modulo' : 'app';
   }
 
   moverA(origen: string, destino: string, antes: boolean): void {
@@ -89,8 +120,7 @@ export class EstructuraEditorStore {
     if (i < 0 || j < 0) return;
     const nueva = reordenar(actual, i, j, antes);
     if (nueva.every((x, k) => x === actual[k])) return;
-    const n = origen.split('/').length;
-    const nivel: Nivel = n === 1 ? 'modulo' : n === 2 ? 'opcion' : 'accion';
+    const nivel = this.nivelDe(this.mods(), origen);
     this.edicionAplicativoService.modificar(
       this.app(),
       `movió ${NOMBRE_NIVEL[nivel].toLowerCase()} ${actual[i].nombre} ${antes ? 'antes de' : 'después de'} ${actual[j].nombre}`,
@@ -109,11 +139,12 @@ export class EstructuraEditorStore {
     this.borrando.set(false);
   }
 
-  buscar(mods: ModuloApp[], m?: string, o?: string, a?: string): { nombre: string; estado: EstadoRecurso } | undefined {
-    const mod = mods.find((x) => x.codigo === m);
-    if (!o) return mod;
-    const op = mod?.opciones.find((x) => x.codigo === o);
-    if (!a) return op;
-    return op?.acciones.find((x) => x.codigo === a);
+  agregar(que: 'opcion' | 'accion'): void {
+    this.agregarQue.set(que);
+    this.modo.set('agregar');
+  }
+
+  buscar(mods: ModuloApp[], ruta: string): { nombre: string; estado: EstadoRecurso } | undefined {
+    return elementoEn(mods, ruta);
   }
 }

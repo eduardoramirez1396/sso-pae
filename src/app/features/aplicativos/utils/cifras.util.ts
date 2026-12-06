@@ -1,6 +1,6 @@
 import { ModuloApp } from '../models/estructura.model';
-import { rutasDe } from './estructura.util';
+import { accionesDe, contarOpciones } from './estructura.util';
 
 export function cifras(mods: ModuloApp[]): { modulos: number; opciones: number; acciones: number } {
-  return { modulos: mods.length, opciones: mods.reduce((n, m) => n + m.opciones.length, 0), acciones: rutasDe(mods).length };
+  return { modulos: mods.length, opciones: contarOpciones(mods), acciones: accionesDe(mods).length };
 }

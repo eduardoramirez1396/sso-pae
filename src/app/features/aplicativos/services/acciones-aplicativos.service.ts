@@ -13,7 +13,7 @@ import { SolicitudesService } from '@features/solicitudes/services/solicitudes.s
 import { ConsultaUsuariosService } from '@features/usuarios/services/consulta-usuarios.service';
 import { TiposUsuarioService } from '@features/usuarios/services/tipos-usuario.service';
 import { BorradorAplicativo, BorradorEstructura, BorradorPerfil } from '../models/borradores-aplicativo.model';
-import { rutasDe } from '../utils/estructura.util';
+import { accionesDe, contarOpciones, rutasDe } from '../utils/estructura.util';
 import { motivosEstadoAplicativo } from '../utils/motivos-estado.util';
 import { AplicativosService } from './aplicativos.service';
 import { ConsultaAplicativosService } from './consulta-aplicativos.service';
@@ -64,7 +64,7 @@ export class AccionesAplicativosService {
                 ? [
                     [
                       'Estructura',
-                      `${c.estructura.length} módulos · ${c.estructura.reduce((n, m) => n + m.opciones.length, 0)} opciones · ${rutasDe(c.estructura).length} acciones`,
+                      `${c.estructura.length} módulos · ${contarOpciones(c.estructura)} opciones · ${accionesDe(c.estructura).length} acciones`,
                     ] as [string, string],
                   ]
                 : []),
@@ -134,7 +134,7 @@ export class AccionesAplicativosService {
         const c = b && this.consultaAplicativosService.cliente(b.app);
         if (!b || !c) return null;
         const ref = this.refsService.de('cliente', c.clientId);
-        const opciones = b.modulos.reduce((n, m) => n + m.opciones.length, 0);
+        const opciones = contarOpciones(b.modulos);
         const validas = new Set(rutasDe(b.modulos));
         const pierden = this.perfilesService.catalogo().filter((p) => p.app === b.app && (p.permisos ?? []).some((r) => !validas.has(r)));
         return {

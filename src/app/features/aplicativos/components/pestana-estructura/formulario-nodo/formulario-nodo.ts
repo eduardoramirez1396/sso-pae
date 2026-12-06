@@ -4,9 +4,11 @@ import { Icono } from '@shared/ui/icono/icono';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { ACCIONES_BASE } from '../../../data/estructuras.semilla';
+import { ModuloApp } from '../../../models/estructura.model';
 import { ConsultaAplicativosService } from '../../../services/consulta-aplicativos.service';
 import { EdicionAplicativoService } from '../../../services/edicion-aplicativo.service';
 import { EstructurasService } from '../../../services/estructuras.service';
+import { accionesDe, resolver, todasLasFilas } from '../../../utils/estructura.util';
 import { EstructuraEditorStore } from '../estructura-editor.store';
 import { HIJO_NIVEL, NOMBRE_NIVEL } from '../nivel.data';
 
@@ -40,7 +42,7 @@ export class FormularioNodo {
       const items =
         i.nivel === 'app'
           ? mods.map((m) => ({ codigo: m.codigo, nombre: m.nombre }))
-          : mods.flatMap((m) => m.opciones.map((o) => ({ codigo: o.codigo, nombre: o.nombre })));
+          : todasLasFilas(mods).map((f) => ({ codigo: f.opcion.codigo, nombre: f.opcion.nombre }));
       for (const x of items) {
         const k = x.nombre.toLowerCase();
         if (ya.has(k) || vistos.has(k)) continue;
@@ -62,9 +64,8 @@ export class FormularioNodo {
       .map(([codigo, nombre]) => ({ valor: codigo, etiqueta: nombre, detalle: codigo, grupo: 'Comunes' }));
     const otras = new Map<string, string>();
     for (const c of this.consultaAplicativosService.clientes())
-      for (const m of c.clientId === this.editor.app() ? this.editor.mods() : this.estructurasService.estructura(c.clientId))
-        for (const o of m.opciones)
-          for (const a of o.acciones) if (!ACCIONES_BASE[a.codigo] && !ya.has(a.codigo)) otras.set(a.codigo, a.nombre);
+      for (const a of accionesDe(c.clientId === this.editor.app() ? this.editor.mods() : this.estructurasService.estructura(c.clientId)))
+        if (!ACCIONES_BASE[a.codigo] && !ya.has(a.codigo)) otras.set(a.codigo, a.nombre);
     return [
       ...comunes,
       ...[...otras].map(([codigo, nombre]) => ({ valor: codigo, etiqueta: nombre, detalle: codigo, grupo: 'Usadas en otros lugares' })),
@@ -84,6 +85,14 @@ export class FormularioNodo {
     if (this.editor.modo() === 'agregar' && this.editor.info().hijos.some((h) => h.nombre.toLowerCase() === n.toLowerCase()))
       return 'Ya existe con ese nombre en este nivel.';
     return '';
+  });
+  protected readonly agregandoAcciones = computed(
+    () => this.editor.modo() === 'agregar' && this.editor.info().nivel === 'opcion' && this.editor.agregarQue() === 'accion',
+  );
+  protected readonly titulo = computed(() => {
+    if (this.editor.modo() === 'editar') return 'Editar';
+    if (this.agregandoAcciones()) return 'Agregar acciones en';
+    return 'Agregar ' + HIJO_NIVEL[this.editor.info().nivel] + ' en';
   });
   protected readonly errAcciones = computed(() => (this.fAcciones().length ? '' : 'Elige o crea al menos una acción.'));
 
@@ -141,8 +150,10 @@ export class FormularioNodo {
     this.intento.set(true);
     const i = this.editor.info();
     const app = this.editor.app();
-    const [m, o, a] = this.editor.sel().split('/');
-    if (this.editor.modo() === 'agregar' && i.nivel === 'opcion') {
+    const sel = this.editor.sel();
+    const [m] = sel.split('/');
+    const opcionEn = (mods: ModuloApp[]) => resolver(mods, sel).cadena.at(-1)!;
+    if (this.agregandoAcciones()) {
       if (this.errAcciones()) return;
       const conocidas = new Map(this.opcionesAccion().map((x) => [x.valor, x.etiqueta]));
       const usados = new Set(i.hijos.map((h) => h.codigo));
@@ -155,7 +166,7 @@ export class FormularioNodo {
         app,
         `agregó ${nuevas.length === 1 ? 'la acción' : 'las acciones'} ${nuevas.map((x) => `${x.nombre}`).join(', ')} en ${i.nombre}`,
         (mods) => {
-          const op = mods.find((x) => x.codigo === m)!.opciones.find((x) => x.codigo === o)!;
+          const op = opcionEn(mods);
           for (const x of nuevas) op.acciones.push({ ...x, estado: 'activo' });
         },
       );
@@ -167,7 +178,7 @@ export class FormularioNodo {
     if (this.editor.modo() === 'editar') {
       if (nombre !== i.nombre)
         this.edicionAplicativoService.modificar(app, `renombró ${NOMBRE_NIVEL[i.nivel].toLowerCase()} ${i.nombre} a ${nombre}`, (mods) => {
-          const x = this.editor.buscar(mods, m, o, a);
+          const x = this.editor.buscar(mods, sel);
           if (x) x.nombre = nombre;
         });
       this.editor.modo.set('ver');
@@ -184,10 +195,15 @@ export class FormularioNodo {
         mods.find((x) => x.codigo === m)!.opciones.push({ codigo, nombre, estado: 'activo', acciones: [] }),
       );
       this.editor.sel.set(`${m}/${codigo}`);
+    } else if (i.nivel === 'opcion') {
+      this.edicionAplicativoService.modificar(app, `agregó la subopción ${nombre} en ${i.nombre}`, (mods) =>
+        (opcionEn(mods).opciones ??= []).push({ codigo, nombre, estado: 'activo', acciones: [] }),
+      );
+      this.editor.sel.set(`${sel}/${codigo}`);
     }
     this.editor.colapsados.update((s) => {
       const n = new Set(s);
-      n.delete(m ?? '');
+      n.delete(sel);
       return n;
     });
     this.editor.modo.set('ver');

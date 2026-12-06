@@ -6,7 +6,7 @@ import { ConsultaAplicativosService } from '../../services/consulta-aplicativos.
 import { EdicionAplicativoService } from '../../services/edicion-aplicativo.service';
 import { EstructurasService } from '../../services/estructuras.service';
 import { PerfilesService } from '../../services/perfiles.service';
-import { rutasDe } from '../../utils/estructura.util';
+import { accionesDe, rutasDe } from '../../utils/estructura.util';
 
 @Injectable()
 export class PerfilEditorStore {
@@ -27,7 +27,7 @@ export class PerfilEditorStore {
   readonly mods = computed(() => this.estructurasService.estructura(this.app()));
   readonly todas = computed(() => rutasDe(this.mods()));
   readonly columnas = computed(() => {
-    const usadas = new Set(this.mods().flatMap((m) => m.opciones.flatMap((o) => o.acciones.map((a) => a.codigo))));
+    const usadas = new Set(accionesDe(this.mods()).map((a) => a.codigo));
     const orden = Object.keys(ACCIONES_BASE);
     return [...usadas].sort((a, b) => (orden.indexOf(a) + 1 || 99) - (orden.indexOf(b) + 1 || 99));
   });
@@ -82,9 +82,7 @@ export class PerfilEditorStore {
   nombreAccion(c: string): string {
     return (
       ACCIONES_BASE[c] ??
-      this.mods()
-        .flatMap((m) => m.opciones.flatMap((o) => o.acciones))
-        .find((a) => a.codigo === c)?.nombre ??
+      accionesDe(this.mods()).find((a) => a.codigo === c)?.nombre ??
       c
     );
   }

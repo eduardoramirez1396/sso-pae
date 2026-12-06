@@ -69,8 +69,13 @@
         </button>
       }
       @if (i.nivel !== 'accion') {
-        <button type="button" class="btn-primario btn-sm" (click)="editor.modo.set('agregar')">
+        <button type="button" class="btn-primario btn-sm" (click)="editor.agregar('opcion')">
           <app-icono n="mas" [tam]="15" /> Agregar {{ HIJO_NIVEL[i.nivel] }}
+        </button>
+      }
+      @if (i.nivel === 'opcion') {
+        <button type="button" class="btn btn-sm" (click)="editor.agregar('accion')">
+          <app-icono n="rayo" [tam]="15" /> Agregar acciones
         </button>
       }
     </div>
@@ -83,6 +88,9 @@
         <table class="w-full text-left text-[13px]">
           <thead class="bg-slate-50 text-[12px] text-tenue">
             <tr>
+              @if (i.nivel === 'opcion') {
+                <th class="px-3 py-2 font-semibold">Tipo</th>
+              }
               <th class="px-3 py-2 font-semibold">Código</th>
               <th class="px-3 py-2 font-semibold">Denominación</th>
               <th class="px-3 py-2 font-semibold">Estado</th>
@@ -91,6 +99,9 @@
           <tbody>
             @for (h of i.hijos; track h.ruta) {
               <tr class="border-t border-linea">
+                @if (i.nivel === 'opcion') {
+                  <td class="px-3 py-2 text-tenue">{{ h.tipo === 'opcion' ? 'Subopción' : 'Acción' }}</td>
+                }
                 <td class="mono px-3 py-2">{{ h.codigo }}</td>
                 <td class="px-3 py-2">
                   <button type="button" class="enlace text-left" (click)="elegido.emit(h.ruta)">{{ h.nombre }}</button>
@@ -109,9 +120,14 @@
       <button
         type="button"
         class="flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-linea py-5 text-tenue hover:border-marca-300 hover:text-marca-700"
-        (click)="editor.modo.set('agregar')">
+        (click)="editor.agregar('opcion')">
         <app-icono n="mas" [tam]="20" /> Agregar {{ HIJO_NIVEL[i.nivel] }}
       </button>
+      @if (i.nivel === 'opcion') {
+        <p class="mt-2 text-[12.5px] text-tenue">
+          Sin subopciones ni acciones, quien tenga esta opción puede entrar a ella. Las acciones son opcionales.
+        </p>
+      }
     }
   }
 

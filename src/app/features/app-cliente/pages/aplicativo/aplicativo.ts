@@ -17,6 +17,7 @@ import { esperar } from '@shared/utils/esperar.util';
 import { TEMAS } from '../../data/temas.data';
 import { RespuestaPermiso } from '../../models/respuesta-permiso.model';
 import { OidcClienteService } from '../../services/oidc-cliente.service';
+import { soloActivas } from '@features/aplicativos/utils/estructura.util';
 import { ModulosAplicativo } from './modulos-aplicativo/modulos-aplicativo';
 import { PanelRespuesta } from './panel-respuesta/panel-respuesta';
 import { TrazaIngreso } from './traza-ingreso/traza-ingreso';
@@ -84,9 +85,7 @@ export class Aplicativo implements OnInit {
       .filter((m) => m.estado === 'activo')
       .map((m) => ({
         ...m,
-        opciones: m.opciones
-          .filter((o) => o.estado === 'activo')
-          .map((o) => ({ ...o, acciones: o.acciones.filter((a) => a.estado === 'activo') })),
+        opciones: soloActivas(m.opciones),
       })),
   );
   protected readonly alternativa = computed(() => {

@@ -15,9 +15,75 @@
       }
     </div>
   </div>
+  <p class="text-[12.5px] text-tenue">
+    Cada módulo tiene opciones de menú y cada opción puede tener subopciones, en los niveles que necesites. Las acciones son opcionales:
+    una opción sin acciones se permite completa (entrar a ella).
+  </p>
   @if (formulario.intentoEstructura() && formulario.errorEstructura()) {
     <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ formulario.errorEstructura() }}</p>
   }
+
+  <ng-template #opcionesTpl let-lista let-mi="mi" let-padre="padre">
+    @for (o of lista; track o.codigo; let oi = $index) {
+      @let camino = padre.concat([oi]);
+      @let nivel = camino.length - 1;
+      <li>
+        <div
+          class="grid gap-2 py-2.5 pr-3 md:grid-cols-[minmax(0,230px)_minmax(0,1fr)_auto] md:items-center"
+          [style.padding-left.px]="12 + nivel * 22">
+          <div class="flex min-w-0 items-center gap-2">
+            @if (nivel) {
+              <span class="text-slate-300" aria-hidden="true">└</span>
+            }
+            <span class="chip-nivel">{{ o.codigo }}</span>
+            <input
+              #cajaOpcion
+              class="campo min-h-9 py-1"
+              [value]="o.nombre"
+              (change)="renombrarOpcion(mi, camino, cajaOpcion.value)"
+              [attr.aria-label]="nivel ? 'Nombre de la subopción' : 'Nombre de la opción'" />
+          </div>
+          <app-selector
+            [multiple]="true"
+            crear="acción"
+            placeholder="Acciones (opcional)"
+            [opciones]="opcionesAccion()"
+            [valores]="codigosDe(o)"
+            (valoresChange)="fijarAcciones(mi, camino, $event)" />
+          <div class="flex items-center justify-self-end gap-1">
+            <button
+              type="button"
+              class="btn btn-sm min-h-8 whitespace-nowrap"
+              (click)="abrirSubopcion(mi, camino)"
+              [attr.aria-label]="'Agregar subopción a ' + o.nombre">
+              <app-icono n="mas" [tam]="14" /> Subopción
+            </button>
+            <button
+              type="button"
+              class="btn-icono size-8 text-tenue hover:bg-red-50 hover:text-red-700"
+              (click)="quitarOpcion(mi, camino)"
+              [attr.aria-label]="'Quitar ' + o.nombre + ' y lo que contiene'">
+              <app-icono n="x" [tam]="15" />
+            </button>
+          </div>
+        </div>
+        @if (subs(o).length || agregandoEn() === clave(mi, camino)) {
+          <ul class="border-t border-dashed border-linea bg-slate-50/40">
+            <ng-container *ngTemplateOutlet="opcionesTpl; context: { $implicit: subs(o), mi: mi, padre: camino }" />
+            <li class="flex items-center gap-2 py-2 pr-3" [style.padding-left.px]="12 + (nivel + 1) * 22">
+              <app-icono n="mas" [tam]="15" class="shrink-0 text-marca-600" />
+              <input
+                [id]="'sub-' + clave(mi, camino)"
+                class="min-w-0 flex-1 bg-transparent py-1 text-[13.5px] outline-none placeholder:text-tenue"
+                placeholder="Nueva subopción + Enter"
+                (keydown.enter)="agregarOpcion(mi, camino, $event)"
+                [attr.aria-label]="'Agregar subopción a ' + o.nombre" />
+            </li>
+          </ul>
+        }
+      </li>
+    }
+  </ng-template>
 
   <div class="escalonar space-y-3">
     @for (m of formulario.modulos(); track m.codigo; let mi = $index) {
@@ -30,10 +96,10 @@
             #cajaModulo
             class="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-[14px] font-semibold outline-none focus:bg-white focus:ring-1 focus:ring-marca-200"
             [value]="m.nombre"
-            (change)="renombrar(mi, null, cajaModulo.value)"
+            (change)="renombrarModulo(mi, cajaModulo.value)"
             aria-label="Nombre del módulo" />
           <span class="hidden text-[12px] text-tenue sm:inline"
-            >{{ m.opciones.length }} {{ m.opciones.length === 1 ? 'opción' : 'opciones' }}</span
+            >{{ numOpciones(m) }} {{ numOpciones(m) === 1 ? 'opción' : 'opciones' }}</span
           >
           <button
             type="button"
@@ -44,40 +110,13 @@
           </button>
         </header>
         <ul class="divide-y divide-linea">
-          @for (o of m.opciones; track o.codigo; let oi = $index) {
-            <li class="grid gap-2 px-3 py-2.5 md:grid-cols-[minmax(0,230px)_minmax(0,1fr)_auto] md:items-center">
-              <div class="flex min-w-0 items-center gap-2">
-                <span class="chip-nivel">{{ o.codigo }}</span>
-                <input
-                  #cajaOpcion
-                  class="campo min-h-9 py-1"
-                  [value]="o.nombre"
-                  (change)="renombrar(mi, oi, cajaOpcion.value)"
-                  aria-label="Nombre de la opción" />
-              </div>
-              <app-selector
-                [multiple]="true"
-                crear="acción"
-                placeholder="Acciones"
-                [opciones]="opcionesAccion()"
-                [valores]="codigosDe(o)"
-                (valoresChange)="fijarAcciones(mi, oi, $event)"
-                [invalido]="formulario.intentoEstructura() && !o.acciones.length" />
-              <button
-                type="button"
-                class="btn-icono size-8 justify-self-end text-tenue hover:bg-red-50 hover:text-red-700"
-                (click)="quitarOpcion(mi, oi)"
-                [attr.aria-label]="'Quitar la opción ' + o.nombre">
-                <app-icono n="x" [tam]="15" />
-              </button>
-            </li>
-          }
+          <ng-container *ngTemplateOutlet="opcionesTpl; context: { $implicit: m.opciones, mi: mi, padre: [] }" />
           <li class="flex items-center gap-2 px-3 py-2">
             <app-icono n="mas" [tam]="15" class="shrink-0 text-marca-600" />
             <input
               class="min-w-0 flex-1 bg-transparent py-1 text-[13.5px] outline-none placeholder:text-tenue"
               placeholder="Nueva opción + Enter"
-              (keydown.enter)="agregarOpcion(mi, $event)"
+              (keydown.enter)="agregarOpcion(mi, [], $event)"
               [attr.aria-label]="'Agregar opción a ' + m.nombre" />
           </li>
         </ul>

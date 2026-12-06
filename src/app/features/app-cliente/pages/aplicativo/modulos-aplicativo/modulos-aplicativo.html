@@ -6,33 +6,47 @@
         <h2 class="truncate text-[14px] font-semibold">{{ m.nombre }}</h2>
       </header>
       <ul class="divide-y divide-linea">
-        @for (o of m.opciones; track o.codigo) {
-          <li class="px-4 py-2.5">
-            <p class="text-[13px] font-medium text-tinta-2">{{ o.nombre }}</p>
-            <div class="mt-1.5 flex flex-wrap gap-1.5">
-              @for (a of o.acciones; track a.codigo) {
-                @let ruta = m.codigo + '/' + o.codigo + '/' + a.codigo;
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  [class.text-tenue]="!permitidas().has(ruta)"
-                  [class.btn-cargando]="probando() === ruta"
-                  [class.ring-2]="ultima() === ruta"
-                  [class.ring-marca-200]="ultima() === ruta"
-                  [disabled]="!!probando()"
-                  (click)="probar.emit(ruta)"
-                  [attr.title]="ruta">
-                  <app-icono
-                    [n]="permitidas().has(ruta) ? 'check' : 'candado'"
-                    [tam]="13"
-                    [class]="permitidas().has(ruta) ? 'text-marca-600' : 'text-tenue'" />
-                  {{ a.nombre }}
-                </button>
+        @for (f of filas(m); track f.ruta) {
+          @let o = f.opcion;
+          <li class="py-2.5 pr-4" [style.padding-left.px]="16 + f.profundidad * 18">
+            <p class="text-[13px] font-medium text-tinta-2">
+              @if (f.profundidad) {
+                <span class="mr-1 text-slate-300" aria-hidden="true">└</span>
               }
-            </div>
+              {{ o.nombre }}
+            </p>
+            @if (f.soloAcceso || o.acciones.length) {
+              <div class="mt-1.5 flex flex-wrap gap-1.5">
+                @if (f.soloAcceso) {
+                  <ng-container *ngTemplateOutlet="boton; context: { ruta: f.ruta, nombre: 'Entrar' }" />
+                }
+                @for (a of o.acciones; track a.codigo) {
+                  <ng-container *ngTemplateOutlet="boton; context: { ruta: f.ruta + '/' + a.codigo, nombre: a.nombre }" />
+                }
+              </div>
+            }
           </li>
         }
       </ul>
     </section>
   }
 </div>
+
+<ng-template #boton let-ruta="ruta" let-nombre="nombre">
+  <button
+    type="button"
+    class="btn btn-sm"
+    [class.text-tenue]="!permitidas().has(ruta)"
+    [class.btn-cargando]="probando() === ruta"
+    [class.ring-2]="ultima() === ruta"
+    [class.ring-marca-200]="ultima() === ruta"
+    [disabled]="!!probando()"
+    (click)="probar.emit(ruta)"
+    [attr.title]="ruta">
+    <app-icono
+      [n]="permitidas().has(ruta) ? 'check' : 'candado'"
+      [tam]="13"
+      [class]="permitidas().has(ruta) ? 'text-marca-600' : 'text-tenue'" />
+    {{ nombre }}
+  </button>
+</ng-template>

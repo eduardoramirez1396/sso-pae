@@ -6,7 +6,7 @@ import { Selector } from '@shared/ui/selector/selector';
 import { ModuloApp } from '../../../models/estructura.model';
 import { ConsultaAplicativosService } from '../../../services/consulta-aplicativos.service';
 import { PerfilesService } from '../../../services/perfiles.service';
-import { rutasDe } from '../../../utils/estructura.util';
+import { FilaOpcion, filasDe, rutasDe } from '../../../utils/estructura.util';
 import { AplicativoFormularioStore } from '../aplicativo-formulario.store';
 import { PerfilAsistente } from '../perfil-asistente.model';
 
@@ -71,6 +71,10 @@ export class PasoPerfiles {
   protected alternarPermiso(pi: number, r: string): void {
     const p = this.formulario.perfiles()[pi];
     this.editarPerfil(pi, { permisos: p.permisos.includes(r) ? p.permisos.filter((x) => x !== r) : [...p.permisos, r] });
+  }
+
+  protected filas(m: ModuloApp): FilaOpcion[] {
+    return filasDe(m);
   }
 
   protected moduloCompleto(p: PerfilAsistente, m: ModuloApp): boolean {
