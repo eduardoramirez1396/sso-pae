@@ -5,6 +5,7 @@ import { RelojService } from '@core/tiempo/reloj.service';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { PerfilesService } from '@features/aplicativos/services/perfiles.service';
 import { PermisosService } from '@features/permisos/services/permisos.service';
+import { PermisosDelegados } from '@features/responsables/models/delegacion.model';
 import { ResponsablesService } from '@features/responsables/services/responsables.service';
 import { SesionesService } from '@features/sesiones/services/sesiones.service';
 import { VigilanteService } from '@features/sesiones/services/vigilante.service';
@@ -67,6 +68,32 @@ export class DarAccesoStore {
   readonly fechaFin = signal('');
   readonly motivo = signal('');
   readonly intento = signal(false);
+
+  // --- Responsable de accesos: qué podrá hacer y con qué tipos de usuario de su unidad ---
+  /** Solo al dar acceso a una persona, y solo quien puede nombrar responsables. */
+  readonly puedeNombrar = computed(() => {
+    const p = this.personaUna();
+    return !!p && !this.esOrg() && this.permisosService.puede(this.yo(), 'delegaciones', p);
+  });
+  readonly delegacionPrevia = computed(() => {
+    const p = this.personaUna();
+    return p ? this.responsablesService.delegacionDe(p.sub) : undefined;
+  });
+  /** Por qué no puede administrar a otros (unidad externa, no es personal del PAE, permisos altos…). */
+  readonly bloqueoResp = computed(() => {
+    const p = this.personaUna();
+    return p ? this.responsablesService.motivoNoOrganizador(p.sub, p.unidad) : null;
+  });
+  readonly respActivo = linkedSignal(() => !!this.delegacionPrevia());
+  readonly respPermisos = linkedSignal<PermisosDelegados>(() =>
+    this.delegacionPrevia()
+      ? { ...this.delegacionPrevia()!.permisos }
+      : { crear: true, asignarAccesos: true, suspender: false, cerrarSesiones: true, baja: false },
+  );
+  readonly respTipos = linkedSignal<TipoUsuarioId[]>(() => [...(this.delegacionPrevia()?.tipos ?? ['personal_pae'])]);
+  readonly respApps = linkedSignal<string[]>(() => [...(this.delegacionPrevia()?.apps ?? this.appsSel())]);
+  readonly respHasta = computed(() => this.hasta() ?? this.delegacionPrevia()?.hasta ?? this.relojService.ahora() + 180 * DIA);
+  readonly nombraResp = computed(() => this.puedeNombrar() && this.respActivo() && !this.bloqueoResp());
   readonly dables = computed(() => {
     const t = this.personaUna()?.tipo;
     return this.perfilesService
@@ -160,14 +187,19 @@ export class DarAccesoStore {
     };
   });
   readonly error = computed(() => {
-    if (!this.sel().length) return 'Elige el aplicativo y al menos un perfil.';
+    const resp = this.nombraResp();
+    if (resp && !Object.values(this.respPermisos()).some(Boolean)) return 'Marca al menos una cosa que podrá hacer con su gente.';
+    if (resp && !this.respTipos().length) return 'Elige al menos un tipo de usuario que podrá atender.';
+    if (resp && this.respPermisos().asignarAccesos && !this.respApps().length) return 'Elige los aplicativos cuyos accesos podrá dar.';
+    if (!this.sel().length && !resp) return 'Elige el aplicativo y al menos un perfil.';
     if (this.modo() === 'grupo' && !this.tipos().length) return 'Elige al menos un tipo de usuario.';
     if (this.modo() === 'varias' && !this.subs().length) return 'Elige al menos una persona.';
     if (this.modo() === 'una' && !this.una()) return 'Elige a la persona.';
     if (this.ambito() !== 'propia' && !this.ambito()) return 'Elige el ámbito.';
     if (this.vence() === 'fecha' && !this.hasta()) return 'Elige la fecha de fin.';
     if (this.motivo().trim().length < 10) return 'Escribe el motivo (al menos 10 caracteres).';
-    if (!this.resumen().dar && !(this.modo() === 'grupo' && this.automatica())) return 'Nadie recibiría el acceso con lo que elegiste.';
+    if (this.sel().length && !this.resumen().dar && !resp && !(this.modo() === 'grupo' && this.automatica()))
+      return 'Nadie recibiría el acceso con lo que elegiste.';
     return '';
   });
 

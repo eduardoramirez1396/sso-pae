@@ -34,6 +34,10 @@
     }
 
     <app-alcance-acceso />
+
+    @if (acceso.puedeNombrar()) {
+      <app-gestion-unidad />
+    }
   </div>
 
   <aside class="tarjeta tarjeta-cuerpo" aria-label="A quiénes les llegará" aria-live="polite">

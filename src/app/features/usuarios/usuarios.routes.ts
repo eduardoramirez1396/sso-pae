@@ -22,11 +22,8 @@ export const RUTAS_USUARIOS: Routes = [
     canActivate: [conPermiso('identidades.ver')],
     loadComponent: () => import('./pages/usuario-detalle/usuario-detalle').then((m) => m.IdentidadDetalle),
   },
-  {
-    path: ':ref/delegar',
-    canActivate: [conPermiso('delegaciones')],
-    loadComponent: () => import('@features/responsables/pages/delegar/delegar').then((m) => m.Delegar),
-  },
+  // Nombrar responsable de accesos se hace ahora al dar acceso a la persona.
+  { path: ':ref/delegar', redirectTo: ({ params }) => `/admin/accesos/dar?modo=una&persona=${params['ref']}` },
   {
     path: ':ref/editar',
     canActivate: [conPermiso('identidades.editar')],

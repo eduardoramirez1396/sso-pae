@@ -19,6 +19,7 @@ import { AlcanceAcceso } from './alcance-acceso/alcance-acceso';
 import { DarAccesoStore } from './dar-acceso.store';
 import { ElegirPerfiles } from './elegir-perfiles/elegir-perfiles';
 import { ElegirPersonas } from './elegir-personas/elegir-personas';
+import { GestionUnidad } from './gestion-unidad/gestion-unidad';
 import { PersonaElegida } from './persona-elegida/persona-elegida';
 import { ResumenAcceso } from './resumen-acceso/resumen-acceso';
 
@@ -30,6 +31,7 @@ import { ResumenAcceso } from './resumen-acceso/resumen-acceso';
     ElegirPersonas,
     Encabezado,
     FormsModule,
+    GestionUnidad,
     Icono,
     PasosAlta,
     PersonaElegida,
@@ -117,6 +119,18 @@ export class DarAcceso implements OnInit {
       volverA: this.router.url,
       ...(this.acceso.modo() === 'grupo'
         ? { grupo: { tipos: this.acceso.tipos(), unidades: this.acceso.unidadesGrupo(), automatica: this.acceso.automatica() } }
+        : {}),
+      ...(this.acceso.nombraResp()
+        ? {
+            responsable: {
+              unidad: this.acceso.personaUna()!.unidad,
+              tipos: this.acceso.respTipos(),
+              permisos: this.acceso.respPermisos(),
+              apps: this.acceso.respPermisos().asignarAccesos ? this.acceso.respApps() : [],
+              perfiles: this.acceso.delegacionPrevia()?.perfiles,
+              hasta: this.acceso.respHasta(),
+            },
+          }
         : {}),
     };
     const id = this.borradoresService.guardar('accesos', b);

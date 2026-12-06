@@ -8,6 +8,8 @@ import { ConsultaAplicativosService } from '@features/aplicativos/services/consu
 import { PerfilesService } from '@features/aplicativos/services/perfiles.service';
 import { DefAccion } from '@features/confirmaciones/models/accion.model';
 import { PermisosService } from '@features/permisos/services/permisos.service';
+import { NOMBRE_PERMISO_DELEGADO } from '@features/responsables/data/permisos-delegados.data';
+import { PermisosDelegados } from '@features/responsables/models/delegacion.model';
 import { ResponsablesService } from '@features/responsables/services/responsables.service';
 import { SesionesService } from '@features/sesiones/services/sesiones.service';
 import { ambitoDe } from '@features/unidades/utils/unidad.util';
@@ -32,6 +34,56 @@ export class AccionesAccesosService {
   private readonly consultaAccesosService = inject(ConsultaAccesosService);
   private readonly sesionesService = inject(SesionesService);
   private readonly tiposUsuarioService = inject(TiposUsuarioService);
+
+  private permisosTexto(p: PermisosDelegados): string {
+    return (Object.keys(p) as (keyof PermisosDelegados)[])
+      .filter((k) => p[k])
+      .map((k) => NOMBRE_PERMISO_DELEGADO[k])
+      .join('; ');
+  }
+
+  private datosResponsable(b: BorradorAccesos): [string, string][] {
+    const r = b.responsable;
+    if (!r) return [];
+    return [
+      ['Responsable de accesos de', r.unidad],
+      ['Podrá', this.permisosTexto(r.permisos) || 'Solo ver'],
+      ['Con estos tipos', this.tiposUsuarioService.nombres(r.tipos)],
+      ...(r.permisos.asignarAccesos
+        ? ([['Accesos que podrá dar', r.apps.map((a) => this.consultaAplicativosService.nombreApp(a)).join(', ')]] as [string, string][])
+        : []),
+      ['Responsable hasta', fecha(r.hasta)],
+    ];
+  }
+
+  private consecuenciasResponsable(b: BorradorAccesos): string[] {
+    const r = b.responsable;
+    if (!r) return [];
+    return [
+      `Atenderá solo a la gente de ${r.unidad} con estos tipos: ${this.tiposUsuarioService.nombres(r.tipos)}.`,
+      ...(r.permisos.crear ? ['Las altas que registre quedan por aprobar por un administrador.'] : []),
+    ];
+  }
+
+  private vistaSoloResponsable(b: BorradorAccesos) {
+    const persona = this.consultaUsuariosService.identidad(b.subs[0])?.nombre ?? 'la persona';
+    return {
+      titulo: `Nombrar a ${persona} responsable de accesos`,
+      descripcion: 'No recibe perfiles nuevos: solo podrá administrar a la gente de su unidad con lo que marcaste.',
+      objeto: {
+        titulo: persona,
+        subtitulo: b.responsable!.unidad,
+        datos: [...this.datosResponsable(b), ['Motivo', b.motivo]] as [string, string][],
+      },
+      consecuencias: [...this.consecuenciasResponsable(b), 'Puedes cambiarlo o quitarlo desde su ficha.'],
+      motivo: false,
+      confirmar: 'Nombrar responsable',
+      tono: 'primario' as const,
+      icono: 'usuario-mas',
+      migas: [MIGA_ADMIN, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Dar acceso', url: '/admin/accesos/dar' }, { t: 'Confirmar' }],
+      volver: volverSeguro(b.volverA) ?? '/admin/accesos/dar',
+    };
+  }
 
   readonly acciones: Record<string, DefAccion> = {
     'dar-acceso': {
@@ -122,7 +174,8 @@ export class AccionesAccesosService {
       vista: (id) => {
         const b = this.borradoresService.leer<BorradorAccesos>(id, 'accesos');
         const ps = (b?.perfiles ?? []).map((x) => this.perfilesService.perfil(x)).filter((x): x is NonNullable<typeof x> => !!x);
-        if (!b || !ps.length || ps.length !== b.perfiles.length) return null;
+        if (!b || ps.length !== b.perfiles.length) return null;
+        if (!ps.length) return b.responsable && b.modo === 'una' ? this.vistaSoloResponsable(b) : null;
         const actor = this.sesionesService.personaActual()?.sub ?? '';
         const porPerfil = ps.map((p) => this.accesosService.revisarDestinos(p.id, b.subs, b.ambito, actor));
         const estadoDe = (k: number) =>
@@ -172,10 +225,12 @@ export class AccionesAccesosService {
                   : b.ambito,
               ],
               ['Vence', b.hasta ? fecha(b.hasta) : 'Sin fecha de fin'],
+              ...this.datosResponsable(b),
               ['Motivo', b.motivo],
             ],
           },
           consecuencias: [
+            ...this.consecuenciasResponsable(b),
             apps.length === 1
               ? 'El aplicativo aparecerá en su lanzador la próxima vez que entren.'
               : 'Los aplicativos aparecerán en su lanzador la próxima vez que entren.',
@@ -199,7 +254,13 @@ export class AccionesAccesosService {
       autorizado: (id, a) => {
         const b = this.borradoresService.leer<BorradorAccesos>(id, 'accesos');
         const c = this.permisosService.contexto(a);
-        if (!b || !b.perfiles?.length || !c.permisos.has('accesos.asignar')) return false;
+        if (!b || !c.permisos.has('accesos.asignar')) return false;
+        if (
+          b.responsable &&
+          (b.modo !== 'una' || !this.permisosService.puede(a, 'delegaciones', this.consultaUsuariosService.identidad(b.subs[0])))
+        )
+          return false;
+        if (!b.perfiles?.length && !b.responsable) return false;
         return b.perfiles.every((x) => {
           const p = this.perfilesService.perfil(x);
           return !!p && !p.privilegiado && (c.rol !== 'organizador' || this.responsablesService.delegable(c.delegacion, p.id));
@@ -207,6 +268,15 @@ export class AccionesAccesosService {
       },
       ejecutar: async (id, _m, actor) => {
         const b = this.borradoresService.leer<BorradorAccesos>(id, 'accesos')!;
+        const persona = this.consultaUsuariosService.identidad(b.subs[0])?.nombre ?? 'la persona';
+        if (b.responsable) this.responsablesService.delegar({ sub: b.subs[0], ...b.responsable }, actor);
+        if (!b.perfiles.length) {
+          this.borradoresService.borrar(id);
+          return {
+            mensaje: `Listo: ${persona} es responsable de accesos de ${b.responsable!.unidad}.`,
+            ir: b.ficha ?? `/admin/identidades/${this.refsService.de('identidad', b.subs[0])}`,
+          };
+        }
         const r = this.accesosService.darVariosAccesos(b, actor);
         this.borradoresService.borrar(id);
         const varios = b.perfiles.length > 1;
@@ -214,7 +284,7 @@ export class AccionesAccesosService {
         return {
           mensaje:
             b.ficha && b.modo === 'una'
-              ? `Listo: ${this.consultaUsuariosService.identidad(b.subs[0])?.nombre ?? 'la persona'} ya tiene ${varios ? `${r.dados === 1 ? 'el acceso nuevo' : `los ${r.dados} accesos nuevos`}` : 'el acceso'}.`
+              ? `Listo: ${persona} ya tiene ${varios ? `${r.dados === 1 ? 'el acceso nuevo' : `los ${r.dados} accesos nuevos`}` : 'el acceso'}${b.responsable ? ` y es responsable de accesos de ${b.responsable.unidad}` : ''}.`
               : `Se dio acceso a ${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}${varios ? `: ${r.dados} accesos en total` : ''}${reglas}.`,
           ir: b.ficha ?? '/admin/accesos',
         };

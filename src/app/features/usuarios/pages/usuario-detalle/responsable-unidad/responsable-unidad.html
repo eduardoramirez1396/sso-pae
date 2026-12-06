@@ -29,7 +29,7 @@
       }
     </dl>
     <div class="mt-4 flex gap-2">
-      <a [routerLink]="['/admin/identidades', ficha.ref(), 'delegar']" [queryParams]="ficha.conOrigen()" class="btn btn-sm"
+      <a routerLink="/admin/accesos/dar" [queryParams]="ficha.conOrigen({ modo: 'una', persona: ficha.ref() })" class="btn btn-sm"
         ><app-icono n="ajustes" [tam]="15" /> Cambiar</a
       >
       <button type="button" class="btn-peligro-suave btn-sm" (click)="revocar(d.id)">Quitar</button>
@@ -38,10 +38,10 @@
     <p class="mt-1 text-[12.5px] text-tenue">{{ m }}</p>
   } @else {
     <p class="mt-1 text-[12.5px] text-tenue">
-      Si lo nombras, podrá registrar a sus compañeros de {{ ficha.persona()?.unidad }} y darles accesos sin esperar a tecnología. Tú eliges
-      qué podrá hacer, a quiénes y hasta cuándo.
+      Si lo nombras, podrá registrar a sus compañeros de {{ ficha.persona()?.unidad }} y darles accesos sin esperar a tecnología. Se hace al
+      darle acceso: ahí eliges qué podrá hacer y a qué tipos de usuario.
     </p>
-    <a [routerLink]="['/admin/identidades', ficha.ref(), 'delegar']" [queryParams]="ficha.conOrigen()" class="btn-suave btn-sm mt-3"
+    <a routerLink="/admin/accesos/dar" [queryParams]="ficha.conOrigen({ modo: 'una', persona: ficha.ref() })" class="btn-suave btn-sm mt-3"
       ><app-icono n="usuario-mas" [tam]="15" /> Nombrarlo responsable de accesos</a
     >
   }
