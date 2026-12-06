@@ -288,7 +288,7 @@ export class Acciones {
           objeto: { ...p.objeto, datos: [[documento ? 'Contraseña temporal' : 'Correo al que llega el enlace', documento ? `Su ${documentoTexto(p.i)}` : p.i.correo], ...p.objeto.datos.slice(0, 1)] },
           consecuencias: [
             'Su contraseña actual deja de servir en este momento.',
-            documento ? `Ingresa con su número de documento como contraseña temporal y debe cambiarla al entrar. Vence en 72 h (lo dice la política de ${nombreTipo(p.i.tipo)}).` : `Le llega a ${p.i.correo} un enlace de un solo uso para crear la nueva. Vence en 24 h.`,
+            documento ? `Ingresa con su número de documento como contraseña temporal, confirma con el doble factor y debe cambiarla al entrar. Vence en 72 h (lo dice la política de ${nombreTipo(p.i.tipo)}).` : `Le llega a ${p.i.correo} un enlace de un solo uso para crear la nueva. Vence en 24 h.`,
             'Se cierran sus sesiones abiertas.',
             ...(p.i.bloqueada ? [desbloquea ? 'Su cuenta también se desbloquea.' : 'Su cuenta sigue bloqueada: la desbloquea el oficial de seguridad.'] : []),
             documento ? 'Se le avisa a su correo, sin escribir el número.' : 'Si el correo ya no es suyo, corrígelo primero en Editar datos.',

@@ -2,7 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from './persistencia';
 import { DIA as DIA_MS, Reloj } from './reloj';
 import { Bitacora, Buzon, Notificaciones } from './externos';
-import { Actor, Idp, IP_LOCAL } from './idp';
+import { Actor, exigeFactor, Idp, IP_LOCAL } from './idp';
 import { decodificarJwt, Jwk, verificarFirmaJwt } from './cripto';
 import { AccionApp, Asignacion, CanalAviso, DecisionRevision, EventoAviso, OrigenAcceso, Restriccion, Tono, Delegacion, EstadoSeg, ItemRevision, RevisionAccesos, Identidad, ModuloApp, OpcionApp, OpcionPerfil, PerfilCatalogo, PermisosDelegados, ReglaAcceso, SolicitudAcceso, TipoUnidad, TipoUnidadDef, TipoUsuarioId, Unidad } from './modelo';
 import { ambitoDe, asignacionesSemilla, AUDIENCIA_API, conAbreviaturas, conectarTiposUnidad, conProvincias, delegacionesSemilla, EMISOR, ESTRUCTURAS_SEMILLA, nombreTipo, nombreTipoUnidad, PERFILES, rutasDe, siglaUnidad, solicitudesSemilla, tipoUnidadDef, todosTiposUnidad, unidadesSemilla } from './semilla';
@@ -539,7 +539,7 @@ export class SegApi {
     if (!activa || !id) return { permitido: false, pasos, status: 403 };
     const pol = this.idp.politica(id.tipo);
     const amr = (v.carga['amr'] as string[]) ?? [];
-    const factorOk = pol.dobleFactor === 'opcional' || amr.includes('otp');
+    const factorOk = !exigeFactor(pol) || amr.includes('otp');
     pasos.push({ n: 3, texto: factorOk ? `Doble factor conforme a la política (amr: ${amr.join(' + ')}).` : 'La política exige doble factor y esta sesión entró sin él.', ok: factorOk });
     if (!factorOk) return { permitido: false, pasos, status: 403 };
     const op = this.opcionActiva(sub, app, sid);

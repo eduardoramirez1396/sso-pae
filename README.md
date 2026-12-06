@@ -68,11 +68,16 @@ El Resumen muestra la ruta en 7 pasos. El menú sigue el mismo orden y cada pant
 #### Ciclo de la contraseña
 | Momento | Qué pasa |
 |---|---|
-| Alta | La política del tipo de usuario dice cómo es la **primera contraseña**: el **número de documento** de la persona (para empresas, el del representante, no el RUC; vence en 72 h) o un **enlace al correo** para que la cree ella misma (vence en 24 h). |
+| Alta | La política del tipo de usuario dice cómo es la **primera contraseña**: el **número de documento** de la persona (para empresas, el del representante, no el RUC; vence en 72 h) o un **enlace al correo** para que la cree ella misma (vence en 24 h). Con el documento, el **doble factor es obligatorio** siempre, porque el documento no es secreto. |
 | Primer ingreso | Usuario y primera contraseña → doble factor → cambio obligatorio → recién entra al portal. |
 | Olvido | La persona pide un enlace en `/sso/recuperar`; no se revela si la cuenta existe. |
 | Reinicio por el administrador | Desde el menú ⋮ del usuario: según la política, vuelve al número de documento con cambio obligatorio o envía un enlace nuevo. En los dos casos cierra sus sesiones. |
 | Bloqueo | A los intentos fallidos de la política. Se desbloquea desde el menú ⋮ (solo el Oficial de seguridad). |
+
+La regla del doble factor con documento se cumple en tres lugares: en el editor de políticas (al elegir el documento,
+Opcional queda bloqueado y se explica por qué), en la capa de datos (una publicación que lo salte se rechaza y queda en
+la bitácora) y en el ingreso. Las políticas guardadas antes de la regla pasan solas a una versión nueva con doble
+factor obligatorio, firmada por Sistema.
 - **`/sso/authorize`**: endpoint de autorización OIDC con pantalla de carga. Revisa aplicativo, dirección de retorno
   exacta, PKCE S256 y sesión. Errores en español sin redirección abierta.
 - **Cerrar sesión en todo**: la confirmación sale en el menú de la cuenta. Cierra la sesión del idp, avisa a los

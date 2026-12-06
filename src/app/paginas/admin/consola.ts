@@ -17,6 +17,11 @@ import { DIA, fecha, fechaHora, hace, MIN, Reloj } from '../../nucleo/reloj';
 import { nombreTipo, TIPOS_USUARIO } from '../../nucleo/semilla';
 import { Evento, Politica, Sesion, Tono, TipoUsuarioId } from '../../nucleo/modelo';
 
+/** Con el documento como primera contraseña, el doble factor siempre queda obligatorio. */
+function conReglaDocumento<T extends Pick<Politica, 'dobleFactor' | 'primeraClave'>>(p: T): T {
+  return p.primeraClave === 'documento' ? { ...p, dobleFactor: 'obligatorio' } : p;
+}
+
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 
 // =====================================================================
@@ -254,13 +259,18 @@ export class Politicas implements OnInit {
           <fieldset [disabled]="!puedePublicar()" class="space-y-4">
             <div class="grid gap-4 sm:grid-cols-2">
               <fieldset><legend class="etiqueta requerido">Doble factor</legend>
+                @let porDocumento = b().primeraClave === 'documento';
                 <div class="grid grid-cols-2 gap-2">
                   @for (o of [['obligatorio', 'Obligatorio'], ['opcional', 'Opcional']]; track o[0]) {
-                    <label class="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border text-[13px] transition-colors" [class]="b().dobleFactor === o[0] ? 'border-marca-400 bg-marca-50 font-medium text-marca-800' : 'border-linea hover:bg-slate-50'">
-                      <input type="radio" name="df" class="sr-only" [checked]="b().dobleFactor === o[0]" (change)="cambiar('dobleFactor', $any(o[0]))" />{{ o[1] }}
+                    @let bloqueada = porDocumento && o[0] === 'opcional';
+                    <label class="flex h-10 items-center justify-center gap-2 rounded-lg border text-[13px] transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-marca-500/50" [class]="b().dobleFactor === o[0] ? 'border-marca-400 bg-marca-50 font-medium text-marca-800' : bloqueada ? 'cursor-not-allowed border-linea text-tenue opacity-60' : 'cursor-pointer border-linea hover:bg-slate-50'" [attr.title]="bloqueada ? 'No disponible: la primera contraseña es el número de documento' : null">
+                      <input type="radio" name="df" class="sr-only" [value]="o[0]" [checked]="b().dobleFactor === o[0]" [disabled]="bloqueada" (change)="elegirFactor($any(o[0]), $event)" />@if (bloqueada) {<app-icono n="candado" [tam]="13" />}{{ o[1] }}
                     </label>
                   }
                 </div>
+                @if (porDocumento) {
+                  <p class="mt-1.5 text-[12px] text-tenue">Obligatorio porque la primera contraseña es el número de documento.</p>
+                }
               </fieldset>
               <div><label class="etiqueta requerido">Métodos</label>
                 <div class="grid grid-cols-2 gap-2">
@@ -283,8 +293,8 @@ export class Politicas implements OnInit {
                   </label>
                 }
               </div>
-              @if (b().primeraClave === 'documento' && b().dobleFactor !== 'obligatorio') {
-                <p class="aviso-alerta mt-2 text-[12.5px]"><app-icono n="alerta" />Sin doble factor obligatorio, quien conozca su número de documento podría entrar antes que la persona. Te recomendamos doble factor obligatorio para este tipo.</p>
+              @if (b().primeraClave === 'documento') {
+                <p class="aviso-info mt-2 text-[12.5px] animar-aparecer"><app-icono n="escudo" class="shrink-0" /><span>El número de documento no es secreto: quien lo conozca podría entrar antes que la persona. Por eso, con esta opción el doble factor queda <b>obligatorio</b>.@if (subioFactor()) { Lo cambiamos de opcional a obligatorio.}</span></p>
               }
             </fieldset>
             <div class="grid gap-2 sm:grid-cols-2">
@@ -444,6 +454,8 @@ export class PoliticaEditor implements OnInit {
   protected readonly error = signal('');
   protected readonly abierta = signal<number | null>(null);
   protected readonly restaurando = signal<number | null>(null);
+  /** Se pasó el doble factor a obligatorio al elegir el documento como primera contraseña. */
+  protected readonly subioFactor = signal(false);
   protected readonly cambiandoPerfil = signal(false);
   protected readonly desde = signal(0);
   protected readonly hasta = signal(0);
@@ -459,7 +471,7 @@ export class PoliticaEditor implements OnInit {
   protected readonly b = signal<Politica>({} as Politica);
   protected readonly PRIMERA_CLAVE: { id: 'enlace' | 'documento'; t: string; d: string }[] = [
     { id: 'enlace', t: 'Enlace al correo', d: 'Le llega un enlace de un solo uso para crearla. Vence en 24 h. Es lo más seguro.' },
-    { id: 'documento', t: 'Su número de documento', d: 'Ingresa con su documento como contraseña temporal y debe cambiarla al entrar. Vence en 72 h.' },
+    { id: 'documento', t: 'Su número de documento', d: 'Ingresa con su documento como contraseña temporal, confirma con el doble factor y debe cambiarla al entrar. Vence en 72 h.' },
   ];
   protected readonly nombre = computed(() => nombreTipo(this.tipoId()));
   protected readonly puedePublicar = computed(() => this.vig.contexto().permisos.has('politicas.publicar'));
@@ -519,7 +531,9 @@ export class PoliticaEditor implements OnInit {
   protected restaurar(v: Politica): void {
     const a = this.actual()!;
     const { version: _v, publicada: _p, autor: _a, sustento: _s, tipo: _t, ...valores } = v;
-    this.b.set({ ...structuredClone(a), ...structuredClone(valores) });
+    const antes = valores.dobleFactor;
+    this.b.set(conReglaDocumento({ ...structuredClone(a), ...structuredClone(valores) }));
+    this.subioFactor.set(antes !== this.b().dobleFactor);
     this.restaurando.set(v.version);
     this.sustento = `Se restauran los valores de la versión ${v.version}.`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -528,6 +542,7 @@ export class PoliticaEditor implements OnInit {
   protected descartar(): void {
     this.b.set({ ...structuredClone(this.actual()!), primeraClave: this.actual()!.primeraClave ?? 'enlace' });
     this.restaurando.set(null);
+    this.subioFactor.set(false);
     this.sustento = '';
     this.error.set('');
   }
@@ -539,7 +554,15 @@ export class PoliticaEditor implements OnInit {
     if (op) this.ui.avisar(`Ahora trabajas como ${op.nombre}. Ya puedes editar la política.`, 'ok');
   }
   protected cambiar<K extends keyof Politica>(k: K, v: Politica[K]): void {
-    this.b.update((p) => ({ ...p, [k]: v }));
+    const subio = k === 'primeraClave' && v === 'documento' && this.b().dobleFactor !== 'obligatorio';
+    this.b.update((p) => conReglaDocumento({ ...p, [k]: v }));
+    if (k === 'primeraClave') this.subioFactor.set(subio);
+  }
+  /** Si la regla del documento no deja cambiarlo (por ejemplo, forzado desde F12), los botones vuelven a mostrar el valor real. */
+  protected elegirFactor(v: Politica['dobleFactor'], ev: Event): void {
+    this.cambiar('dobleFactor', v);
+    const grupo = (ev.target as HTMLInputElement).closest('fieldset')?.querySelectorAll<HTMLInputElement>('input[name=df]') ?? [];
+    for (const r of grupo) r.checked = r.value === this.b().dobleFactor;
   }
   protected metodo(m: 'correo' | 'app'): void {
     const l = this.b().metodos;
@@ -549,6 +572,7 @@ export class PoliticaEditor implements OnInit {
     this.error.set('');
     const p = this.b();
     if (!p.metodos.length) return this.error.set('Elige al menos un método de segundo factor.');
+    if (p.primeraClave === 'documento' && p.dobleFactor !== 'obligatorio') return this.error.set('Si la primera contraseña es el número de documento, el doble factor tiene que ser obligatorio.');
     if (p.inactividadMin >= p.sesionMin) return this.error.set('La inactividad debe ser menor que la duración de la sesión.');
     if (this.sustento.trim().length < 10) return this.error.set('Escribe el sustento (al menos 10 caracteres).');
     const { version: _v, publicada: _p, autor: _a, ...resto } = p;

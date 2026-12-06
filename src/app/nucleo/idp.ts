@@ -221,6 +221,7 @@ export class Idp {
           e.identidades = e.identidades.map(completarDemo);
           e.datosPersona = VERSION_DATOS_PERSONA;
         });
+      this.aplicarReglaDocumento();
       this.reanimarSesiones();
       this.listo.set(true);
       return;
@@ -434,7 +435,7 @@ export class Idp {
       this.bitacora.registrar({ ...base, tipo: 'intento_fallido', detalle: 'Usó su contraseña temporal después de que venció.', resultado: 'fallido' });
       return { tipo: 'error', mensaje: 'Tu contraseña temporal venció. Pide al administrador que la renueve.' };
     }
-    const requiere = pol.dobleFactor === 'obligatorio' || id.factor !== null;
+    const requiere = exigeFactor(pol) || id.factor !== null;
     if (!requiere) return this.completar(id, ['pwd'], via, continuar);
     let metodos: MetodoFactor[] = id.exigeAutenticador ? ['app'] : pol.metodos.length ? [...pol.metodos] : ['correo'];
     if (id.exigeAutenticador === false && !metodos.length) metodos = ['correo'];
@@ -740,7 +741,7 @@ export class Idp {
       if (!id || id.estado !== 'activa' || id.bloqueada) {
         this.finalizarSesion(s.sid, 'anulada', 'La cuenta ya no está activa', { nombre: 'Sistema', sub: '' });
         s = null;
-      } else if (this.politica(id.tipo).dobleFactor === 'obligatorio' && !s.amr.includes('otp')) {
+      } else if (exigeFactor(this.politica(id.tipo)) && !s.amr.includes('otp')) {
         this.finalizarSesion(s.sid, 'cerrada', 'La política ahora exige doble factor', { nombre: 'Sistema', sub: '' });
         return { tipo: 'ingreso', motivo: 'Tu tipo de usuario ahora exige doble factor. Vuelve a ingresar.' };
       }
@@ -1227,7 +1228,22 @@ export class Idp {
     return { personasActivas: activas.length, nuevasConFactor, debenRegistrarApp, sesionesAbiertas: sesiones.length, sesionesSinFactor, sesionesAcortadas, cercaDelBloqueo, lineas };
   }
 
+  /** Las políticas guardadas antes de la regla, con documento y doble factor opcional, pasan a una versión nueva con doble factor obligatorio. */
+  private aplicarReglaDocumento(): void {
+    const pendientes = [...this.politicasVigentes().values()].filter((p) => p.primeraClave === 'documento' && p.dobleFactor !== 'obligatorio');
+    if (!pendientes.length) return;
+    const ahora = this.reloj.ahora();
+    const nuevas = pendientes.map((p): Politica => ({ ...p, dobleFactor: 'obligatorio', version: p.version + 1, publicada: ahora, autor: 'Sistema', sustento: SUSTENTO_FACTOR_DOCUMENTO }));
+    this.almacen.mutar((e) => e.politicas.push(...nuevas));
+    for (const n of nuevas)
+      this.bitacora.registrar({ tipo: 'politica', actor: 'Sistema', actorSub: '', detalle: `Publicó la versión ${n.version} de ${nombreTipo(n.tipo)}. Sustento: ${n.sustento}`, antes: 'Doble factor: Opcional', despues: 'Doble factor: Obligatorio', resultado: 'ok' });
+  }
+
   publicarPolitica(borrador: Omit<Politica, 'version' | 'publicada' | 'autor'>, actor: Actor, cerrarSesiones: boolean): { ok: boolean; mensaje: string } {
+    if (borrador.primeraClave === 'documento' && borrador.dobleFactor !== 'obligatorio') {
+      this.bitacora.registrar({ tipo: 'politica', actor: actor.nombre, actorSub: actor.sub, detalle: `Publicación rechazada: ${nombreTipo(borrador.tipo)} usa el número de documento como primera contraseña y dejaba el doble factor como opcional.`, resultado: 'denegado' });
+      return { ok: false, mensaje: 'Si la primera contraseña es el número de documento, el doble factor tiene que ser obligatorio.' };
+    }
     if (esExterno(borrador.tipo) && borrador.metodoIngreso === 'directorio') {
       this.bitacora.registrar({ tipo: 'politica', actor: actor.nombre, actorSub: actor.sub, detalle: `Publicación rechazada: un tipo externo (${nombreTipo(borrador.tipo)}) no puede ingresar por el directorio institucional.`, resultado: 'denegado' });
       return { ok: false, mensaje: 'Un tipo de usuario externo no puede ingresar por el directorio institucional.' };
@@ -1360,6 +1376,14 @@ const ETIQUETAS_POLITICA: [keyof Politica, string, (v: unknown) => string][] = [
   ['sesionUnica', 'Una sola sesión a la vez', (v) => (v ? 'Sí' : 'No')],
   ['ventanaUnica', 'Una sola ventana a la vez', (v) => (v ? 'Sí' : 'No')],
 ];
+
+/** Regla fija: quien recibe su número de documento como primera contraseña necesita doble factor obligatorio, porque el documento no es secreto. */
+export const SUSTENTO_FACTOR_DOCUMENTO = 'Regla del sistema: si la primera contraseña es el número de documento, el doble factor es obligatorio.';
+
+/** El doble factor se exige si la política lo dice o si la primera contraseña es el número de documento. */
+export function exigeFactor(p: Pick<Politica, 'dobleFactor' | 'primeraClave'>): boolean {
+  return p.dobleFactor === 'obligatorio' || p.primeraClave === 'documento';
+}
 
 export function diferencias(a0: Politica, b0: Politica): Cambio[] {
   // Las versiones guardadas antes de existir la primera contraseña usan el enlace al correo.

@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Icono } from '../../ui/icono';
 import { Avatar, Cargando, esperar } from '../../ui/comunes';
-import { enmascararCorreo, Idp, PARAMETROS } from '../../nucleo/idp';
+import { enmascararCorreo, exigeFactor, Idp, PARAMETROS } from '../../nucleo/idp';
 import { Autenticador, Buzon } from '../../nucleo/externos';
 import { Demo } from '../../nucleo/demo';
 import { duracion, Reloj } from '../../nucleo/reloj';
@@ -175,7 +175,7 @@ export class Ingreso implements OnInit {
     PERFILES_RAPIDOS.map((p) => {
       const i = this.idp.porUsuario(p.usuario);
       const pol = i ? this.idp.politica(i.tipo) : null;
-      const sinFactor = !!i && !!pol && pol.dobleFactor === 'opcional' && !i.factor;
+      const sinFactor = !!i && !!pol && !exigeFactor(pol) && !i.factor;
       const app = !!i && (i.exigeAutenticador || i.factor === 'app');
       const nombre = i?.nombre ?? p.usuario;
       const partes = nombre.split(' ');
