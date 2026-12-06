@@ -17,7 +17,7 @@ import { PasosAlta } from '../../ui/pasos-alta';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, isoLocal, Reloj } from '../../nucleo/reloj';
 import { nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
-import { Asignacion, ReglaAcceso, TipoUsuarioId } from '../../nucleo/modelo';
+import { Asignacion, Identidad, ReglaAcceso, TipoUsuarioId } from '../../nucleo/modelo';
 import { Origenes } from '../../nucleo/origen';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
@@ -472,7 +472,7 @@ const MOTIVOS = [
               <div class="mt-4 space-y-3">
                 <div>
                   <label class="etiqueta requerido" for="d-varias">Personas</label>
-                  <app-selector idCampo="d-varias" [multiple]="true" placeholder="Busca por nombre, usuario o unidad" [opciones]="candidatos()" [valores]="subs()" (valoresChange)="subs.set($event)" [invalido]="intento() && !subs().length" />
+                  <app-selector idCampo="d-varias" [multiple]="true" placeholder="Busca por nombre, usuario o unidad" [opciones]="opcionesPersonas()" [valores]="subs()" (valoresChange)="subs.set($event)" [invalido]="intento() && !subs().length" />
                 </div>
                 @if (!esOrg()) {
                   <div class="flex flex-wrap items-center gap-2 text-[12.5px]">
@@ -487,7 +487,7 @@ const MOTIVOS = [
             @case ('una') {
               <div class="mt-4 max-w-lg">
                 <label class="etiqueta requerido" for="d-una">Persona</label>
-                <app-selector idCampo="d-una" placeholder="Busca por nombre, usuario o unidad" [opciones]="candidatos()" [valor]="una()" (valorChange)="una.set($event)" [invalido]="intento() && !una()" [agregar]="puedeRegistrar() ? 'Como usuario nuevo. Luego vuelves aquí con lo que ya elegiste.' : null" (agregado)="registrar($event)" />
+                <app-selector idCampo="d-una" placeholder="Busca por nombre, usuario o unidad" [opciones]="opcionesPersonas()" [valor]="una()" (valorChange)="una.set($event)" [invalido]="intento() && !una()" [agregar]="puedeRegistrar() ? 'Como usuario nuevo. Luego vuelves aquí con lo que ya elegiste.' : null" (agregado)="registrar($event)" />
               </div>
             }
           }
@@ -771,12 +771,23 @@ export class DarAcceso implements OnInit {
     return TIPOS_USUARIO.filter((t) => permit.includes(t.id) && this.admite(t.id));
   });
   private readonly visibles = computed(() => this.seg.visiblesPara(this.yo()).filter((i) => i.estado !== 'baja'));
-  protected readonly candidatos = computed<OpcionSelector[]>(() => {
-    return this.visibles()
-      .filter((i) => i.sub !== this.yo() && (this.admite(i.tipo) || this.subs().includes(i.sub) || this.una() === i.sub))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre))
-      .map((i) => ({ valor: i.sub, etiqueta: i.nombre, detalle: `${nombreTipo(i.tipo)} · ${i.unidad}`, grupo: i.unidad }));
-  });
+  /** Por qué alguien no puede recibir lo elegido; null si puede. Así nadie desaparece de la lista sin explicación. */
+  private porQueNoRecibe(i: Identidad): string | null {
+    if (i.sub === this.yo()) return 'Eres tú: otro administrador debe darte accesos.';
+    if (this.admite(i.tipo) || this.subs().includes(i.sub) || this.una() === i.sub) return null;
+    const ps = this.perfilesSel();
+    const tipo = nombreTipo(i.tipo).toLowerCase();
+    return ps.length === 1 ? `El perfil ${ps[0].nombre} no es para ${tipo}.` : `Ninguno de los perfiles elegidos es para ${tipo}.`;
+  }
+  /** Todas las personas que puedes ver: quienes pueden recibirlo, por unidad; al final, apagados y con su motivo, quienes no. */
+  protected readonly opcionesPersonas = computed<OpcionSelector[]>(() =>
+    this.visibles()
+      .map((i) => ({ i, no: this.porQueNoRecibe(i) }))
+      .sort((a, b) => Number(!!a.no) - Number(!!b.no) || a.i.nombre.localeCompare(b.i.nombre))
+      .map(({ i, no }) => ({ valor: i.sub, etiqueta: i.nombre, detalle: `${nombreTipo(i.tipo)} · ${i.unidad}`, grupo: no ? 'No pueden recibirlo' : i.unidad, ...(no ? { bloqueo: no } : {}) })),
+  );
+  /** Solo quienes sí pueden recibirlo. */
+  protected readonly candidatos = computed(() => this.opcionesPersonas().filter((o) => !o.bloqueo));
   protected readonly unidadesOpc = computed<OpcionSelector[]>(() => this.seg.unidadesActivas().filter((u) => u.tipo !== 'oficina').map((u) => ({ valor: u.nombre, etiqueta: u.nombre, detalle: nombreTipoUnidad(u.tipo), grupo: nombreTipoUnidad(u.tipo) })));
   protected readonly ambitosOpc = computed<OpcionSelector[]>(() => this.seg.ambitos().map((a) => ({ valor: a, etiqueta: a })));
   protected readonly unidadesConGente = computed(() => {

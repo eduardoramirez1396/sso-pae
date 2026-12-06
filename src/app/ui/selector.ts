@@ -85,7 +85,7 @@ let secuencia = 0;
               (mouseenter)="activa.set(o.i)"
               (click)="elegir(o.op)"
             >
-              <span class="inline-flex size-4 shrink-0 items-center justify-center rounded" [class]="esElegida(o.op.valor) ? 'bg-marca-600 text-white' : multiple() ? 'border border-slate-300' : ''">
+              <span class="inline-flex size-4 shrink-0 items-center justify-center rounded" [class]="esElegida(o.op.valor) ? 'bg-marca-600 text-white' : multiple() && !o.op.bloqueo ? 'border border-slate-300' : ''">
                 @if (esElegida(o.op.valor)) {
                   <app-icono n="check" [tam]="11" />
                 }

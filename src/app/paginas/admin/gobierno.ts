@@ -10,7 +10,7 @@ import { Secciones } from '../../ui/secciones';
 import { Idp } from '../../nucleo/idp';
 import { EVENTOS_AVISO, SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
-import { Acciones } from '../../nucleo/acciones';
+import { Acciones, cuentaNoActiva } from '../../nucleo/acciones';
 import { Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { Bitacora } from '../../nucleo/externos';
 import { DIA, fecha, Reloj } from '../../nucleo/reloj';
@@ -562,19 +562,32 @@ export class ReemplazosPagina extends Base implements OnInit {
   };
   protected readonly prestables = computed(() => (this.titular() ? this.seg.prestables(this.titular()) : []));
   private readonly revision = computed(() => (this.titular() && this.suplente() ? this.seg.revisarPrestamo(this.titular(), this.suplente(), this.aids()) : []));
-  protected readonly opcionesTitular = computed<OpcionSelector[]>(() =>
-    this.seg
+  /** Todos los que puedes ver; quien no puede prestar se ve apagado al final con su motivo. */
+  protected readonly opcionesTitular = computed<OpcionSelector[]>(() => {
+    const l = this.seg
       .visiblesPara(this.yo())
-      .filter((i) => i.estado === 'activa' && this.seg.prestables(i.sub).length)
-      .map((i) => ({ valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.unidad].filter(Boolean).join(' · ') })),
-  );
+      .filter((i) => i.estado !== 'baja')
+      .map((i) => {
+        let no = cuentaNoActiva(i);
+        if (!no && !this.seg.prestables(i.sub).length) no = this.seg.asignacionesDe(i.sub).length ? 'Sus accesos no se prestan: son de seguridad o ya son prestados.' : 'No tiene accesos que prestar.';
+        return { i, no };
+      })
+      .sort((a, b) => Number(!!a.no) - Number(!!b.no));
+    const hay = l.some((x) => !x.no);
+    return l.map(({ i, no }) => ({ valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.unidad].filter(Boolean).join(' · '), ...(no ? { bloqueo: no, grupo: hay ? 'No pueden prestar' : undefined } : {}) }));
+  });
   protected readonly opcionesSuplente = computed<OpcionSelector[]>(() => {
     const t = this.idp.identidad(this.titular());
+    const orden = (g: string) => (g === 'No pueden reemplazarlo' ? 2 : g === 'Otras unidades' ? 1 : 0);
     return this.seg
       .visiblesPara(this.yo())
-      .filter((i) => i.estado === 'activa' && i.sub !== this.titular() && i.sub !== this.yo())
-      .map((i) => ({ valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.unidad].filter(Boolean).join(' · '), grupo: t && i.unidad === t.unidad ? `De ${t.unidad}` : 'Otras unidades' }))
-      .sort((x, y) => Number(x.grupo === 'Otras unidades') - Number(y.grupo === 'Otras unidades'));
+      .filter((i) => i.estado !== 'baja' && i.sub !== this.titular())
+      .map((i) => {
+        const no = i.sub === this.yo() ? 'Eres tú: no puedes prestarte accesos; lo hace otro administrador.' : cuentaNoActiva(i);
+        const grupo = no ? 'No pueden reemplazarlo' : t && i.unidad === t.unidad ? `De ${t.unidad}` : 'Otras unidades';
+        return { valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.unidad].filter(Boolean).join(' · '), grupo, ...(no ? { bloqueo: no } : {}) };
+      })
+      .sort((x, y) => orden(x.grupo) - orden(y.grupo));
   });
   protected readonly minFecha = computed(() => this.iso(this.reloj.ahora() + DIA));
   protected readonly maxFecha = computed(() => this.iso(this.reloj.ahora() + this.seg.maxDiasReemplazo * DIA));

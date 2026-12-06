@@ -8,7 +8,7 @@ import { describirAmr, EstadoClave, Idp } from '../../nucleo/idp';
 import { Permiso, SegApi, NOMBRE_PERMISO_DELEGADO } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Bitacora } from '../../nucleo/externos';
-import { Acciones, BorradorAcceso, BorradorDelegacion, BorradorIdentidad, BorradorPersona, estadoTexto, estadoTono, volverSeguro } from '../../nucleo/acciones';
+import { Acciones, BorradorAcceso, BorradorDelegacion, BorradorIdentidad, BorradorPersona, cuentaNoActiva, estadoTexto, estadoTono, volverSeguro } from '../../nucleo/acciones';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, fechaHora, hace, isoLocal, Reloj } from '../../nucleo/reloj';
 import { ambitoDe, nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
@@ -1892,10 +1892,14 @@ export class Organizadores implements OnInit {
   private readonly deLaUnidad = computed(() => this.idp.identidades().filter((i) => i.tipo === 'personal_pae' && i.estado !== 'baja' && !!this.oficina() && i.unidad === this.oficina()));
   /** Por qué alguien de la unidad no puede ser responsable de accesos; null si puede. */
   private porQueNo(i: Identidad, ya: Set<string>): string | null {
-    if (i.estado === 'suspendida') return 'Su cuenta está suspendida.';
-    if (i.estado !== 'activa') return 'Su cuenta aún no está aprobada.';
+    const c = cuentaNoActiva(i);
+    if (c) return c;
     if (ya.has(i.sub)) return 'Ya es responsable de accesos de esta unidad: usa Cambiar abajo.';
-    if (this.seg.esPrivilegiada(i.sub)) return 'Tiene permisos altos de seguridad: no puede ser responsable de accesos.';
+    if (this.seg.esPrivilegiada(i.sub)) {
+      // El cargo no cuenta: lo que bloquea son sus perfiles de seguridad, y se dicen por su nombre.
+      const altos = [...new Set(this.seg.asignacionesDe(i.sub).map((a) => this.seg.perfil(a.perfil)).filter((p) => p?.privilegiado).map((p) => p!.nombre))];
+      return `Tiene permisos altos (${altos.join(' y ')}): ya administra todo. Para nombrarla, primero quítale ${altos.length > 1 ? 'esos perfiles' : 'ese perfil'} en su ficha.`;
+    }
     const d = this.seg.delegacionDe(i.sub);
     if (d && d.unidad !== this.oficina()) return `Ya es responsable de accesos de ${d.unidad}.`;
     const m = this.seg.motivoNoOrganizador(i.sub, this.oficina());
