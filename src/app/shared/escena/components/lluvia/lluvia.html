@@ -1,0 +1,8 @@
+@for (g of gotas; track $index) {
+  <i
+    [style.left.%]="g.x"
+    [style.height.px]="g.t"
+    [style.opacity]="g.o"
+    [style.animation-duration]="g.s + 's'"
+    [style.animation-delay]="-g.d + 's'"></i>
+}

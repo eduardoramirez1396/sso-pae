@@ -1,0 +1,87 @@
+@let b = editor.borrador()!;
+<div class="overflow-x-auto rounded-xl border border-linea">
+  <table class="w-full min-w-[620px] border-separate border-spacing-0 text-[13px]">
+    <thead>
+      <tr class="bg-slate-50 text-[12px] text-tenue">
+        <th class="sticky left-0 z-10 border-b border-linea bg-slate-50 px-3 py-2 text-left font-semibold">Módulo y opción</th>
+        <th class="border-b border-r border-linea px-2 py-2 text-center font-semibold">Toda la fila</th>
+        @for (c of editor.columnas(); track c) {
+          <th class="border-b border-linea px-1 py-2 text-center font-semibold">
+            <button
+              type="button"
+              class="col-accion"
+              [title]="'Marcar o quitar ' + editor.nombreAccion(c) + ' en todas las opciones'"
+              (click)="editor.alternarRutas(rutasColumna(c))">
+              {{ editor.nombreAccion(c) }}
+            </button>
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (m of editor.mods(); track m.codigo) {
+        <tr>
+          <td class="sticky left-0 z-10 border-b border-linea bg-marca-50 px-3 py-1.5 font-semibold text-marca-800">
+            <span class="mono mr-1 text-[11.5px] text-marca-700">{{ m.codigo }}</span>{{ m.nombre }}
+            <span class="ml-1.5 text-[11.5px] font-normal text-marca-700/80 num"
+              >{{ cuenta(rutasModulo(m)) }} de {{ rutasModulo(m).length }}</span
+            >
+            @if (m.estado === 'inactivo') {
+              <span class="i-neutra ml-1">Inactivo</span>
+            }
+          </td>
+          <td class="border-b border-r border-linea bg-marca-50 text-center">
+            <input
+              type="checkbox"
+              [checked]="todasEn(rutasModulo(m))"
+              [indeterminate]="algunasEn(rutasModulo(m))"
+              (change)="editor.alternarRutas(rutasModulo(m))"
+              [attr.aria-label]="'Todo el módulo ' + m.nombre" />
+          </td>
+          <td class="border-b border-linea bg-marca-50" [attr.colspan]="editor.columnas().length"></td>
+        </tr>
+        @for (o of m.opciones; track o.codigo) {
+          @let marcadas = cuenta(rutasOpcion(m.codigo, o));
+          <tr class="group" [class.opacity-60]="o.estado === 'inactivo' || m.estado === 'inactivo'">
+            <td
+              class="sticky left-0 z-10 border-b border-linea py-2 pr-3 pl-6 transition-colors"
+              [class]="marcadas ? 'celda-marcada font-medium text-tinta' : 'bg-white text-tinta-2 group-hover:bg-slate-50'">
+              {{ o.nombre }}
+            </td>
+            <td
+              class="border-b border-r border-linea text-center transition-colors"
+              [class]="marcadas ? 'celda-marcada' : 'group-hover:bg-slate-50'">
+              <input
+                type="checkbox"
+                [checked]="todasEn(rutasOpcion(m.codigo, o))"
+                [indeterminate]="algunasEn(rutasOpcion(m.codigo, o))"
+                (change)="editor.alternarRutas(rutasOpcion(m.codigo, o))"
+                [attr.aria-label]="'Todas las acciones de ' + o.nombre" />
+            </td>
+            @for (c of editor.columnas(); track c) {
+              <td
+                class="border-b border-linea text-center transition-colors"
+                [class]="marcadas ? 'celda-marcada' : 'group-hover:bg-slate-50'">
+                @if (tiene(o.acciones, c)) {
+                  <input
+                    type="checkbox"
+                    [checked]="b.permisos.includes(m.codigo + '/' + o.codigo + '/' + c)"
+                    (change)="editor.alternarRutas([m.codigo + '/' + o.codigo + '/' + c])"
+                    [attr.aria-label]="editor.nombreAccion(c) + ' en ' + o.nombre" />
+                } @else {
+                  <span class="text-slate-300" aria-hidden="true">·</span>
+                }
+              </td>
+            }
+          </tr>
+        }
+      } @empty {
+        <tr>
+          <td class="px-3 py-6 text-center text-tenue" [attr.colspan]="editor.columnas().length + 2">
+            Este aplicativo aún no tiene estructura.
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

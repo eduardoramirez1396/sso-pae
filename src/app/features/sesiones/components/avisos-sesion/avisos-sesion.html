@@ -1,0 +1,32 @@
+@if (vigilanteService.aviso(); as a) {
+  <div
+    class="animar-aparecer flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[13.5px] text-amber-900"
+    role="alert"
+    data-sin-actividad>
+    <app-icono n="reloj" />
+    <span class="flex-1"
+      >{{ a.motivo === 'inactividad' ? 'Por inactividad, tu sesión se cerrará en' : 'Tu sesión llega a su duración máxima en' }}
+      <b class="num">{{ dur(a.ms) }}</b>.{{ a.motivo === 'maximo' ? ' Guarda tu trabajo: tendrás que volver a ingresar.' : '' }}</span
+    >
+    @if (a.motivo === 'inactividad') {
+      <button type="button" class="btn btn-sm" (click)="sesionesService.tocarActividad()">Seguir conectado</button>
+    }
+  </div>
+}
+@if (vigilanteService.otraVentana()) {
+  <div
+    class="fixed inset-0 z-[90] flex items-center justify-center bg-fondo/95 p-6 backdrop-blur-sm"
+    role="alertdialog"
+    aria-labelledby="otra-ventana-t">
+    <div class="tarjeta max-w-md p-6 text-center">
+      <span class="mx-auto mb-3 inline-flex size-12 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"
+        ><app-icono n="monitor" [tam]="24"
+      /></span>
+      <h2 id="otra-ventana-t" class="text-[18px] font-semibold">El SGI-PAE está abierto en otra ventana</h2>
+      <p class="mt-1 text-tinta-2">
+        Por seguridad, tu política permite usar una sola ventana a la vez. Puedes seguir aquí; la otra quedará en pausa.
+      </p>
+      <button type="button" class="btn-primario mt-4" (click)="vigilanteService.tomar()">Usar en esta ventana</button>
+    </div>
+  </div>
+}

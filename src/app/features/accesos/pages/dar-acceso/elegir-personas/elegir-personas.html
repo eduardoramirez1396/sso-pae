@@ -1,0 +1,134 @@
+<section class="tarjeta tarjeta-cuerpo">
+  <h2 class="seccion-titulo flex items-center gap-2"><span class="paso-num">2</span> ¿A quién?</h2>
+  <div class="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="A quién">
+    @for (m of MODOS; track m.id) {
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="acceso.modo() === m.id"
+        class="flex items-center gap-3 rounded-xl border p-3 text-left transition-colors"
+        [class.border-marca-400]="acceso.modo() === m.id"
+        [class.bg-marca-50]="acceso.modo() === m.id"
+        [class.ring-2]="acceso.modo() === m.id"
+        [class.ring-marca-100]="acceso.modo() === m.id"
+        [class.border-linea]="acceso.modo() !== m.id"
+        [class.hover:bg-slate-50]="acceso.modo() !== m.id"
+        (click)="acceso.modo.set(m.id)">
+        <span
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg"
+          [class.bg-marca-600]="acceso.modo() === m.id"
+          [class.text-white]="acceso.modo() === m.id"
+          [class.bg-slate-100]="acceso.modo() !== m.id"
+          ><app-icono [n]="m.icono" [tam]="18"
+        /></span>
+        <span class="min-w-0"
+          ><b class="block text-[13.5px]">{{ m.t }}</b
+          ><span class="block text-[12px] leading-snug text-tenue">{{ m.d }}</span></span
+        >
+      </button>
+    }
+  </div>
+
+  @switch (acceso.modo()) {
+    @case ('grupo') {
+      <div class="mt-4 space-y-4">
+        <div>
+          <span class="etiqueta">Tipo de usuario</span>
+          <div class="flex flex-wrap gap-1.5">
+            @for (t of acceso.tiposDisponibles(); track t.id) {
+              <button
+                type="button"
+                class="permiso-chip"
+                [class.activo]="acceso.tipos().includes(t.id)"
+                [attr.aria-pressed]="acceso.tipos().includes(t.id)"
+                (click)="alternarTipo(t.id)">
+                @if (acceso.tipos().includes(t.id)) {
+                  <app-icono n="check" [tam]="13" />
+                }
+                {{ t.nombre }}
+              </button>
+            }
+          </div>
+        </div>
+        <div>
+          <span class="etiqueta">¿De qué unidades?</span>
+          @if (acceso.esOrg()) {
+            <p class="text-[13px]">
+              <app-icono n="edificio" [tam]="14" class="mr-1 align-[-2px] text-marca-700" /> Solo <b>{{ acceso.unidadOrg() }}</b> (tu
+              unidad).
+            </p>
+          } @else {
+            <div class="mb-2 flex flex-wrap gap-1.5">
+              @for (r of RAPIDOS; track r.id) {
+                <button type="button" class="chip-filtro" [class.activo]="rapidoActivo(r.id)" (click)="aplicarRapido(r.id)">
+                  {{ r.t }}
+                </button>
+              }
+            </div>
+            <app-selector
+              idCampo="d-unidades"
+              [multiple]="true"
+              placeholder="O elige unidades una por una"
+              [opciones]="unidadesOpc()"
+              [valores]="acceso.unidades()"
+              (valoresChange)="acceso.unidades.set($event)" />
+            <p class="mt-1 text-[12px] text-tenue">
+              Sin unidades elegidas = todas. Elegir Sede central incluye a las unidades que dependen de ella.
+            </p>
+          }
+        </div>
+        <label class="flex items-start gap-2.5 rounded-xl border border-linea bg-slate-50/60 p-3 text-[13.5px]">
+          <input
+            type="checkbox"
+            name="automatica"
+            class="mt-0.5 size-4 accent-marca-600"
+            [ngModel]="acceso.automatica()"
+            (ngModelChange)="acceso.automatica.set($event)" />
+          <span
+            ><b>Dar también a quienes se registren después en este grupo</b
+            ><span class="block text-[12.5px] text-tenue"
+              >Así no hay que acordarse: la persona nueva lo recibe al crear su cuenta, con su registro en la bitácora.</span
+            ></span
+          >
+        </label>
+      </div>
+    }
+    @case ('varias') {
+      <div class="mt-4 space-y-3">
+        <div>
+          <label class="etiqueta requerido" for="d-varias">Personas</label>
+          <app-selector
+            idCampo="d-varias"
+            [multiple]="true"
+            placeholder="Busca por nombre, usuario o unidad"
+            [opciones]="opcionesPersonas()"
+            [valores]="acceso.subs()"
+            (valoresChange)="acceso.subs.set($event)"
+            [invalido]="acceso.intento() && !acceso.subs().length" />
+        </div>
+        @if (!acceso.esOrg()) {
+          <div class="flex flex-wrap items-center gap-2 text-[12.5px]">
+            <span class="text-tenue">Agregar de una vez a todos los de:</span>
+            @for (u of unidadesConGente(); track u) {
+              <button type="button" class="chip-filtro !py-1" (click)="agregarUnidad(u)"><app-icono n="mas" [tam]="12" /> {{ u }}</button>
+            }
+          </div>
+        }
+      </div>
+    }
+    @case ('una') {
+      <div class="mt-4 max-w-lg">
+        <label class="etiqueta requerido" for="d-una">Persona</label>
+        <app-selector
+          idCampo="d-una"
+          placeholder="Busca por nombre, usuario o unidad"
+          [opciones]="opcionesPersonas()"
+          [valor]="acceso.una()"
+          (valorChange)="acceso.una.set($event)"
+          [invalido]="acceso.intento() && !acceso.una()"
+          [agregar]="puedeRegistrar() ? 'Como usuario nuevo. Luego vuelves aquí con lo que ya elegiste.' : null"
+          (agregado)="registrar($event)" />
+      </div>
+    }
+  }
+</section>

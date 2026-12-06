@@ -1,0 +1,76 @@
+@let i = editor.info();
+<form class="animar-aparecer space-y-4 p-4" (ngSubmit)="aplicar()" novalidate>
+  <p class="text-[13px] text-tinta-2">
+    {{ editor.modo() === 'editar' ? 'Editar' : 'Agregar ' + HIJO_NIVEL[i.nivel] + ' en' }} <b>{{ i.nombre }}</b>
+  </p>
+  @if (editor.modo() === 'agregar' && i.nivel === 'opcion') {
+    <div>
+      <label class="etiqueta requerido" for="f-acc">Acciones</label>
+      <app-selector
+        idCampo="f-acc"
+        [multiple]="true"
+        crear="acción"
+        placeholder="Busca o escribe una acción"
+        [opciones]="opcionesAccion()"
+        [(valores)]="fAcciones"
+        [invalido]="intento() && !!errAcciones()"
+        descrito="f-acc-e" />
+      @if (intento() && errAcciones()) {
+        <p id="f-acc-e" class="error-campo">{{ errAcciones() }}</p>
+      }
+    </div>
+  } @else {
+    <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_150px]">
+      <div>
+        <label class="etiqueta requerido" for="f-nom">Nombre</label>
+        @if (editor.modo() === 'agregar') {
+          <app-selector
+            idCampo="f-nom"
+            [opciones]="sugerencias()"
+            [crear]="HIJO_NIVEL[i.nivel]"
+            placeholder="Busca o escribe un nombre"
+            [valor]="fSugerida()"
+            (valorChange)="elegirSugerencia($event)"
+            [invalido]="intento() && !!errNombre()"
+            descrito="f-nom-e" />
+        } @else {
+          <input
+            #nombre
+            id="f-nom"
+            class="campo"
+            maxlength="60"
+            autocomplete="off"
+            [value]="fNombre()"
+            (input)="fNombre.set(nombre.value)"
+            [attr.aria-invalid]="intento() && !!errNombre()"
+            aria-describedby="f-nom-e" />
+        }
+        @if (intento() && errNombre()) {
+          <p id="f-nom-e" class="error-campo">{{ errNombre() }}</p>
+        }
+      </div>
+      <div>
+        <label class="etiqueta requerido" for="f-cod">Código</label>
+        <input
+          id="f-cod"
+          class="campo mono uppercase"
+          maxlength="8"
+          autocomplete="off"
+          [value]="fCodigo()"
+          (input)="codigo($event)"
+          [disabled]="editor.modo() === 'editar'"
+          [attr.aria-invalid]="intento() && !!errCodigo()"
+          aria-describedby="f-cod-e" />
+        @if (intento() && errCodigo()) {
+          <p id="f-cod-e" class="error-campo">{{ errCodigo() }}</p>
+        }
+      </div>
+    </div>
+  }
+  <div class="flex justify-end gap-2 border-t border-linea pt-4">
+    <button type="button" class="btn" (click)="cancelar()">Cancelar</button>
+    <button type="submit" class="btn-primario">
+      <app-icono n="check" [tam]="16" /> {{ editor.modo() === 'editar' ? 'Aplicar' : 'Agregar' }}
+    </button>
+  </div>
+</form>

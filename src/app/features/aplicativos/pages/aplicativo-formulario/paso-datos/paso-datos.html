@@ -1,0 +1,143 @@
+<section class="animar-aparecer space-y-4" aria-labelledby="s1">
+  <h2 id="s1" class="seccion-titulo flex items-center gap-2"><app-icono n="capas" [tam]="17" class="text-marca-600" /> El sistema</h2>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="sm:col-span-2">
+      <label class="etiqueta requerido" for="a-nom">Nombre</label>
+      <input
+        #cajaNombre
+        id="a-nom"
+        class="campo"
+        maxlength="60"
+        autocomplete="off"
+        placeholder="SGI-PAE · Compras"
+        [value]="formulario.nombre()"
+        (input)="alNombre(cajaNombre.value)"
+        [attr.aria-invalid]="formulario.intentoDatos() && !!formulario.errorDatos().nombre" />
+      @if (formulario.intentoDatos() && formulario.errorDatos().nombre) {
+        <p class="error-campo">{{ formulario.errorDatos().nombre }}</p>
+      }
+    </div>
+    <div>
+      <label class="etiqueta requerido" for="a-id">Identificador (client_id)</label>
+      <input
+        #cajaId
+        id="a-id"
+        class="campo mono"
+        maxlength="30"
+        autocomplete="off"
+        [value]="formulario.clientId()"
+        (input)="alId(cajaId.value)"
+        [disabled]="formulario.editando()"
+        [attr.aria-invalid]="formulario.intentoDatos() && !!formulario.errorDatos().id" />
+      @if (formulario.intentoDatos() && formulario.errorDatos().id) {
+        <p class="error-campo">{{ formulario.errorDatos().id }}</p>
+      }
+    </div>
+    <div>
+      <span class="etiqueta requerido" id="a-tipo">Tipo</span>
+      <div class="grid grid-cols-2 gap-1 rounded-lg border border-linea bg-slate-50 p-1" role="radiogroup" aria-labelledby="a-tipo">
+        @for (t of TIPOS_APP; track t.id) {
+          <button
+            type="button"
+            role="radio"
+            class="flex min-h-8 items-center justify-center gap-1.5 rounded-md text-[13px] transition-colors"
+            [class]="
+              formulario.tipo() === t.id ? 'bg-white font-semibold text-marca-700 ring-1 ring-linea' : 'text-tinta-2 hover:text-tinta'
+            "
+            [attr.aria-checked]="formulario.tipo() === t.id"
+            (click)="formulario.tipo.set(t.id)">
+            <app-icono [n]="t.icono" [tam]="15" />{{ t.t }}
+          </button>
+        }
+      </div>
+    </div>
+    <div class="sm:col-span-2">
+      <label class="etiqueta requerido" for="a-resp">Unidad responsable</label>
+      <app-selector
+        idCampo="a-resp"
+        placeholder="Busca la unidad responsable"
+        [opciones]="unidades()"
+        [(valor)]="formulario.responsable"
+        [invalido]="formulario.intentoDatos() && !!formulario.errorDatos().responsable" />
+      @if (formulario.intentoDatos() && formulario.errorDatos().responsable) {
+        <p class="error-campo">{{ formulario.errorDatos().responsable }}</p>
+      }
+    </div>
+    <div class="sm:col-span-2">
+      <label class="etiqueta" for="a-des">Para qué sirve</label>
+      <input
+        #cajaDescripcion
+        id="a-des"
+        class="campo"
+        maxlength="120"
+        autocomplete="off"
+        placeholder="Registro y seguimiento de compras"
+        [value]="formulario.descripcion()"
+        (input)="formulario.descripcion.set(cajaDescripcion.value)" />
+    </div>
+    <div class="sm:col-span-2">
+      <span class="etiqueta">Color</span>
+      <div class="flex gap-2.5">
+        @for (c of COLORES; track c.id) {
+          <button
+            type="button"
+            class="size-8 rounded-full ring-2 ring-offset-2 transition-transform hover:scale-110"
+            [class]="c.clase"
+            [class.ring-tinta]="formulario.color() === c.id"
+            [class.ring-transparent]="formulario.color() !== c.id"
+            [attr.aria-label]="'Color ' + c.id"
+            [attr.aria-pressed]="formulario.color() === c.id"
+            (click)="formulario.color.set(c.id)"></button>
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="animar-aparecer space-y-4" aria-labelledby="s2">
+  <h2 id="s2" class="seccion-titulo flex items-center gap-2"><app-icono n="red" [tam]="17" class="text-marca-600" /> Direcciones</h2>
+  <div class="grid gap-4 lg:grid-cols-3">
+    <div>
+      <label class="etiqueta requerido" for="a-ini">Inicio</label>
+      <input
+        #cajaInicio
+        id="a-ini"
+        class="campo mono"
+        autocomplete="off"
+        [value]="formulario.inicio()"
+        (input)="formulario.inicio.set(cajaInicio.value)"
+        [attr.aria-invalid]="formulario.intentoDatos() && !!formulario.errorDatos().inicio" />
+      @if (formulario.intentoDatos() && formulario.errorDatos().inicio) {
+        <p class="error-campo">{{ formulario.errorDatos().inicio }}</p>
+      }
+    </div>
+    <div>
+      <label class="etiqueta requerido" for="a-ret">Retorno (redirect_uri)</label>
+      <input
+        #cajaRetorno
+        id="a-ret"
+        class="campo mono"
+        autocomplete="off"
+        [value]="formulario.retorno()"
+        (input)="formulario.retorno.set(cajaRetorno.value)"
+        [attr.aria-invalid]="formulario.intentoDatos() && !!formulario.errorDatos().retorno" />
+      @if (formulario.intentoDatos() && formulario.errorDatos().retorno) {
+        <p class="error-campo">{{ formulario.errorDatos().retorno }}</p>
+      }
+    </div>
+    <div>
+      <label class="etiqueta" for="a-sal">Al salir</label>
+      <input
+        #cajaSalida
+        id="a-sal"
+        class="campo mono"
+        autocomplete="off"
+        [value]="formulario.salida()"
+        (input)="formulario.salida.set(cajaSalida.value)"
+        [attr.aria-invalid]="formulario.intentoDatos() && !!formulario.errorDatos().salida" />
+      @if (formulario.intentoDatos() && formulario.errorDatos().salida) {
+        <p class="error-campo">{{ formulario.errorDatos().salida }}</p>
+      }
+    </div>
+  </div>
+</section>

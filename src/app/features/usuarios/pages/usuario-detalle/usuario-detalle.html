@@ -1,0 +1,57 @@
+@if (ficha.persona(); as i) {
+  <app-encabezado [titulo]="i.nombre" [sub]="(i.cargo || 'Sin cargo') + ' · ' + i.unidad">
+    @if (ficha.origen(); as o) {
+      <a class="btn" [routerLink]="o.url.split('?')[0]" [queryParams]="ficha.consulta(o.url)"
+        ><app-icono n="chevron-izq" [tam]="16" /> Volver a {{ o.t }}</a
+      >
+    }
+    @for (a of principales(); track a.id) {
+      <button type="button" [class]="a.tono === 'peligro' ? 'btn-peligro-suave' : 'btn'" (click)="ficha.ir(a.id)">
+        <app-icono [n]="a.icono ?? 'clic'" [tam]="16" /> {{ a.etiqueta }}
+      </button>
+    }
+  </app-encabezado>
+
+  @if (i.estado === 'pendiente') {
+    <p class="aviso-info mt-4">
+      <app-icono n="info" /><span
+        >Alta pedida por <b>{{ i.creadoPor }}</b> el {{ fh(i.creado) }}. Aún no puede ingresar.</span
+      >
+    </p>
+  }
+  @if (i.bloqueada) {
+    <p class="aviso-peligro mt-4">
+      <app-icono n="candado" /><span
+        >Bloqueada {{ i.bloqueadaEn ? ficha.rel(i.bloqueadaEn) : '' }} porque escribió mal su contraseña varias veces. La desbloquea el
+        oficial de seguridad. Si además la olvidó, puede crear una nueva desde el ingreso, o usa Reiniciar contraseña.</span
+      >
+    </p>
+  }
+
+  <app-guia-vuelta />
+
+  <app-datos-cuenta />
+
+  <div class="mt-4 grid gap-4 lg:grid-cols-3">
+    <app-accesos-usuario />
+
+    <div class="columna space-y-4">
+      <app-como-ingresa />
+
+      <app-sesiones-usuario />
+    </div>
+
+    <section class="tarjeta tarjeta-cuerpo lg:col-span-2" aria-labelledby="his-t">
+      <h2 id="his-t" class="seccion-titulo">Lo último que pasó con su cuenta</h2>
+      <p class="mb-4 text-[12.5px] text-tenue">Ingresos, cambios y accesos, del más reciente al más antiguo.</p>
+      <app-linea-tiempo [eventos]="ficha.eventos()" [max]="4" />
+    </section>
+
+    <div class="columna space-y-4">
+      @if (puedeDelegar()) {
+        <app-responsable-unidad />
+      }
+      <app-actividad-usuario />
+    </div>
+  </div>
+}

@@ -1,0 +1,26 @@
+<div appProfundidad class="escena" [class]="momento()">
+  <app-cielo [momento]="momento()" [(lluvia)]="lluvia" />
+  <header class="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-linea bg-white px-3 sm:gap-2.5 sm:px-6">
+    <a routerLink="/sistemas" class="flex items-center gap-2.5" aria-label="SGI-PAE, tus sistemas">
+      <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-8 w-auto sm:h-9" />
+      <span class="border-l border-linea pl-2.5 leading-tight whitespace-nowrap"
+        ><b class="block text-[14.5px]">SGI-PAE</b><small class="block text-[11.5px] text-tenue">Ingreso único</small></span
+      >
+    </a>
+    <span class="ml-auto"></span>
+    <app-reloj-sesion />
+    <app-campana />
+    <span class="hidden h-7 w-px bg-linea md:block" aria-hidden="true"></span>
+    <app-menu-cuenta [rol]="tipo()" />
+  </header>
+  <app-avisos-sesion />
+  <main
+    class="vt-contenido sobre-escena relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 pt-24 pb-8 sm:px-6 sm:pt-10 sm:pb-10">
+    <ng-content />
+  </main>
+  <app-comedor [luces]="oscuro()" [lluvia]="lluvia()" />
+  @if (lluvia()) {
+    <app-lluvia animate.leave="se-va" />
+  }
+  <footer class="escena-pie">Sistema de Gestión Integral del PAE · Prototipo con datos ficticios</footer>
+</div>

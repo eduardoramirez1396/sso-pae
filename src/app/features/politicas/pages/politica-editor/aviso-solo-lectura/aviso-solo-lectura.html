@@ -1,0 +1,16 @@
+<div class="aviso-info mt-4 items-center">
+  <app-icono n="candado" [tam]="18" class="shrink-0" />
+  <p class="flex-1">
+    Estás como <b>{{ rolNombre() }}</b>: puedes ver la política y su historial, pero <b>solo el Oficial de seguridad publica cambios</b>.
+  </p>
+  @if (puedeSerOficial()) {
+    <a
+      routerLink="/perfil"
+      [queryParams]="{ sistema: 'consola', continuar: '/admin/catalogos/usuario/' + tipo() }"
+      class="btn shrink-0 !bg-white"
+      ><app-icono n="cambiar" [tam]="16" />Entrar como Oficial de seguridad</a
+    >
+  } @else {
+    <span class="shrink-0 text-[12.5px]">Pídeselo al oficial de seguridad.</span>
+  }
+</div>

@@ -1,0 +1,28 @@
+@let b = editor.borrador()!;
+<div
+  [class.!hidden]="editor.soloVer()"
+  class="sticky bottom-0 z-20 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-linea bg-white/95 px-4 py-3 backdrop-blur">
+  <div class="min-w-0 flex-1 text-[13px]" aria-live="polite">
+    @if (faltan().length) {
+      <span class="text-tenue">Para guardar falta:</span>
+      @for (f of faltan(); track f.id) {
+        <button
+          type="button"
+          class="ml-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[12.5px] text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100"
+          (click)="irA(f.id)">
+          {{ f.t }}
+        </button>
+      }
+    } @else {
+      <span class="inline-flex items-start gap-1.5 text-tinta-2"
+        ><app-icono n="check" [tam]="15" class="mt-0.5 shrink-0 text-marca-600" /><span>{{ resumen() }}</span></span
+      >
+    }
+  </div>
+  @if (b.id ? editor.sucio() : tocado()) {
+    <button type="button" class="btn" (click)="descartar()">{{ b.id ? 'Descartar' : 'Cancelar' }}</button>
+  }
+  <button type="button" class="btn-primario" [disabled]="!editor.sucio() || faltan().length > 0" (click)="revisar()">
+    <app-icono n="check" [tam]="16" /> {{ b.id ? 'Revisar y guardar' : 'Revisar y crear' }}
+  </button>
+</div>

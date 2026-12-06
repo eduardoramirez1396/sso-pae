@@ -1,0 +1,159 @@
+@let d = datos();
+<div class="grid gap-x-4 gap-y-4 sm:grid-cols-6">
+  @if (parte() !== 'datos') {
+    <div class="sm:col-span-3 lg:col-span-2">
+      <label class="etiqueta requerido" for="dp-tdoc">Tipo de documento</label>
+      <app-selector
+        idCampo="dp-tdoc"
+        [requerido]="true"
+        placeholder="Elige el tipo"
+        [opciones]="opcionesDoc"
+        [valor]="d.tipoDocumento"
+        (valorChange)="cambiarTipoDoc($event)" />
+    </div>
+    <div class="sm:col-span-3 lg:col-span-2">
+      <label class="etiqueta requerido" for="dp-ndoc">Número de documento</label>
+      <input
+        id="dp-ndoc"
+        name="dp-ndoc"
+        class="campo mono"
+        [value]="d.numeroDocumento"
+        (input)="escribirDoc($event)"
+        (blur)="ver('numeroDocumento')"
+        [attr.inputmode]="tipoDoc()?.soloNumeros ? 'numeric' : 'text'"
+        autocomplete="off"
+        [attr.aria-invalid]="!!error('numeroDocumento')" />
+      @if (error('numeroDocumento'); as e) {
+        <p class="error-campo">{{ e }}</p>
+      } @else if (tipoDoc(); as t) {
+        <p class="mt-1 text-[12px] text-tenue">
+          {{ t.ayuda }}{{ d.numeroDocumento ? ' · ' + d.numeroDocumento.length + ' de ' + (t.soloNumeros ? t.largo : '6 a 12') : '' }}
+        </p>
+      }
+    </div>
+    <ng-content />
+  }
+  @if (parte() !== 'documento') {
+    <div class="sm:col-span-6 lg:col-span-2">
+      <label class="etiqueta requerido" for="dp-nombres">Nombres</label>
+      <input
+        #cajaNombres
+        id="dp-nombres"
+        name="dp-nombres"
+        class="campo"
+        [value]="d.nombres"
+        (input)="fijar('nombres', cajaNombres.value)"
+        (blur)="ver('nombres')"
+        maxlength="60"
+        autocomplete="off"
+        [attr.aria-invalid]="!!error('nombres')" />
+      @if (error('nombres'); as e) {
+        <p class="error-campo">{{ e }}</p>
+      }
+    </div>
+    <div class="sm:col-span-3 lg:col-span-2">
+      <label class="etiqueta requerido" for="dp-paterno">Apellido paterno</label>
+      <input
+        #cajaApellidoPaterno
+        id="dp-paterno"
+        name="dp-paterno"
+        class="campo"
+        [value]="d.apellidoPaterno"
+        (input)="fijar('apellidoPaterno', cajaApellidoPaterno.value)"
+        (blur)="ver('apellidoPaterno')"
+        maxlength="40"
+        autocomplete="off"
+        [attr.aria-invalid]="!!error('apellidoPaterno')" />
+      @if (error('apellidoPaterno'); as e) {
+        <p class="error-campo">{{ e }}</p>
+      }
+    </div>
+    <div class="sm:col-span-3 lg:col-span-2">
+      <label class="etiqueta" for="dp-materno">Apellido materno</label>
+      <input
+        #cajaApellidoMaterno
+        id="dp-materno"
+        name="dp-materno"
+        class="campo"
+        [value]="d.apellidoMaterno"
+        (input)="fijar('apellidoMaterno', cajaApellidoMaterno.value)"
+        (blur)="ver('apellidoMaterno')"
+        maxlength="40"
+        autocomplete="off"
+        [attr.aria-invalid]="!!error('apellidoMaterno')" />
+      @if (error('apellidoMaterno'); as e) {
+        <p class="error-campo">{{ e }}</p>
+      } @else {
+        <p class="mt-1 text-[12px] text-tenue">Déjalo vacío si no tiene.</p>
+      }
+    </div>
+    <fieldset class="sm:col-span-6 lg:col-span-2">
+      <legend class="etiqueta requerido">Sexo</legend>
+      <div class="grid grid-cols-2 gap-2">
+        @for (s of SEXOS; track s.id) {
+          <label
+            class="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border text-[13.5px] transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-marca-500/50"
+            [class]="
+              d.sexo === s.id
+                ? 'border-marca-400 bg-marca-50 font-medium text-marca-800'
+                : 'border-linea bg-white text-tinta-2 hover:bg-slate-50'
+            ">
+            <input type="radio" name="dp-sexo" class="sr-only" [value]="s.id" [checked]="d.sexo === s.id" (change)="fijar('sexo', s.id)" />
+            {{ s.nombre }}
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <div class="sm:col-span-3 lg:col-span-2">
+      <label class="etiqueta" for="dp-nac">Fecha de nacimiento</label>
+      <app-fecha
+        idCampo="dp-nac"
+        [valor]="d.nacimiento"
+        (valorChange)="fijar('nacimiento', $event)"
+        (salio)="ver('nacimiento')"
+        [min]="nacMin"
+        [max]="nacMax"
+        [anioInicial]="1988"
+        [invalido]="!!error('nacimiento')" />
+      @if (error('nacimiento'); as e) {
+        <p class="error-campo">{{ e }}</p>
+      } @else if (anios() !== null) {
+        <p class="mt-1 text-[12px] text-tenue">{{ anios() }} años</p>
+      }
+    </div>
+    <div class="sm:col-span-3 lg:col-span-2">
+      <label class="etiqueta" for="dp-cel">Celular</label>
+      <input
+        id="dp-cel"
+        name="dp-cel"
+        class="campo mono"
+        [value]="d.celular"
+        (input)="escribirCelular($event)"
+        (blur)="ver('celular')"
+        inputmode="tel"
+        autocomplete="off"
+        placeholder="9•• ••• •••"
+        [attr.aria-invalid]="!!error('celular')" />
+      @if (error('celular'); as e) {
+        <p class="error-campo">{{ e }}</p>
+      }
+    </div>
+    <div class="sm:col-span-6 lg:col-span-2">
+      <label class="etiqueta" for="dp-grado">Grado académico</label>
+      <app-selector
+        idCampo="dp-grado"
+        placeholder="Busca o elige el grado"
+        [opciones]="opcionesGrado()"
+        [valor]="d.grado"
+        (valorChange)="fijar('grado', $event)"
+        [crear]="puedeCatalogo() ? 'el grado' : null"
+        verboCrear="Agregar"
+        [creaFuera]="true"
+        (creado)="agregarGrado($event)" />
+      @if (puedeCatalogo()) {
+        <p class="mt-1 text-[12px] text-tenue">¿No está? Escríbelo y elige Agregar.</p>
+      }
+    </div>
+  }
+</div>

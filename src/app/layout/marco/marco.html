@@ -1,0 +1,59 @@
+<a
+  href="#contenido"
+  class="solo-lector focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2"
+  >Saltar al contenido</a
+>
+<div class="marco-grid min-h-dvh lg:grid" [class.menu-oculto]="marco.menuOculto()">
+  <app-menu-lateral />
+
+  <div class="relative flex min-h-dvh min-w-0 flex-col">
+    <app-fondo />
+    <header
+      class="cabecera sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-linea bg-white/90 px-3 backdrop-blur-md sm:gap-2.5 sm:px-5">
+      <button
+        type="button"
+        class="btn-icono -ml-1 lg:hidden"
+        aria-label="Abrir el menú"
+        [attr.aria-expanded]="marco.menu()"
+        aria-controls="menu-movil"
+        (click)="marco.menu.set(true)">
+        <app-icono n="menu" [tam]="22" />
+      </button>
+      <a [routerLink]="marco.portada()" class="flex shrink-0 items-center gap-2 lg:hidden">
+        <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-7 w-auto" />
+        <b class="hidden border-l border-linea pl-2 text-[14px] min-[420px]:block">SGI-PAE</b>
+      </a>
+
+      <app-buscador-paginas />
+
+      <span class="ml-auto"></span>
+      <a
+        routerLink="/sistemas"
+        class="btn btn-sm shrink-0 !rounded-full"
+        aria-label="Volver a los sistemas"
+        title="Vuelve a los sistemas para cambiar de sistema o de perfil"
+        ><app-icono n="rejilla" [tam]="16" /><span class="max-sm:hidden">Sistemas</span></a
+      >
+      <app-reloj-sesion />
+      <app-campana />
+      <span class="hidden h-7 w-px bg-linea md:block" aria-hidden="true"></span>
+      <app-menu-cuenta [rol]="marco.rol()" />
+    </header>
+    <app-avisos-sesion />
+
+    <main id="contenido" class="vt-contenido con-fondo w-full min-w-0 flex-1 px-3 pt-3 sm:px-4 sm:pt-4 lg:px-5">
+      <router-outlet />
+    </main>
+
+    <footer
+      class="hidden h-12 shrink-0 items-center gap-5 border-t border-linea bg-white px-5 text-[12.5px] whitespace-nowrap text-tenue lg:flex">
+      <span class="truncate"><b class="text-tinta-2">Sistema de Gestión Integral del PAE (SGI-PAE)</b> · Ingreso único</span>
+      <span class="hidden xl:inline">OpenID Connect · PKCE · JWT ES256</span>
+      <span class="ml-auto">Prototipo con datos ficticios · sin servidor</span>
+    </footer>
+  </div>
+</div>
+
+<app-barra-inferior />
+
+<app-menu-movil />

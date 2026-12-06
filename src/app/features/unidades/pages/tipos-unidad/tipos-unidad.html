@@ -1,0 +1,69 @@
+<app-encabezado
+  titulo="Tipos de unidad"
+  sub="Ordenan la estructura del PAE. Los del sistema no se cambian; los que agregues puedes editarlos, o eliminarlos si ninguna unidad los usa.">
+  <button type="button" class="btn-primario" (click)="ventana.set({})"><app-icono n="mas" [tam]="16" /> Nuevo tipo</button>
+</app-encabezado>
+
+<div class="escalonar mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+  @for (t of tipos(); track t.id) {
+    <article class="tarjeta tarjeta-cuerpo flex flex-col">
+      <div class="flex items-start gap-3">
+        <span
+          class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl"
+          [class.bg-marca-50]="t.propio"
+          [class.text-marca-700]="t.propio"
+          [class.bg-slate-100]="!t.propio"
+          [class.text-tinta-2]="!t.propio"
+          ><app-icono [n]="t.icono" [tam]="19"
+        /></span>
+        <div class="min-w-0 flex-1">
+          <h2 class="text-[14.5px] leading-snug font-semibold">{{ t.nombre }}</h2>
+          <p class="mt-0.5 text-[12.5px] leading-snug text-tenue">{{ t.descripcion }}</p>
+        </div>
+        <span [class]="t.propio ? 'i-marca' : 'i-neutra'">{{ t.propio ? 'Agregado' : 'Del sistema' }}</span>
+      </div>
+      <dl class="datos-franja mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[12.5px]">
+        <dt class="text-tenue">Depende de</dt>
+        <dd>{{ dependencia(t) }}</dd>
+        <dt class="text-tenue">Trabajan ahí</dt>
+        <dd>{{ t.externos ? 'Personas de fuera del PAE' : 'Personal del PAE' }}</dd>
+        <dt class="text-tenue">Códigos</dt>
+        <dd class="mono">{{ ejemploCodigo(t) }}</dd>
+        <dt class="text-tenue">Unidades</dt>
+        <dd class="num">{{ cuantas(t.id) }}</dd>
+      </dl>
+      <div class="mt-auto flex flex-wrap gap-2 pt-4">
+        <a routerLink="/admin/unidades" [queryParams]="{ ver: t.id }" class="btn btn-sm">Ver sus unidades</a>
+        @if (t.propio) {
+          <button type="button" class="btn btn-sm" (click)="ventana.set({ id: t.id })"><app-icono n="ajustes" [tam]="14" /> Editar</button>
+          @if (confirmando() === t.id) {
+            <button type="button" class="btn btn-sm border-red-200 text-red-700 hover:bg-red-50" (click)="eliminar(t)">Sí, eliminar</button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-sm text-red-700"
+              [disabled]="!!motivoNoEliminar(t)"
+              [attr.title]="motivoNoEliminar(t) || null"
+              (click)="confirmando.set(t.id)">
+              <app-icono n="papelera" [tam]="14" /> Eliminar
+            </button>
+          }
+        }
+      </div>
+    </article>
+  }
+  <button
+    type="button"
+    class="flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-marca-300 p-5 text-center transition-colors hover:bg-marca-50"
+    (click)="ventana.set({})">
+    <span class="inline-flex size-10 items-center justify-center rounded-xl bg-marca-50 text-marca-700"
+      ><app-icono n="mas" [tam]="20"
+    /></span>
+    <b class="text-[14px] text-marca-800">Nuevo tipo de unidad</b>
+    <span class="text-[12.5px] text-tenue">Por ejemplo, un almacén regional.</span>
+  </button>
+</div>
+
+@if (ventana(); as v) {
+  <app-tipo-unidad-ventana [tipo]="v.id" (guardado)="ventana.set(null)" (cancelar)="ventana.set(null)" />
+}

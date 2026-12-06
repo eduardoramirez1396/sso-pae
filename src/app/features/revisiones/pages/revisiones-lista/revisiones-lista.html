@@ -1,0 +1,119 @@
+<app-encabezado
+  titulo="Por aprobar"
+  sub="Todo lo que espera una decisión, en un solo lugar. Lo que nadie confirma en la revisión, se quita.">
+  @if (puedeCrear()) {
+    <a routerLink="/admin/revisiones/nueva" class="btn-primario"><app-icono n="mas" [tam]="16" /> Nueva revisión</a>
+  }
+</app-encabezado>
+<app-secciones seccion="aprobar" activa="revision" />
+
+@for (m of mias(); track m.revision.id) {
+  <a
+    [routerLink]="['/admin/revisiones', ref(m.revision.id)]"
+    class="tarjeta mt-5 flex flex-wrap items-center gap-4 border-marca-200 bg-marca-50/50 p-4 transition-colors hover:bg-marca-50">
+    <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-marca-600 text-white"
+      ><app-icono n="escudo-check" [tam]="22"
+    /></span>
+    <span class="min-w-0 flex-1">
+      <b class="block text-[15px]">Tienes {{ m.items.length }} {{ m.items.length === 1 ? 'acceso' : 'accesos' }} por revisar</b>
+      <small class="block text-tinta-2">{{ m.revision.nombre }} · {{ plazo(m.revision).t }}</small>
+    </span>
+    <span class="btn-primario btn-sm">Revisar ahora <app-icono n="chevron-der" [tam]="15" /></span>
+  </a>
+}
+
+<section class="tarjeta tarjeta-cuerpo mt-5">
+  <p class="seccion-titulo flex items-center gap-2"><app-icono n="info" [tam]="17" class="text-marca-700" /> ¿Cómo funciona?</p>
+  <ol class="mt-3 grid gap-3 md:grid-cols-3">
+    @for (p of pasos; track p.n) {
+      <li class="flex gap-3 rounded-xl border border-linea p-3">
+        <span class="paso-num shrink-0">{{ p.n }}</span>
+        <span class="text-[13px]"
+          ><b class="block text-tinta">{{ p.t }}</b
+          ><span class="text-tenue">{{ p.d }}</span></span
+        >
+      </li>
+    }
+  </ol>
+</section>
+
+<div class="mt-5 grid gap-3 lg:grid-cols-2">
+  @for (r of lista(); track r.id) {
+    <article class="tarjeta tarjeta-cuerpo flex flex-col">
+      <div class="flex items-start gap-3">
+        <span
+          class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl"
+          [class]="r.estado === 'abierta' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-600'"
+          ><app-icono n="escudo-check" [tam]="20"
+        /></span>
+        <div class="min-w-0 flex-1">
+          <b class="block truncate">{{ r.nombre }}</b>
+          <small class="block truncate text-tenue">{{ r.id }} · abierta por {{ r.creadaPor }} el {{ fecha(r.creada) }}</small>
+        </div>
+        <span [class]="'i-' + plazo(r).tono">{{
+          r.estado === 'cerrada' ? 'Cerrada' : plazo(r).tono === 'peligro' ? 'Plazo vencido' : 'Abierta'
+        }}</span>
+      </div>
+      @if (cuentas(r); as c) {
+        <div class="mt-4">
+          <div class="flex items-baseline justify-between text-[13px]">
+            <span class="text-tinta-2"
+              ><b class="num text-tinta">{{ c.hechos }}</b> de <b class="num text-tinta">{{ c.total }}</b> revisados{{
+                c.soloMios ? ' (tuyos)' : ''
+              }}</span
+            >
+            <span class="num text-tenue">{{ c.pct }} %</span>
+          </div>
+          <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div class="h-full rounded-full bg-marca-600 transition-[width] duration-500" [style.width.%]="c.pct"></div>
+          </div>
+          <div class="mt-3 grid grid-cols-3 gap-2 text-[12.5px]">
+            <div class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">
+              <b class="num block text-[16px]">{{ c.mantener }}</b>se mantienen
+            </div>
+            <div class="rounded-xl bg-red-50 px-3 py-2 text-red-800">
+              <b class="num block text-[16px]">{{ c.quitar }}</b>se quitan
+            </div>
+            <div class="rounded-xl bg-slate-50 px-3 py-2 text-tinta-2">
+              <b class="num block text-[16px]">{{ c.pendientes }}</b>{{ r.estado === 'abierta' ? 'por revisar' : 'sin revisar' }}
+            </div>
+          </div>
+        </div>
+      }
+      <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
+        <dt class="text-tenue">Unidades</dt>
+        <dd class="truncate">{{ r.unidades.join(', ') || 'Todas' }}</dd>
+        <dt class="text-tenue">Aplicativos</dt>
+        <dd class="truncate">{{ appsTexto(r.apps) }}</dd>
+        <dt class="text-tenue">Plazo</dt>
+        <dd>{{ plazo(r).t }}</dd>
+        <dt class="text-tenue">Si nadie responde</dt>
+        <dd>{{ r.siNoResponde === 'quitar' ? 'Se quita el acceso' : 'Se mantiene (queda como no revisado)' }}</dd>
+      </dl>
+      <div class="mt-auto pt-4">
+        <a [routerLink]="['/admin/revisiones', ref(r.id)]" class="btn btn-sm w-full justify-center"
+          >{{ r.estado === 'abierta' ? 'Abrir' : 'Ver resultado' }} <app-icono n="chevron-der" [tam]="15"
+        /></a>
+      </div>
+    </article>
+  } @empty {
+    <div class="tarjeta tarjeta-cuerpo py-10 text-center lg:col-span-2">
+      <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"
+        ><app-icono n="escudo-check" [tam]="22"
+      /></span>
+      <p class="mt-2 font-medium">{{ puedeCrear() ? 'Aún no hay revisiones' : 'No tienes revisiones asignadas' }}</p>
+      <p class="mx-auto mt-1 max-w-md text-[13px] text-tenue">
+        {{
+          puedeCrear()
+            ? 'Lo recomendado es una cada 6 meses y una cada 3 meses para los perfiles privilegiados.'
+            : 'Cuando el oficial de seguridad abra una revisión que te toque, la verás aquí y te llegará un aviso.'
+        }}
+      </p>
+      @if (puedeCrear()) {
+        <a routerLink="/admin/revisiones/nueva" class="btn-primario btn-sm mt-3"
+          ><app-icono n="mas" [tam]="15" /> Abrir la primera revisión</a
+        >
+      }
+    </div>
+  }
+</div>

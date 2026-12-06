@@ -1,0 +1,44 @@
+<app-marco-auth>
+  @if (estado() === 'revisando') {
+    <p class="text-center text-tenue"><app-cargando>Revisando el enlace…</app-cargando></p>
+  } @else if (estado() === 'invalido') {
+    <h1 class="text-[22px] font-semibold">El enlace no es válido</h1>
+    <p class="mt-1 text-tinta-2">Venció, ya se usó o fue alterado. Pide uno nuevo.</p>
+    <a routerLink="/sso/recuperar" class="btn-primario mt-4">Pedir otro enlace</a>
+  } @else if (estado() === 'listo') {
+    <div class="aviso-ok animar-aparecer">
+      <app-icono n="check" /><span>{{ mensaje() }}</span>
+    </div>
+    <a routerLink="/sso/ingreso" class="btn-primario mt-4 w-full">Ir a ingresar</a>
+  } @else {
+    <h1 class="text-[24px] font-semibold tracking-tight">{{ tipo() === 'activar' ? 'Activa tu cuenta' : 'Crea tu contraseña nueva' }}</h1>
+    <p class="mt-1 text-tinta-2">Hola, {{ nombre() }}. Solo tú la sabrás: ni el equipo de soporte puede verla.</p>
+    <form class="tarjeta tarjeta-cuerpo mt-4 space-y-3" (ngSubmit)="guardar()">
+      <div>
+        <label class="etiqueta requerido" for="n1">Contraseña nueva</label
+        ><input id="n1" name="n1" type="password" class="campo" autocomplete="new-password" [(ngModel)]="nueva" />
+      </div>
+      <ul class="space-y-1 text-[12.5px]">
+        @for (r of reglas(); track r.texto) {
+          <li class="flex items-center gap-1.5" [class.text-emerald-700]="r.ok" [class.text-tenue]="!r.ok">
+            <app-icono [n]="r.ok ? 'check' : 'x'" [tam]="14" />{{ r.texto }}
+          </li>
+        }
+      </ul>
+      <div>
+        <label class="etiqueta requerido" for="n2">Repítela</label
+        ><input id="n2" name="n2" type="password" class="campo" autocomplete="new-password" [(ngModel)]="repetir" />
+      </div>
+      @if (error()) {
+        <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
+      }
+      <button class="btn-primario w-full" type="submit" [disabled]="cargando()">
+        @if (cargando()) {
+          <app-cargando>Guardando…</app-cargando>
+        } @else {
+          Guardar contraseña
+        }
+      </button>
+    </form>
+  }
+</app-marco-auth>

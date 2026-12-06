@@ -1,0 +1,73 @@
+@if (cliente(); as c) {
+  <app-encabezado [titulo]="c.nombre">
+    @if (c.estado === 'activo') {
+      @if (c.ejecutable) {
+        <a [routerLink]="['/app', c.clientId]" class="btn"><app-icono n="externo" [tam]="16" /> Abrir</a>
+      }
+      <button type="button" class="btn" (click)="alternar(c.clientId)"><app-icono n="pausa" [tam]="16" /> Dar de baja</button>
+      <a [routerLink]="['/admin/aplicativos', ref(), 'editar']" class="btn"><app-icono n="ajustes" [tam]="16" /> Editar</a>
+      <a routerLink="/admin/accesos/dar" [queryParams]="{ app: c.clientId, origen: origenesService.aqui() }" class="btn-primario"
+        ><app-icono n="llave" [tam]="16" /> Dar acceso</a
+      >
+    } @else {
+      <a [routerLink]="['/admin/aplicativos', ref(), 'editar']" class="btn"><app-icono n="ajustes" [tam]="16" /> Editar</a>
+      <button type="button" class="btn-primario" (click)="alternar(c.clientId)"><app-icono n="play" [tam]="16" /> Activar</button>
+    }
+  </app-encabezado>
+  <div class="mt-1.5 flex flex-wrap items-center gap-2">
+    <span class="inline-flex size-6 items-center justify-center rounded-md" [class]="tono(c)"
+      ><app-icono [n]="c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="14"
+    /></span>
+    <span class="mono text-tenue">{{ c.clientId }}</span>
+    <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-baja'">{{ c.estado === 'activo' ? 'Activo' : 'De baja' }}</span>
+  </div>
+  @if (c.estado === 'inactivo') {
+    <p
+      class="tarjeta-baja animar-aparecer mt-3 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] text-red-900"
+      role="status">
+      <app-icono n="prohibido" [tam]="18" class="mt-0.5 shrink-0" />
+      <span
+        ><b>{{ c.baja ? 'De baja desde el ' + fecha(c.baja) + '.' : 'De baja.' }}</b>
+        {{ c.motivoBaja ? 'Motivo: ' + c.motivoBaja + '.' : '' }} Nadie puede entrar ni se puede agregar estructura, perfiles o accesos. Su
+        nombre, color y datos sí se pueden editar.</span
+      >
+    </p>
+  }
+
+  <nav class="pestanas mt-3" aria-label="Secciones del aplicativo">
+    @for (t of PESTANAS; track t.id) {
+      <a
+        routerLink="."
+        [queryParams]="{ pestana: t.id === 'resumen' ? null : t.id }"
+        class="pestana"
+        [class.activa]="actual() === t.id"
+        [attr.aria-current]="actual() === t.id ? 'page' : null"
+        ><app-icono [n]="t.icono" [tam]="16" /> {{ t.t }}</a
+      >
+    }
+  </nav>
+
+  @if (!listo()) {
+    <app-esqueleto class="mt-4" [tipo]="actual() === 'resumen' ? 'tarjetas' : 'tabla'" [cantidad]="actual() === 'resumen' ? 2 : 6" />
+  } @else {
+    <div class="mt-4">
+      @switch (actual()) {
+        @case ('estructura') {
+          <app-pestana-estructura [app]="c.clientId" />
+        }
+        @case ('perfiles') {
+          <app-pestana-perfiles [app]="c.clientId" [perfilRef]="perfil()" />
+        }
+        @case ('personas') {
+          <div class="animar-aparecer"><app-pestana-personas [app]="c.clientId" /></div>
+        }
+        @case ('probar') {
+          <div class="animar-aparecer"><app-pestana-probar [app]="c.clientId" /></div>
+        }
+        @default {
+          <div class="animar-aparecer"><app-pestana-resumen [app]="c.clientId" /></div>
+        }
+      }
+    </div>
+  }
+}

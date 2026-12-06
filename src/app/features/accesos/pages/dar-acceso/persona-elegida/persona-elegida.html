@@ -1,0 +1,62 @@
+@let i = acceso.paraUna()!;
+<section class="tarjeta flex flex-wrap items-center gap-3 p-4 animar-aparecer" aria-label="Persona elegida">
+  <app-avatar [nombre]="i.nombre" [foto]="i.foto" [tam]="40" />
+  <div class="min-w-0 flex-1">
+    <p class="text-[12px] text-tenue">Para</p>
+    <b class="block truncate text-[15px]">{{ i.nombre }}</b>
+    <small class="block truncate text-tenue"
+      >{{ nombreTipo(i.tipo) }} · {{ i.unidad }}
+      @if (i.cargo) {
+        · {{ i.cargo }}
+      }
+      · {{ yaTiene() }} {{ yaTiene() === 1 ? 'acceso' : 'accesos' }} hoy</small
+    >
+    @if (puedeCorregir()) {
+      <a
+        [routerLink]="['/admin/identidades', acceso.refPersona(), 'editar']"
+        [queryParams]="corregirQ()"
+        fragment="ed-cuenta"
+        class="enlace mt-0.5 inline-flex items-center gap-1 text-[12.5px]"
+        ><app-icono n="usuario" [tam]="13" /> Corregir tipo, unidad o cargo</a
+      >
+    }
+  </div>
+  @if (acceso.recien()) {
+    <span class="i-ok inline-flex items-center gap-1"><app-icono n="check" [tam]="13" /> Cuenta creada</span>
+  } @else {
+    <button type="button" class="btn btn-sm" (click)="acceso.soltar.set(true)">
+      <app-icono n="usuarios" [tam]="15" /> Elegir a otra persona
+    </button>
+  }
+</section>
+@if (sugeridos(); as sg) {
+  <section
+    class="animar-aparecer flex flex-wrap items-center gap-3 rounded-2xl border border-marca-200 bg-marca-50/70 p-4"
+    aria-label="Sugerencias">
+    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-marca-700 ring-1 ring-marca-200"
+      ><app-icono n="chispas" [tam]="18"
+    /></span>
+    <div class="min-w-0 flex-1 text-[13px]">
+      <p class="font-medium text-marca-900">
+        {{ sg.total === 1 ? 'Otra persona' : sg.total + ' personas' }} con {{ sg.base }} {{ sg.total === 1 ? 'usa' : 'suelen usar' }}:
+      </p>
+      <p class="mt-0.5 text-tinta-2">
+        @for (x of sg.perfiles; track x.perfil.id; let ultimo = $last) {
+          <b class="font-medium text-tinta">{{ x.perfil.nombre }}</b><span class="text-tenue"
+            >&nbsp;({{ acceso.nombreApp(x.perfil.app) }})</span
+          >
+          @if (!ultimo) {
+            ,
+          }
+        }
+      </p>
+    </div>
+    @if (sg.listos) {
+      <span class="i-ok inline-flex items-center gap-1"><app-icono n="check" [tam]="13" /> Marcados</span>
+    } @else {
+      <button type="button" class="btn-primario btn-sm" (click)="usarSugeridos()">
+        <app-icono n="check" [tam]="15" /> Marcar lo sugerido
+      </button>
+    }
+  </section>
+}

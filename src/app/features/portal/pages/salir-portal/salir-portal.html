@@ -1,0 +1,49 @@
+<app-encabezado titulo="Cerrar sesión" sub="Se cierra tu sesión del ingreso único y se avisa a cada aplicativo para que cierre la suya." />
+@if (sesionesService.sesionActual(); as s) {
+  <div class="mt-5 grid gap-4 md:grid-cols-2">
+    <section class="tarjeta tarjeta-cuerpo">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex size-11 items-center justify-center rounded-2xl bg-red-50 text-red-700"
+          ><app-icono n="salir" [tam]="22"
+        /></span>
+        <div>
+          <b class="block">{{ sesionesService.personaActual()?.nombre }}</b><span class="text-[13px] text-tinta-2">{{
+            s.dispositivo
+          }}</span>
+        </div>
+      </div>
+      <p class="mt-4 text-[12px] font-semibold tracking-wide text-tenue uppercase">También se cierra en</p>
+      <ul class="mt-2 space-y-1.5">
+        @for (c of s.clientes; track c) {
+          <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[13.5px]">
+            <app-icono n="capas" [tam]="16" class="text-marca-600" />{{ nombre(c) }}
+          </li>
+        } @empty {
+          <li class="text-[13px] text-tenue">No abriste otros aplicativos en esta sesión.</li>
+        }
+      </ul>
+    </section>
+    <section class="tarjeta tarjeta-cuerpo flex flex-col">
+      <p class="seccion-titulo">Qué va a pasar</p>
+      <ul class="mt-2 space-y-1.5 text-[13.5px] text-tinta-2">
+        <li class="flex gap-2">
+          <app-icono n="chevron-der" [tam]="15" class="mt-0.5 text-tenue" />Tu credencial deja de valer en el seg-api al instante.
+        </li>
+        <li class="flex gap-2">
+          <app-icono n="chevron-der" [tam]="15" class="mt-0.5 text-tenue" />Para volver a entrar te pediremos contraseña y segundo factor.
+        </li>
+        <li class="flex gap-2"><app-icono n="chevron-der" [tam]="15" class="mt-0.5 text-tenue" />Queda registrado en la bitácora.</li>
+      </ul>
+      <div class="mt-auto flex flex-col-reverse gap-2 pt-5 sm:flex-row sm:justify-end">
+        <button type="button" class="btn" (click)="cancelar()" [disabled]="cerrando()">Cancelar</button>
+        <button type="button" class="btn-peligro" (click)="salir()" [disabled]="cerrando()">
+          @if (cerrando()) {
+            <app-cargando>Cerrando…</app-cargando>
+          } @else {
+            Sí, cerrar sesión
+          }
+        </button>
+      </div>
+    </section>
+  </div>
+}

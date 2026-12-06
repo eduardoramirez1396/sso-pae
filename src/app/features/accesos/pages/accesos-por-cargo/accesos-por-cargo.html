@@ -1,0 +1,189 @@
+<app-encabezado
+  titulo="Accesos por cargo"
+  sub="Elige un cargo y los perfiles que le tocan. Quien ocupe ese cargo, hoy o después, los recibe solo, sin pedirlos.">
+  <a routerLink="/admin/accesos/automaticos" class="btn"><app-icono n="chevron-izq" [tam]="16" /> Volver a Automáticos</a>
+</app-encabezado>
+
+<div class="mt-5 grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+  <section class="tarjeta tarjeta-cuerpo lg:sticky lg:top-20" aria-label="Cargos">
+    <label class="etiqueta" for="pc-cargo">Cargo</label>
+    <app-selector
+      idCampo="pc-cargo"
+      placeholder="Busca o escribe un cargo"
+      crear="el cargo"
+      verboCrear="Usar"
+      [opciones]="opcionesCargo()"
+      [valor]="cargo()"
+      (valorChange)="elegirCargo($event)" />
+    <ul class="mt-3 max-h-[60vh] space-y-1 overflow-y-auto pr-1">
+      @for (c of cargos(); track c.cargo) {
+        <li>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13.5px] transition-colors"
+            [class.bg-marca-50]="cargo() === c.cargo"
+            [class.text-marca-800]="cargo() === c.cargo"
+            [class.hover:bg-slate-50]="cargo() !== c.cargo"
+            (click)="elegirCargo(c.cargo)">
+            <span class="min-w-0 flex-1"
+              ><b class="block truncate font-medium">{{ c.cargo }}</b
+              ><small class="text-tenue">{{ c.personas }} {{ c.personas === 1 ? 'persona' : 'personas' }}</small></span
+            >
+            @if (c.perfiles) {
+              <span class="i-marca shrink-0">{{ c.perfiles }} {{ c.perfiles === 1 ? 'perfil' : 'perfiles' }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+
+  @if (!cargo()) {
+    <section class="tarjeta tarjeta-cuerpo py-12 text-center">
+      <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"
+        ><app-icono n="credencial" [tam]="22"
+      /></span>
+      <p class="mt-2 font-medium">Elige un cargo</p>
+      <p class="mx-auto mt-1 max-w-sm text-[13px] text-tenue">
+        A la izquierda están los cargos registrados. También puedes escribir uno nuevo.
+      </p>
+    </section>
+  } @else {
+    <div class="min-w-0 space-y-4">
+      <section class="tarjeta tarjeta-cuerpo animar-aparecer">
+        <p class="ey">Cargo</p>
+        <h2 class="mt-1 text-[18px] font-semibold">{{ cargo() }}</h2>
+        <div class="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-tinta-2">
+          <div class="flex -space-x-2">
+            @for (p of personas().slice(0, 5); track p.sub) {
+              <app-avatar [nombre]="p.nombre" [tam]="26" class="rounded-full ring-2 ring-white" />
+            }
+          </div>
+          <span>{{
+            personas().length
+              ? personas().length + (personas().length === 1 ? ' persona tiene' : ' personas tienen') + ' este cargo.'
+              : 'Nadie tiene este cargo todavía.'
+          }}</span>
+        </div>
+      </section>
+
+      <section class="tarjeta tarjeta-cuerpo">
+        <h2 class="seccion-titulo">Perfiles que recibe</h2>
+        <ul class="mt-3 space-y-2">
+          @for (r of reglas(); track r.id) {
+            <li class="flex flex-wrap items-center gap-3 rounded-xl border border-linea p-3">
+              <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-marca-50 text-marca-700"
+                ><app-icono n="llave" [tam]="17"
+              /></span>
+              <span class="min-w-0 flex-1">
+                <b class="block text-[14px]">{{ perfilNombre(r.perfil) }}</b>
+                <small class="block text-tenue"
+                  >{{ sistemaDe(r.perfil) }} · {{ r.ambito === 'propia' ? 'en la unidad de cada persona' : 'en ' + r.ambito }} ·
+                  {{ consultaAccesosService.accesosDeRegla(r.id).length }} lo recibieron · {{ r.id }}</small
+                >
+              </span>
+              @if (puedeEditar()) {
+                <span class="flex gap-2">
+                  <button type="button" class="btn btn-sm" (click)="ir('retirar-regla', r.id)">
+                    <app-icono n="pausa" [tam]="15" /> Dejar de dar
+                  </button>
+                  <button type="button" class="btn-peligro-suave btn-sm" (click)="ir('retirar-regla-quitar', r.id)">
+                    <app-icono n="prohibido" [tam]="15" /> Quitar a todos
+                  </button>
+                </span>
+              }
+            </li>
+          } @empty {
+            <li class="rounded-xl border border-dashed border-linea px-3 py-5 text-center text-[13px] text-tenue">
+              Este cargo aún no recibe perfiles por sí solo.
+            </li>
+          }
+        </ul>
+      </section>
+
+      @if (puedeEditar()) {
+        <section class="tarjeta tarjeta-cuerpo">
+          <h2 class="seccion-titulo">Agregar un perfil a este cargo</h2>
+          <div class="mt-3 grid gap-4 md:grid-cols-2">
+            <div class="md:col-span-2">
+              <label class="etiqueta requerido" for="pc-perfil">Perfil</label>
+              <app-selector
+                idCampo="pc-perfil"
+                placeholder="Busca el perfil o el sistema"
+                [opciones]="opcionesPerfilCargo()"
+                [(valor)]="perfil" />
+            </div>
+            <div class="md:col-span-2">
+              <span class="etiqueta requerido">¿De qué unidad verá los datos?</span>
+              <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Ámbito">
+                @for (m of MODOS; track m.id) {
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="modo() === m.id"
+                    class="rounded-xl border p-3 text-left transition-colors"
+                    [class.border-marca-400]="modo() === m.id"
+                    [class.bg-marca-50]="modo() === m.id"
+                    [class.border-linea]="modo() !== m.id"
+                    (click)="modo.set(m.id)">
+                    <b class="block text-[13.5px]">{{ m.t }}</b><span class="block text-[12px] text-tenue">{{ m.d }}</span>
+                  </button>
+                }
+              </div>
+              @if (modo() === 'fijo') {
+                <div class="animar-aparecer mt-2">
+                  <app-selector idCampo="pc-ambito" placeholder="Ej.: UT XYZ" [opciones]="opcionesAmbito()" [(valor)]="ambitoFijo" />
+                </div>
+              }
+            </div>
+            @if (activos().length) {
+              <label class="flex items-start gap-2.5 rounded-xl border border-linea p-3 text-[13.5px] md:col-span-2">
+                <input
+                  #cajaActuales
+                  type="checkbox"
+                  class="mt-0.5 size-4 accent-marca-600"
+                  [checked]="actuales()"
+                  (change)="actuales.set(cajaActuales.checked)" />
+                <span
+                  >Dárselo ya a {{ activos().length === 1 ? 'la persona activa' : 'las ' + activos().length + ' personas activas' }} con
+                  este cargo
+                  @if (actuales() && perfil() && !problema()) {
+                    <small class="mt-0.5 block text-tenue"
+                      >Lo recibirán {{ resumen().dar }} · ya lo tienen {{ resumen().ya }}
+                      @if (resumen().no.length) {
+                        · no se puede a {{ resumen().no.length }} ({{ resumen().no.join('; ') }})
+                      }
+                    </small>
+                  }
+                </span>
+              </label>
+            }
+            <div class="md:col-span-2">
+              <label class="etiqueta requerido" for="pc-motivo">Motivo</label>
+              <app-area-texto [valor]="motivo()" [min]="10" [max]="300" [textos]="IDEAS" (elegido)="motivo.set($event)">
+                <textarea
+                  #cajaMotivo
+                  id="pc-motivo"
+                  class="campo min-h-20"
+                  placeholder="Ej.: manual de perfiles de puesto aprobado por la jefatura"
+                  [value]="motivo()"
+                  (input)="motivo.set(cajaMotivo.value)"></textarea>
+              </app-area-texto>
+            </div>
+          </div>
+          @if (perfil() && problema()) {
+            <p class="error-campo mt-2" role="alert">{{ problema() }}</p>
+          }
+          <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+            @if (pendiente()) {
+              <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
+            }
+            <button type="button" class="btn-primario" [disabled]="!!pendiente()" (click)="guardar()">
+              <app-icono n="check" [tam]="16" /> Agregar al cargo
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

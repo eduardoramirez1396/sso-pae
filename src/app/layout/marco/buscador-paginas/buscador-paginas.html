@@ -1,0 +1,52 @@
+<div class="relative hidden w-full max-w-sm min-w-0 md:block">
+  <label class="buscador-cabecera" [class.activo]="buscando()">
+    <app-icono n="buscar" [tam]="16" class="shrink-0 text-tenue" />
+    <span class="solo-lector">Ir a una página</span>
+    <input
+      #buscador
+      class="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-tenue"
+      placeholder="Ir a…"
+      autocomplete="off"
+      role="combobox"
+      aria-controls="resultados-cabecera"
+      [attr.aria-expanded]="buscando()"
+      [value]="busqueda()"
+      (focus)="buscando.set(true)"
+      (input)="busqueda.set(buscador.value); idx.set(0)"
+      (keydown)="teclaBusqueda($event)" />
+    <kbd class="tecla">{{ mac ? '⌘' : 'Ctrl' }} K</kbd>
+  </label>
+  @if (buscando()) {
+    <div class="fixed inset-0 z-30" (click)="cerrarBusqueda()"></div>
+    <ul
+      id="resultados-cabecera"
+      class="animar-aparecer absolute top-full right-0 left-0 z-40 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-linea bg-white p-1.5"
+      role="listbox">
+      @for (r of resultados(); track r.url; let i = $index) {
+        @if (i === 0 || resultados()[i - 1].grupo !== r.grupo) {
+          <li class="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-tenue uppercase" role="presentation">{{ r.grupo }}</li>
+        }
+        <li role="option" [attr.aria-selected]="i === idx()">
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] transition-colors"
+            [class]="i === idx() ? 'bg-marca-50 text-marca-800' : 'text-tinta-2 hover:bg-slate-50'"
+            (mouseenter)="idx.set(i)"
+            (click)="ir(r.url)">
+            <span
+              class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg"
+              [class]="i === idx() ? 'bg-white text-marca-700' : 'bg-slate-100 text-tenue'"
+              ><app-icono [n]="r.icono" [tam]="15"
+            /></span>
+            <span class="flex-1 truncate">{{ r.t }}</span>
+            @if (i === idx()) {
+              <app-icono n="flecha-der" [tam]="14" class="text-marca-600" />
+            }
+          </button>
+        </li>
+      } @empty {
+        <li class="px-3 py-6 text-center text-[13px] text-tenue">Sin coincidencias.</li>
+      }
+    </ul>
+  }
+</div>

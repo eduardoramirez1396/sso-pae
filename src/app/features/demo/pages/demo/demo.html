@@ -1,0 +1,116 @@
+<div class="min-h-dvh bg-fondo">
+  <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-linea bg-white/95 px-4 backdrop-blur">
+    <a [routerLink]="sesionesService.sesionActual() ? '/sistemas' : '/sso/ingreso'" class="btn-fantasma btn-sm"
+      ><app-icono n="flecha-izq" [tam]="16" /> {{ sesionesService.sesionActual() ? 'Volver a los sistemas' : 'Volver al ingreso' }}</a
+    >
+    <b class="ml-1 flex items-center gap-2"><app-icono n="matraz" class="text-marca-600" /> Herramientas de la demo</b>
+  </header>
+  <main class="vt-contenido space-y-4 p-3 sm:p-4 lg:px-5" data-sin-actividad>
+    <section class="tarjeta tarjeta-cuerpo" aria-labelledby="guion-t">
+      <h1 id="guion-t" class="seccion-titulo">Guion corto (5 minutos)</h1>
+      <ol class="mt-3 grid gap-2 text-[13.5px] sm:grid-cols-2">
+        @for (g of guion; track $index) {
+          <li class="flex gap-2.5 rounded-lg bg-slate-50 p-3">
+            <span
+              class="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-marca-100 text-[12px] font-semibold text-marca-700"
+              >{{ $index + 1 }}</span><span>{{ g }}</span>
+          </li>
+        }
+      </ol>
+    </section>
+
+    <div class="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <section id="buzon" class="tarjeta" aria-labelledby="buzon-t">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-linea px-4 py-3">
+          <h2 id="buzon-t" class="seccion-titulo flex items-center gap-2"><app-icono n="correo" /> Buzón simulado</h2>
+          <app-selector
+            class="w-full sm:w-64"
+            [compacto]="true"
+            [opciones]="opcionesDestinatario()"
+            placeholder="Todos los correos"
+            etiqueta="Filtrar por destinatario"
+            [valor]="filtroSig()"
+            (valorChange)="filtroSig.set($event)" />
+        </div>
+        <ul class="max-h-[460px] divide-y divide-linea overflow-y-auto">
+          @for (c of correos(); track c.id) {
+            <li class="px-4 py-3" [class.bg-marca-50/40]="!c.leido">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <b class="text-[13.5px]">{{ c.asunto }}</b><span class="text-[12px] text-tenue">{{ rel(c.t) }}</span>
+              </div>
+              <p class="text-[12px] text-tenue">Para: {{ c.para }}</p>
+              <p class="mt-1 text-[13px] whitespace-pre-line text-tinta-2">{{ c.cuerpo }}</p>
+              @if (c.enlace) {
+                <a [routerLink]="c.enlace.split('?')[0]" [queryParams]="qp(c.enlace)" class="btn-suave btn-sm mt-2" (click)="leido(c.id)"
+                  ><app-icono n="externo" [tam]="14" /> Abrir el enlace</a
+                >
+              }
+            </li>
+          } @empty {
+            <li class="px-4 py-8 text-center text-tenue">No hay correos.</li>
+          }
+        </ul>
+      </section>
+
+      <div class="space-y-5">
+        <section class="tarjeta tarjeta-cuerpo" aria-labelledby="app-t">
+          <h2 id="app-t" class="seccion-titulo flex items-center gap-2"><app-icono n="movil" /> Aplicación autenticadora</h2>
+          <ul class="mt-3 space-y-2">
+            @for (c of codigos(); track c.usuario) {
+              <li class="flex items-center justify-between rounded-lg border border-linea px-3 py-2">
+                <span class="text-[13px]">{{ c.etiqueta }}</span><b class="mono text-[18px] tracking-[0.2em] text-marca-700">{{
+                  c.codigo
+                }}</b>
+              </li>
+            } @empty {
+              <li class="text-[13px] text-tenue">Sin cuentas registradas.</li>
+            }
+          </ul>
+        </section>
+
+        <section class="tarjeta tarjeta-cuerpo" aria-labelledby="reloj-t">
+          <h2 id="reloj-t" class="seccion-titulo flex items-center gap-2"><app-icono n="reloj" /> Reloj simulado</h2>
+          <p class="mt-1 text-[13px] text-tinta-2">
+            Desfase: <b>{{ relojService.desfaseMin() }} min</b>
+          </p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm" (click)="relojService.adelantar(5)">+5 min</button>
+            <button type="button" class="btn btn-sm" (click)="relojService.adelantar(30)">+30 min</button>
+            <button type="button" class="btn btn-sm" (click)="relojService.adelantar(240)">+4 h</button>
+            <button type="button" class="btn-fantasma btn-sm" (click)="relojService.reiniciar()">Volver a la hora real</button>
+          </div>
+        </section>
+
+        <section class="tarjeta tarjeta-cuerpo" aria-labelledby="otros-t">
+          <h2 id="otros-t" class="seccion-titulo flex items-center gap-2"><app-icono n="ajustes" /> Otros escenarios</h2>
+          <label class="mt-3 flex items-start gap-3 text-[13.5px]">
+            <input
+              #cajaDirectorioCaido
+              type="checkbox"
+              class="mt-1 size-4 accent-marca-600"
+              [checked]="ingresoService.directorioCaido()"
+              (change)="ingresoService.fijarDirectorioCaido(cajaDirectorioCaido.checked)" />
+            <span
+              >Directorio institucional caído<span class="block text-[12px] text-tenue"
+                >Opcional, solo personal interno, por confirmar con la UTI (P-42).</span
+              ></span
+            >
+          </label>
+          <div class="mt-4 rounded-xl border border-red-200 bg-red-50/50 p-3">
+            @if (!reiniciando()) {
+              <button type="button" class="btn-peligro-suave btn-sm" (click)="reiniciando.set(true)">
+                <app-icono n="refrescar" [tam]="15" /> Reiniciar todos los datos
+              </button>
+            } @else {
+              <p class="text-[13px]">Se borran sesiones, bitácora, buzón y cambios. ¿Seguro?</p>
+              <div class="mt-2 flex gap-2">
+                <button type="button" class="btn btn-sm" (click)="reiniciando.set(false)">No</button
+                ><button type="button" class="btn-peligro btn-sm" (click)="reiniciar()">Sí, reiniciar</button>
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>

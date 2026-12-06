@@ -1,0 +1,95 @@
+<app-encabezado
+  titulo="Reportes de auditoría"
+  [sub]="
+    esOrg()
+      ? 'Datos de ' + unidad() + '. Cada exportación queda en la bitácora.'
+      : 'Para la revisión periódica de accesos y para auditoría. Cada exportación queda en la bitácora.'
+  ">
+  <label class="flex items-center gap-2 text-[13px] text-tenue"
+    ><app-icono n="calendario" [tam]="16" />
+    <app-selector
+      class="w-48"
+      [compacto]="true"
+      [requerido]="true"
+      [opciones]="PERIODOS"
+      placeholder="Periodo"
+      etiqueta="Periodo del reporte"
+      [valor]="'' + dias()"
+      (valorChange)="$event && dias.set(+$event)" />
+  </label>
+</app-encabezado>
+
+<div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <app-cifra etiqueta="Ingresos" [valor]="kpi().ingresos" icono="entrar" tono="ok" url="/admin/reportes" [nota]="periodoTexto()" />
+  <app-cifra
+    etiqueta="Intentos fallidos"
+    [valor]="kpi().fallidos"
+    icono="alerta"
+    tono="aviso"
+    url="/admin/reportes"
+    [nota]="kpi().bloqueos + ' ' + (kpi().bloqueos === 1 ? 'bloqueo' : 'bloqueos') + ' en el periodo'" />
+  <app-cifra
+    etiqueta="Accesos negados"
+    [valor]="kpi().negados"
+    icono="prohibido"
+    tono="peligro"
+    url="/admin/reportes"
+    nota="Autorización y credenciales" />
+  <app-cifra
+    etiqueta="Cambios de accesos"
+    [valor]="kpi().cambios"
+    icono="historial"
+    tono="info"
+    url="/admin/reportes"
+    nota="Altas, perfiles, políticas y más" />
+</div>
+
+<div class="mt-5 grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
+  <nav class="tarjeta p-2" aria-label="Reportes">
+    <div class="xl:sticky xl:top-20">
+      <p class="ey px-2 pt-1.5 pb-2">Reportes</p>
+      <div class="flex gap-1.5 overflow-x-auto xl:flex-col xl:overflow-visible">
+        @for (r of reportes(); track r.id) {
+          <button
+            type="button"
+            class="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors xl:w-full"
+            [class]="sel() === r.id ? 'bg-marca-50 text-marca-800' : 'text-tinta-2 hover:bg-slate-50'"
+            [attr.aria-current]="sel() === r.id ? 'true' : null"
+            (click)="sel.set(r.id)">
+            <app-icono [n]="r.icono" [tam]="17" />
+            <span class="min-w-0 flex-1 text-[13.5px]" [class.font-semibold]="sel() === r.id">{{ r.t }}</span>
+            <span class="contador-rep">{{ r.filas.length }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </nav>
+
+  @for (r of [actual()]; track r.id) {
+    <section class="columna min-w-0 space-y-3" [attr.aria-label]="r.t">
+      <div class="tarjeta tarjeta-cuerpo flex flex-wrap items-center gap-3">
+        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"
+          ><app-icono [n]="r.icono" [tam]="20"
+        /></span>
+        <div class="min-w-0 flex-1">
+          <h2 class="text-[15.5px] font-semibold">{{ r.t }}</h2>
+          <p class="text-[13px] text-tinta-2">{{ r.desc }}</p>
+        </div>
+        <span class="i-neutra">{{ r.periodo ? periodoTexto() : 'Situación al ' + hoy() }}</span>
+        <button type="button" class="btn" (click)="exportar(r)" [disabled]="!r.filas.length">
+          <app-icono n="descargar" [tam]="16" /> Exportar CSV
+        </button>
+      </div>
+      <app-tabla
+        [filas]="r.filas"
+        [columnas]="columnasDe(r)"
+        [idFila]="idFila"
+        buscador="Buscar en el reporte"
+        [exportar]="null"
+        [ordenInicial]="r.orden"
+        [descendente]="r.periodo"
+        [porPagina]="15"
+        vacio="No hay datos para este reporte en el periodo." />
+    </section>
+  }
+</div>

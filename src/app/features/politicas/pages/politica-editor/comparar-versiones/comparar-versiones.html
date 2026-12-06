@@ -1,0 +1,62 @@
+<section id="comparar" class="tarjeta mt-4 overflow-hidden" aria-labelledby="comp-t">
+  <div class="flex flex-wrap items-center gap-3 border-b border-linea p-4">
+    <h2 id="comp-t" class="seccion-titulo mr-auto">Comparar versiones</h2>
+    @if (editor.versiones().length > 1) {
+      <label class="flex items-center gap-2 text-[13px] text-tenue"
+        >De
+        <app-selector
+          class="w-28"
+          [compacto]="true"
+          [requerido]="true"
+          [opciones]="opcionesVersion()"
+          placeholder="v…"
+          etiqueta="Versión anterior"
+          [valor]="'' + editor.desde()"
+          (valorChange)="$event && editor.desde.set(+$event)" />
+      </label>
+      <label class="flex items-center gap-2 text-[13px] text-tenue"
+        >a
+        <app-selector
+          class="w-36"
+          [compacto]="true"
+          [requerido]="true"
+          [opciones]="opcionesVersion()"
+          placeholder="v…"
+          etiqueta="Versión posterior"
+          [valor]="'' + editor.hasta()"
+          (valorChange)="$event && editor.hasta.set(+$event)" />
+      </label>
+    }
+  </div>
+  @if (editor.versiones().length < 2) {
+    <p class="p-4 text-[13px] text-tenue">Todavía hay una sola versión. Cuando se publique la siguiente podrás compararlas aquí.</p>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full text-[13px]">
+        <thead class="bg-slate-50 text-left text-[12px] text-tenue">
+          <tr>
+            <th class="px-4 py-2.5 font-medium">Campo</th>
+            <th class="px-4 py-2.5 font-medium">v{{ editor.desde() }}</th>
+            <th class="px-4 py-2.5 font-medium">v{{ editor.hasta() }}</th>
+            <th class="w-24 px-4 py-2.5"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of comparacion(); track f.campo) {
+            <tr class="border-t border-linea" [class.bg-amber-50]="f.cambio">
+              <td class="px-4 py-2.5 text-tinta-2">{{ f.campo }}</td>
+              <td class="px-4 py-2.5" [class.text-tenue]="f.cambio">{{ f.antes }}</td>
+              <td class="px-4 py-2.5" [class.font-semibold]="f.cambio">{{ f.despues }}</td>
+              <td class="px-4 py-2.5 text-right">
+                @if (f.cambio) {
+                  <span class="i-aviso">Cambió</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="border-t border-linea px-4 py-3 text-[12.5px] text-tenue">{{ resumenComparacion() }}</p>
+  }
+</section>

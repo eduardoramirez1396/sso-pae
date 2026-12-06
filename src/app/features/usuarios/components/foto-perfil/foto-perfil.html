@@ -1,0 +1,35 @@
+<div class="flex items-center gap-4">
+  <div
+    class="relative shrink-0 rounded-full transition-shadow"
+    [class.ring-4]="sobre()"
+    [class.ring-marca-200]="sobre()"
+    (dragover)="$event.preventDefault(); sobre.set(true)"
+    (dragleave)="sobre.set(false)"
+    (drop)="soltar($event)">
+    <app-avatar [nombre]="nombre() || '?'" [foto]="foto() || undefined" [tam]="72" />
+    <label
+      class="absolute -right-1 -bottom-1 inline-flex size-7 cursor-pointer items-center justify-center rounded-full border border-linea bg-white text-tinta-2 shadow-sm hover:text-marca-700"
+      [for]="idCampo()"
+      title="Elegir foto">
+      <app-icono n="camara" [tam]="14" />
+    </label>
+  </div>
+  <div class="min-w-0">
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="btn btn-sm cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-marca-500/50">
+        <input type="file" class="sr-only" [id]="idCampo()" accept="image/jpeg,image/png,image/webp" (change)="elegir($event)" />
+        <app-icono n="camara" [tam]="14" /> {{ foto() ? 'Cambiar foto' : 'Subir foto' }}
+      </label>
+      @if (foto()) {
+        <button type="button" class="btn btn-sm" (click)="quitar()">Quitar</button>
+      }
+    </div>
+    @if (error()) {
+      <p class="error-campo" role="alert">{{ error() }}</p>
+    } @else {
+      <p class="mt-1 text-[12px] text-tenue">
+        Opcional. JPG, PNG o WEBP de hasta 5 MB. También puedes arrastrarla al círculo. Se recorta en cuadrado.
+      </p>
+    }
+  </div>
+</div>

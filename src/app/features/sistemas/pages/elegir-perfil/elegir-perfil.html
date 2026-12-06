@@ -1,0 +1,24 @@
+<app-marco-sistemas>
+  @if (sistemaElegido(); as s) {
+    <div class="animar-aparecer mx-auto w-full max-w-3xl">
+      <a routerLink="/sistemas" class="enlace-cielo inline-flex items-center gap-1 text-[13.5px]"
+        ><app-icono n="flecha-izq" [tam]="15" /> Volver a los sistemas</a
+      >
+      <div class="mt-5 flex items-center gap-3.5">
+        <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl ring-1" [class]="s.color"
+          ><app-icono [n]="s.icono" [tam]="23"
+        /></span>
+        <div class="min-w-0">
+          <p class="sobre-cielo-2 text-[13.5px]">{{ s.nombre }}</p>
+          <h1 class="sobre-cielo text-[22px] leading-tight font-semibold tracking-tight sm:text-[26px]">¿Con qué perfil quieres entrar?</h1>
+        </div>
+      </div>
+      <app-selector-perfil
+        class="mt-6 block"
+        [opciones]="s.opciones"
+        [actual]="actual()"
+        [ocupado]="ocupado()"
+        (elegido)="elegir($event)" />
+    </div>
+  }
+</app-marco-sistemas>

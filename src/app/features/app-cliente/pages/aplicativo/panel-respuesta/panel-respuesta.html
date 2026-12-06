@@ -1,0 +1,43 @@
+<aside class="columna" aria-live="polite">
+  @if (decision(); as d) {
+    <section class="tarjeta animar-aparecer overflow-hidden" [class.border-red-200]="!d.permitido">
+      <header class="flex items-center gap-3 px-4 py-3" [class]="d.permitido ? 'bg-emerald-50' : 'bg-red-50'">
+        <span
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-full"
+          [class]="d.permitido ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'"
+          ><app-icono [n]="d.permitido ? 'check' : 'x'" [tam]="18"
+        /></span>
+        <div class="min-w-0 flex-1">
+          <b class="block text-[15px]" [class]="d.permitido ? 'text-emerald-800' : 'text-red-800'">{{
+            d.permitido ? 'Permitido' : 'Denegado'
+          }}</b>
+          <span class="mono block truncate text-[12px] text-tinta-2">{{ d.ruta }}</span>
+        </div>
+        <span class="mono text-[12px]" [class]="d.status === 200 ? 'i-ok' : 'i-peligro'">{{ d.status }}</span>
+      </header>
+      <ol class="space-y-2 px-4 py-3 text-[13px]">
+        @for (p of d.pasos; track p.n) {
+          <li class="flex gap-2">
+            <span
+              class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full"
+              [class]="p.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
+              ><app-icono [n]="p.ok ? 'check' : 'x'" [tam]="12" /></span
+            >{{ p.texto }}
+          </li>
+        }
+      </ol>
+      @if (alternativa(); as alt) {
+        <div class="border-t border-linea px-4 py-3">
+          <a routerLink="/perfil" [queryParams]="{ sistema: clientId() }" class="btn btn-sm w-full"
+            ><app-icono n="cambiar" [tam]="15" /> Entrar como {{ alt.nombre }}</a
+          >
+        </div>
+      }
+    </section>
+  } @else {
+    <div class="tarjeta tarjeta-cuerpo text-center text-[13px] text-tenue">
+      <app-icono n="play" [tam]="22" class="mx-auto mb-1 text-tenue" />
+      Toca una acción para ver qué responde el seg-api.
+    </div>
+  }
+</aside>

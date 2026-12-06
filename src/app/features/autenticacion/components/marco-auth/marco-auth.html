@@ -1,0 +1,83 @@
+<div class="flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(380px,46%)_1fr]">
+  <aside
+    class="relative hidden overflow-hidden bg-gradient-to-br from-marca-100 via-marca-50 to-acento-50 p-10 lg:flex lg:flex-col xl:p-14">
+    <span class="pointer-events-none absolute -top-24 -left-20 size-80 rounded-full bg-marca-200/50" aria-hidden="true"></span>
+    <span class="pointer-events-none absolute right-[-60px] bottom-[-80px] size-96 rounded-full bg-acento-100/80" aria-hidden="true"></span>
+    <span class="pointer-events-none absolute top-1/3 right-16 size-24 rounded-full bg-acento-50" aria-hidden="true"></span>
+    <div class="relative">
+      <span class="inline-flex rounded-2xl bg-white px-4 py-3 ring-1 ring-marca-100"
+        ><img
+          src="/marca/cabecera-midis-pae.png"
+          alt="Ministerio de Desarrollo e Inclusión Social · Programa de Alimentación Escolar"
+          width="365"
+          height="48"
+          class="h-10 w-auto"
+      /></span>
+      <p class="mt-4 leading-tight">
+        <b class="block text-[17px] text-marca-700">SGI-PAE</b
+        ><small class="text-[12.5px] text-tinta-2">Sistema de Gestión Integral del PAE</small>
+      </p>
+    </div>
+    <div class="relative my-auto max-w-md">
+      <p
+        class="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-[12px] font-medium text-marca-700 ring-1 ring-marca-200">
+        <app-icono n="escudo-check" [tam]="14" /> Ingreso único
+      </p>
+      <h2 class="mt-4 text-[34px] leading-[1.1] font-bold tracking-tight text-tinta">Una sola cuenta para todos los aplicativos del PAE</h2>
+      <p class="mt-3 text-[15px] text-tinta-2">Entras una vez y pasas de un aplicativo a otro sin volver a escribir tu contraseña.</p>
+      <ul class="mt-8 grid gap-3">
+        <li class="flex items-center gap-3 rounded-2xl bg-white/70 p-3 ring-1 ring-white">
+          <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-100 text-marca-700"
+            ><app-icono n="movil" [tam]="19" /></span
+          ><span class="text-[13.5px]"
+            ><b class="block text-tinta">Doble factor</b><span class="text-tinta-2">Código al correo o app autenticadora</span></span
+          >
+        </li>
+        <li class="flex items-center gap-3 rounded-2xl bg-white/70 p-3 ring-1 ring-white">
+          <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-acento-100 text-acento-700"
+            ><app-icono n="credencial" [tam]="19" /></span
+          ><span class="text-[13.5px]"
+            ><b class="block text-tinta">Credencial firmada</b><span class="text-tinta-2">OpenID Connect, PKCE y JWT que vence</span></span
+          >
+        </li>
+        <li class="flex items-center gap-3 rounded-2xl bg-white/70 p-3 ring-1 ring-white">
+          <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700"
+            ><app-icono n="lista" [tam]="19" /></span
+          ><span class="text-[13.5px]"
+            ><b class="block text-tinta">Todo en la bitácora</b><span class="text-tinta-2">Ingresos, bloqueos y anulaciones</span></span
+          >
+        </li>
+      </ul>
+    </div>
+    <p class="relative text-[12px] text-tinta-2">Prototipo con datos ficticios · no envía nada a ningún servidor.</p>
+  </aside>
+
+  <div class="flex flex-1 flex-col bg-white lg:bg-white">
+    <header class="relative overflow-hidden bg-gradient-to-br from-marca-100 via-marca-50 to-acento-50 px-5 pt-5 pb-10 lg:hidden">
+      <span class="pointer-events-none absolute -top-10 -right-8 size-36 rounded-full bg-acento-100/80" aria-hidden="true"></span>
+      <div class="relative flex items-center justify-between gap-3">
+        <span class="inline-flex min-w-0 rounded-xl bg-white px-2.5 py-2 ring-1 ring-marca-100"
+          ><img
+            src="/marca/cabecera-midis-pae.png"
+            alt="Ministerio de Desarrollo e Inclusión Social · Programa de Alimentación Escolar"
+            width="365"
+            height="48"
+            class="h-7 w-auto max-w-full"
+        /></span>
+        <a routerLink="/demo" class="shrink-0 rounded-full bg-white/70 px-3 py-1.5 text-[12px] font-medium text-tinta-2 ring-1 ring-white"
+          >Demo</a
+        >
+      </div>
+      <p class="relative mt-3 leading-tight">
+        <b class="text-marca-700">SGI-PAE</b><small class="ml-1 text-[12px] text-tinta-2">· Ingreso único</small>
+      </p>
+    </header>
+    <main
+      class="vt-contenido relative -mt-6 flex flex-1 items-start justify-center rounded-t-3xl bg-white px-4 pt-6 pb-10 sm:px-8 lg:mt-0 lg:items-center lg:rounded-none">
+      <div class="w-full" [class.max-w-xl]="ancho()" [class.max-w-md]="!ancho()"><ng-content /></div>
+    </main>
+    <footer class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 pb-6 text-[12px] text-tenue">
+      <span>SGI-PAE · Programa de Alimentación Escolar</span>
+    </footer>
+  </div>
+</div>

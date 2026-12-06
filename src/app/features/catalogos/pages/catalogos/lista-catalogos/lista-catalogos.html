@@ -1,0 +1,46 @@
+<app-selector
+  class="lg:hidden"
+  idCampo="cat-movil"
+  [requerido]="true"
+  etiqueta="Catálogo"
+  placeholder="Elige un catálogo"
+  [opciones]="opciones()"
+  [valor]="actual()"
+  (valorChange)="elegirOpcion($event)" />
+<nav class="tarjeta hidden p-2 lg:sticky lg:top-20 lg:block" aria-label="Catálogos">
+  <label class="relative block">
+    <span class="solo-lector">Buscar un catálogo</span>
+    <app-icono n="buscar" [tam]="15" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tenue" />
+    <input
+      #cajaBusca
+      type="search"
+      class="campo pl-9"
+      placeholder="Buscar"
+      autocomplete="off"
+      [value]="busca()"
+      (input)="busca.set(cajaBusca.value)" />
+  </label>
+  <ul class="mt-2 max-h-[60vh] space-y-0.5 overflow-y-auto">
+    @for (k of lista(); track k.id) {
+      <li>
+        <button
+          type="button"
+          class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] transition-colors"
+          [class]="actual() === k.id ? 'bg-marca-50 font-semibold text-marca-700' : 'text-tinta-2 hover:bg-slate-50'"
+          [attr.aria-current]="actual() === k.id ? 'true' : null"
+          (click)="elegido.emit(k.id)">
+          <app-icono [n]="k.icono" [tam]="16" class="shrink-0" />
+          <span class="min-w-0 flex-1"
+            >{{ k.nombre }}
+            @if (k.halla) {
+              <small class="block text-[11.5px] font-normal text-tenue">{{ k.halla }}</small>
+            }
+          </span>
+          <span class="num text-[12px] font-normal text-tenue">{{ k.valores.length }}</span>
+        </button>
+      </li>
+    } @empty {
+      <li class="px-2.5 py-4 text-center text-[12.5px] text-tenue">Ningún catálogo con ese nombre.</li>
+    }
+  </ul>
+</nav>

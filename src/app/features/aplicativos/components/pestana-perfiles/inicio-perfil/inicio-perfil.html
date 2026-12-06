@@ -1,0 +1,31 @@
+<div class="animar-aparecer">
+  <p class="etiqueta mb-2">Empieza más rápido</p>
+  <div class="grid gap-2 sm:grid-cols-3">
+    <div class="inicio-op">
+      <span class="flex items-center gap-1.5 text-[13px] font-semibold"><app-icono n="copiar" [tam]="15" /> Copiar un perfil</span>
+      <small class="text-[12px] text-tenue">Parte de uno parecido y cambia lo que haga falta.</small>
+      @if (editor.perfiles().length) {
+        <div class="mt-1.5 w-full">
+          <app-selector
+            idCampo="p-copiar"
+            etiqueta="Perfil a copiar"
+            placeholder="Busca un perfil"
+            [compacto]="true"
+            [opciones]="opcionesCopiar()"
+            [valor]="''"
+            (valorChange)="copiar($event)" />
+        </div>
+      } @else {
+        <small class="mt-1 text-[12px] text-tenue">Aún no hay perfiles para copiar.</small>
+      }
+    </div>
+    <button type="button" class="inicio-op" (click)="empezarConsulta()">
+      <span class="flex items-center gap-1.5 text-[13px] font-semibold"><app-icono n="ojo" [tam]="15" /> Solo consultar</span>
+      <small class="text-[12px] text-tenue">Marca Consultar en todas las opciones. Útil para quien solo revisa.</small>
+    </button>
+    <button type="button" class="inicio-op" (click)="editor.empezado.set(true)">
+      <span class="flex items-center gap-1.5 text-[13px] font-semibold"><app-icono n="lista" [tam]="15" /> En blanco</span>
+      <small class="text-[12px] text-tenue">Marca tú cada permiso, uno por uno.</small>
+    </button>
+  </div>
+</div>

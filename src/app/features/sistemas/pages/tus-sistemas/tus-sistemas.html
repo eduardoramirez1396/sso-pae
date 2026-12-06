@@ -1,0 +1,63 @@
+<app-marco-sistemas>
+  @if (sesionesService.personaActual(); as p) {
+    <h1 class="animar-aparecer sobre-cielo text-center text-[26px] leading-tight font-semibold tracking-tight sm:text-[32px]">
+      Hola, {{ p.nombres || p.nombre }}
+    </h1>
+    <p class="sobre-cielo-2 mt-1 text-center text-[15px]">Elige el sistema al que quieres entrar.</p>
+
+    <ul class="sistemas escalonar" [style.--columnas]="columnas()" role="list" aria-label="Tus sistemas">
+      @for (s of misSistemasService.lista(); track s.id) {
+        <li>
+          @if (s.cerrado) {
+            <div class="tarjeta-sistema cerrado">
+              <span class="inline-flex size-12 items-center justify-center rounded-2xl ring-1" [class]="s.color"
+                ><app-icono [n]="s.icono" [tam]="23"
+              /></span>
+              <h2 class="mt-4 text-[16px] leading-snug font-semibold">{{ s.nombre }}</h2>
+              <p class="mt-1 text-[13px] leading-snug text-tinta-2">{{ s.descripcion }}</p>
+              <p class="mt-3 flex flex-wrap gap-1">
+                @for (n of s.perfiles; track n) {
+                  <span class="i-neutra !text-[11px]">{{ n }}</span>
+                }
+              </p>
+              <p class="pie text-tenue">{{ s.cerrado }}</p>
+            </div>
+          } @else {
+            <a class="tarjeta-sistema group" [routerLink]="enlace(s)">
+              <span
+                class="inline-flex size-12 items-center justify-center rounded-2xl ring-1 transition-transform duration-300 group-hover:scale-105"
+                [class]="s.color"
+                ><app-icono [n]="s.icono" [tam]="23"
+              /></span>
+              <h2 class="mt-4 text-[16px] leading-snug font-semibold">{{ s.nombre }}</h2>
+              <p class="mt-1 text-[13px] leading-snug text-tinta-2">{{ s.descripcion }}</p>
+              <p class="mt-3 flex flex-wrap gap-1">
+                @for (n of s.perfiles; track n) {
+                  <span class="i-neutra !text-[11px]">{{ n }}</span>
+                }
+              </p>
+              <p class="pie text-marca-700">
+                Entrar <app-icono n="flecha-der" [tam]="16" class="transition-transform duration-300 group-hover:translate-x-1" />
+              </p>
+            </a>
+          }
+        </li>
+      } @empty {
+        <li class="tarjeta tarjeta-cuerpo !w-full max-w-md text-center">
+          <p class="font-medium">No tienes sistemas activos</p>
+          <p class="mt-1 text-[13.5px] text-tinta-2">Pide el acceso que necesitas. Cuando lo aprueben, el sistema aparecerá aquí.</p>
+          <a routerLink="/solicitudes" class="btn-primario mt-4"><app-icono n="enviar" [tam]="16" /> Solicitar acceso</a>
+        </li>
+      }
+    </ul>
+
+    @if (misSistemasService.lista().length) {
+      <p class="sobre-cielo-2 mt-6 text-center text-[13.5px]">
+        ¿Te falta un sistema o un perfil? <a routerLink="/solicitudes" class="enlace-cielo">Solicita el acceso</a>
+      </p>
+    }
+    @if (anterior(); as a) {
+      <p class="sobre-cielo-2 mt-2 text-center text-[12px]">{{ a }}</p>
+    }
+  }
+</app-marco-sistemas>

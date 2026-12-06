@@ -1,0 +1,25 @@
+<section class="tarjeta tarjeta-cuerpo" aria-labelledby="del-t">
+  <h2 id="del-t" class="seccion-titulo flex items-center gap-1.5">
+    Responsable de accesos de la unidad <app-ayuda titulo="Responsable de accesos" [texto]="AYUDA.organizador" lado="izq" />
+  </h2>
+  @if (ficha.delegacion(); as d) {
+    <p class="mt-2 text-[13.5px]">
+      Administra <b>{{ d.unidad }}</b> hasta el {{ fecha(d.hasta) }}.
+    </p>
+    <div class="mt-2 flex flex-wrap gap-1.5">
+      @for (p of permisosDe(d.permisos); track p) {
+        <span class="i-marca">{{ p }}</span>
+      }
+    </div>
+    <p class="mt-2 text-[12.5px] text-tenue">Tipos: {{ tiposDe(d.tipos) }} · Aplicativos: {{ appsDe(d.apps, d.perfiles) }}</p>
+    <div class="mt-3 flex gap-2">
+      <a [routerLink]="['/admin/identidades', ficha.ref(), 'delegar']" [queryParams]="ficha.conOrigen()" class="btn btn-sm">Cambiar</a>
+      <button type="button" class="btn-peligro-suave btn-sm" (click)="revocar(d.id)">Revocar</button>
+    </div>
+  } @else {
+    <p class="mt-1 text-[12.5px] text-tenue">Puede administrar a la gente de su unidad, con los límites que tú pongas.</p>
+    <a [routerLink]="['/admin/identidades', ficha.ref(), 'delegar']" [queryParams]="ficha.conOrigen()" class="btn-suave btn-sm mt-3"
+      ><app-icono n="usuario-mas" [tam]="15" /> Nombrarlo responsable de accesos</a
+    >
+  }
+</section>

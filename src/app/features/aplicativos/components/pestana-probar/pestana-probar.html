@@ -1,0 +1,70 @@
+<div class="grid gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+  <form class="tarjeta tarjeta-cuerpo space-y-4" (ngSubmit)="evaluar()" novalidate aria-labelledby="eva-t">
+    <h2 id="eva-t" class="seccion-titulo flex items-center gap-2">
+      <app-icono n="escudo-check" [tam]="17" class="text-marca-600" /> Probar un permiso
+    </h2>
+    <div>
+      <label class="etiqueta requerido" for="ev-p">Persona</label>
+      <app-selector
+        idCampo="ev-p"
+        placeholder="Busca por nombre o usuario"
+        [opciones]="personas()"
+        [valor]="persona()"
+        (valorChange)="persona.set($event); resultado.set(null)"
+        [invalido]="intento() && !persona()" />
+      @if (intento() && !persona()) {
+        <p class="error-campo">Elige una persona.</p>
+      }
+    </div>
+    <div>
+      <label class="etiqueta requerido" for="ev-a">Acción</label>
+      <app-selector
+        idCampo="ev-a"
+        placeholder="Busca una acción"
+        [opciones]="acciones()"
+        [valor]="ruta()"
+        (valorChange)="ruta.set($event); resultado.set(null)"
+        [invalido]="intento() && !ruta()" />
+      @if (intento() && !ruta()) {
+        <p class="error-campo">Elige una acción.</p>
+      }
+    </div>
+    <button type="submit" class="btn-primario w-full" [class.btn-cargando]="evaluando()"><app-icono n="play" [tam]="16" /> Evaluar</button>
+  </form>
+
+  <section class="tarjeta tarjeta-cuerpo min-h-56" aria-live="polite" aria-label="Resultado">
+    @if (resultado(); as r) {
+      <div class="animar-aparecer">
+        <div class="flex items-center gap-3">
+          <span
+            class="inline-flex size-12 items-center justify-center rounded-2xl"
+            [class]="r.permitido ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
+            ><app-icono [n]="r.permitido ? 'check' : 'prohibido'" [tam]="26"
+          /></span>
+          <div>
+            <p class="text-[20px] leading-tight font-semibold" [class]="r.permitido ? 'text-emerald-800' : 'text-red-800'">
+              {{ r.permitido ? 'Permitido' : 'Denegado' }}
+            </p>
+            <p class="text-[13px] text-tinta-2">{{ texto() }}</p>
+          </div>
+        </div>
+        <ol class="escalonar mt-4 space-y-2 text-[13.5px]">
+          @for (p of r.pasos; track p.n) {
+            <li class="flex gap-2.5 rounded-xl border border-linea p-2.5">
+              <span
+                class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full"
+                [class]="p.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
+                ><app-icono [n]="p.ok ? 'check' : 'x'" [tam]="12" /></span
+              >{{ p.texto }}
+            </li>
+          }
+        </ol>
+      </div>
+    } @else {
+      <div class="flex h-full min-h-48 flex-col items-center justify-center gap-2 text-tenue">
+        <app-icono n="escudo" [tam]="30" />
+        <p>El resultado aparece aquí.</p>
+      </div>
+    }
+  </section>
+</div>

@@ -1,0 +1,42 @@
+<app-marco-auth>
+  @if (!persona()) {
+    <h1 class="text-[22px] font-semibold">Vuelve a ingresar</h1>
+    <p class="mt-1 text-tinta-2">Pasó mucho tiempo o abriste esta página directamente.</p>
+    <a routerLink="/sso/ingreso" class="btn-primario mt-4">Ir a ingresar</a>
+  } @else {
+    <h1 class="text-[24px] font-semibold tracking-tight">Crea tu contraseña</h1>
+    <p class="mt-1 text-tinta-2">
+      Hola, {{ persona()!.nombre }}. Ingresaste con tu contraseña temporal. Para continuar, crea una propia: solo tú la sabrás.
+    </p>
+    <form class="tarjeta tarjeta-cuerpo mt-4 space-y-3" (ngSubmit)="guardar()">
+      <div>
+        <label class="etiqueta requerido" for="nc1">Contraseña nueva</label
+        ><input id="nc1" name="nc1" type="password" class="campo" autocomplete="new-password" [(ngModel)]="nueva" />
+      </div>
+      <ul class="space-y-1 text-[12.5px]">
+        @for (r of reglas(); track r.texto) {
+          <li class="flex items-center gap-1.5" [class.text-emerald-700]="r.ok" [class.text-tenue]="!r.ok">
+            <app-icono [n]="r.ok ? 'check' : 'x'" [tam]="14" />{{ r.texto }}
+          </li>
+        }
+      </ul>
+      <div>
+        <label class="etiqueta requerido" for="nc2">Repítela</label
+        ><input id="nc2" name="nc2" type="password" class="campo" autocomplete="new-password" [(ngModel)]="repetir" />
+        @if (repetir() && repetir() !== nueva()) {
+          <p class="error-campo">Las contraseñas no coinciden.</p>
+        }
+      </div>
+      @if (error()) {
+        <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
+      }
+      <button class="btn-primario w-full" type="submit" [disabled]="cargando() || !lista()">
+        @if (cargando()) {
+          <app-cargando>Guardando…</app-cargando>
+        } @else {
+          Guardar y entrar
+        }
+      </button>
+    </form>
+  }
+</app-marco-auth>

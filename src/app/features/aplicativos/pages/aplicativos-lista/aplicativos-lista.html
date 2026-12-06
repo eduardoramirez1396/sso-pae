@@ -1,0 +1,110 @@
+<app-encabezado titulo="Aplicativos">
+  @switch (vista()) {
+    @case ('apps') {
+      <a routerLink="/admin/aplicativos/nuevo" class="btn-primario"><app-icono n="mas" [tam]="16" /> Nuevo aplicativo</a>
+    }
+    @case ('cuentas') {
+      <a routerLink="/admin/aplicativos/conexiones/nueva" class="btn-primario"><app-icono n="mas" [tam]="16" /> Nueva conexión</a>
+    }
+  }
+</app-encabezado>
+
+<nav class="pestanas mt-3" aria-label="Secciones de aplicativos">
+  <a routerLink="." [queryParams]="{ ver: null }" class="pestana" [class.activa]="vista() === 'apps'"
+    ><app-icono n="capas" [tam]="16" /> Aplicativos <span class="contador">{{ consultaAplicativosService.clientes().length }}</span></a
+  >
+  @if (puedeConexiones()) {
+    <a routerLink="." [queryParams]="{ ver: 'cuentas' }" class="pestana" [class.activa]="vista() === 'cuentas'"
+      ><app-icono n="servidor" [tam]="16" /> Conexiones entre sistemas
+      @if (fallan()) {
+        <span class="contador !bg-red-100 !text-red-700" title="Con falla">{{ fallan() }}</span>
+      } @else {
+        <span class="contador">{{ consultaConexionesService.conexiones().length }}</span>
+      }
+    </a>
+  }
+</nav>
+
+@if (!listo()) {
+  <app-esqueleto class="mt-4" tipo="tarjetas" [cantidad]="4" columnas="md:grid-cols-2 2xl:grid-cols-3" />
+} @else {
+  @switch (vista()) {
+    @case ('apps') {
+      <div class="animar-aparecer mt-4">
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+          <label class="relative min-w-0 flex-1 sm:max-w-sm">
+            <span class="solo-lector">Buscar aplicativo</span>
+            <app-icono n="buscar" [tam]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tenue" />
+            <input
+              #cajaTexto
+              class="campo pl-9"
+              type="search"
+              placeholder="Buscar aplicativo"
+              [value]="texto()"
+              (input)="texto.set(cajaTexto.value)" />
+          </label>
+          @if (!pagina.ordenando()) {
+            @for (f of FILTROS; track f.id) {
+              <button type="button" class="chip-filtro" [class.activo]="filtro() === f.id" (click)="filtro.set(f.id)">{{ f.t }}</button>
+            }
+            @if (puedeOrdenar() && consultaAplicativosService.clientes().length > 1) {
+              <button type="button" class="btn btn-sm ml-auto" (click)="empezarOrden()"><app-icono n="agarre" [tam]="15" /> Ordenar</button>
+            }
+          }
+        </div>
+        @if (pagina.ordenando()) {
+          <app-orden-aplicativos />
+        } @else {
+          <div class="escalonar grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            @for (c of lista(); track c.clientId) {
+              @let baja = c.estado === 'inactivo';
+              <article class="tarjeta flex flex-col p-4 transition-colors" [class]="baja ? 'tarjeta-baja' : 'hover:border-marca-200'">
+                <div class="flex items-start gap-3">
+                  <span
+                    class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl"
+                    [class]="baja ? 'bg-white text-red-600' : tono(c)"
+                    ><app-icono [n]="baja ? 'prohibido' : c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="22"
+                  /></span>
+                  <div class="min-w-0 flex-1">
+                    <b class="block truncate text-[15px]">{{ c.nombre }}</b>
+                    @if (baja) {
+                      <p class="text-[12.5px] text-red-800">{{ c.baja ? 'Desde el ' + fecha(c.baja) + '. ' : '' }}Nadie puede entrar.</p>
+                    } @else {
+                      <p class="mono truncate text-tenue">{{ c.clientId }}</p>
+                    }
+                  </div>
+                  <span [class]="baja ? 'i-baja' : 'i-ok'">{{ baja ? 'De baja' : 'Activo' }}</span>
+                </div>
+                <dl class="mt-4 grid grid-cols-5 gap-1 rounded-xl px-1 py-2 text-center" [class]="baja ? 'bg-white/70' : 'bg-slate-50'">
+                  @for (d of datos(c.clientId); track d[0]) {
+                    <div>
+                      <dd class="text-[16px] leading-tight font-semibold num">{{ d[1] }}</dd>
+                      <dt class="text-[11px] text-tenue">{{ d[0] }}</dt>
+                    </div>
+                  }
+                </dl>
+                <div class="mt-4 flex gap-2">
+                  <a [routerLink]="['/admin/aplicativos', ref(c.clientId)]" class="btn btn-sm flex-1"
+                    ><app-icono [n]="baja ? 'ojo' : 'ajustes'" [tam]="15" /> {{ baja ? 'Ver' : 'Administrar' }}</a
+                  >
+                  @if (baja) {
+                    <button type="button" class="btn btn-sm" (click)="activar(c.clientId)">
+                      <app-icono n="play" [tam]="15" /> Activar
+                    </button>
+                  } @else if (c.ejecutable) {
+                    <a [routerLink]="['/app', c.clientId]" class="btn btn-sm"><app-icono n="externo" [tam]="15" /> Abrir</a>
+                  }
+                </div>
+              </article>
+            } @empty {
+              <p class="tarjeta tarjeta-cuerpo text-tenue md:col-span-2">No hay aplicativos con ese filtro.</p>
+            }
+          </div>
+        }
+      </div>
+    }
+    @case ('cuentas') {
+      <app-conexiones class="animar-aparecer mt-4 block" />
+    }
+  }
+}

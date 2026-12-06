@@ -1,0 +1,54 @@
+@if (acceso.paraUna(); as i) {
+  @if (acceso.recien()) {
+    <app-encabezado
+      [titulo]="'Qué podrá usar ' + i.nombre"
+      sub="Su cuenta ya está creada. Elige sus aplicativos y perfiles; a la derecha ves cómo quedará antes de confirmar." />
+    <app-pasos-alta class="mt-3 block" [paso]="2" />
+  } @else {
+    <app-encabezado
+      [titulo]="'Dar acceso a ' + i.nombre"
+      sub="Dos preguntas: qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar." />
+  }
+} @else {
+  <app-encabezado
+    titulo="Dar acceso"
+    sub="Tres preguntas: qué acceso, a quién y hasta cuándo. A la derecha ves a quiénes les llegará antes de confirmar." />
+}
+@if (limites(); as l) {
+  <p class="mt-3 flex gap-2 rounded-xl border border-marca-200 bg-marca-50/60 px-3 py-2.5 text-[13px] text-tinta-2">
+    <app-icono n="candado" [tam]="15" class="mt-0.5 shrink-0 text-marca-700" /><span
+      >Como responsable de accesos de <b>{{ l.unidad }}</b> puedes dar: {{ l.texto }}. Para otro perfil, pídelo a un administrador.</span
+    >
+  </p>
+}
+
+<form class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]" (ngSubmit)="continuar()" novalidate>
+  <div class="columna space-y-4">
+    @if (acceso.paraUna()) {
+      <app-persona-elegida />
+    }
+    <app-elegir-perfiles />
+
+    @if (!acceso.paraUna()) {
+      <app-elegir-personas />
+    }
+
+    <app-alcance-acceso />
+  </div>
+
+  <aside class="tarjeta tarjeta-cuerpo" aria-label="A quiénes les llegará" aria-live="polite">
+    <app-resumen-acceso />
+  </aside>
+
+  <div class="space-y-3 xl:col-span-2">
+    @if (acceso.intento() && acceso.error()) {
+      <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ acceso.error() }}</p>
+    }
+    <div class="flex flex-wrap justify-end gap-2">
+      <a [routerLink]="(regreso() ?? '/admin/accesos').split('?')[0]" [queryParams]="consulta(regreso())" class="btn">{{
+        acceso.recien() ? 'Lo haré después' : 'Cancelar'
+      }}</a>
+      <button type="submit" class="btn-primario">Revisar y dar acceso <app-icono n="chevron-der" [tam]="16" /></button>
+    </div>
+  </div>
+</form>

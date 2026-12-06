@@ -1,0 +1,86 @@
+<div class="flex flex-wrap items-center gap-2 border-b border-linea px-3 py-2.5">
+  <h2 id="arbol-t" class="seccion-titulo mr-auto flex items-center gap-2">
+    <app-icono n="arbol" [tam]="17" class="text-marca-600" /> Estructura
+  </h2>
+  <span class="text-[12px] text-tenue num">{{ totales().modulos }} mód · {{ totales().opciones }} opc · {{ totales().acciones }} acc</span>
+</div>
+<div class="flex items-center gap-2 border-b border-linea px-3 py-2">
+  <label class="relative min-w-0 flex-1">
+    <span class="solo-lector">Buscar en la estructura</span>
+    <app-icono n="buscar" [tam]="15" class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-tenue" />
+    <input
+      #cajaFiltro
+      class="campo min-h-9 py-1 pl-8 text-[13px]"
+      type="search"
+      placeholder="Buscar"
+      [value]="filtro()"
+      (input)="filtro.set(cajaFiltro.value)" />
+  </label>
+  <button type="button" class="btn btn-sm min-h-9" (click)="todo(editor.colapsados().size > 0)">
+    {{ editor.colapsados().size ? 'Expandir' : 'Contraer' }}
+  </button>
+</div>
+@if (!editor.soloVer()) {
+  <p class="border-b border-linea px-3 py-1.5 text-[11.5px] text-tenue">
+    {{ filtro() ? 'Borra la búsqueda para ordenar arrastrando.' : 'Arrastra para cambiar el orden dentro del mismo nivel.' }}
+  </p>
+}
+<ul class="max-h-[62vh] overflow-y-auto p-1.5" role="tree" aria-label="Módulos, opciones y acciones">
+  <li role="treeitem" [attr.aria-selected]="editor.sel() === ''">
+    <button type="button" class="nodo" [class.sel]="editor.sel() === ''" (click)="elegido.emit('')">
+      <span class="chip-nivel" [class]="TONO_NIVEL['app']">APP</span>
+      <b class="truncate">{{ editor.nombreApp() }}</b>
+    </button>
+  </li>
+  @for (n of nodos(); track n.ruta) {
+    <li
+      role="treeitem"
+      [attr.aria-selected]="editor.sel() === n.ruta"
+      [attr.aria-expanded]="n.hijos ? !editor.colapsados().has(n.ruta) : null"
+      class="animar-aparecer">
+      <div
+        class="nodo group"
+        [class]="arr.marca(n.ruta)"
+        [class.sel]="editor.sel() === n.ruta"
+        [style.padding-left.px]="6 + n.profundidad * 18"
+        [attr.draggable]="!filtro() && !editor.soloVer()"
+        (dragstart)="arr.inicio($event, n.ruta)"
+        (dragover)="arr.sobre($event, n.ruta, hermanos(n.ruta))"
+        (drop)="soltar($event)"
+        (dragend)="arr.fin()">
+        @if (n.hijos) {
+          <button
+            type="button"
+            class="flecha"
+            (click)="alternar(n.ruta)"
+            [attr.aria-label]="(editor.colapsados().has(n.ruta) ? 'Expandir ' : 'Contraer ') + n.nombre">
+            <app-icono
+              n="chevron-der"
+              [tam]="14"
+              class="transition-transform duration-300"
+              [class.rotate-90]="!editor.colapsados().has(n.ruta) || !!filtro()" />
+          </button>
+        } @else {
+          <span class="w-6 shrink-0"></span>
+        }
+        <button type="button" class="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left" (click)="elegido.emit(n.ruta)">
+          <span class="chip-nivel" [class]="TONO_NIVEL[n.nivel]">{{ CORTO_NIVEL[n.nivel] }}</span>
+          <span class="mono shrink-0 text-tenue">{{ n.codigo }}</span>
+          <span class="truncate" [class.text-tenue]="n.apagado" [class.line-through]="n.estado === 'inactivo'">{{ n.nombre }}</span>
+        </button>
+        @if (n.hijos) {
+          <span class="text-[11.5px] text-tenue num">{{ n.hijos }}</span>
+        }
+        @if (!filtro() && !editor.soloVer()) {
+          <app-icono
+            n="agarre"
+            [tam]="15"
+            class="agarre shrink-0 text-tenue opacity-0 transition-opacity group-hover:opacity-100"
+            title="Arrastra para cambiar el orden" />
+        }
+      </div>
+    </li>
+  } @empty {
+    <li class="px-3 py-6 text-center text-tenue">{{ filtro() ? 'Sin coincidencias.' : 'Aún no hay módulos.' }}</li>
+  }
+</ul>

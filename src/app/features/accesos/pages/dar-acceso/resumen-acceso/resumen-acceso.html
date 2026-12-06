@@ -1,0 +1,70 @@
+<div class="space-y-4 xl:sticky xl:top-20">
+  <p class="ey">Así quedará</p>
+  <div class="rounded-2xl bg-marca-50 p-4">
+    <p class="text-[34px] leading-none font-semibold text-marca-800 num">{{ acceso.resumen().dar }}</p>
+    <p class="mt-1 text-[13.5px] text-marca-900">
+      {{ acceso.resumen().dar === 1 ? 'persona recibirá' : 'personas recibirán' }} <b>{{ nombresSel() || 'el perfil' }}</b>
+    </p>
+    @if (appSel(); as a) {
+      <p class="text-[12px] text-marca-800/80">en {{ a }}</p>
+    }
+    @if (acceso.sel().length > 1 && acceso.resumen().accesos) {
+      <p class="mt-1 text-[12px] text-marca-800/80">
+        {{ acceso.resumen().accesos }} {{ acceso.resumen().accesos === 1 ? 'acceso' : 'accesos' }} en total
+      </p>
+    }
+  </div>
+  @if (acceso.resumen().ya || acceso.resumen().no) {
+    <div class="grid grid-cols-2 gap-2 text-[12.5px]">
+      <div class="rounded-xl border border-linea p-2.5">
+        <b class="num block text-[16px]">{{ acceso.resumen().ya }}</b><span class="text-tenue"
+          >{{ acceso.sel().length > 1 ? 'ya los tienen' : 'ya lo tienen' }} (se omiten)</span
+        >
+      </div>
+      <div class="rounded-xl border border-linea p-2.5">
+        <b class="num block text-[16px]">{{ acceso.resumen().no }}</b><span class="text-tenue">no pueden recibirlo</span>
+      </div>
+    </div>
+  }
+  @if (acceso.destinos().length) {
+    <ul class="divide-y divide-linea rounded-xl border border-linea">
+      @for (d of acceso.destinos().slice(0, 7); track d.sub) {
+        <li class="flex items-center gap-2.5 px-3 py-2">
+          <app-avatar [nombre]="acceso.nombre(d.sub)" [tam]="28" />
+          <span class="min-w-0 flex-1"
+            ><b class="block truncate text-[13px]">{{ acceso.nombre(d.sub) }}</b
+            ><small class="block truncate text-tenue" [title]="d.texto">{{ d.texto }}</small></span
+          >
+          <span [class]="d.estado === 'dar' ? 'i-ok' : d.estado === 'ya' ? 'i-neutra' : 'i-aviso'">{{
+            d.estado === 'dar' ? 'Recibe' : d.estado === 'ya' ? 'Ya tiene' : 'No'
+          }}</span>
+        </li>
+      }
+      @if (acceso.destinos().length > 7) {
+        <li class="px-3 py-2 text-center text-[12.5px] text-tenue">y {{ acceso.destinos().length - 7 }} más</li>
+      }
+    </ul>
+  } @else {
+    <p class="rounded-xl border border-dashed border-linea px-3 py-6 text-center text-[13px] text-tenue">
+      Elige los perfiles y a quién para ver la lista.
+    </p>
+  }
+  <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-linea pt-3 text-[12.5px]">
+    <dt class="text-tenue">Ámbito</dt>
+    <dd>
+      {{
+        acceso.ambito() === 'propia'
+          ? acceso.personaUna()
+            ? acceso.personaUna()!.unidad
+            : 'La unidad de cada persona'
+          : acceso.ambito() || '—'
+      }}
+    </dd>
+    <dt class="text-tenue">Vence</dt>
+    <dd>{{ acceso.hasta() ? fecha(acceso.hasta()!) : 'Sin fecha de fin' }}</dd>
+    @if (acceso.modo() === 'grupo') {
+      <dt class="text-tenue">Nuevos</dt>
+      <dd>{{ acceso.automatica() ? 'Les llega solo' : 'No' }}</dd>
+    }
+  </dl>
+</div>

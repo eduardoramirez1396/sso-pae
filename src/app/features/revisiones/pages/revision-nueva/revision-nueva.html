@@ -1,0 +1,156 @@
+<app-encabezado
+  titulo="Nueva revisión periódica"
+  sub="Elige qué se revisa y hasta cuándo. A la derecha ves cuántos accesos entran y a quién le toca revisar cada grupo." />
+
+<form class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]" (ngSubmit)="continuar()" novalidate>
+  <div class="columna space-y-4">
+    <section class="tarjeta tarjeta-cuerpo">
+      <h2 class="seccion-titulo flex items-center gap-2"><span class="paso-num">1</span> ¿Qué se revisa?</h2>
+      <div class="mt-3 space-y-4">
+        <div>
+          <label class="etiqueta requerido" for="rv-nombre">Nombre</label>
+          <input
+            id="rv-nombre"
+            class="campo"
+            [ngModel]="nombre()"
+            (ngModelChange)="nombre.set($event)"
+            name="nombre"
+            maxlength="80"
+            [attr.aria-invalid]="intento() && !nombre().trim()" />
+        </div>
+        <div>
+          <span class="etiqueta">Unidades</span>
+          <div class="flex flex-wrap gap-2">
+            @for (r of rapidos; track r.id) {
+              <button type="button" class="chip-filtro" [class.activo]="rapidoActivo(r.id)" (click)="aplicarRapido(r.id)">{{ r.t }}</button>
+            }
+          </div>
+          <div class="mt-2">
+            <app-selector
+              idCampo="rv-unidades"
+              [multiple]="true"
+              placeholder="O elige unidades una por una"
+              [opciones]="unidadesOpc()"
+              [valores]="unidades()"
+              (valoresChange)="unidades.set($event)" />
+          </div>
+        </div>
+        <div>
+          <span class="etiqueta">Aplicativos</span>
+          <app-selector
+            idCampo="rv-apps"
+            [multiple]="true"
+            placeholder="Todos los aplicativos (o elige algunos)"
+            [opciones]="appsOpc()"
+            [valores]="apps()"
+            (valoresChange)="apps.set($event)" />
+          <p class="mt-1 text-[12px] text-tenue">
+            Déjalo vacío para revisar todo. Incluye la consola de seguridad: sus perfiles privilegiados los revisa el oficial de seguridad.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="tarjeta tarjeta-cuerpo">
+      <h2 class="seccion-titulo flex items-center gap-2"><span class="paso-num">2</span> Plazo y qué pasa si alguien no responde</h2>
+      <div class="mt-3 grid gap-4 md:grid-cols-2">
+        <div>
+          <span class="etiqueta">Plazo para responder</span>
+          <div class="flex flex-wrap gap-2">
+            @for (d of [7, 15, 30]; track d) {
+              <button type="button" class="chip-filtro" [class.activo]="dias() === d" (click)="dias.set(d)">{{ d }} días</button>
+            }
+          </div>
+          <p class="mt-1.5 text-[12px] text-tenue">Vence el {{ fecha(limite()) }}.</p>
+        </div>
+        <div>
+          <span class="etiqueta">Al cerrar, lo que nadie revisó…</span>
+          <label class="flex items-start gap-2 py-1 text-[13.5px]"
+            ><input
+              type="radio"
+              name="sinresp"
+              class="mt-0.5 size-4 accent-marca-600"
+              value="mantener"
+              [ngModel]="siNoResponde()"
+              (ngModelChange)="siNoResponde.set($event)" /><span
+              ><b>Se mantiene</b
+              ><span class="block text-[12px] text-tenue"
+                >Queda anotado como no revisado en el resultado. No corta el trabajo de nadie.</span
+              ></span
+            ></label
+          >
+          <label class="flex items-start gap-2 py-1 text-[13.5px]"
+            ><input
+              type="radio"
+              name="sinresp"
+              class="mt-0.5 size-4 accent-marca-600"
+              value="quitar"
+              [ngModel]="siNoResponde()"
+              (ngModelChange)="siNoResponde.set($event)" /><span
+              ><b>Se quita</b> <span class="i-aviso ml-1">Más estricto</span
+              ><span class="block text-[12px] text-tenue">Si nadie confirma que lo necesita, el acceso se quita al cerrar.</span></span
+            ></label
+          >
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="tarjeta tarjeta-cuerpo" aria-label="Qué entra en la revisión" aria-live="polite">
+    <div class="space-y-4 xl:sticky xl:top-20">
+      <p class="ey">Así quedará</p>
+      <div class="rounded-2xl bg-marca-50 p-4">
+        <p class="text-[34px] leading-none font-semibold text-marca-800 num">{{ plan().length }}</p>
+        <p class="mt-1 text-[13.5px] text-marca-900">
+          {{ plan().length === 1 ? 'acceso por revisar' : 'accesos por revisar' }}, a cargo de <b>{{ responsables().length }}</b>
+          {{ responsables().length === 1 ? 'responsable' : 'responsables' }}
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-[12.5px]">
+        <div class="rounded-xl border border-linea p-2.5">
+          <b class="num block text-[16px]">{{ alertas().privilegiados }}</b><span class="text-tenue">privilegiados</span>
+        </div>
+        <div class="rounded-xl border border-linea p-2.5">
+          <b class="num block text-[16px]">{{ alertas().inactivos }}</b><span class="text-tenue"
+            >de personas sin ingresar hace 90 días o más</span
+          >
+        </div>
+      </div>
+      @if (responsables().length) {
+        <div>
+          <p class="mb-1.5 text-[12.5px] font-medium text-tinta-2">Quién revisa qué</p>
+          <ul class="divide-y divide-linea rounded-xl border border-linea">
+            @for (x of responsables(); track x.sub) {
+              <li class="flex items-center gap-2.5 px-3 py-2">
+                <app-avatar [nombre]="x.nombre" [tam]="28" />
+                <span class="min-w-0 flex-1"
+                  ><b class="block truncate text-[13px]">{{ x.nombre }}</b
+                  ><small class="block truncate text-tenue">{{ x.papel }}</small></span
+                >
+                <span class="i-neutra num">{{ x.n }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      } @else {
+        <p class="rounded-xl border border-dashed border-linea px-3 py-6 text-center text-[13px] text-tenue">
+          No hay accesos vigentes con estos filtros.
+        </p>
+      }
+      <p class="flex gap-2 border-t border-linea pt-3 text-[12px] text-tenue">
+        <app-icono n="escudo" [tam]="15" class="shrink-0" /> El acceso de cada responsable de accesos lo revisa un administrador, y los
+        privilegiados, el oficial de seguridad. Nadie se revisa a sí mismo.
+      </p>
+    </div>
+  </aside>
+
+  <div class="space-y-3 xl:col-span-2">
+    @if (intento() && error()) {
+      <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ error() }}</p>
+    }
+    <div class="flex flex-wrap justify-end gap-2">
+      <a routerLink="/admin/revisiones" class="btn">Cancelar</a>
+      <button type="submit" class="btn-primario">Revisar y abrir <app-icono n="chevron-der" [tam]="16" /></button>
+    </div>
+  </div>
+</form>

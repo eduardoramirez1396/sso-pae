@@ -1,0 +1,85 @@
+<app-encabezado
+  titulo="Importar usuarios"
+  [sub]="esOrg() ? 'Solo de ' + ctx().unidad + '. Quedan por aprobar.' : 'Carga un CSV: se valida cada fila antes de importar.'" />
+<div class="mt-5 grid gap-4 xl:grid-cols-[1fr_1.4fr]">
+  <section class="tarjeta tarjeta-cuerpo">
+    <p class="seccion-titulo">1. Tu archivo</p>
+    <p class="mt-1 text-[12.5px] text-tenue">
+      Columnas:
+      <code class="mono"
+        >nombres, apellido_paterno, apellido_materno, tipo_documento, numero_documento, sexo, usuario, correo, tipo, unidad, cargo</code
+      >. Opcionales: <code class="mono">correo_personal, celular, fecha_nacimiento</code> (dd/mm/aaaa),
+      <code class="mono">grado, modalidad</code>. Sin contraseñas: cada persona crea la suya.
+    </p>
+    <textarea
+      class="campo mono mt-3 !h-56 py-2 text-[12px]"
+      [ngModel]="texto()"
+      (ngModelChange)="texto.set($event)"
+      aria-label="Contenido del CSV"
+      placeholder="Pega aquí el CSV"></textarea>
+    <p class="mt-1 flex text-[12px] text-tenue">
+      <span class="num ml-auto">{{ filasCsv() }} {{ filasCsv() === 1 ? 'persona' : 'personas' }} · {{ texto().length }} caracteres</span>
+    </p>
+    <div class="mt-3 flex flex-wrap gap-2">
+      <button type="button" class="btn btn-sm" (click)="texto.set(ejemplo())"><app-icono n="documento" [tam]="15" /> Cargar ejemplo</button>
+      <label class="btn btn-sm cursor-pointer"
+        ><app-icono n="descargar" [tam]="15" /> Elegir archivo<input
+          type="file"
+          accept=".csv,text/csv"
+          class="sr-only"
+          (change)="leerArchivo($event)"
+      /></label>
+      <button type="button" class="btn-primario btn-sm ml-auto" (click)="validar()" [disabled]="!texto().trim() || validando()">
+        @if (validando()) {
+          <app-cargando>Validando…</app-cargando>
+        } @else {
+          Validar
+        }
+      </button>
+    </div>
+  </section>
+
+  <section class="tarjeta">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-linea px-4 py-3">
+      <p class="seccion-titulo">2. Vista previa</p>
+      @if (filas().length) {
+        <span class="flex gap-1.5"
+          ><span class="i-ok">{{ validas().length }} válidas</span
+          ><span [class]="filas().length - validas().length ? 'i-peligro' : 'i-neutra'"
+            >{{ filas().length - validas().length }} con error</span
+          ></span
+        >
+      }
+    </div>
+    @if (filas().length) {
+      <ul class="max-h-[420px] divide-y divide-linea overflow-y-auto">
+        @for (f of filas(); track f.n) {
+          <li class="flex items-start gap-3 px-4 py-2.5">
+            <span
+              class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full"
+              [class]="f.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'"
+              ><app-icono [n]="f.error ? 'x' : 'check'" [tam]="12"
+            /></span>
+            <span class="min-w-0 flex-1 text-[13px]"
+              ><b class="font-medium">{{ f.datos.nombre || '(sin nombre)' }}</b>
+              <span class="mono text-tenue">{{ f.datos.usuario }}</span><span class="block text-[12px] text-tenue"
+                >Fila {{ f.n }} · {{ doc(f) }} · {{ tipo(f.datos.tipo) }} · {{ f.datos.unidad }}</span
+              >
+              @if (f.error) {
+                <span class="block text-[12px] text-red-700">{{ f.error }}</span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+      <div class="flex flex-col-reverse gap-2 border-t border-linea p-3 sm:flex-row sm:justify-end">
+        <a routerLink="/admin/identidades" class="btn">Cancelar</a>
+        <button type="button" class="btn-primario" [disabled]="!validas().length" (click)="continuar()">
+          Importar {{ validas().length }} {{ validas().length === 1 ? 'fila válida' : 'filas válidas' }}
+        </button>
+      </div>
+    } @else {
+      <p class="px-4 py-10 text-center text-tenue">Pega un CSV o carga el ejemplo y pulsa Validar.</p>
+    }
+  </section>
+</div>

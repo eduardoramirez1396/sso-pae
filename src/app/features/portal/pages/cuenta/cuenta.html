@@ -1,0 +1,132 @@
+@if (sesionesService.personaActual(); as p) {
+  <app-encabezado titulo="Mi cuenta" sub="Tus datos, tu contraseña, tus sesiones y tu historial." />
+  <div class="escalonar mt-5 grid gap-4 lg:grid-cols-2">
+    <section class="tarjeta tarjeta-cuerpo flex flex-col" aria-labelledby="datos-t">
+      <h2 id="datos-t" class="seccion-titulo flex items-center gap-2">
+        <app-icono n="usuario" [tam]="17" class="text-marca-600" />Tus datos personales
+      </h2>
+      <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13.5px]">
+        <dt class="text-tenue">Nombre</dt>
+        <dd>{{ p.nombre }}</dd>
+        <dt class="text-tenue">Documento</dt>
+        <dd class="num">{{ documento() || '—' }}</dd>
+        <dt class="text-tenue">Sexo</dt>
+        <dd>{{ sexo() || '—' }}</dd>
+        <dt class="text-tenue">Nacimiento</dt>
+        <dd>{{ nacimiento() || '—' }}</dd>
+        <dt class="text-tenue">Celular</dt>
+        <dd class="num">{{ celular() || '—' }}</dd>
+        <dt class="text-tenue">Grado académico</dt>
+        <dd>{{ grado() || '—' }}</dd>
+      </dl>
+      <p class="mt-auto flex items-start gap-2 pt-4 text-[12.5px] text-tenue">
+        <app-icono n="info" [tam]="14" class="mt-0.5 shrink-0" />¿Algún dato está mal? Pide al administrador o al responsable de accesos de
+        tu unidad que lo corrija. Así queda registrado quién lo cambió.
+      </p>
+    </section>
+
+    <section class="tarjeta tarjeta-cuerpo flex flex-col" aria-labelledby="cuenta-t">
+      <h2 id="cuenta-t" class="seccion-titulo flex items-center gap-2">
+        <app-icono n="credencial" [tam]="17" class="text-marca-600" />Tu cuenta
+      </h2>
+      <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13.5px]">
+        <dt class="text-tenue">Usuario</dt>
+        <dd class="mono">{{ p.usuario }}</dd>
+        <dt class="text-tenue">Correo institucional</dt>
+        <dd class="break-all">{{ p.correo }}</dd>
+        @if (p.correoPersonal) {
+          <dt class="text-tenue">Correo personal</dt>
+          <dd class="break-all">{{ p.correoPersonal }}</dd>
+        }
+        <dt class="text-tenue">Tipo</dt>
+        <dd>{{ tipo() }}</dd>
+        <dt class="text-tenue">Unidad</dt>
+        <dd>{{ p.unidad }}{{ p.cargo ? ' · ' + p.cargo : '' }}</dd>
+        <dt class="text-tenue">Modalidad</dt>
+        <dd>{{ modalidad() || '—' }}</dd>
+        <dt class="text-tenue">Segundo factor</dt>
+        <dd>{{ p.factor === 'app' ? 'Aplicación autenticadora' : p.factor === 'correo' ? 'Código al correo' : 'No configurado' }}</dd>
+      </dl>
+      <p class="mt-auto flex items-start gap-2 pt-4 text-[12.5px] text-tenue">
+        <app-icono n="escudo" [tam]="14" class="mt-0.5 shrink-0" />{{
+          p.claveCambiada ? 'Cambiaste tu contraseña ' + rel(p.claveCambiada) + '.' : 'Aún no cambias tu contraseña.'
+        }}
+        Si perdiste tu celular con el autenticador, pide que reinicien tu doble factor.
+      </p>
+    </section>
+  </div>
+
+  <section class="tarjeta tarjeta-cuerpo mt-4" aria-labelledby="clave-t">
+    <h2 id="clave-t" class="seccion-titulo">Cambiar contraseña</h2>
+    @if (paso() === 'form') {
+      <form class="mt-3 grid gap-4 md:grid-cols-2" (ngSubmit)="revisar()">
+        <div class="space-y-3">
+          <div>
+            <label class="etiqueta requerido" for="c0">Contraseña actual</label
+            ><input id="c0" name="c0" type="password" class="campo" autocomplete="current-password" [(ngModel)]="actual" />
+          </div>
+          <div>
+            <label class="etiqueta requerido" for="c1">Contraseña nueva</label
+            ><input id="c1" name="c1" type="password" class="campo" autocomplete="new-password" [(ngModel)]="nueva" />
+          </div>
+        </div>
+        <div class="flex flex-col">
+          <p class="etiqueta">Tu contraseña nueva debe cumplir:</p>
+          <ul class="grid gap-1 text-[12.5px] sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
+            @for (r of reglas(); track r.texto) {
+              <li
+                class="flex items-center gap-1.5 transition-colors duration-300"
+                [class.text-emerald-700]="r.ok"
+                [class.text-tenue]="!r.ok">
+                <app-icono [n]="r.ok ? 'check' : 'x'" [tam]="13" />{{ r.texto }}
+              </li>
+            }
+          </ul>
+          @if (error()) {
+            <p class="aviso-peligro mt-3"><app-icono n="alerta" />{{ error() }}</p>
+          }
+          <div class="mt-auto flex justify-end pt-3">
+            <button type="submit" class="btn-primario" [disabled]="!actual() || reglas().some(noCumple)">Continuar</button>
+          </div>
+        </div>
+      </form>
+    } @else {
+      <div class="animar-aparecer mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+        <p class="font-medium">¿Cambiar tu contraseña ahora?</p>
+        <p class="mt-1 text-[13px] text-tinta-2">
+          Se cerrarán tus sesiones en otros dispositivos ({{ otras() }}). Esta sesión sigue abierta. Te llegará un correo de aviso.
+        </p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button type="button" class="btn" (click)="paso.set('form')" [disabled]="ocupado()">Volver</button>
+          <button type="button" class="btn-primario" (click)="cambiar()" [disabled]="ocupado()">
+            @if (ocupado()) {
+              <app-cargando>Guardando…</app-cargando>
+            } @else {
+              Sí, cambiar
+            }
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <section class="mt-6" aria-labelledby="ses-t">
+    <h2 id="ses-t" class="seccion-titulo mb-3">Tus sesiones</h2>
+    <app-tabla
+      [filas]="sesiones()"
+      [columnas]="columnas"
+      [idFila]="idSesion"
+      [acciones]="accionesSesion"
+      buscador=""
+      [porPagina]="5"
+      ordenInicial="inicio"
+      [descendente]="true"
+      vacio="No tienes sesiones registradas."
+      (accion)="alAccion($event)" />
+  </section>
+
+  <section id="historial" class="tarjeta tarjeta-cuerpo mt-6" aria-labelledby="his-t">
+    <h2 id="his-t" class="seccion-titulo mb-4">Tu historial</h2>
+    <app-linea-tiempo [eventos]="eventos()" [max]="6" />
+  </section>
+}

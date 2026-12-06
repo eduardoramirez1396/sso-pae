@@ -1,0 +1,76 @@
+@let i = ficha.persona()!;
+<section class="tarjeta mt-5 flex flex-col gap-4 p-4 md:flex-row md:items-center" aria-label="Datos de la cuenta">
+  <div class="flex items-center gap-3 md:w-60 md:shrink-0 md:self-start">
+    <app-avatar [nombre]="i.nombre" [foto]="i.foto" [tam]="56" />
+    <div class="min-w-0">
+      <span [class]="'i-' + tono(i)">{{ estado(i) }}</span>
+      <p class="mono mt-1 truncate text-[12.5px] text-tenue">{{ i.usuario }}</p>
+      @if (puedeEditar()) {
+        <a
+          [routerLink]="['/admin/identidades', ficha.ref(), 'editar']"
+          [queryParams]="ficha.origen() ? { volver: ficha.aqui() } : null"
+          class="enlace mt-1 inline-flex items-center gap-1 text-[12.5px]"
+          ><app-icono n="usuario" [tam]="13" /> Editar datos</a
+        >
+      }
+    </div>
+  </div>
+  <dl class="datos-franja grid flex-1 grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 xl:grid-cols-5 md:border-l md:border-linea md:pl-5">
+    <div>
+      <dt>Documento</dt>
+      <dd class="mono">{{ documento(i) || '—' }}</dd>
+    </div>
+    <div class="col-span-2 min-w-0">
+      <dt>Correos</dt>
+      <dd class="space-y-0.5">
+        <span class="flex min-w-0 items-baseline gap-1.5"
+          ><span class="truncate" [title]="i.correo">{{ i.correo }}</span
+          ><small class="shrink-0 text-[11.5px] font-normal text-tenue">{{
+            esExterno(i.tipo) ? 'principal' : 'institucional'
+          }}</small></span
+        >
+        @if (i.correoPersonal) {
+          <span class="flex min-w-0 items-baseline gap-1.5"
+            ><span class="truncate" [title]="i.correoPersonal">{{ i.correoPersonal }}</span
+            ><small class="shrink-0 text-[11.5px] font-normal text-tenue">personal</small></span
+          >
+        }
+      </dd>
+    </div>
+    <div>
+      <dt>Celular</dt>
+      <dd class="mono">{{ celular(i.celular) || '—' }}</dd>
+    </div>
+    <div>
+      <dt>Sexo y edad</dt>
+      <dd>{{ sexoEdad(i) || '—' }}</dd>
+    </div>
+    <div>
+      <dt>Grado académico</dt>
+      <dd>{{ catalogosService.nombre('grado', i.grado) || '—' }}</dd>
+    </div>
+    <div>
+      <dt class="flex items-center gap-1">Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo" /></dt>
+      <dd>
+        {{ tipoNombre(i.tipo) }}
+        @if (puedePolitica()) {
+          <a [routerLink]="['/admin/catalogos/usuario', i.tipo]" class="enlace block text-[12px] font-normal">Ver su política de ingreso</a>
+        }
+      </dd>
+    </div>
+    <div>
+      <dt>Unidad</dt>
+      <dd>{{ i.unidad }}</dd>
+    </div>
+    <div>
+      <dt>Modalidad de trabajo</dt>
+      <dd>{{ catalogosService.nombre('modalidad', i.modalidad) || '—' }}</dd>
+    </div>
+    <div>
+      <dt>Cuenta creada</dt>
+      <dd>
+        {{ fecha(i.creado) }}<span class="block text-[12px] font-normal text-tenue">por {{ i.creadoPor }}</span>
+      </dd>
+    </div>
+  </dl>
+</section>

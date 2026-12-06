@@ -1,0 +1,149 @@
+<app-encabezado titulo="Accesos" sub="Quién puede hacer qué, dónde y hasta cuándo. Elige abajo cómo quieres verlo.">
+  @if (puedeCrear() && !abierto()) {
+    <button type="button" class="btn-primario" (click)="abierto.set(true)"><app-icono n="mas" [tam]="16" /> Nuevo reemplazo</button>
+  }
+</app-encabezado>
+<app-secciones seccion="accesos" activa="reemplazos" />
+
+@if (abierto()) {
+  <section class="tarjeta tarjeta-cuerpo animar-aparecer mt-5">
+    <div class="flex items-center gap-2">
+      <h2 class="seccion-titulo flex-1">Nuevo reemplazo</h2>
+      <button type="button" class="btn-icono" aria-label="Cerrar" (click)="cerrar()"><app-icono n="x" [tam]="18" /></button>
+    </div>
+    <div class="mt-3 grid gap-5 lg:grid-cols-2">
+      <div class="space-y-4">
+        <div>
+          <label class="etiqueta requerido" for="rz-titular"><span class="paso-num">1</span>¿A quién se reemplaza?</label>
+          <app-selector
+            idCampo="rz-titular"
+            placeholder="Busca a la persona que se ausenta"
+            [opciones]="opcionesTitular()"
+            [valor]="titular()"
+            (valorChange)="elegirTitular($event)" />
+        </div>
+        <div>
+          <span class="etiqueta requerido"><span class="paso-num" [class.apagado]="!titular()">2</span>¿Qué accesos presta?</span>
+          @if (!titular()) {
+            <p class="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-[13px] text-tenue">
+              Elige primero a quién se reemplaza.
+            </p>
+          } @else {
+            <ul class="space-y-1.5">
+              @for (a of prestables(); track a.id) {
+                @let r = estadoDe(a.id);
+                <li>
+                  <label
+                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 text-[13.5px]"
+                    [class]="aids().includes(a.id) ? 'border-marca-300 bg-marca-50/50' : 'border-linea'">
+                    <input
+                      type="checkbox"
+                      class="mt-0.5 size-4 accent-marca-600"
+                      [checked]="aids().includes(a.id)"
+                      (change)="alternar(a.id)" />
+                    <span class="min-w-0 flex-1"
+                      ><b class="block font-medium">{{ perfilNombre(a.perfil) }}</b
+                      ><small class="text-tenue"
+                        >{{ sistemaDe(a.perfil) }} · {{ a.ambito }}{{ a.hasta ? ' · vence el ' + fecha(a.hasta) : '' }}</small
+                      ></span
+                    >
+                    @if (r && aids().includes(a.id)) {
+                      <span [class]="r.estado === 'dar' ? 'i-ok' : r.estado === 'ya' ? 'i-neutra' : 'i-peligro'">{{
+                        r.estado === 'dar' ? 'Se presta' : r.motivo
+                      }}</span>
+                    }
+                  </label>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="etiqueta requerido" for="rz-suplente"
+            ><span class="paso-num" [class.apagado]="!titular()">3</span>¿Quién lo reemplaza?</label
+          >
+          <app-selector
+            idCampo="rz-suplente"
+            placeholder="Busca a quien lo reemplaza"
+            [deshabilitado]="!titular()"
+            [opciones]="opcionesSuplente()"
+            [(valor)]="suplente" />
+        </div>
+        <div>
+          <span class="etiqueta requerido"><span class="paso-num" [class.apagado]="!titular()">4</span>¿Hasta cuándo?</span>
+          <div class="flex flex-wrap items-center gap-2">
+            @for (d of PLAZOS; track d) {
+              <button type="button" class="chip-filtro" [class.chip-sel]="plazo() === d" (click)="elegirPlazo(d)">{{ d }} días</button>
+            }
+            <app-fecha
+              class="w-full sm:w-44"
+              etiqueta="Fecha de fin del reemplazo"
+              placeholder="u otra fecha"
+              [min]="minFecha()"
+              [max]="maxFecha()"
+              [valor]="fechaTexto()"
+              (valorChange)="fijarFecha($event)" />
+          </div>
+          <p class="mt-1 text-[12px] text-tenue">
+            Máximo {{ reemplazosService.maxDiasReemplazo }} días. El acceso prestado se quita solo ese día.
+          </p>
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="rz-motivo">Motivo</label>
+          <app-area-texto [valor]="motivo()" [min]="10" [max]="300" [textos]="IDEAS" (elegido)="motivo.set($event)">
+            <textarea
+              #cajaMotivo
+              id="rz-motivo"
+              class="campo min-h-20"
+              placeholder="Ej.: vacaciones del titular"
+              [value]="motivo()"
+              (input)="motivo.set(cajaMotivo.value)"></textarea>
+          </app-area-texto>
+        </div>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+      @if (pendiente()) {
+        <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
+      }
+      <button type="button" class="btn" (click)="cerrar()">Cancelar</button>
+      <button type="button" class="btn-primario" [disabled]="!!pendiente()" (click)="crear()">
+        <app-icono n="check" [tam]="16" /> Guardar reemplazo
+      </button>
+    </div>
+  </section>
+}
+
+<div class="pestanas mt-6" role="tablist" aria-label="Reemplazos">
+  @for (t of pestanas(); track t.id) {
+    <button
+      type="button"
+      role="tab"
+      class="pestana"
+      [class.activa]="vista() === t.id"
+      [attr.aria-selected]="vista() === t.id"
+      (click)="vista.set(t.id)">
+      <app-icono [n]="t.icono" [tam]="16" />{{ t.t }}<span class="contador">{{ t.n }}</span>
+    </button>
+  }
+</div>
+<div class="mt-4">
+  <app-tabla
+    [filas]="filas()"
+    [columnas]="columnas"
+    [idFila]="idFila"
+    [acciones]="acciones"
+    buscador="Buscar por persona, titular o perfil"
+    ordenInicial="vigencia"
+    [vacio]="vista() === 'vigentes' ? 'No hay reemplazos vigentes.' : 'No hay reemplazos vencidos.'"
+    (accion)="alAccion($event)"
+    (abrir)="verPersona($event.sub)" />
+</div>
+<p class="mt-4 flex gap-2 text-[13px] text-tenue">
+  <app-icono n="info" [tam]="15" class="mt-0.5 shrink-0" /><span
+    >¿Quieres que alguien administre a la gente de una unidad? Eso es un
+    <a routerLink="/admin/organizadores" class="enlace">responsable de accesos de la unidad</a>.</span
+  >
+</p>

@@ -1,0 +1,133 @@
+<app-marco-auth [ancho]="true">
+  <h1 class="text-[26px] leading-tight font-bold tracking-tight">Bienvenido</h1>
+  @if (destinoApp(); as app) {
+    <p class="mt-1 flex items-center gap-1.5 text-tinta-2">
+      <app-icono n="capas" [tam]="16" /> Ingresa para continuar a <b>{{ app }}</b>
+    </p>
+  } @else {
+    <p class="mt-1 text-tinta-2">Ingresa al Sistema de Gestión Integral del PAE.</p>
+  }
+
+  @if (salida()) {
+    <div class="aviso-ok animar-aparecer mt-4" role="status">
+      <app-icono n="check" /><span
+        ><b>Cerraste sesión.</b>
+        {{ salida() === '-' ? 'No había otros aplicativos abiertos.' : 'También se cerró en: ' + salida() + '.' }}</span
+      >
+    </div>
+  } @else if (motivo()) {
+    <div class="aviso-info animar-aparecer mt-4" role="status">
+      <app-icono n="info" /><span>{{ motivo() }}</span>
+    </div>
+  }
+  @if (ingresoService.directorioCaido()) {
+    <div class="aviso-alerta mt-4" role="status">
+      <app-icono n="alerta" /><span>El ingreso con cuenta de red no está disponible en este momento.</span>
+    </div>
+  }
+  @if (error()) {
+    <p class="aviso-peligro animar-aparecer mt-4" role="alert"><app-icono n="alerta" />{{ error() }}</p>
+  }
+
+  <div class="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1" role="tablist" aria-label="Forma de ingreso">
+    <button
+      type="button"
+      role="tab"
+      class="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-colors"
+      [class]="modo() === 'perfiles' ? 'bg-white text-marca-700 ring-1 ring-linea' : 'text-tinta-2 hover:text-tinta'"
+      [attr.aria-selected]="modo() === 'perfiles'"
+      (click)="modo.set('perfiles')">
+      <app-icono n="clic" [tam]="16" /> Perfiles de prueba
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-colors"
+      [class]="modo() === 'usuario' ? 'bg-white text-marca-700 ring-1 ring-linea' : 'text-tinta-2 hover:text-tinta'"
+      [attr.aria-selected]="modo() === 'usuario'"
+      (click)="modo.set('usuario')">
+      <app-icono n="usuario" [tam]="16" /> Con mi usuario
+    </button>
+  </div>
+
+  @if (modo() === 'perfiles') {
+    <section class="animar-aparecer mt-4" aria-label="Perfiles de prueba">
+      <div class="escalonar grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        @for (p of perfiles(); track p.usuario) {
+          <button
+            type="button"
+            class="group relative flex min-h-[132px] flex-col rounded-2xl border border-linea bg-white p-3 text-left transition-all hover:-translate-y-0.5 hover:border-marca-300 hover:bg-marca-50/40 disabled:opacity-60 disabled:hover:translate-y-0"
+            [disabled]="!!cargando()"
+            (click)="rapido(p.usuario)"
+            [attr.aria-label]="'Entrar como ' + p.nombre + ', ' + p.rol">
+            <div class="flex items-start justify-between">
+              <app-avatar [nombre]="p.nombre" [tam]="38" />
+              <span class="rounded-full px-2 py-0.5 text-[10.5px] font-semibold" [class]="p.grupo.clase">{{ p.grupo.etiqueta }}</span>
+            </div>
+            <b class="mt-2.5 block truncate text-[13.5px] leading-tight">{{ p.corto }}</b>
+            <span class="mt-0.5 line-clamp-2 text-[12px] leading-snug text-tinta-2">{{ p.rol }}</span>
+            <span class="mt-auto flex items-center gap-1 pt-2 text-[11.5px] text-tenue"
+              ><app-icono [n]="p.icono" [tam]="13" />{{ p.factor }}</span
+            >
+            @if (cargando() === p.usuario) {
+              <span
+                class="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/95 px-2 text-center text-[12px] font-medium text-marca-700">
+                <app-cargando [tam]="20" />{{ progreso() }}
+              </span>
+            }
+          </button>
+        }
+      </div>
+    </section>
+  } @else {
+    <form class="animar-aparecer mt-4 space-y-3.5" (ngSubmit)="enviar()" novalidate>
+      <div>
+        <label class="etiqueta requerido" for="usuario">Usuario o correo</label>
+        <input
+          id="usuario"
+          name="usuario"
+          class="campo"
+          autocomplete="username"
+          placeholder="nombre.apellido"
+          [(ngModel)]="usuario"
+          required
+          [attr.aria-invalid]="!!error()" />
+      </div>
+      <div>
+        <div class="flex items-center justify-between">
+          <label class="etiqueta requerido" for="clave">Contraseña</label
+          ><a routerLink="/sso/recuperar" class="enlace mb-1 text-[12.5px]">¿La olvidaste?</a>
+        </div>
+        <div class="relative">
+          <input
+            id="clave"
+            name="clave"
+            class="campo pr-11"
+            [type]="ver() ? 'text' : 'password'"
+            autocomplete="current-password"
+            [(ngModel)]="clave"
+            required
+            [attr.aria-invalid]="!!error()" />
+          <button
+            type="button"
+            class="btn-icono absolute top-0 right-0"
+            [attr.aria-label]="ver() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            (click)="ver.set(!ver())">
+            <app-icono [n]="ver() ? 'prohibido' : 'ojo'" [tam]="17" />
+          </button>
+        </div>
+      </div>
+      <button type="submit" class="btn-primario w-full !min-h-11" [disabled]="!!cargando()">
+        @if (cargando() === '_form') {
+          <app-cargando>Verificando…</app-cargando>
+        } @else {
+          Ingresar <app-icono n="flecha-der" [tam]="16" />
+        }
+      </button>
+      <p class="rounded-xl bg-acento-50 px-3 py-2.5 text-[12px] text-acento-700">
+        Contraseña de los perfiles de prueba: <code class="mono font-semibold">{{ CLAVE }}</code>. Tras varios intentos fallidos la cuenta
+        se bloquea.
+      </p>
+    </form>
+  }
+</app-marco-auth>

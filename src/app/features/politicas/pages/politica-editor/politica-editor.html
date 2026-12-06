@@ -1,0 +1,21 @@
+@if (editor.actual()) {
+  <app-cabecera-tipo />
+
+  <app-datos-tipo />
+
+  @if (!editor.puedePublicar()) {
+    <app-aviso-solo-lectura [tipo]="tipo()" />
+  }
+
+  <div class="mt-5 grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+    <app-formulario-politica />
+
+    <div class="columna space-y-4">
+      <app-cambios-politica />
+
+      <app-historial-politica />
+    </div>
+  </div>
+
+  <app-comparar-versiones />
+}

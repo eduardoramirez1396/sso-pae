@@ -1,0 +1,111 @@
+<app-encabezado titulo="Resumen" />
+@if (!listo()) {
+  <app-esqueleto tipo="cifras" [cantidad]="4" class="mt-5" />
+} @else {
+  <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <app-cifra
+      etiqueta="Usuarios activos"
+      [valor]="cifras().activas"
+      icono="usuarios"
+      url="/admin/identidades"
+      nota="Pueden ingresar hoy" />
+    <app-cifra
+      etiqueta="Solicitudes pendientes"
+      [valor]="cifras().pendientes + cifras().accesos"
+      icono="usuario-check"
+      tono="info"
+      [url]="vigilanteService.contexto().permisos.has('solicitudes') ? '/admin/solicitudes' : '/admin/identidades'"
+      [nota]="cifras().accesos + ' de acceso · ' + cifras().pendientes + ' altas'" />
+    <app-cifra
+      etiqueta="Bloqueadas"
+      [valor]="cifras().bloqueadas"
+      icono="candado"
+      tono="peligro"
+      url="/admin/identidades"
+      nota="Por intentos fallidos" />
+    <app-cifra
+      etiqueta="Sesiones abiertas"
+      [valor]="cifras().sesiones"
+      icono="monitor"
+      tono="ok"
+      [url]="vigilanteService.contexto().permisos.has('sesiones') ? '/admin/sesiones' : '/admin'"
+      nota="En este momento" />
+  </div>
+}
+
+@if (vigilanteService.contexto().rol !== 'organizador') {
+  <section class="tarjeta tarjeta-cuerpo mt-5" aria-labelledby="ruta-t">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 id="ruta-t" class="seccion-titulo">Cómo se pone en marcha el SGI-PAE</h2>
+        <p class="text-[12.5px] text-tenue">
+          En este orden. La primera cuenta (el Oficial de seguridad) se crea al instalar el sistema; todo lo demás nace aquí.
+        </p>
+      </div>
+      <span class="i-marca num">{{ pasosListos() }} de {{ pasos().length }} listos</span>
+    </div>
+    <ol class="ruta mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
+      @for (p of pasos(); track p.n) {
+        <li>
+          <a
+            [routerLink]="p.url"
+            class="group flex h-full flex-col rounded-xl border p-3 transition-colors hover:border-marca-300 hover:bg-marca-50/40"
+            [class.border-linea]="p.ok"
+            [class.border-amber-200]="!p.ok"
+            [class.bg-amber-50/40]="!p.ok">
+            <span class="flex items-center gap-2">
+              <span
+                class="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold"
+                [class.bg-emerald-600]="p.ok"
+                [class.text-white]="p.ok"
+                [class.bg-amber-100]="!p.ok"
+                [class.text-amber-800]="!p.ok">
+                @if (p.ok) {
+                  <app-icono n="check" [tam]="13" />
+                } @else {
+                  {{ p.n }}
+                }
+              </span>
+              <b class="text-[13.5px] leading-tight">{{ p.t }}</b>
+            </span>
+            <span class="mt-1.5 text-[12px] leading-snug text-tinta-2">{{ p.d }}</span>
+            <span class="mt-auto pt-2 text-[11.5px] text-tenue"
+              ><app-icono n="usuario" [tam]="11" class="mr-0.5 align-[-1px]" />{{ p.quien }}</span
+            >
+            <span class="text-[12px] font-medium" [class.text-emerald-700]="p.ok" [class.text-amber-800]="!p.ok">{{ p.estado }}</span>
+          </a>
+        </li>
+      }
+    </ol>
+  </section>
+}
+
+<div class="mt-5 grid gap-4 lg:grid-cols-[1fr_1.3fr]">
+  <section class="tarjeta tarjeta-cuerpo" aria-labelledby="aten-t">
+    <h2 id="aten-t" class="seccion-titulo">Requiere atención</h2>
+    <ul class="mt-3 space-y-2">
+      @for (a of atencion(); track a.t) {
+        <li>
+          <a
+            [routerLink]="a.url"
+            [queryParams]="a.q ?? {}"
+            class="flex items-center gap-3 rounded-lg border border-linea px-3 py-2.5 text-[13.5px] transition-colors hover:bg-slate-50">
+            <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg" [class]="a.clase"
+              ><app-icono [n]="a.icono" [tam]="16"
+            /></span>
+            <span class="flex-1">{{ a.t }}</span><app-icono n="chevron-der" [tam]="15" class="text-tenue" />
+          </a>
+        </li>
+      } @empty {
+        <li class="flex items-center gap-2 text-[13.5px] text-tenue"><app-icono n="check" class="text-emerald-600" /> Todo en orden.</li>
+      }
+    </ul>
+  </section>
+  <section class="tarjeta tarjeta-cuerpo" aria-labelledby="rec-t">
+    <div class="mb-3 flex items-center justify-between">
+      <h2 id="rec-t" class="seccion-titulo">Últimos eventos</h2>
+      <a routerLink="/admin/bitacora" class="enlace text-[12.5px]">Ver bitácora</a>
+    </div>
+    <app-linea-tiempo [eventos]="eventos()" [max]="6" />
+  </section>
+</div>

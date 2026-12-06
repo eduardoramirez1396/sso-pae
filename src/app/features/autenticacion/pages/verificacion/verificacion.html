@@ -1,0 +1,145 @@
+<app-marco-auth [ancho]="true">
+  @if (tx(); as t) {
+    <a routerLink="/sso/ingreso" class="enlace mb-3 inline-flex items-center gap-1 text-[13px]"
+      ><app-icono n="flecha-izq" [tam]="15" /> Volver</a
+    >
+    <h1 class="text-[24px] font-semibold tracking-tight">Confirma que eres tú</h1>
+    <p class="mt-1 text-tinta-2">
+      Hola, <b>{{ persona()?.nombre }}</b>. Tu política pide un segundo factor en cada ingreso.
+    </p>
+
+    @if (t.metodos.length > 1) {
+      <div class="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-linea bg-slate-50 p-1" role="tablist" aria-label="Método">
+        @for (m of t.metodos; track m) {
+          <button
+            type="button"
+            role="tab"
+            class="flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium"
+            [class.bg-white]="t.metodo === m"
+            [class.ring-1]="t.metodo === m"
+            [class.ring-linea]="t.metodo === m"
+            [class.text-tenue]="t.metodo !== m"
+            [attr.aria-selected]="t.metodo === m"
+            (click)="cambiar(m)">
+            <app-icono [n]="m === 'correo' ? 'correo' : 'movil'" [tam]="16" />
+            {{ m === 'correo' ? 'Código al correo' : 'App autenticadora' }}
+          </button>
+        }
+      </div>
+    }
+
+    <div class="mt-4 grid gap-4 md:grid-cols-[1fr_250px]">
+      <form class="tarjeta tarjeta-cuerpo" (ngSubmit)="verificar()" novalidate>
+        @if (t.metodo === 'correo') {
+          <p class="flex items-start gap-2 text-[13.5px] leading-snug text-tinta-2">
+            <app-icono n="correo" [tam]="16" class="mt-0.5 shrink-0" /><span
+              >Enviamos un código de 6 cifras a <b class="break-all text-tinta">{{ correoMasc() }}</b></span
+            >
+          </p>
+          @if (vigencia() > 0) {
+            <p class="mt-1 text-[12.5px] text-tenue">
+              Vence en <b class="num">{{ dur(vigencia()) }}</b> · sirve una sola vez.
+            </p>
+          } @else if (t.codigoHash) {
+            <p class="mt-1 text-[12.5px] font-medium text-red-700">El código venció. Pide uno nuevo.</p>
+          }
+        } @else if (t.enrolar) {
+          <p class="text-[13.5px] text-tinta-2">Registra tu aplicación autenticadora. Clave de configuración:</p>
+          <code class="mono mt-2 block rounded-lg bg-slate-50 p-2 break-all ring-1 ring-linea">{{ t.enrolar }}</code>
+          <button type="button" class="btn-suave btn-sm mt-2" (click)="enrolar()">
+            <app-icono n="movil" [tam]="15" /> Agregar a mi app (simulada)
+          </button>
+        } @else {
+          <p class="flex items-center gap-2 text-[13.5px] text-tinta-2">
+            <app-icono n="movil" [tam]="16" /> Escribe el código de 6 cifras de tu aplicación autenticadora.
+          </p>
+        }
+        <label class="etiqueta requerido mt-4" for="codigo">Código</label>
+        <input
+          id="codigo"
+          name="codigo"
+          class="campo text-center font-mono text-[22px] tracking-[0.5em]"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          placeholder="••••••"
+          [(ngModel)]="codigo"
+          [attr.aria-invalid]="!!error()"
+          aria-describedby="error-codigo" />
+        <p id="error-codigo" aria-live="assertive">
+          @if (error()) {
+            <span class="aviso-peligro animar-aparecer mt-3"><app-icono n="alerta" />{{ error() }}</span>
+          }
+          @if (info()) {
+            <span class="aviso-ok animar-aparecer mt-3"><app-icono n="check" />{{ info() }}</span>
+          }
+        </p>
+        <button type="submit" class="btn-primario mt-4 w-full" [disabled]="cargando() || codigo().length < 6">
+          @if (cargando()) {
+            <app-cargando>Verificando…</app-cargando>
+          } @else {
+            Confirmar
+          }
+        </button>
+        @if (t.metodo === 'correo') {
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+            <button
+              type="button"
+              class="enlace disabled:text-tenue disabled:no-underline"
+              [disabled]="espera() > 0 || reenvios() <= 0"
+              (click)="reenviar()">
+              {{ espera() > 0 ? 'Reenviar en ' + espera() + ' s' : 'Reenviar código' }}
+            </button>
+            <span class="text-tenue">Reenvíos disponibles: {{ reenvios() }}</span>
+          </div>
+        }
+      </form>
+
+      <aside class="rounded-xl border border-dashed border-marca-300 bg-marca-50/40 p-3" aria-label="Simulación" data-sin-actividad>
+        <p class="ey mb-2 flex items-center gap-1.5 !text-marca-700"><app-icono n="matraz" [tam]="13" /> Simulación</p>
+        @if (t.metodo === 'correo') {
+          <p class="text-[12px] text-tenue">Bandeja de {{ persona()?.correo }}</p>
+          @if (ultimoCorreo(); as c) {
+            <div class="mt-2 rounded-lg border border-linea bg-white p-3">
+              <p class="text-[12.5px] font-semibold">{{ c.asunto }}</p>
+              <p class="mt-2 text-center font-mono text-[26px] font-semibold tracking-[0.25em] text-marca-700">{{ c.codigo }}</p>
+              <button type="button" class="btn btn-sm mt-2 w-full" (click)="codigo.set(c.codigo ?? '')">
+                <app-icono n="copiar" [tam]="14" /> Usar este código
+              </button>
+            </div>
+          }
+          @if (mailpit()) {
+            <a href="http://localhost:8025" target="_blank" rel="noopener" class="btn-suave btn-sm mt-2 w-full"
+              ><app-icono n="correo" [tam]="14" /> Abrir en Mailpit</a
+            >
+            <p class="mt-1 text-center text-[11.5px] text-tenue">También llegó al buzón de pruebas Mailpit.</p>
+          }
+        } @else {
+          <p class="text-[12px] text-tenue">App autenticadora del teléfono</p>
+          @if (codigoApp()) {
+            <div class="mt-2 rounded-lg border border-linea bg-white p-3 text-center">
+              <p class="text-[12px] text-tenue">SGI-PAE ({{ persona()?.usuario }})</p>
+              <p class="font-mono text-[26px] font-semibold tracking-[0.25em] text-marca-700">{{ codigoApp() }}</p>
+              <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  class="h-full bg-marca-500 transition-[width] duration-1000 ease-linear"
+                  [style.width.%]="(restoTotp() / 30) * 100"></div>
+              </div>
+              <p class="mt-1 text-[11.5px] text-tenue">Cambia en {{ restoTotp() }} s</p>
+              <button type="button" class="btn btn-sm mt-2 w-full" (click)="codigo.set(codigoApp())">
+                <app-icono n="copiar" [tam]="14" /> Usar este código
+              </button>
+            </div>
+          } @else {
+            <p class="mt-2 text-[12.5px] text-tinta-2">Todavía no hay una cuenta en la app. Agrégala con el botón de la izquierda.</p>
+          }
+        }
+      </aside>
+    </div>
+  } @else {
+    <div class="tarjeta tarjeta-cuerpo text-center">
+      <p class="text-tinta-2">Tu ingreso venció o no empezó en esta pestaña.</p>
+      <a routerLink="/sso/ingreso" class="btn-primario mt-3">Volver a ingresar</a>
+    </div>
+  }
+</app-marco-auth>

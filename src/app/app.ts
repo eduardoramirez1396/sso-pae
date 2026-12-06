@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { Idp } from './nucleo/idp';
-import { Avisos, MenuContextual } from './ui/flotantes';
-import { BarraCarga, GiroPae } from './ui/carga';
+import { DatosIdpService } from '@features/demo/services/datos-idp.service';
+import { Avisos } from '@shared/ui/avisos-flotantes/avisos-flotantes';
+import { BarraCarga } from '@shared/ui/barra-carga/barra-carga';
+import { GiroPae } from '@shared/ui/giro-pae/giro-pae';
+import { MenuContextual } from '@shared/ui/menu-contextual/menu-contextual';
 
 @Component({
   selector: 'app-root',
@@ -10,7 +12,7 @@ import { BarraCarga, GiroPae } from './ui/carga';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-barra-carga />
-    @if (idp.listo()) {
+    @if (datosIdpService.listo()) {
       <router-outlet />
     } @else {
       <div class="flex min-h-dvh flex-col items-center justify-center gap-5 px-6" role="status" aria-label="Cargando el sistema">
@@ -23,5 +25,5 @@ import { BarraCarga, GiroPae } from './ui/carga';
   `,
 })
 export class App {
-  protected readonly idp = inject(Idp);
+  protected readonly datosIdpService = inject(DatosIdpService);
 }

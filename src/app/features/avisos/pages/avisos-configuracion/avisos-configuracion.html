@@ -1,0 +1,58 @@
+<app-encabezado
+  titulo="Notificaciones"
+  sub="Qué avisa el sistema, a quién y por dónde. Los avisos en el sistema llegan a la campana de arriba; los correos, a la bandeja de cada persona." />
+
+<section class="tarjeta mt-5 overflow-hidden">
+  <div
+    class="hidden grid-cols-[minmax(0,1fr)_120px_120px] gap-3 border-b border-linea bg-slate-50 px-4 py-2.5 text-[12px] font-semibold text-tinta-2 md:grid">
+    <span>Aviso</span><span class="text-center">En el sistema</span><span class="text-center">Por correo</span>
+  </div>
+  <ul>
+    @for (e of EVENTOS; track e.id) {
+      @let c = cfg()[e.id];
+      <li class="grid gap-3 border-b border-linea px-4 py-3 last:border-b-0 md:grid-cols-[minmax(0,1fr)_120px_120px] md:items-center">
+        <span class="min-w-0">
+          <b class="block text-[14px]">{{ e.nombre }}</b>
+          <small class="block text-tenue">A: {{ e.quien }}. {{ e.descripcion }}</small>
+          @if (!c.sistema && !c.correo) {
+            <small class="mt-0.5 flex items-center gap-1 text-amber-800"
+              ><app-icono n="alerta" [tam]="13" /> Nadie recibirá este aviso.</small
+            >
+          }
+        </span>
+        <label class="flex items-center gap-2 text-[13px] md:justify-center"
+          ><input
+            #cajaSistema
+            type="checkbox"
+            class="size-4 accent-marca-600"
+            [checked]="c.sistema"
+            [disabled]="!puedeEditar()"
+            (change)="cambiar(e.id, 'sistema', cajaSistema.checked)" /><span class="md:sr-only">En el sistema</span></label
+        >
+        <label class="flex items-center gap-2 text-[13px] md:justify-center"
+          ><input
+            #cajaCorreo
+            type="checkbox"
+            class="size-4 accent-marca-600"
+            [checked]="c.correo"
+            [disabled]="!puedeEditar()"
+            (change)="cambiar(e.id, 'correo', cajaCorreo.checked)" /><span class="md:sr-only">Por correo</span></label
+        >
+      </li>
+    }
+  </ul>
+</section>
+<p class="mt-3 flex gap-2 text-[12.5px] text-tenue">
+  <app-icono n="candado" [tam]="14" class="mt-0.5 shrink-0" />Los códigos de ingreso y los avisos de bloqueo de cuenta salen siempre por
+  correo: son parte de la autenticación y no se pueden apagar.
+</p>
+
+@if (cambios()) {
+  <div class="barra-guardar animar-aparecer" role="region" aria-label="Cambios sin guardar">
+    <span class="text-[13.5px]">{{ cambios() }} {{ cambios() === 1 ? 'cambio sin guardar' : 'cambios sin guardar' }}</span>
+    <span class="ml-auto flex gap-2">
+      <button type="button" class="btn btn-sm" (click)="deshacer()">Deshacer</button>
+      <button type="button" class="btn-primario btn-sm" (click)="guardar()"><app-icono n="check" [tam]="15" /> Guardar</button>
+    </span>
+  </div>
+}

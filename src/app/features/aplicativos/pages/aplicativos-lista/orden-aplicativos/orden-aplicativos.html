@@ -1,0 +1,55 @@
+<section class="tarjeta animar-aparecer overflow-hidden" aria-labelledby="orden-t">
+  <div class="flex flex-wrap items-center gap-3 border-b border-linea px-4 py-3">
+    <div class="min-w-0 flex-1">
+      <h2 id="orden-t" class="seccion-titulo">Orden de los aplicativos</h2>
+      <p class="text-[12.5px] text-tenue">
+        Arrástralos o usa las flechas. En este orden los ve cada persona en Tus sistemas y salen en los selectores.
+      </p>
+    </div>
+    <button type="button" class="btn btn-sm" (click)="pagina.ordenando.set(false)">Cancelar</button>
+    <button type="button" class="btn-primario btn-sm" [disabled]="!cambioOrden()" (click)="guardarOrden()">
+      <app-icono n="check" [tam]="15" /> Guardar orden
+    </button>
+  </div>
+  <ol class="divide-y divide-linea">
+    @for (c of listaOrden(); track c.clientId; let i = $index, ultimo = $last) {
+      <li
+        class="flex items-center gap-3 bg-white px-4 py-2.5 transition-colors"
+        [class]="arr.marca(c.clientId)"
+        draggable="true"
+        (dragstart)="arr.inicio($event, c.clientId)"
+        (dragover)="arr.sobre($event, c.clientId)"
+        (drop)="soltarApp($event)"
+        (dragend)="arr.fin()">
+        <app-icono n="agarre" [tam]="18" class="agarre shrink-0 text-tenue" />
+        <span class="num w-5 shrink-0 text-center text-[13px] font-semibold text-tenue">{{ i + 1 }}</span>
+        <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg" [class]="tono(c)"
+          ><app-icono [n]="c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="18"
+        /></span>
+        <span class="min-w-0 flex-1"
+          ><b class="block truncate text-[14px]">{{ c.nombre }}</b
+          ><span class="mono block truncate text-[12px] text-tenue">{{ c.clientId }}</span></span
+        >
+        <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-peligro'">{{ c.estado === 'activo' ? 'Activo' : 'De baja' }}</span>
+        <span class="inline-flex overflow-hidden rounded-lg border border-linea">
+          <button
+            type="button"
+            class="inline-flex size-8 items-center justify-center hover:bg-slate-50 disabled:opacity-30"
+            [disabled]="i === 0"
+            (click)="moverApp(i, -1)"
+            [attr.aria-label]="'Subir ' + c.nombre">
+            <app-icono n="flecha-arriba" [tam]="15" />
+          </button>
+          <button
+            type="button"
+            class="inline-flex size-8 items-center justify-center border-l border-linea hover:bg-slate-50 disabled:opacity-30"
+            [disabled]="ultimo"
+            (click)="moverApp(i, 1)"
+            [attr.aria-label]="'Bajar ' + c.nombre">
+            <app-icono n="flecha-abajo" [tam]="15" />
+          </button>
+        </span>
+      </li>
+    }
+  </ol>
+</section>

@@ -1,0 +1,71 @@
+<app-encabezado [titulo]="formulario.editando() ? 'Editar aplicativo' : 'Nuevo aplicativo'" />
+
+@if (!formulario.editando()) {
+  <ol class="pasos-asistente mt-4" aria-label="Pasos para registrar el aplicativo">
+    @for (p of PASOS; track p.n) {
+      <li class="paso" [class.hecho]="formulario.paso() > p.n" [class.actual]="formulario.paso() === p.n">
+        <button
+          type="button"
+          [disabled]="p.n >= formulario.paso()"
+          (click)="irPaso(p.n)"
+          [attr.aria-current]="formulario.paso() === p.n ? 'step' : null">
+          <span class="paso-circulo">
+            @if (formulario.paso() > p.n) {
+              <app-icono n="check" [tam]="14" />
+            } @else {
+              {{ p.n }}
+            }
+          </span>
+          <span class="min-w-0"
+            ><b>{{ p.t }}</b
+            ><small>{{ resumenPaso(p.n) }}</small></span
+          >
+        </button>
+      </li>
+    }
+  </ol>
+}
+
+<div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+  <form class="tarjeta tarjeta-cuerpo space-y-6" (ngSubmit)="siguiente()" novalidate>
+    @if (formulario.editando() || formulario.paso() === 1) {
+      <app-paso-datos />
+    }
+
+    @if (!formulario.editando() && formulario.paso() === 2) {
+      <app-paso-estructura />
+    }
+
+    @if (!formulario.editando() && formulario.paso() === 3) {
+      <app-paso-perfiles />
+    }
+
+    <div class="flex flex-col-reverse gap-2 border-t border-linea pt-4 sm:flex-row sm:items-center">
+      @if (!formulario.editando() && formulario.paso() > 1) {
+        <button type="button" class="btn" (click)="irPaso(formulario.paso() - 1)"><app-icono n="chevron-izq" [tam]="16" /> Atrás</button>
+      } @else {
+        <a [routerLink]="volver()" class="btn">Cancelar</a>
+      }
+      <span class="flex-1"></span>
+      @if (!formulario.editando()) {
+        <span class="hidden text-[12.5px] text-tenue sm:inline">Paso {{ formulario.paso() }} de 3</span>
+      }
+      <button type="submit" class="btn-primario">
+        {{
+          formulario.editando()
+            ? 'Revisar y guardar'
+            : formulario.paso() === 1
+              ? 'Siguiente: estructura'
+              : formulario.paso() === 2
+                ? 'Siguiente: perfiles'
+                : 'Revisar y registrar'
+        }}
+        <app-icono [n]="formulario.editando() || formulario.paso() === 3 ? 'check' : 'chevron-der'" [tam]="16" />
+      </button>
+    </div>
+  </form>
+
+  <aside class="tarjeta tarjeta-cuerpo" aria-label="Vista previa">
+    <app-vista-previa-aplicativo />
+  </aside>
+</div>

@@ -1,0 +1,45 @@
+@let i = ficha.persona()!;
+<section class="tarjeta tarjeta-cuerpo" aria-labelledby="ing-t">
+  <h2 id="ing-t" class="seccion-titulo">Cómo ingresa</h2>
+  <ul class="mt-3 space-y-3 text-[13px]">
+    @let c = clave();
+    <li class="dato-icono" [class.alerta]="c.alerta">
+      <app-icono n="llave" [tam]="16" />
+      <div>
+        <b>{{ c.t }}</b><span>{{ c.d }}</span>
+      </div>
+    </li>
+    <li class="dato-icono">
+      <app-icono n="escudo" [tam]="16" />
+      <div>
+        <b>{{ comoEntra(i) }}</b><span>{{ codigoTexto(i) }}</span>
+      </div>
+    </li>
+    <li class="dato-icono">
+      <app-icono n="reloj" [tam]="16" />
+      <div>
+        <b>Último ingreso: {{ ficha.rel(i.ultimoIngreso) }}</b
+        ><span>Su sesión dura hasta {{ pol().sesionMin / 60 }} h y se cierra sola tras {{ pol().inactividadMin }} min sin usarla.</span>
+      </div>
+    </li>
+    <li class="dato-icono" [class.alerta]="i.fallidos > 0">
+      <app-icono n="candado" [tam]="16" />
+      <div>
+        <b>{{
+          i.fallidos
+            ? 'Escribió mal su contraseña ' + i.fallidos + (i.fallidos === 1 ? ' vez' : ' veces')
+            : 'No ha escrito mal su contraseña'
+        }}</b><span>Se bloquea al fallar {{ pol().intentos }} veces seguidas.</span>
+      </div>
+    </li>
+  </ul>
+  @if (botonesClave().length) {
+    <div class="mt-4 flex flex-wrap gap-2 border-t border-linea pt-3">
+      @for (a of botonesClave(); track a.id) {
+        <button type="button" class="btn btn-sm" (click)="ficha.ir(a.id)">
+          <app-icono [n]="a.icono ?? 'llave'" [tam]="15" /> {{ a.etiqueta }}
+        </button>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,168 @@
+@let a = editor.actual()!;
+<form class="tarjeta tarjeta-cuerpo space-y-4" (ngSubmit)="continuar()">
+  <div class="flex items-center justify-between gap-2">
+    <h2 class="seccion-titulo">Política de ingreso</h2>
+    @if (editor.restaurando(); as r) {
+      <span class="i-aviso">Con los valores de la v{{ r }}</span>
+    } @else {
+      <span class="i-ok">v{{ a.version }} · vigente</span>
+    }
+  </div>
+  <fieldset [disabled]="!editor.puedePublicar()" class="space-y-4">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <fieldset>
+        <legend class="etiqueta requerido">Doble factor</legend>
+        @let porDocumento = editor.b().primeraClave === 'documento';
+        <div class="grid grid-cols-2 gap-2">
+          @for (o of factores; track o.valor) {
+            @let bloqueada = porDocumento && o.valor === 'opcional';
+            <label
+              class="flex h-10 items-center justify-center gap-2 rounded-lg border text-[13px] transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-marca-500/50"
+              [class]="
+                editor.b().dobleFactor === o.valor
+                  ? 'border-marca-400 bg-marca-50 font-medium text-marca-800'
+                  : bloqueada
+                    ? 'cursor-not-allowed border-linea text-tenue opacity-60'
+                    : 'cursor-pointer border-linea hover:bg-slate-50'
+              "
+              [attr.title]="bloqueada ? 'No disponible: la primera contraseña es el número de documento' : null">
+              <input
+                type="radio"
+                name="df"
+                class="sr-only"
+                [value]="o.valor"
+                [checked]="editor.b().dobleFactor === o.valor"
+                [disabled]="bloqueada"
+                (change)="elegirFactor(o.valor, $event)" />
+              @if (bloqueada) {
+                <app-icono n="candado" [tam]="13" />
+              }
+              {{ o.etiqueta }}
+            </label>
+          }
+        </div>
+        @if (porDocumento) {
+          <p class="mt-1.5 text-[12px] text-tenue">Obligatorio porque la primera contraseña es el número de documento.</p>
+        }
+      </fieldset>
+      <div>
+        <label class="etiqueta requerido">Métodos</label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex h-10 items-center gap-2 rounded-lg border border-linea px-3 text-[13px]"
+            ><input
+              type="checkbox"
+              class="size-4 accent-marca-600"
+              [checked]="editor.b().metodos.includes('correo')"
+              (change)="metodo('correo')" />Correo</label
+          >
+          <label class="flex h-10 items-center gap-2 rounded-lg border border-linea px-3 text-[13px]"
+            ><input
+              type="checkbox"
+              class="size-4 accent-marca-600"
+              [checked]="editor.b().metodos.includes('app')"
+              (change)="metodo('app')" />App</label
+          >
+        </div>
+      </div>
+      @for (n of numeros; track n.k) {
+        <div>
+          <label class="etiqueta requerido" [for]="n.k">{{ n.t }}</label><input
+            [id]="n.k"
+            [name]="n.k"
+            type="number"
+            class="campo"
+            [min]="n.min"
+            [max]="n.max"
+            [ngModel]="editor.b()[n.k]"
+            (ngModelChange)="cambiar(n.k, +$event)" />
+        </div>
+      }
+    </div>
+    <fieldset>
+      <legend class="etiqueta requerido">Primera contraseña</legend>
+      <p class="mb-2 text-[12px] text-tenue">
+        Cómo la recibe al crear su cuenta o cuando le reinician la contraseña. No aplica a quien ingresa con su cuenta de red.
+      </p>
+      <div class="grid gap-2 sm:grid-cols-2">
+        @for (o of PRIMERA_CLAVE; track o.id) {
+          <label
+            class="flex h-full cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-[13.5px] transition-colors"
+            [class]="(editor.b().primeraClave ?? 'enlace') === o.id ? 'border-marca-400 bg-marca-50/60' : 'border-linea hover:bg-slate-50'">
+            <input
+              type="radio"
+              name="pc"
+              class="mt-0.5 size-4 accent-marca-600"
+              [checked]="(editor.b().primeraClave ?? 'enlace') === o.id"
+              (change)="cambiar('primeraClave', o.id)" />
+            <span
+              ><b class="block font-medium">{{ o.t }}</b
+              ><span class="block text-[12px] text-tenue">{{ o.d }}</span></span
+            >
+          </label>
+        }
+      </div>
+      @if (editor.b().primeraClave === 'documento') {
+        <p class="aviso-info mt-2 text-[12.5px] animar-aparecer">
+          <app-icono n="escudo" class="shrink-0" /><span
+            >El número de documento no es secreto: quien lo conozca podría entrar antes que la persona. Por eso, con esta opción el doble
+            factor queda <b>obligatorio</b>.
+            @if (editor.subioFactor()) {
+              Lo cambiamos de opcional a obligatorio.
+            }
+          </span>
+        </p>
+      }
+    </fieldset>
+    <div class="grid gap-2 sm:grid-cols-2">
+      <label class="flex h-full items-start gap-2.5 rounded-lg border border-linea p-3 text-[13.5px]"
+        ><input
+          type="checkbox"
+          class="mt-0.5 size-4 accent-marca-600"
+          [checked]="editor.b().sesionUnica"
+          (change)="cambiar('sesionUnica', !editor.b().sesionUnica)" /><span
+          >Una sola sesión a la vez<span class="block text-[12px] text-tenue">Un ingreso nuevo cierra la sesión anterior.</span></span
+        ></label
+      >
+      <label class="flex h-full items-start gap-2.5 rounded-lg border border-linea p-3 text-[13.5px]"
+        ><input
+          type="checkbox"
+          class="mt-0.5 size-4 accent-marca-600"
+          [checked]="editor.b().ventanaUnica"
+          (change)="cambiar('ventanaUnica', !editor.b().ventanaUnica)" /><span
+          >Una sola ventana a la vez<span class="block text-[12px] text-tenue">Las otras pestañas quedan en pausa.</span></span
+        ></label
+      >
+    </div>
+    @if (editor.puedePublicar()) {
+      <div>
+        <label class="etiqueta requerido" for="sus">Sustento del cambio</label>
+        <app-area-texto [valor]="editor.sustento()" [min]="10" [max]="300" [textos]="SUSTENTOS" (elegido)="editor.sustento.set($event)">
+          <textarea
+            id="sus"
+            name="sus"
+            rows="2"
+            maxlength="300"
+            class="campo !h-auto py-2"
+            [(ngModel)]="editor.sustento"
+            placeholder="Ej.: acuerdo del comité de seguridad del 05/12"></textarea>
+        </app-area-texto>
+      </div>
+      <label class="flex items-center gap-2.5 text-[13.5px]"
+        ><input type="checkbox" name="cerrar" class="size-4 accent-marca-600" [(ngModel)]="cerrarSesiones" />Cerrar ahora las sesiones
+        abiertas de este tipo</label
+      >
+    }
+  </fieldset>
+  @if (editor.error()) {
+    <p class="aviso-peligro"><app-icono n="alerta" />{{ editor.error() }}</p>
+  }
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    @if (editor.cambios().length && editor.puedePublicar()) {
+      <button type="button" class="btn" (click)="descartar()">Descartar cambios</button>
+    }
+    <a routerLink="/admin/catalogos" [queryParams]="{ c: 'usuario' }" class="btn">Volver</a>
+    @if (editor.puedePublicar()) {
+      <button type="submit" class="btn-primario" [disabled]="!editor.cambios().length">Revisar y publicar v{{ a.version + 1 }}</button>
+    }
+  </div>
+</form>

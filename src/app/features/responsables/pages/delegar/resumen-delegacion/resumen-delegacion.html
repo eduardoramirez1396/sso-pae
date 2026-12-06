@@ -1,0 +1,57 @@
+<div class="space-y-4 xl:sticky xl:top-20">
+  <p class="ey">Así quedará</p>
+  <div class="flex items-center gap-3">
+    <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"
+      ><app-icono n="edificio" [tam]="20"
+    /></span>
+    <div class="min-w-0 leading-tight">
+      <b class="block truncate">Responsable de accesos de {{ borrador().unidad || '…' }}</b
+      ><small class="block text-tenue">Hasta el {{ hasta() }}</small>
+    </div>
+  </div>
+  <div>
+    <p class="text-[12px] font-semibold text-tinta-2">Podrá</p>
+    <ul class="mt-1.5 space-y-1 text-[13px]">
+      @for (k of PERMISOS; track k) {
+        <li class="flex items-center gap-2" [class.text-tenue]="!borrador().permisos[k]">
+          <app-icono
+            [n]="borrador().permisos[k] ? 'check' : 'x'"
+            [tam]="15"
+            [class]="borrador().permisos[k] ? 'text-emerald-600' : 'text-slate-400'" /><span
+            [class.line-through]="!borrador().permisos[k]"
+            >{{ NOMBRES[k] }}</span
+          >
+        </li>
+      }
+    </ul>
+  </div>
+  <div>
+    <p class="text-[12px] font-semibold text-tinta-2">A quiénes</p>
+    <p class="mt-1 text-[13px]">{{ tipos() || 'Ningún tipo elegido' }} de {{ borrador().unidad || '…' }}</p>
+  </div>
+  @if (borrador().permisos.asignarAccesos) {
+    <div>
+      <p class="text-[12px] font-semibold text-tinta-2">
+        Accesos que podrá dar <span class="font-normal text-tenue">(siempre con ámbito {{ borrador().unidad || '…' }})</span>
+      </p>
+      <ul class="mt-1.5 space-y-1.5 text-[13px]">
+        @for (a of accesos(); track a.app) {
+          <li class="rounded-lg bg-slate-50 px-2.5 py-1.5">
+            <b class="block text-[12.5px]">{{ a.nombre }}</b><span class="text-tinta-2">{{ a.perfiles }}</span>
+          </li>
+        } @empty {
+          <li class="text-tenue">Ninguno</li>
+        }
+      </ul>
+    </div>
+  }
+  <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-900">
+    <p class="font-semibold">Nunca podrá</p>
+    <ul class="mt-1 list-disc space-y-0.5 pl-4">
+      <li>Dar perfiles de seguridad, como super administrador.</li>
+      <li>Atender a gente de otras unidades ni darse accesos a sí mismo.</li>
+      <li>Nombrar a otros responsables, cambiar políticas, desbloquear ni reactivar cuentas.</li>
+    </ul>
+    <p class="mt-1.5">Las cuentas que registre quedan por aprobar.</p>
+  </div>
+</div>

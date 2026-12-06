@@ -1,0 +1,43 @@
+@if (eventos().length) {
+  <ol class="relative ml-2 border-l border-linea">
+    @for (e of eventos().slice(0, visibles()); track e.id; let k = $index) {
+      <li class="evento-tl relative mb-3 ml-4 last:mb-0" [style.animation-delay.ms]="k >= max() ? (k - max()) * 30 : 0">
+        <span class="absolute -left-[21.5px] top-1.5 size-[11px] rounded-full ring-[3px] ring-white" [class]="punto(e)"></span>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span class="text-[12.5px] font-semibold" [class]="texto(e)">{{ etiqueta(e) }}</span>
+          <time class="text-[12px] text-tenue" [attr.datetime]="iso(e.t)" [title]="fh(e.t)">{{ rel(e.t) }}</time>
+        </div>
+        <p class="mt-0.5 line-clamp-2 text-[13px] leading-snug text-tinta-2" [title]="e.detalle">{{ e.detalle }}</p>
+        <p class="text-[11.5px] text-tenue">
+          {{ e.actor }}
+          @if (e.dispositivo) {
+            · {{ e.dispositivo }}
+          }
+        </p>
+      </li>
+    }
+  </ol>
+  @if (eventos().length > max()) {
+    <div class="mt-3 flex items-center gap-2 pl-6 text-[12.5px]">
+      @if (visibles() < eventos().length) {
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-marca-700 transition-colors hover:bg-marca-50"
+          (click)="mas()">
+          <app-icono n="chevron-abajo" [tam]="14" /> Ver {{ Math.min(10, eventos().length - visibles()) }} más
+        </button>
+        <span class="text-tenue">· {{ visibles() }} de {{ eventos().length }}</span>
+      }
+      @if (visibles() > max()) {
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-tinta-2 transition-colors hover:bg-slate-100"
+          (click)="visibles.set(max())">
+          <app-icono n="chevron-arriba" [tam]="14" /> Mostrar menos
+        </button>
+      }
+    </div>
+  }
+} @else {
+  <p class="flex items-center gap-2 text-tenue"><app-icono n="historial" /> Todavía no hay eventos.</p>
+}

@@ -1,0 +1,52 @@
+<section class="tarjeta tarjeta-cuerpo" aria-labelledby="hist-t">
+  <div class="flex items-center justify-between gap-2">
+    <h2 id="hist-t" class="seccion-titulo">Historial de versiones</h2>
+    <span class="i-neutra">{{ editor.versiones().length }}</span>
+  </div>
+  <ol class="versiones mt-4">
+    @for (h of historial(); track h.v.version) {
+      <li class="version" [class.vigente]="h.vigente">
+        <span class="version-punto" aria-hidden="true"></span>
+        <div class="flex flex-wrap items-center gap-2">
+          <b class="text-[14px]">v{{ h.v.version }}</b>
+          @if (h.vigente) {
+            <span class="i-ok">Vigente</span>
+          }
+          <span class="ml-auto text-[12px] text-tenue">{{ fh(h.v.publicada) }}</span>
+        </div>
+        <p class="mt-1 text-[13px] text-tinta-2">{{ h.v.sustento }}</p>
+        <p class="text-[12px] text-tenue">{{ h.v.autor }}</p>
+        @if (h.inicial) {
+          <p class="mt-2 text-[12.5px] text-tenue">Versión inicial.</p>
+        } @else {
+          <ul class="mt-2 space-y-1">
+            @for (c of h.cambios; track c.campo) {
+              <li class="rounded-md bg-slate-50 px-2.5 py-1.5 text-[12.5px]">
+                <span class="text-tenue">{{ c.campo }}:</span> <s class="text-tenue">{{ c.antes }}</s> → <b>{{ c.despues }}</b>
+              </li>
+            }
+          </ul>
+        }
+        <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px]">
+          <button type="button" class="enlace" (click)="alternar(h.v.version)" [attr.aria-expanded]="abierta() === h.v.version">
+            {{ abierta() === h.v.version ? 'Ocultar valores' : 'Ver cómo quedó' }}
+          </button>
+          @if (!h.vigente) {
+            <button type="button" class="enlace" (click)="compararCon(h.v.version)">Comparar con la vigente</button>
+            @if (editor.puedePublicar()) {
+              <button type="button" class="enlace" (click)="restaurar(h.v)">Restaurar estos valores</button>
+            }
+          }
+        </div>
+        @if (abierta() === h.v.version) {
+          <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-linea p-2.5 text-[12.5px]">
+            @for (x of valores(h.v); track x.campo) {
+              <dt class="text-tenue">{{ x.campo }}</dt>
+              <dd class="font-medium">{{ x.valor }}</dd>
+            }
+          </dl>
+        }
+      </li>
+    }
+  </ol>
+</section>

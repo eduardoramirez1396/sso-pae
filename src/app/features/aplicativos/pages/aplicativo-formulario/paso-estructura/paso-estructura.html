@@ -1,0 +1,98 @@
+<section class="animar-aparecer space-y-4" aria-labelledby="s3">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 id="s3" class="seccion-titulo requerido flex items-center gap-2">
+      <app-icono n="arbol" [tam]="17" class="text-marca-600" /> Módulos, opciones y acciones
+    </h2>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="text-[12.5px] text-tenue">Empezar con</span>
+      <button type="button" class="chip-filtro" [class.activo]="formulario.base() === 'blanco'" (click)="usarBase('blanco')">
+        En blanco
+      </button>
+      @for (c of otrasApps(); track c.clientId) {
+        <button type="button" class="chip-filtro" [class.activo]="formulario.base() === c.clientId" (click)="usarBase(c.clientId)">
+          <app-icono n="copiar" [tam]="13" /> {{ c.nombre }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (formulario.intentoEstructura() && formulario.errorEstructura()) {
+    <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ formulario.errorEstructura() }}</p>
+  }
+
+  <div class="escalonar space-y-3">
+    @for (m of formulario.modulos(); track m.codigo; let mi = $index) {
+      <section
+        class="overflow-hidden rounded-2xl border border-linea"
+        [class.border-red-300]="formulario.intentoEstructura() && !m.opciones.length">
+        <header class="flex items-center gap-2 border-b border-linea bg-slate-50/70 px-3 py-2">
+          <span class="chip-nivel">{{ m.codigo }}</span>
+          <input
+            #cajaModulo
+            class="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-[14px] font-semibold outline-none focus:bg-white focus:ring-1 focus:ring-marca-200"
+            [value]="m.nombre"
+            (change)="renombrar(mi, null, cajaModulo.value)"
+            aria-label="Nombre del módulo" />
+          <span class="hidden text-[12px] text-tenue sm:inline"
+            >{{ m.opciones.length }} {{ m.opciones.length === 1 ? 'opción' : 'opciones' }}</span
+          >
+          <button
+            type="button"
+            class="btn-icono size-8 text-tenue hover:bg-red-50 hover:text-red-700"
+            (click)="quitarModulo(mi)"
+            [attr.aria-label]="'Quitar el módulo ' + m.nombre">
+            <app-icono n="papelera" [tam]="15" />
+          </button>
+        </header>
+        <ul class="divide-y divide-linea">
+          @for (o of m.opciones; track o.codigo; let oi = $index) {
+            <li class="grid gap-2 px-3 py-2.5 md:grid-cols-[minmax(0,230px)_minmax(0,1fr)_auto] md:items-center">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="chip-nivel">{{ o.codigo }}</span>
+                <input
+                  #cajaOpcion
+                  class="campo min-h-9 py-1"
+                  [value]="o.nombre"
+                  (change)="renombrar(mi, oi, cajaOpcion.value)"
+                  aria-label="Nombre de la opción" />
+              </div>
+              <app-selector
+                [multiple]="true"
+                crear="acción"
+                placeholder="Acciones"
+                [opciones]="opcionesAccion()"
+                [valores]="codigosDe(o)"
+                (valoresChange)="fijarAcciones(mi, oi, $event)"
+                [invalido]="formulario.intentoEstructura() && !o.acciones.length" />
+              <button
+                type="button"
+                class="btn-icono size-8 justify-self-end text-tenue hover:bg-red-50 hover:text-red-700"
+                (click)="quitarOpcion(mi, oi)"
+                [attr.aria-label]="'Quitar la opción ' + o.nombre">
+                <app-icono n="x" [tam]="15" />
+              </button>
+            </li>
+          }
+          <li class="flex items-center gap-2 px-3 py-2">
+            <app-icono n="mas" [tam]="15" class="shrink-0 text-marca-600" />
+            <input
+              class="min-w-0 flex-1 bg-transparent py-1 text-[13.5px] outline-none placeholder:text-tenue"
+              placeholder="Nueva opción + Enter"
+              (keydown.enter)="agregarOpcion(mi, $event)"
+              [attr.aria-label]="'Agregar opción a ' + m.nombre" />
+          </li>
+        </ul>
+      </section>
+    }
+  </div>
+
+  <div class="rounded-2xl border border-dashed border-marca-200 bg-marca-50/40 p-3">
+    <label class="etiqueta" for="nuevo-mod">Agregar módulo</label>
+    <app-selector
+      #selMod
+      idCampo="nuevo-mod"
+      crear="módulo"
+      placeholder="Busca uno de otro aplicativo o escribe uno nuevo"
+      [opciones]="sugerenciasModulo()"
+      (valorChange)="agregarModulo($event, selMod)" />
+  </div>
+</section>

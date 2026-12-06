@@ -1,0 +1,18 @@
+<nav
+  class="zona-segura-inferior fixed inset-x-0 bottom-0 z-30 grid border-t border-linea bg-white/95 backdrop-blur lg:hidden"
+  [style.grid-template-columns]="'repeat(' + abajo().length + ', minmax(0, 1fr))'"
+  aria-label="Navegación inferior">
+  @for (i of abajo(); track i.url) {
+    <a
+      [routerLink]="i.url"
+      routerLinkActive="!text-marca-700"
+      #rla="routerLinkActive"
+      [routerLinkActiveOptions]="{ exact: i.url === '/admin' ? false : !!i.exacto }"
+      class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-tenue">
+      <span class="inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors" [class.bg-marca-50]="rla.isActive"
+        ><app-icono [n]="i.icono" [tam]="20"
+      /></span>
+      {{ i.t }}
+    </a>
+  }
+</nav>

@@ -1,0 +1,120 @@
+@let i = editor.info();
+<div class="animar-aparecer p-4">
+  <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[13.5px]">
+    @if (i.nivel !== 'app') {
+      <dt class="text-tenue">Código</dt>
+      <dd class="mono">{{ i.codigo }}</dd>
+      <dt class="text-tenue">Ruta</dt>
+      <dd class="mono">{{ editor.sel() }}</dd>
+    }
+    <dt class="text-tenue">Ruta jerárquica</dt>
+    <dd>{{ i.camino }}</dd>
+    @if (i.resumen) {
+      <dt class="text-tenue">Contiene</dt>
+      <dd>{{ i.resumen }}</dd>
+    }
+    <dt class="text-tenue">Perfiles</dt>
+    <dd class="flex flex-wrap gap-1">
+      @for (p of i.perfiles; track p) {
+        <span class="i-marca">{{ p }}</span>
+      } @empty {
+        <span class="text-tenue">Ninguno</span>
+      }
+    </dd>
+  </dl>
+
+  @if (editor.borrando()) {
+    <div class="animar-aparecer mt-4 rounded-xl border border-red-200 bg-red-50 p-3" role="group" aria-labelledby="borrar-t">
+      <p id="borrar-t" class="font-semibold text-red-800">¿Eliminar {{ NOMBRE_NIVEL[i.nivel].toLowerCase() }} {{ i.nombre }}?</p>
+      <p class="mt-0.5 text-[13px] text-red-800">
+        {{ i.resumen ? 'Se elimina con todo lo que contiene. ' : ''
+        }}{{ i.perfiles.length ? 'Lo usan ' + i.perfiles.length + (i.perfiles.length === 1 ? ' perfil.' : ' perfiles.') : '' }}
+      </p>
+      <div class="mt-3 flex gap-2">
+        <button type="button" class="btn btn-sm" (click)="editor.borrando.set(false)">Cancelar</button>
+        <button type="button" class="btn-peligro btn-sm" (click)="eliminar()"><app-icono n="papelera" [tam]="15" /> Sí, eliminar</button>
+      </div>
+    </div>
+  } @else if (!editor.soloVer()) {
+    <div class="mt-4 flex flex-wrap gap-2">
+      @if (i.nivel !== 'app') {
+        <button type="button" class="btn btn-sm" (click)="editor.modo.set('editar')"><app-icono n="ajustes" [tam]="15" /> Editar</button>
+        @if (posicion(); as p) {
+          @if (p.total > 1) {
+            <span class="inline-flex overflow-hidden rounded-lg border border-linea" role="group" aria-label="Cambiar el orden">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 px-2.5 text-[13px] hover:bg-slate-50 disabled:opacity-40"
+                [disabled]="p.i === 0"
+                (click)="moverUno(-1)"
+                aria-label="Subir">
+                <app-icono n="flecha-arriba" [tam]="14" /> Subir
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 border-l border-linea px-2.5 text-[13px] hover:bg-slate-50 disabled:opacity-40"
+                [disabled]="p.i === p.total - 1"
+                (click)="moverUno(1)"
+                aria-label="Bajar">
+                <app-icono n="flecha-abajo" [tam]="14" /> Bajar
+              </button>
+            </span>
+          }
+        }
+        <button type="button" class="btn btn-sm" (click)="alternarEstado()">
+          <app-icono [n]="i.estado === 'activo' ? 'pausa' : 'play'" [tam]="15" /> {{ i.estado === 'activo' ? 'Desactivar' : 'Activar' }}
+        </button>
+        <button type="button" class="btn-peligro-suave btn-sm" (click)="editor.borrando.set(true)">
+          <app-icono n="papelera" [tam]="15" /> Eliminar
+        </button>
+      }
+      @if (i.nivel !== 'accion') {
+        <button type="button" class="btn-primario btn-sm" (click)="editor.modo.set('agregar')">
+          <app-icono n="mas" [tam]="15" /> Agregar {{ HIJO_NIVEL[i.nivel] }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (i.nivel !== 'accion') {
+    <h3 class="mt-5 mb-2 text-[13.5px] font-semibold">{{ hijosTitulo(i.nivel) }} ({{ i.hijos.length }})</h3>
+    @if (i.hijos.length) {
+      <div class="overflow-hidden rounded-xl border border-linea">
+        <table class="w-full text-left text-[13px]">
+          <thead class="bg-slate-50 text-[12px] text-tenue">
+            <tr>
+              <th class="px-3 py-2 font-semibold">Código</th>
+              <th class="px-3 py-2 font-semibold">Denominación</th>
+              <th class="px-3 py-2 font-semibold">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (h of i.hijos; track h.ruta) {
+              <tr class="border-t border-linea">
+                <td class="mono px-3 py-2">{{ h.codigo }}</td>
+                <td class="px-3 py-2">
+                  <button type="button" class="enlace text-left" (click)="elegido.emit(h.ruta)">{{ h.nombre }}</button>
+                </td>
+                <td class="px-3 py-2">
+                  <span [class]="h.estado === 'activo' ? 'i-ok' : 'i-neutra'">{{ h.estado === 'activo' ? 'Activo' : 'Inactivo' }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (editor.soloVer()) {
+      <p class="text-[13px] text-tenue">No tiene ninguno.</p>
+    } @else {
+      <button
+        type="button"
+        class="flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-linea py-5 text-tenue hover:border-marca-300 hover:text-marca-700"
+        (click)="editor.modo.set('agregar')">
+        <app-icono n="mas" [tam]="20" /> Agregar {{ HIJO_NIVEL[i.nivel] }}
+      </button>
+    }
+  }
+
+  <h3 class="mt-5 mb-2 text-[13.5px] font-semibold">Historial</h3>
+  <app-linea-tiempo [eventos]="historial()" [max]="4" />
+</div>

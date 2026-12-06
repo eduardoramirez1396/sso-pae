@@ -1,0 +1,176 @@
+<div
+  class="selector"
+  [class.compacto]="compacto()"
+  [class.abierto]="abierto()"
+  [class.invalido]="invalido()"
+  [class.apagado]="deshabilitado()"
+  (click)="enfocar()">
+  @if (multiple()) {
+    @for (o of elegidas(); track o.valor) {
+      <span class="chip-sel animar-aparecer">
+        {{ o.etiqueta }}
+        <button
+          type="button"
+          class="-mr-1 inline-flex size-4 items-center justify-center rounded-full hover:bg-marca-200"
+          (click)="quitar(o.valor, $event)"
+          [attr.aria-label]="'Quitar ' + o.etiqueta">
+          <app-icono n="x" [tam]="11" />
+        </button>
+      </span>
+    }
+  } @else if (unica() && !abierto()) {
+    <span class="pointer-events-none absolute inset-y-0 left-3 right-16 flex items-center gap-2 truncate">
+      <span class="truncate">{{ unica()!.etiqueta }}</span>
+      @if (unica()!.detalle) {
+        <small class="truncate text-tenue">{{ unica()!.detalle }}</small>
+      }
+    </span>
+  }
+  <input
+    #caja
+    [id]="idCampo() || null"
+    class="min-w-[7rem] flex-1 bg-transparent py-0.5 outline-none placeholder:text-slate-400"
+    [class.opacity-0]="!multiple() && !!unica() && !abierto()"
+    role="combobox"
+    autocomplete="off"
+    [attr.aria-expanded]="abierto()"
+    [attr.aria-controls]="uid + '-lista'"
+    [attr.aria-activedescendant]="abierto() ? uid + '-' + activa() : null"
+    [attr.aria-invalid]="invalido() || null"
+    [attr.aria-describedby]="descrito() || null"
+    [attr.aria-label]="etiqueta() || null"
+    [disabled]="deshabilitado()"
+    [placeholder]="multiple() && elegidas().length ? '' : unica() ? '' : placeholder()"
+    [value]="texto()"
+    (focus)="abrir()"
+    (input)="escribir($event)"
+    (keydown)="tecla($event)" />
+  <span class="absolute inset-y-0 right-2 flex items-center gap-0.5">
+    @if (!multiple() && unica() && !deshabilitado() && !requerido()) {
+      <button
+        type="button"
+        class="inline-flex size-6 items-center justify-center rounded-md text-tenue hover:bg-slate-100 hover:text-tinta"
+        (click)="limpiar($event)"
+        aria-label="Quitar selección">
+        <app-icono n="x" [tam]="14" />
+      </button>
+    }
+    <app-icono
+      n="chevron-abajo"
+      [tam]="16"
+      class="pointer-events-none text-tenue transition-transform duration-300"
+      [class.rotate-180]="abierto()" />
+  </span>
+</div>
+
+@if (abierto()) {
+  <ul
+    [id]="uid + '-lista'"
+    role="listbox"
+    [attr.aria-multiselectable]="multiple() || null"
+    class="lista-selector animar-aparecer"
+    [class.hacia-arriba]="haciaArriba()"
+    [style.max-height.px]="altoMax()"
+    [style.left.px]="pos().left"
+    [style.width.px]="pos().ancho"
+    [style.top.px]="pos().arriba"
+    [style.bottom.px]="pos().abajo">
+    @for (g of grupos(); track g.nombre) {
+      @if (g.nombre) {
+        <li role="presentation" class="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-tenue uppercase">{{ g.nombre }}</li>
+      }
+      @for (o of g.opciones; track o.op.valor) {
+        <li
+          [id]="uid + '-' + o.i"
+          role="option"
+          class="opcion-selector"
+          [class.activa]="o.i === activa()"
+          [class.bloqueada]="!!o.op.bloqueo"
+          [attr.aria-disabled]="o.op.bloqueo ? true : null"
+          [attr.aria-selected]="esElegida(o.op.valor)"
+          (mousedown)="$event.preventDefault()"
+          (mouseenter)="activa.set(o.i)"
+          (click)="elegir(o.op)">
+          <span
+            class="inline-flex size-4 shrink-0 items-center justify-center rounded"
+            [class]="esElegida(o.op.valor) ? 'bg-marca-600 text-white' : multiple() && !o.op.bloqueo ? 'border border-slate-300' : ''">
+            @if (esElegida(o.op.valor)) {
+              <app-icono n="check" [tam]="11" />
+            }
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate">
+              @for (p of partes(o.op.etiqueta); track $index) {
+                @if (p.m) {
+                  <mark class="rounded bg-amber-100 px-px text-inherit">{{ p.t }}</mark>
+                } @else {
+                  {{ p.t }}
+                }
+              }
+            </span>
+            @if (o.op.detalle) {
+              <small class="block truncate text-[11.5px] text-tenue">{{ o.op.detalle }}</small>
+            }
+            @if (o.op.bloqueo) {
+              <small class="block text-[11.5px] text-amber-800">{{ o.op.bloqueo }}</small>
+            }
+            @if (o.op.enlace; as e) {
+              <a
+                class="mt-1 inline-flex cursor-pointer items-center gap-1 text-[12px] font-semibold text-marca-700 underline underline-offset-2 hover:text-marca-800"
+                [routerLink]="e.url.split('?')[0]"
+                [queryParams]="consultaDe(e.url)"
+                (click)="$event.stopPropagation(); cerrar()"
+                >{{ e.t }} <app-icono n="chevron-der" [tam]="13"
+              /></a>
+            }
+          </span>
+        </li>
+      }
+    }
+    @if (puedeCrear()) {
+      <li
+        [id]="uid + '-' + filtradas().length"
+        role="option"
+        class="opcion-selector crear"
+        [class.activa]="activa() === filtradas().length"
+        aria-selected="false"
+        (mousedown)="$event.preventDefault()"
+        (mouseenter)="activa.set(filtradas().length)"
+        (click)="crearNueva()">
+        <span class="inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-marca-600 text-white"
+          ><app-icono n="mas" [tam]="14"
+        /></span>
+        <span class="min-w-0 flex-1 truncate"
+          >{{ verboCrear() }} {{ crear() }} <b>{{ texto().trim() }}</b></span
+        >
+        <kbd class="hidden rounded border border-marca-200 px-1 text-[10.5px] text-marca-700 sm:inline">Enter</kbd>
+      </li>
+    }
+    @if (puedeAgregar()) {
+      <li
+        [id]="uid + '-' + filtradas().length"
+        role="option"
+        class="opcion-selector crear"
+        [class.activa]="activa() === filtradas().length"
+        aria-selected="false"
+        (mousedown)="$event.preventDefault()"
+        (mouseenter)="activa.set(filtradas().length)"
+        (click)="agregarNuevo()">
+        <span class="inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-marca-600 text-white"
+          ><app-icono n="usuario-mas" [tam]="14"
+        /></span>
+        <span class="min-w-0 flex-1"
+          ><span class="block truncate"
+            >{{ filtradas().length ? '¿No es ninguno? ' : 'No está. ' }}Registrar a <b>{{ texto().trim() }}</b></span
+          ><small class="block truncate text-[11.5px] text-tenue">{{ agregar() }}</small></span
+        >
+        <kbd class="hidden rounded border border-marca-200 px-1 text-[10.5px] text-marca-700 sm:inline">Enter</kbd>
+      </li>
+    }
+    @if (!filtradas().length && !puedeCrear() && !puedeAgregar()) {
+      <li class="px-3 py-5 text-center text-[13px] text-tenue">
+        {{ crear() ? 'Escribe el ' + crear() : agregar() ? 'Nadie todavía. Escribe el nombre para registrarlo.' : 'Sin resultados' }}
+      </li>
+    }
+  </ul>
+}

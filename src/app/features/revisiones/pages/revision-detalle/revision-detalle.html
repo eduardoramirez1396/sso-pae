@@ -1,0 +1,133 @@
+@if (revision.rev(); as r) {
+  <app-encabezado [titulo]="r.nombre" [sub]="r.id + ' · abierta por ' + r.creadaPor + ' el ' + fecha(r.creada) + ' · ' + plazo().t">
+    @if (revision.esOficial()) {
+      <button type="button" class="btn" (click)="descargar()"><app-icono n="descargar" [tam]="16" /> Descargar resultado</button>
+      @if (r.estado === 'abierta') {
+        <button type="button" class="btn" [disabled]="!cuentas().pendientes" (click)="recordar()">
+          <app-icono n="campana" [tam]="16" /> Recordar a los que faltan
+        </button>
+        <a [routerLink]="urlCerrar()" class="btn-peligro-suave"><app-icono n="candado" [tam]="16" /> Cerrar revisión</a>
+      }
+    }
+  </app-encabezado>
+
+  @if (r.estado === 'cerrada') {
+    <p class="aviso-info mt-4">
+      <app-icono n="info" />Revisión cerrada el {{ fecha(r.cerrada) }} por {{ r.cerradaPor }}. Ya no se pueden cambiar las decisiones.
+    </p>
+  } @else if (plazo().tono === 'peligro') {
+    <p class="aviso-peligro mt-4">
+      <app-icono n="alerta" />Venció el plazo.
+      {{
+        revision.esOficial()
+          ? 'Cierra la revisión para aplicar lo que se eligió con lo no revisado.'
+          : 'Revisa lo que te falta cuanto antes.'
+      }}
+    </p>
+  }
+
+  <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <app-cifra
+      etiqueta="Revisados"
+      [valor]="cuentas().hechos + ' de ' + cuentas().total"
+      icono="escudo-check"
+      [url]="url()"
+      [q]="{ vista: 'hechos' }"
+      [nota]="cuentas().pct + ' % de avance' + (revision.esOficial() ? '' : ' (tuyos)')" />
+    <app-cifra
+      etiqueta="Se mantienen"
+      [valor]="cuentas().mantener"
+      icono="check"
+      tono="ok"
+      [url]="url()"
+      [q]="{ vista: 'hechos' }"
+      nota="Confirmados por su responsable" />
+    <app-cifra
+      etiqueta="Se quitan"
+      [valor]="cuentas().quitar"
+      icono="prohibido"
+      tono="peligro"
+      [url]="url()"
+      [q]="{ vista: 'hechos' }"
+      nota="Ya se quitaron" />
+    <app-cifra
+      etiqueta="Por revisar"
+      [valor]="cuentas().pendientes"
+      icono="reloj"
+      tono="aviso"
+      [url]="url()"
+      [q]="{ vista: revision.misPendientes().length ? 'mias' : 'todos' }"
+      [nota]="r.siNoResponde === 'quitar' ? 'Al cerrar se quitan' : 'Al cerrar se mantienen'" />
+  </div>
+
+  <div class="pestanas mt-6" role="tablist" aria-label="Revisión">
+    @for (t of pestanas(); track t.id) {
+      <button
+        type="button"
+        role="tab"
+        class="pestana"
+        [class.activa]="vista() === t.id"
+        [attr.aria-selected]="vista() === t.id"
+        (click)="vista.set(t.id)">
+        <app-icono [n]="t.icono" [tam]="16" />{{ t.t }}<span class="contador">{{ t.n }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="mt-4">
+    @switch (vista()) {
+      @case ('mias') {
+        @if (revision.misPendientes().length) {
+          <app-mis-decisiones />
+        } @else {
+          <div class="tarjeta tarjeta-cuerpo py-10 text-center">
+            <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"
+              ><app-icono n="check" [tam]="22"
+            /></span>
+            <p class="mt-2 font-medium">Revisaste todo lo tuyo</p>
+            <p class="mt-1 text-[13px] text-tenue">Gracias. Tus decisiones están en la pestaña Revisados.</p>
+          </div>
+        }
+      }
+      @case ('responsables') {
+        <div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+          @for (x of responsables(); track x.sub) {
+            <article class="tarjeta tarjeta-cuerpo">
+              <div class="flex items-center gap-3">
+                <app-avatar [nombre]="x.nombre" [tam]="36" />
+                <span class="min-w-0 flex-1"
+                  ><b class="block truncate">{{ x.nombre }}</b
+                  ><small class="block truncate text-tenue">{{ x.papel }}</small></span
+                >
+                <span [class]="x.pendientes ? (plazo().tono === 'peligro' ? 'i-peligro' : 'i-aviso') : 'i-ok'">{{
+                  x.pendientes ? (plazo().tono === 'peligro' ? 'Atrasado' : 'Faltan ' + x.pendientes) : 'Al día'
+                }}</span>
+              </div>
+              <div class="mt-3 flex items-baseline justify-between text-[12.5px]">
+                <span class="text-tinta-2"
+                  ><b class="num">{{ x.hechos }}</b> de <b class="num">{{ x.total }}</b> revisados</span
+                ><span class="text-tenue">{{ x.mantener }} mantener · {{ x.quitar }} quitar</span>
+              </div>
+              <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-full rounded-full bg-marca-600" [style.width.%]="x.total ? (x.hechos / x.total) * 100 : 100"></div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+      @default {
+        <app-tabla
+          [filas]="filasTabla()"
+          [columnas]="columnas()"
+          [idFila]="idFila"
+          buscador="Buscar persona, perfil, responsable o decisión"
+          [exportar]="null"
+          [vacio]="vista() === 'hechos' ? 'Todavía no hay decisiones.' : 'No hay accesos en esta revisión.'"
+          (abrir)="verPersona($event.sub)" />
+      }
+    }
+  </div>
+} @else {
+  <app-encabezado titulo="Revisión no encontrada" sub="La referencia no es válida en esta pestaña. Vuelve a la lista." />
+  <a routerLink="/admin/revisiones" class="btn mt-4">Ir a Revisión periódica</a>
+}

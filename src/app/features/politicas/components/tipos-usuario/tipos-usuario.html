@@ -1,0 +1,87 @@
+<section class="tarjeta tarjeta-cuerpo animar-aparecer">
+  <div class="flex flex-wrap items-start gap-3">
+    <div class="min-w-0 flex-1">
+      <h2 class="seccion-titulo">Tipos de usuario</h2>
+      <p class="text-[12.5px] text-tenue">
+        {{
+          puede()
+            ? 'Cada tipo tiene su política de ingreso.'
+            : 'Cada tipo tiene su política de ingreso. Los cambia el Oficial de seguridad.'
+        }}
+      </p>
+    </div>
+    @if (puede() && !creando()) {
+      <button type="button" class="btn-primario" (click)="abrir()"><app-icono n="mas" [tam]="16" /> Nuevo tipo</button>
+    }
+  </div>
+
+  @if (creando()) {
+    <form
+      class="animar-aparecer mt-4 rounded-xl border border-marca-200 bg-marca-50/40 p-4"
+      (submit)="$event.preventDefault(); crear()"
+      novalidate>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div>
+          <label class="etiqueta requerido" for="tu-nombre">Nombre</label>
+          <input
+            #cajaNombre
+            id="tu-nombre"
+            name="tu-nombre"
+            class="campo"
+            placeholder="Ej.: Practicante"
+            maxlength="40"
+            autocomplete="off"
+            [value]="nombre()"
+            (input)="nombre.set(cajaNombre.value)"
+            (blur)="visto.set(!!nombre().trim())"
+            (keydown.escape)="creando.set(false)"
+            [attr.aria-invalid]="!!error()" />
+          @if (error()) {
+            <p class="error-campo">{{ error() }}</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="tu-parecido">Se parece a</label>
+          <app-selector
+            idCampo="tu-parecido"
+            [requerido]="true"
+            placeholder="Elige un tipo"
+            [opciones]="opciones()"
+            [valor]="parecido()"
+            (valorChange)="parecido.set($event)" />
+          <p class="mt-1 text-[12px] text-tenue">Empieza con su misma política y sus mismos perfiles. Luego los cambias.</p>
+        </div>
+      </div>
+      <div class="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" class="btn" (click)="creando.set(false)">Cancelar</button>
+        <button type="submit" class="btn-primario" [disabled]="!!problema() || !parecido()">Crear tipo</button>
+      </div>
+    </form>
+  }
+
+  <div class="mt-4 grid gap-3 md:grid-cols-2">
+    @for (f of filas(); track f.tipo.id) {
+      <a
+        [routerLink]="['/admin/catalogos/usuario', f.tipo.id]"
+        class="group flex flex-col rounded-xl border border-linea p-4 transition-colors hover:border-marca-300"
+        [class.bg-slate-50]="f.tipo.inactivo">
+        <span class="flex items-center gap-2">
+          <b class="min-w-0 flex-1 truncate text-[14.5px]" [class.text-tenue]="f.tipo.inactivo">{{ f.tipo.nombre }}</b>
+          @if (f.tipo.inactivo) {
+            <span class="i-neutra">Desactivado</span>
+          }
+          <span [class]="f.tipo.externo ? 'i-aviso' : 'i-marca'">{{ f.tipo.externo ? 'Externo' : 'Interno' }}</span>
+        </span>
+        <span class="mt-2 text-[13px] text-tinta-2"
+          >Doble factor {{ f.politica.dobleFactor }} · sesión de {{ f.politica.sesionMin / 60 }} h ·
+          {{ f.politica.intentos }} intentos</span
+        >
+        <span class="mt-auto flex items-center gap-1 pt-3 text-[12.5px] text-tenue"
+          >{{ f.personas }} {{ f.personas === 1 ? 'persona' : 'personas'
+          }}<span class="ml-auto font-medium text-marca-700">Ver política</span
+          ><app-icono n="chevron-der" [tam]="14" class="text-marca-700 transition-transform group-hover:translate-x-0.5"
+        /></span>
+      </a>
+    }
+  </div>
+</section>

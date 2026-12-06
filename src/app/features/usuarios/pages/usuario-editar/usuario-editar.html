@@ -1,0 +1,228 @@
+@if (persona(); as i) {
+  <app-encabezado
+    [titulo]="'Editar datos de ' + i.nombre"
+    sub="Corrige sus datos de persona, de contacto y de su cuenta. Su usuario y su contraseña no cambian." />
+  <form class="tarjeta tarjeta-cuerpo mt-4" (ngSubmit)="continuar()" novalidate>
+    <h2 class="seccion-titulo">Datos de la persona</h2>
+    <p class="mb-4 text-[12.5px] text-tenue">Como figuran en su documento.</p>
+    <div class="mb-5"><app-foto-perfil [(foto)]="foto" [nombre]="i.nombre" idCampo="ed-foto" /></div>
+    <app-datos-persona [(datos)]="datos" [excluir]="i.sub" />
+
+    <h2 class="seccion-titulo mt-6 border-t border-linea pt-5">Contacto y trabajo</h2>
+    <p class="mb-4 text-[12.5px] text-tenue">
+      Al {{ etiquetaCorreo().toLowerCase() }} le llegan los avisos, los códigos y los enlaces de contraseña. El personal es solo para
+      contactarle.
+    </p>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="etiqueta requerido" for="ed-correo">{{ etiquetaCorreo() }}</label>
+        <input
+          #cajaCorreo
+          id="ed-correo"
+          name="ed-correo"
+          type="email"
+          class="campo"
+          [value]="correo()"
+          (input)="correo.set(cajaCorreo.value)"
+          (blur)="correoVisto.set(true)"
+          maxlength="80"
+          autocomplete="off"
+          [attr.aria-invalid]="!!errCorreo()" />
+        @if (errCorreo(); as e) {
+          <p class="error-campo">{{ e }}</p>
+        } @else if (correoCambia()) {
+          <p class="mt-1 text-[12px] text-tenue">Se avisará al correo anterior y al nuevo.</p>
+        }
+      </div>
+      <div>
+        <label class="etiqueta" for="ed-correo-personal">Correo personal <span class="font-normal text-tenue">(opcional)</span></label>
+        <input
+          #cajaCorreoPersonal
+          id="ed-correo-personal"
+          name="ed-correo-personal"
+          type="email"
+          class="campo"
+          [value]="correoPersonal()"
+          (input)="correoPersonal.set(cajaCorreoPersonal.value)"
+          (blur)="correoPersonalVisto.set(true)"
+          placeholder="nombre@correo.com"
+          maxlength="80"
+          autocomplete="off"
+          [attr.aria-invalid]="!!errCorreoPersonal()" />
+        @if (errCorreoPersonal(); as e) {
+          <p class="error-campo">{{ e }}</p>
+        } @else {
+          <p class="mt-1 text-[12px] text-tenue">Solo para contactarle. No sirve para ingresar.</p>
+        }
+      </div>
+      <div>
+        <label class="etiqueta" for="ed-modalidad">Modalidad de trabajo</label>
+        <app-selector
+          idCampo="ed-modalidad"
+          placeholder="Busca o elige"
+          [opciones]="opcionesModalidad()"
+          [valor]="modalidad()"
+          (valorChange)="modalidad.set($event)"
+          [crear]="puedeCatalogo() ? 'la modalidad' : null"
+          verboCrear="Agregar"
+          [creaFuera]="true"
+          (creado)="agregarModalidad($event)" />
+      </div>
+    </div>
+
+    <h2 id="ed-cuenta" class="seccion-titulo mt-6 scroll-mt-24 border-t border-linea pt-5">Tipo de usuario, unidad y cargo</h2>
+    <p class="mb-4 text-[12.5px] text-tenue">
+      Corrígelos si se registraron mal o si la persona cambió de puesto. Mueven sus accesos: antes de guardar ves cuáles se quitan y cuáles
+      le llegan.
+    </p>
+    @if (puedeCuenta()) {
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label class="etiqueta requerido flex items-center gap-1.5" for="ed-tipo"
+            >Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo"
+          /></label>
+          <app-selector
+            idCampo="ed-tipo"
+            [requerido]="true"
+            placeholder="Elige el tipo"
+            [opciones]="opcionesTipo()"
+            [valor]="tipo()"
+            (valorChange)="elegirTipo($event)" />
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="ed-unidad">Unidad</label>
+          <app-selector
+            idCampo="ed-unidad"
+            placeholder="Busca la unidad"
+            [opciones]="opcionesUnidad()"
+            [valor]="unidad()"
+            (valorChange)="unidad.set($event)"
+            [deshabilitado]="esOrg()" />
+          @if (esOrg()) {
+            <p class="mt-1 text-[12px] text-tenue">Solo puedes dejarla en tu unidad.</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta flex items-center gap-1.5" for="ed-cargo"
+            >Cargo <app-ayuda titulo="Cargo" [texto]="AYUDA.cargo" lado="izq"
+          /></label>
+          <app-selector
+            idCampo="ed-cargo"
+            crear="el cargo"
+            verboCrear="Agregar"
+            placeholder="Busca o escribe un cargo"
+            [opciones]="opcionesCargo()"
+            [valor]="cargo()"
+            (valorChange)="cargo.set($event)" />
+        </div>
+      </div>
+      @if (cambiosC().length) {
+        <div
+          class="animar-aparecer mt-4 rounded-xl border p-3 text-[13px]"
+          [class.border-red-200]="!!efecto().problema"
+          [class.bg-red-50]="!!efecto().problema"
+          [class.border-amber-200]="!efecto().problema"
+          [class.bg-amber-50]="!efecto().problema"
+          aria-live="polite">
+          @if (efecto().problema; as pr) {
+            <p class="flex items-start gap-2 text-red-800">
+              <app-icono n="alerta" [tam]="15" class="mt-0.5 shrink-0" /><span>{{ pr }}</span>
+            </p>
+          } @else {
+            <p class="font-medium text-amber-900">Al guardar:</p>
+            <ul class="mt-1.5 space-y-1">
+              @for (q of efecto().quitar; track q.id) {
+                <li class="flex items-start gap-2">
+                  <app-icono n="x" [tam]="14" class="mt-0.5 shrink-0 text-red-700" /><span
+                    >Se le quita <b class="font-medium">{{ perfilNombre(q.perfil) }}</b> de {{ appNombre(q.perfil) }} en {{ q.ambito }}.
+                    <span class="text-tenue">{{ q.motivo }}.</span></span
+                  >
+                </li>
+              }
+              @for (q of efecto().llegan; track q.perfil + q.ambito) {
+                <li class="flex items-start gap-2">
+                  <app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-700" /><span
+                    >Le llega solo <b class="font-medium">{{ perfilNombre(q.perfil) }}</b> de {{ appNombre(q.perfil) }} en {{ q.ambito }},
+                    <span class="text-tenue">{{ q.motivo }}.</span></span
+                  >
+                </li>
+              }
+              @if (efecto().dejaDeSer; as u) {
+                <li class="flex items-start gap-2">
+                  <app-icono n="usuarios" [tam]="14" class="mt-0.5 shrink-0 text-amber-700" /><span
+                    >Deja de ser <b class="font-medium">responsable de accesos de {{ u }}</b
+                    >: solo se atiende la unidad donde uno trabaja. {{ u }} se queda sin responsable hasta que nombres a otra persona.</span
+                  >
+                </li>
+              }
+              @if (efecto().revisiones; as n) {
+                <li class="flex items-start gap-2">
+                  <app-icono n="lista" [tam]="14" class="mt-0.5 shrink-0 text-tenue" /><span
+                    >{{ n === 1 ? '1 acceso que tenía por revisar pasa' : n + ' accesos que tenía por revisar pasan' }} a otra
+                    persona.</span
+                  >
+                </li>
+              }
+              @for (q of efecto().pedidos; track q.id) {
+                <li class="flex items-start gap-2">
+                  <app-icono n="x" [tam]="14" class="mt-0.5 shrink-0 text-red-700" /><span
+                    >Se cancela su pedido de <b class="font-medium">{{ perfilNombre(q.perfil) }}</b> en {{ q.ambito }}.
+                    {{ q.motivo }}.</span
+                  >
+                </li>
+              }
+              @if (tipo() !== i.tipo) {
+                <li class="flex items-start gap-2">
+                  <app-icono n="escudo" [tam]="14" class="mt-0.5 shrink-0 text-tenue" /><span
+                    >Rige la política de {{ nombreTipo(tipo()) }}.
+                    @if (efecto().sesiones) {
+                      Se cierran sus {{ efecto().sesiones === 1 ? 'sesión abierta' : efecto().sesiones + ' sesiones abiertas' }}.
+                    }
+                  </span>
+                </li>
+              }
+              @if (!efecto().quitar.length && !efecto().llegan.length && !efecto().dejaDeSer && !efecto().pedidos.length) {
+                <li class="flex items-start gap-2">
+                  <app-icono n="info" [tam]="14" class="mt-0.5 shrink-0 text-tenue" /><span>Sus accesos no cambian.</span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    } @else {
+      <dl class="grid gap-4 text-[13.5px] sm:grid-cols-3">
+        <div>
+          <dt class="etiqueta">Tipo de usuario</dt>
+          <dd>{{ nombreTipo(i.tipo) }}</dd>
+        </div>
+        <div>
+          <dt class="etiqueta">Unidad</dt>
+          <dd>{{ i.unidad }}</dd>
+        </div>
+        <div>
+          <dt class="etiqueta">Cargo</dt>
+          <dd>{{ i.cargo || 'Sin cargo' }}</dd>
+        </div>
+      </dl>
+      <p class="mt-3 text-[12px] text-tenue">Para cambiarlos necesitas permiso para asignar accesos, porque mueven sus accesos.</p>
+    }
+    <p class="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-[12.5px] text-tinta-2">
+      <app-icono n="info" [tam]="15" class="mt-px shrink-0 text-tenue" />El usuario <b class="mono font-medium">{{ i.usuario }}</b> no
+      cambia.
+    </p>
+
+    @if (error()) {
+      <p class="aviso-peligro mt-4"><app-icono n="alerta" />{{ error() }}</p>
+    }
+    <div class="mt-5 flex flex-col-reverse gap-2 border-t border-linea pt-4 sm:flex-row sm:items-center sm:justify-end">
+      @if (pendiente()) {
+        <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
+      } @else {
+        <p class="text-[12px] text-tenue sm:mr-auto">Cambia: {{ todos().join(', ') }}.</p>
+      }
+      <a [routerLink]="volverA() ?? '/admin/identidades/' + ref()" class="btn">Cancelar</a>
+      <button type="submit" class="btn-primario" [disabled]="!!pendiente()"><app-icono n="check" [tam]="16" /> Revisar cambios</button>
+    </div>
+  </form>
+}

@@ -1,0 +1,127 @@
+@let i = ficha.persona()!;
+<section class="tarjeta tarjeta-cuerpo flex flex-col lg:col-span-2" aria-labelledby="acc-t">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 id="acc-t" class="seccion-titulo flex items-center gap-1.5">
+        Lo que puede usar <app-ayuda titulo="Acceso" [texto]="AYUDA.acceso" />
+      </h2>
+      <p class="mt-0.5 text-[12.5px] text-tenue">{{ resumenAccesos() }}</p>
+    </div>
+    @if (puedeDar()) {
+      <a routerLink="/admin/accesos/dar" [queryParams]="ficha.conOrigen({ modo: 'una', persona: ficha.ref() })" class="btn-primario btn-sm"
+        ><app-icono n="llave" [tam]="15" /> Dar acceso</a
+      >
+    }
+  </div>
+  <ul class="mt-3 space-y-2">
+    @for (a of ficha.asignaciones(); track a.id) {
+      <li class="acceso-item">
+        <span class="acceso-icono" [class.priv]="esPriv(a.perfil)"
+          ><app-icono [n]="esPriv(a.perfil) ? 'escudo' : 'apps'" [tam]="17"
+        /></span>
+        <div class="min-w-0 flex-1">
+          <b class="block truncate text-[14px] font-semibold">{{ app(a.perfil) }}</b>
+          <p class="text-[13px] text-tinta-2">
+            Como <b class="font-medium text-tinta">{{ perfilNombre(a.perfil) }}</b> · en {{ a.ambito }}
+          </p>
+          <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+            @if (a.hasta) {
+              <span [class]="venceProntoA(a.hasta) ? 'i-aviso' : 'i-neutra'"
+                ><app-icono n="calendario" [tam]="12" /> Vence el {{ fecha(a.hasta) }}</span
+              >
+            } @else {
+              <span class="i-neutra">Sin fecha de fin</span>
+            }
+            @if (a.regla) {
+              <span class="i-marca">Le llegó por su grupo</span>
+            }
+            @if (esPriv(a.perfil)) {
+              <span class="i-peligro">Permisos altos</span>
+            }
+            <span class="text-tenue">Desde {{ fecha(a.desde) }} · lo dio {{ a.otorgadoPor }}</span>
+          </p>
+        </div>
+        @if (ficha.puedeAcceso()) {
+          <button
+            type="button"
+            class="btn-fantasma btn-sm shrink-0 self-center text-red-700"
+            (click)="quitar(a.id)"
+            [attr.aria-label]="'Quitar ' + perfilNombre(a.perfil)">
+            <app-icono n="x" [tam]="14" /> Quitar
+          </button>
+        }
+      </li>
+    } @empty {
+      <li class="flex flex-col items-center gap-2 rounded-xl border border-dashed border-linea px-4 py-7 text-center">
+        <span class="inline-flex size-11 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"
+          ><app-icono n="llave" [tam]="20"
+        /></span>
+        <b class="text-[14px] font-semibold">Aún no puede usar ningún aplicativo</b>
+        <p class="max-w-sm text-[12.5px] text-tenue">Dale su primer acceso: el aplicativo le aparecerá la próxima vez que entre.</p>
+        @if (puedeDar()) {
+          <a
+            routerLink="/admin/accesos/dar"
+            [queryParams]="ficha.conOrigen({ modo: 'una', persona: ficha.ref() })"
+            class="btn-suave btn-sm mt-1"
+            ><app-icono n="llave" [tam]="15" /> Dar su primer acceso</a
+          >
+        }
+      </li>
+    }
+  </ul>
+  @if (ficha.puedeAcceso() && i.estado === 'activa' && perfilesConsola().length) {
+    <details class="group mt-3 rounded-xl border border-linea">
+      <summary class="flex cursor-pointer list-none items-center gap-3 px-3 py-2.5">
+        <app-icono n="escudo" [tam]="16" class="shrink-0 text-tenue" />
+        <span class="min-w-0 flex-1"
+          ><b class="block text-[13px] font-medium">Dar un perfil de la consola de seguridad</b
+          ><span class="block text-[12px] text-tenue">Son permisos altos: se dan uno por uno y solo desde aquí.</span></span
+        >
+        <app-icono n="chevron-abajo" [tam]="15" class="text-tenue transition-transform duration-300 group-open:rotate-180" />
+      </summary>
+      <form
+        class="grid gap-2 border-t border-linea p-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:items-end"
+        (ngSubmit)="darAcceso()">
+        <div>
+          <label class="etiqueta requerido" for="nuevo-perfil">Perfil</label>
+          <app-selector
+            idCampo="nuevo-perfil"
+            placeholder="Elige el perfil"
+            [opciones]="opcionesPerfil()"
+            [valor]="perfilNuevo()"
+            (valorChange)="perfilNuevo.set($event)" />
+        </div>
+        <div>
+          <label class="etiqueta requerido flex items-center gap-1.5" for="nuevo-ambito"
+            >Ámbito <app-ayuda titulo="Ámbito" [texto]="AYUDA.ambito" lado="izq"
+          /></label>
+          <app-selector
+            idCampo="nuevo-ambito"
+            placeholder="Dónde aplica"
+            [opciones]="opcionesAmbito()"
+            [valor]="ambitoNuevo()"
+            (valorChange)="ambitoNuevo.set($event)" />
+        </div>
+        <button type="submit" class="btn-primario shrink-0" [disabled]="!perfilNuevo() || !ambitoNuevo()">
+          Continuar <app-icono n="chevron-der" [tam]="15" />
+        </button>
+      </form>
+    </details>
+  }
+  @if (otrasApps().length) {
+    <div class="mt-auto pt-4">
+      <p class="text-[12px] font-semibold text-tinta-2">También podría usar</p>
+      <div class="mt-1.5 flex flex-wrap gap-1.5">
+        @for (o of otrasApps(); track o.id) {
+          <a
+            routerLink="/admin/accesos/dar"
+            [queryParams]="ficha.conOrigen({ modo: 'una', persona: ficha.ref(), app: o.id })"
+            class="permiso-chip hover:border-marca-300 hover:text-marca-700"
+            ><app-icono n="mas" [tam]="13" /> {{ o.nombre }}
+            <span class="text-tenue">· {{ o.n }} {{ o.n === 1 ? 'perfil' : 'perfiles' }}</span></a
+          >
+        }
+      </div>
+    </div>
+  }
+</section>

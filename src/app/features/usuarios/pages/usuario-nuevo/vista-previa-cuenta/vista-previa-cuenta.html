@@ -1,0 +1,69 @@
+<div class="space-y-4 xl:sticky xl:top-20">
+  <p class="ey">Vista previa</p>
+  <div class="flex items-center gap-3">
+    <app-avatar [nombre]="nombre() || '?'" [foto]="foto() || undefined" [tam]="44" />
+    <div class="min-w-0 leading-tight">
+      <b class="block truncate text-[15px]">{{ nombre() || 'Nombre de la persona' }}</b>
+      <small class="block truncate text-tinta-2">{{ cargo() || 'Sin cargo' }}{{ unidad() ? ' · ' + unidad() : '' }}</small>
+    </div>
+  </div>
+  <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+    <dt class="text-tenue">Documento</dt>
+    <dd class="mono truncate">{{ documento() || '—' }}</dd>
+    <dt class="text-tenue">Usuario</dt>
+    <dd class="mono truncate">{{ usuario() || '—' }}</dd>
+    <dt class="text-tenue">{{ externo() ? 'Correo' : 'Institucional' }}</dt>
+    <dd class="truncate">{{ correo() || '—' }}</dd>
+    @if (correoPersonal()) {
+      <dt class="text-tenue">Personal</dt>
+      <dd class="truncate">{{ correoPersonal() }}</dd>
+    }
+    <dt class="text-tenue">Tipo</dt>
+    <dd>{{ tipo() }}</dd>
+    @if (modalidad()) {
+      <dt class="text-tenue">Modalidad</dt>
+      <dd>{{ modalidad() }}</dd>
+    }
+  </dl>
+  <div>
+    <p class="text-[12px] font-semibold text-tinta-2">Podrá usar</p>
+    <ul class="mt-1.5 space-y-1.5 text-[13px]">
+      @for (r of automaticos(); track r.id) {
+        <li class="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5">
+          <span class="min-w-0"
+            ><b class="block truncate text-[12.5px]">{{ r.perfil }}</b
+            ><span class="text-[12px] text-tenue">{{ r.app }}</span></span
+          ><span class="i-ok shrink-0">Llega solo</span>
+        </li>
+      }
+      @if (!automaticos().length) {
+        <li class="text-tenue">{{ puedeAsignar() ? 'Lo eliges en el paso 2, justo después de crear la cuenta.' : 'Nada todavía.' }}</li>
+      }
+    </ul>
+  </div>
+  <div class="rounded-lg border border-linea p-3 text-[12.5px]">
+    <p class="font-semibold">Al confirmar</p>
+    <ul class="mt-1 space-y-1 text-tinta-2">
+      @if (porAprobar()) {
+        <li class="flex gap-2">
+          <app-icono n="reloj" [tam]="14" class="mt-0.5 shrink-0 text-sky-600" />Queda <b>por aprobar</b>: un administrador de accesos la
+          revisa.
+        </li>
+      } @else {
+        <li class="flex gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />La cuenta se crea activa.</li>
+      }
+      <li class="flex gap-2">
+        <app-icono n="correo" [tam]="14" class="mt-0.5 shrink-0 text-tenue" />{{
+          politica().primeraClave === 'documento'
+            ? 'Su primera contraseña es su número de documento: la cambia al ingresar.'
+            : 'Recibe un correo para crear su contraseña.'
+        }}
+      </li>
+      <li class="flex gap-2">
+        <app-icono n="escudo" [tam]="14" class="mt-0.5 shrink-0 text-tenue" />Doble factor
+        {{ politica().dobleFactor === 'obligatorio' ? 'obligatorio' : 'opcional' }}; sesión de {{ politica().sesionMin / 60 }} h (política
+        de {{ tipo() }}).
+      </li>
+    </ul>
+  </div>
+</div>

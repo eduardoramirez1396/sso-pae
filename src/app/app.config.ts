@@ -1,27 +1,47 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, withComponentInputBinding, withInMemoryScrolling, withViewTransitions } from '@angular/router';
+import {
+  PreloadAllModules,
+  provideRouter,
+  withComponentInputBinding,
+  withInMemoryScrolling,
+  withPreloading,
+  withViewTransitions,
+} from '@angular/router';
+import { ACTOR_ACTUAL } from '@core/auditoria/actor-actual.token';
+import { DatosIdpService } from '@features/demo/services/datos-idp.service';
+import { DatosSeguridadService } from '@features/demo/services/datos-seguridad.service';
+import { VigilanteService } from '@features/sesiones/services/vigilante.service';
 import { routes } from './app.routes';
-import { Idp } from './nucleo/idp';
-import { SegApi } from './nucleo/seg-api';
-import { Vigilante } from './nucleo/vigilante';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideAppInitializer(async () => {
-      const idp = inject(Idp);
-      const seg = inject(SegApi);
-      const vig = inject(Vigilante);
-      await idp.iniciar();
-      seg.iniciar();
-      vig.iniciar();
+      const datosIdp = inject(DatosIdpService);
+      const datosSeguridad = inject(DatosSeguridadService);
+      const vigilante = inject(VigilanteService);
+      await datosIdp.iniciar();
+      datosSeguridad.iniciar();
+      vigilante.iniciar();
     }),
-    provideRouter(routes, withViewTransitions({
+    provideRouter(
+      routes,
+      withPreloading(PreloadAllModules),
+      withComponentInputBinding(),
+      withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
+      withViewTransitions({
         skipInitialTransition: true,
-        // Si una navegación interrumpe a otra, la animación se salta sin error.
         onViewTransitionCreated: ({ transition }) => {
           for (const p of [transition.ready, transition.finished, transition.updateCallbackDone]) p.catch(() => undefined);
         },
-      }), withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' })),
+      }),
+    ),
+    {
+      provide: ACTOR_ACTUAL,
+      useFactory: () => {
+        const vigilante = inject(VigilanteService);
+        return () => vigilante.actor();
+      },
+    },
   ],
 };

@@ -1,0 +1,140 @@
+<section class="animar-aparecer space-y-4" aria-labelledby="s4">
+  <h2 id="s4" class="seccion-titulo requerido flex items-center gap-2">
+    <app-icono n="credencial" [tam]="17" class="text-marca-600" /> Perfiles y permisos
+  </h2>
+  @if (formulario.intentoPerfiles() && formulario.errorPerfiles()) {
+    <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ formulario.errorPerfiles() }}</p>
+  }
+  <div class="space-y-3">
+    @for (p of formulario.perfiles(); track p.id; let pi = $index) {
+      @let n = formulario.validos(p).length;
+      <section
+        class="overflow-hidden rounded-2xl border transition-colors"
+        [class]="
+          formulario.abierto() === p.id
+            ? 'border-marca-300'
+            : formulario.intentoPerfiles() && (!n || !p.tipos.length || !p.nombre.trim())
+              ? 'border-red-300'
+              : 'border-linea'
+        ">
+        <div class="flex items-center gap-3 px-3 py-2.5">
+          <button
+            type="button"
+            class="flex min-w-0 flex-1 items-center gap-3 text-left"
+            (click)="formulario.abierto.set(formulario.abierto() === p.id ? null : p.id)"
+            [attr.aria-expanded]="formulario.abierto() === p.id">
+            <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"
+              ><app-icono n="credencial" [tam]="17"
+            /></span>
+            <span class="min-w-0 flex-1">
+              <b class="block truncate text-[14px]">{{ p.nombre || 'Perfil sin nombre' }}</b>
+              <small class="block truncate text-[12px] text-tenue"
+                >{{ n }} de {{ formulario.rutas().length }} permisos · {{ nombresTipos(p.tipos) }}</small
+              >
+            </span>
+            <span class="hidden h-1.5 w-24 overflow-hidden rounded-full bg-slate-100 sm:block" aria-hidden="true"
+              ><span
+                class="block h-full rounded-full bg-marca-500 transition-all duration-500"
+                [style.width.%]="formulario.rutas().length ? (n * 100) / formulario.rutas().length : 0"></span
+            ></span>
+            <app-icono
+              n="chevron-abajo"
+              [tam]="16"
+              class="shrink-0 text-tenue transition-transform duration-300"
+              [class.rotate-180]="formulario.abierto() === p.id" />
+          </button>
+          <button
+            type="button"
+            class="btn-icono size-8 text-tenue hover:bg-red-50 hover:text-red-700"
+            (click)="quitarPerfil(pi)"
+            [attr.aria-label]="'Quitar el perfil ' + p.nombre">
+            <app-icono n="papelera" [tam]="15" />
+          </button>
+        </div>
+        @if (formulario.abierto() === p.id) {
+          <div class="animar-aparecer space-y-4 border-t border-linea p-3">
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label class="etiqueta requerido" [for]="'pn-' + p.id">Nombre</label>
+                <input
+                  #cajaNombre
+                  [id]="'pn-' + p.id"
+                  class="campo"
+                  maxlength="60"
+                  [value]="p.nombre"
+                  (input)="editarPerfil(pi, { nombre: cajaNombre.value })"
+                  [attr.aria-invalid]="formulario.intentoPerfiles() && !p.nombre.trim()" />
+              </div>
+              <div>
+                <label class="etiqueta requerido" [for]="'pt-' + p.id">Tipos de usuario</label>
+                <app-selector
+                  [idCampo]="'pt-' + p.id"
+                  [multiple]="true"
+                  placeholder="Elige"
+                  [opciones]="tiposUsuario()"
+                  [valores]="p.tipos"
+                  (valoresChange)="editarPerfil(pi, { tipos: $event })"
+                  [invalido]="formulario.intentoPerfiles() && !p.tipos.length" />
+              </div>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="etiqueta requerido mb-0">Permisos</span>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (pr of PRESETS; track pr.id) {
+                    <button type="button" class="chip-filtro" [class.activo]="esPreset(p, pr.id)" (click)="aplicarPreset(pi, pr.id)">
+                      {{ pr.t }}
+                    </button>
+                  }
+                </div>
+              </div>
+              <div class="mt-2 space-y-2">
+                @for (m of formulario.modulos(); track m.codigo) {
+                  <div class="overflow-hidden rounded-xl border border-linea">
+                    <div class="flex items-center gap-2 border-b border-linea bg-slate-50/70 px-3 py-1.5">
+                      <span class="chip-nivel">{{ m.codigo }}</span>
+                      <b class="min-w-0 flex-1 truncate text-[13px]">{{ m.nombre }}</b>
+                      <button type="button" class="enlace text-[12px]" (click)="alternarModulo(pi, m)">
+                        {{ moduloCompleto(p, m) ? 'Quitar todo' : 'Dar todo' }}
+                      </button>
+                    </div>
+                    @for (o of m.opciones; track o.codigo) {
+                      <div class="flex flex-wrap items-center gap-1.5 border-b border-linea px-3 py-2 last:border-0">
+                        <span class="w-full truncate text-[13px] text-tinta-2 sm:w-44 sm:shrink-0">{{ o.nombre }}</span>
+                        @for (a of o.acciones; track a.codigo) {
+                          @let r = m.codigo + '/' + o.codigo + '/' + a.codigo;
+                          <button
+                            type="button"
+                            class="permiso-chip"
+                            [class.activo]="p.permisos.includes(r)"
+                            [attr.aria-pressed]="p.permisos.includes(r)"
+                            (click)="alternarPermiso(pi, r)"
+                            [title]="r">
+                            @if (p.permisos.includes(r)) {
+                              <app-icono n="check" [tam]="12" />
+                            }
+                            {{ a.nombre }}
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </section>
+    }
+  </div>
+  <div class="rounded-2xl border border-dashed border-marca-200 bg-marca-50/40 p-3">
+    <label class="etiqueta" for="nuevo-perf">Agregar perfil</label>
+    <app-selector
+      #selPerf
+      idCampo="nuevo-perf"
+      crear="perfil"
+      placeholder="Busca uno usado en otro aplicativo o escribe uno nuevo"
+      [opciones]="plantillas()"
+      (valorChange)="agregarPerfil($event, selPerf)" />
+  </div>
+</section>

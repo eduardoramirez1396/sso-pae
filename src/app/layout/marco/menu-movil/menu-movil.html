@@ -1,0 +1,70 @@
+<div
+  class="fixed inset-0 z-[60] bg-tinta/30 backdrop-blur-[2px] transition-opacity duration-300 lg:hidden"
+  [class.opacity-0]="!marco.menu()"
+  [class.pointer-events-none]="!marco.menu()"
+  (click)="marco.menu.set(false)"
+  aria-hidden="true"></div>
+<aside
+  id="menu-movil"
+  class="cajon fixed inset-y-0 left-0 z-[61] flex w-[min(84vw,320px)] flex-col bg-white lg:hidden"
+  [class.abierto]="marco.menu()"
+  [attr.inert]="marco.menu() ? null : ''"
+  aria-label="Menú">
+  <div class="flex items-center justify-between border-b border-linea px-4 py-3">
+    <a [routerLink]="marco.portada()" class="flex items-center gap-2.5">
+      <img src="/marca/pae.png" alt="PAE" width="83" height="48" class="h-8 w-auto" />
+      <span class="border-l border-linea pl-2.5 leading-tight"
+        ><b class="block text-[14px]">SGI-PAE</b><small class="block text-[11px] text-tenue">Ingreso único</small></span
+      >
+    </a>
+    <button type="button" class="btn-icono" aria-label="Cerrar el menú" (click)="marco.menu.set(false)">
+      <app-icono n="x" [tam]="20" />
+    </button>
+  </div>
+  @if (sesionesService.personaActual(); as p) {
+    <div class="cajon-item mx-3 mt-3 flex items-center gap-3 rounded-2xl bg-linear-to-br from-marca-50 to-acento-50 p-3">
+      <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="40" />
+      <span class="min-w-0 leading-tight"
+        ><b class="block truncate text-[14px]">{{ p.nombre }}</b
+        ><small class="block truncate text-[12px] text-tinta-2">{{ marco.rol() }}</small></span
+      >
+    </div>
+  }
+  <nav class="flex-1 overflow-y-auto px-3 pt-3 pb-4">
+    @for (g of marco.grupos(); track g.t) {
+      <p class="ey px-2 pt-4 pb-1.5 first:pt-0">{{ g.t }}</p>
+      @for (i of g.items; track i.url) {
+        <a
+          [routerLink]="i.url"
+          [class]="marco.activa(i)"
+          [attr.aria-current]="marco.activa(i) ? 'page' : null"
+          class="cajon-item mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-tinta-2 transition-colors hover:bg-slate-50"
+          ><app-icono [n]="i.icono" /><span class="flex-1 truncate">{{ i.t }}</span>
+          @if (marco.contar(i); as n) {
+            <span class="contador-nav">{{ n }}</span>
+          }
+          @if (i.paso) {
+            <span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>
+          }
+        </a>
+      }
+    }
+    <p class="ey px-2 pt-4 pb-1.5 first:pt-0">Mi espacio</p>
+    @for (i of MI_ESPACIO; track i.url) {
+      <a
+        [routerLink]="i.url"
+        routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold"
+        class="cajon-item mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-tinta-2 transition-colors hover:bg-slate-50"
+        ><app-icono [n]="i.icono" />{{ i.t }}</a
+      >
+    }
+  </nav>
+  <div class="zona-segura-inferior border-t border-linea p-3">
+    <button
+      type="button"
+      class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-red-700 hover:bg-red-50"
+      (click)="salirDesdeMenu()">
+      <app-icono n="salir" /> Cerrar sesión
+    </button>
+  </div>
+</aside>

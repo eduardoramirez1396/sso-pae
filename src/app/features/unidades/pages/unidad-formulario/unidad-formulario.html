@@ -1,0 +1,249 @@
+<app-encabezado
+  [titulo]="previa() ? 'Editar ' + previa()!.nombre : 'Nueva unidad'"
+  [sub]="
+    previa()
+      ? 'Creada el ' + fecha(previa()!.creada) + ' por ' + previa()!.creadaPor + '.'
+      : 'Elige qué tipo de unidad es y, si corresponde, de cuál depende. Después podrás nombrar a su responsable de accesos.'
+  " />
+
+<form class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]" (ngSubmit)="continuar()" novalidate>
+  <div class="columna space-y-4">
+    <section class="tarjeta tarjeta-cuerpo">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="seccion-titulo">¿Qué tipo de unidad es?</h2>
+        <a routerLink="/admin/unidades/tipos" class="text-[12.5px] font-medium text-marca-700 hover:underline">Ver y editar los tipos</a>
+      </div>
+      <div class="mt-3 grid gap-2 sm:grid-cols-2 2xl:grid-cols-3" role="radiogroup" aria-label="Tipo de unidad">
+        @for (t of tipos(); track t.id) {
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="tipo() === t.id"
+            class="flex items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            [class.border-marca-400]="tipo() === t.id"
+            [class.bg-marca-50]="tipo() === t.id"
+            [class.ring-2]="tipo() === t.id"
+            [class.ring-marca-100]="tipo() === t.id"
+            [class.border-linea]="tipo() !== t.id"
+            [class.hover:bg-slate-50]="tipo() !== t.id"
+            [disabled]="enUso()"
+            (click)="cambiarTipo(t.id)">
+            <span
+              class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg"
+              [class.bg-marca-600]="tipo() === t.id"
+              [class.text-white]="tipo() === t.id"
+              [class.bg-slate-100]="tipo() !== t.id"
+              [class.text-tinta-2]="tipo() !== t.id"
+              ><app-icono [n]="t.icono" [tam]="18"
+            /></span>
+            <span class="min-w-0"
+              ><b class="block text-[13.5px]">{{ t.nombre }}</b
+              ><span class="block text-[12px] leading-snug text-tenue">{{ t.descripcion }}</span
+              ><span class="mt-1 flex items-center gap-1 text-[11.5px] font-medium text-tinta-2"
+                ><app-icono [n]="t.padre.length ? 'arbol' : 'check'" [tam]="12" class="shrink-0 text-tenue" />{{ dependencia(t) }}</span
+              ></span
+            >
+          </button>
+        }
+        <button
+          type="button"
+          class="flex items-start gap-3 rounded-xl border border-dashed border-marca-300 p-3 text-left transition-colors hover:bg-marca-50 disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="enUso()"
+          (click)="ventanaTipo.set(true)">
+          <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-marca-50 text-marca-700"
+            ><app-icono n="mas" [tam]="18"
+          /></span>
+          <span class="min-w-0"
+            ><b class="block text-[13.5px] text-marca-800">Otro tipo de unidad</b
+            ><span class="block text-[12px] leading-snug text-tenue">¿No está en la lista? Créalo aquí y queda elegido.</span></span
+          >
+        </button>
+      </div>
+      @if (enUso()) {
+        <p class="mt-2 text-[12.5px] text-tenue">
+          El tipo y el nombre no se cambian porque la unidad ya tiene personas, accesos o responsable de accesos.
+        </p>
+      }
+    </section>
+
+    <section class="tarjeta tarjeta-cuerpo">
+      <h2 class="seccion-titulo">Datos de la unidad</h2>
+      <div class="mt-3 grid gap-4 md:grid-cols-2">
+        <div class="md:col-span-2">
+          <label class="etiqueta requerido" for="u-nombre">Nombre</label>
+          <div class="flex items-stretch">
+            @if (prefijo()) {
+              <span
+                class="inline-flex items-center rounded-l-lg border border-r-0 border-linea bg-slate-50 px-3 text-[13.5px] whitespace-nowrap text-tenue"
+                >{{ prefijo() }}</span
+              >
+            }
+            <input
+              id="u-nombre"
+              name="nombre"
+              class="campo uppercase"
+              [class.rounded-l-none]="!!prefijo()"
+              [ngModel]="nombre()"
+              (ngModelChange)="nombre.set($event)"
+              [disabled]="enUso()"
+              [placeholder]="ejemplo()"
+              maxlength="80"
+              [attr.aria-invalid]="!!nombre().trim() && !!errores().nombre" />
+          </div>
+          @if (nombreRepetido(); as u) {
+            <p class="error-campo">
+              Ya existe {{ u.nombre }}.
+              <a class="font-semibold underline underline-offset-2" [routerLink]="['/admin/unidades', refDe(u.id)]">Ver esa unidad</a>
+            </p>
+          } @else if (nombre().trim() && errores().nombre) {
+            <p class="error-campo">{{ errores().nombre }}</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="u-abrev">Abreviatura</label>
+          <input
+            id="u-abrev"
+            name="abreviatura"
+            class="campo mono uppercase"
+            [ngModel]="abrevTocada() ? abreviatura() : abrevSugerida()"
+            (ngModelChange)="escribirAbrev($event)"
+            [placeholder]="abrevSugerida() || 'UT-XYZ'"
+            maxlength="12"
+            [attr.aria-invalid]="!!abrevFinal() && !!errores().abreviatura" />
+          @if (abrevRepetida(); as r) {
+            <p class="error-campo">
+              Esa abreviatura ya la usa {{ r }}.
+              <button type="button" class="font-semibold underline underline-offset-2" (click)="abrevTocada.set(false)">
+                Usar {{ abrevSugerida() }}
+              </button>
+            </p>
+          } @else if (abrevFinal() && errores().abreviatura) {
+            <p class="error-campo">{{ errores().abreviatura }}</p>
+          } @else if (!abrevTocada()) {
+            <p class="mt-1 text-[12px] text-tenue">Sale del nombre. Es el nombre corto para tablas y reportes.</p>
+          } @else {
+            <p class="mt-1 text-[12px] text-tenue">El nombre corto para tablas y reportes.</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="u-codigo">Código</label>
+          <input
+            id="u-codigo"
+            name="codigo"
+            class="campo mono uppercase"
+            [ngModel]="codigoTocado() ? codigo() : sugerido()"
+            (ngModelChange)="escribirCodigo($event)"
+            [placeholder]="sugerido()"
+            maxlength="16"
+            [attr.aria-invalid]="!!repetido()" />
+          @if (repetido(); as r) {
+            <p class="error-campo">
+              Ese código ya lo usa {{ r }}.
+              <button type="button" class="font-semibold underline underline-offset-2" (click)="codigoTocado.set(false)">
+                Usar {{ sugerido() }}
+              </button>
+            </p>
+          } @else if (intento() && errores().codigo) {
+            <p class="error-campo">{{ errores().codigo }}</p>
+          } @else if (!codigoTocado()) {
+            <p class="mt-1 text-[12px] text-tenue">Sugerido y libre. Puedes cambiarlo si el PAE usa otro.</p>
+          } @else {
+            <p class="mt-1 text-[12px] text-tenue">El código interno del PAE. Sirve para importar y para los reportes.</p>
+          }
+        </div>
+        @if (necesitaPadre()) {
+          <div class="md:col-span-2">
+            <label class="etiqueta requerido" for="u-padre">¿De qué unidad depende?</label>
+            <app-selector idCampo="u-padre" placeholder="Elige la unidad" [opciones]="padres()" [(valor)]="padre" />
+            @if (!padres().length) {
+              <p class="error-campo">Aún no hay ninguna unidad de tipo {{ padresTexto() }}. Créala primero.</p>
+            } @else {
+              <p class="mt-1 text-[12px] text-tenue">La unidad que está por encima de esta ({{ padresTexto() }}).</p>
+            }
+          </div>
+        } @else {
+          <div class="md:col-span-2">
+            <span class="etiqueta">¿De qué unidad depende?</span>
+            <p class="flex min-h-[42px] items-center gap-2 rounded-lg bg-slate-50 px-3 text-[13px] text-tinta-2">
+              <app-icono n="check" [tam]="15" class="shrink-0 text-emerald-600" />De ninguna. {{ nombreTipo(tipo()) }} es independiente.
+            </p>
+          </div>
+        }
+        <div class="md:col-span-2">
+          <app-ubicacion idBase="u" [(departamento)]="region" [(provincia)]="provincia" [(distrito)]="distrito" />
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="tarjeta tarjeta-cuerpo" aria-label="Así quedará la unidad">
+    <div class="space-y-4 xl:sticky xl:top-20">
+      <p class="ey">Así quedará</p>
+      <div class="rounded-xl bg-slate-50 p-3 text-[13px]">
+        @for (n of camino(); track n; let ultimo = $last; let i = $index) {
+          <div class="flex items-center gap-2" [style.padding-left.px]="i * 16">
+            @if (i > 0) {
+              <span class="text-tenue">└</span>
+            }
+            <app-icono [n]="ultimo ? icono(tipo()) : 'edificio'" [tam]="15" [class.text-marca-700]="ultimo" [class.text-tenue]="!ultimo" />
+            <span [class.font-semibold]="ultimo" [class.text-marca-800]="ultimo">{{ n }}</span>
+          </div>
+        }
+      </div>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+        <dt class="text-tenue">Tipo</dt>
+        <dd>{{ nombreTipo(tipo()) }}</dd>
+        <dt class="text-tenue">Abreviatura</dt>
+        <dd class="mono">{{ abrevFinal() || '—' }}</dd>
+        <dt class="text-tenue">Código</dt>
+        <dd class="mono">{{ codigoFinal() || '—' }}</dd>
+        <dt class="text-tenue">Ubicación</dt>
+        <dd>{{ ubicacion() || '—' }}</dd>
+        @if (uso(); as x) {
+          <dt class="text-tenue">Personas</dt>
+          <dd class="num">{{ x.personas }}</dd>
+          <dt class="text-tenue">Accesos</dt>
+          <dd class="num">{{ x.accesos }} con este ámbito</dd>
+        }
+      </dl>
+      <div class="border-t border-linea pt-3">
+        <p class="text-[12.5px] font-semibold">Después de crearla</p>
+        <ul class="mt-1.5 space-y-1.5 text-[12.5px] text-tinta-2">
+          @if (externa()) {
+            <li class="flex gap-2">
+              <app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Sus usuarios son de fuera del PAE: los registra
+              {{ necesitaPadre() && padre() ? 'el responsable de accesos de ' + padre() : 'el equipo de accesos' }}.
+            </li>
+          } @else {
+            <li class="flex gap-2">
+              <app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Nombra a su responsable de accesos para que
+              registre a su propia gente.
+            </li>
+          }
+          <li class="flex gap-2">
+            <app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Úsala como ámbito o como grupo al dar accesos.
+          </li>
+          <li class="flex gap-2">
+            <app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Todo cambio queda en la bitácora.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+  <div class="space-y-3 xl:col-span-2">
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      @if (pendiente()) {
+        <p class="mr-auto text-[12px] text-tenue">{{ pendiente() }}</p>
+      }
+      <a routerLink="/admin/unidades" class="btn">Cancelar</a>
+      <button type="submit" class="btn-primario" [disabled]="!!pendiente()">
+        Revisar y guardar <app-icono n="chevron-der" [tam]="16" />
+      </button>
+    </div>
+  </div>
+</form>
+
+@if (ventanaTipo()) {
+  <app-tipo-unidad-ventana (guardado)="alCrearTipo($event)" (cancelar)="ventanaTipo.set(false)" />
+}

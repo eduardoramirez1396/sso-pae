@@ -1,0 +1,49 @@
+<svg:g [attr.transform]="adulto() ? 'translate(0 -128)' : 'translate(0 -58)'">
+  @let p = persona();
+  @if (mochila(); as m) {
+    <rect x="-47" y="-46" width="94" height="56" rx="17" [attr.fill]="m" />
+  }
+  @if (adulto()) {
+    <path d="M-31 44 H31 L28 120 H6 L0 66 L-6 120 H-28Z" fill="#3d4663" />
+    <path d="M-38 6 H38 L35 54 H-35Z" [attr.fill]="p.ropa" />
+    <ellipse cx="-17" cy="123" rx="15" ry="6" fill="#4a3429" />
+    <ellipse cx="17" cy="123" rx="15" ry="6" fill="#4a3429" />
+  } @else if (falda()) {
+    <path d="M-20 26 h11 v24 h-11z M9 26 h11 v24 h-11z" [attr.fill]="p.piel" />
+    <path d="M-21 38 h13 v13 h-13z M8 38 h13 v13 h-13z" fill="#fff" />
+    <path d="M-35 6 H35 L42 32 H-42Z" fill="#4b5578" />
+    <ellipse cx="-16" cy="53" rx="13" ry="5.5" fill="#39312f" />
+    <ellipse cx="16" cy="53" rx="13" ry="5.5" fill="#39312f" />
+  } @else {
+    <path d="M-32 6 H32 L28 50 H6 L0 26 L-6 50 H-28Z" fill="#4b5578" />
+    <ellipse cx="-17" cy="53" rx="13" ry="5.5" fill="#39312f" />
+    <ellipse cx="17" cy="53" rx="13" ry="5.5" fill="#39312f" />
+  }
+  <path d="M-35 -20 Q-47 -4 -43 12" class="manga" [attr.stroke]="p.ropa" [attr.opacity]="brazo() === 'senala' ? 0 : 1" />
+  <circle cx="-43" cy="18" r="7" [attr.fill]="p.piel" [attr.opacity]="brazo() === 'senala' ? 0 : 1" />
+  <g app-busto [persona]="p"></g>
+  @if (mochila(); as m) {
+    <path d="M-24 -50 V4 M24 -50 V4" [attr.stroke]="m" stroke-width="7" />
+  }
+  @switch (brazo()) {
+    @case ('saluda') {
+      <g class="saludo">
+        <path d="M34 -24 Q52 -34 55 -62" class="manga" [attr.stroke]="p.ropa" />
+        <circle cx="56" cy="-71" r="8" [attr.fill]="p.piel" />
+      </g>
+    }
+    @case ('senala') {
+      <g class="senala">
+        <path d="M-72 -50 L-128 -86" stroke="#b98a55" stroke-width="4" stroke-linecap="round" />
+        <path d="M-33 -24 L-64 -44" class="manga" [attr.stroke]="p.ropa" />
+        <circle cx="-72" cy="-49" r="8" [attr.fill]="p.piel" />
+      </g>
+      <path d="M35 -20 Q47 -4 43 12" class="manga" [attr.stroke]="p.ropa" />
+      <circle cx="43" cy="18" r="7" [attr.fill]="p.piel" />
+    }
+    @default {
+      <path d="M35 -20 Q47 -4 43 12" class="manga" [attr.stroke]="p.ropa" />
+      <circle cx="43" cy="18" r="7" [attr.fill]="p.piel" />
+    }
+  }
+</svg:g>

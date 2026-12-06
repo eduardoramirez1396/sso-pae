@@ -1,0 +1,184 @@
+@if (cliente(); as c) {
+  <div class="min-h-dvh bg-fondo">
+    <header class="sticky top-0 z-20 text-white" [class]="tema().barra">
+      <div class="flex h-14 items-center gap-2.5 px-3 sm:px-5">
+        <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20"
+          ><app-icono n="capas" [tam]="18"
+        /></span>
+        <b class="truncate">{{ c.nombre }}</b>
+        <span class="ml-auto"></span>
+        @if (sesion(); as s) {
+          <span class="hidden min-w-0 text-right leading-tight sm:block"
+            ><b class="block truncate text-[13px]">{{ s.nombre }}</b>
+            @if (activa(); as a) {
+              <small class="block truncate text-[11.5px] text-white/85">{{ a.nombre }} · {{ a.ambito }}</small>
+            }
+          </span>
+        }
+        <a
+          routerLink="/sistemas"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 text-[13px] font-medium hover:bg-white/25"
+          aria-label="Volver a los sistemas"
+          title="Vuelve a los sistemas para cambiar de sistema o de perfil"
+          ><app-icono n="rejilla" [tam]="16" /><span class="max-sm:hidden">Sistemas</span></a
+        >
+      </div>
+    </header>
+
+    <main class="vt-contenido p-3 sm:p-4 lg:px-5">
+      @if (cargando()) {
+        <div class="tarjeta tarjeta-cuerpo mx-auto mt-10 max-w-md text-center">
+          <app-cargando [tam]="22" />
+          <p class="mt-2 text-tinta-2">{{ cargando() }}</p>
+        </div>
+      } @else if (!sesion()) {
+        <div class="mx-auto mt-6 max-w-md">
+          <div class="tarjeta tarjeta-cuerpo text-center">
+            <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl" [class]="tema().suave + ' ' + tema().acento"
+              ><app-icono n="capas" [tam]="24"
+            /></span>
+            <h1 class="mt-3 text-[20px] font-semibold">{{ c.nombre }}</h1>
+            <p class="mt-1 text-tinta-2">{{ c.descripcion }}</p>
+            @if (aviso()) {
+              <p class="aviso-alerta mt-4 text-left"><app-icono n="info" />{{ aviso() }}</p>
+            }
+            @if (error()) {
+              <p class="aviso-peligro mt-4 text-left"><app-icono n="alerta" />{{ error() }}</p>
+            }
+            <button type="button" class="btn-primario mt-5 w-full" (click)="entrar()">
+              <app-icono n="entrar" [tam]="17" /> Ingresar con el SGI-PAE
+            </button>
+          </div>
+        </div>
+      } @else if (sesion(); as s) {
+        @if (!activa() && opciones().length > 1) {
+          <div class="mx-auto mt-4 max-w-2xl animar-aparecer">
+            <div class="tarjeta tarjeta-cuerpo">
+              <div class="mb-4 flex items-center gap-3">
+                <span
+                  class="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold"
+                  [class]="tema().suave + ' ' + tema().acento"
+                  >{{ iniciales(s.nombre) }}</span
+                >
+                <div class="min-w-0">
+                  <h1 class="text-[18px] font-semibold">Hola, {{ s.nombre }}</h1>
+                  <p class="text-[13.5px] text-tinta-2">¿Con qué perfil quieres entrar a {{ c.nombre }}?</p>
+                </div>
+              </div>
+              <app-selector-perfil [opciones]="opciones()" [ocupado]="cambiando()" (elegido)="elegir($event)" />
+            </div>
+          </div>
+        } @else if (!opciones().length) {
+          <div class="tarjeta tarjeta-cuerpo mx-auto mt-6 max-w-md text-center">
+            <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700"
+              ><app-icono n="candado" [tam]="22"
+            /></span>
+            <h1 class="mt-3 text-[18px] font-semibold">Sin perfil en este aplicativo</h1>
+            <p class="mt-1 text-[13.5px] text-tinta-2">
+              Pide el perfil que necesitas desde el SGI-PAE. Lo decide un administrador de accesos o el responsable de accesos de tu unidad,
+              y te llega un aviso.
+            </p>
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" class="btn btn-sm" (click)="salirLocal()"><app-icono n="salir" [tam]="15" /> Salir de aquí</button>
+              <a routerLink="/solicitudes" [queryParams]="{ app: clientId() }" class="btn-primario btn-sm"
+                ><app-icono n="enviar" [tam]="15" /> Solicitar acceso</a
+              >
+            </div>
+          </div>
+        } @else {
+          @if (mensaje()) {
+            <p class="aviso-ok mb-3 animar-aparecer"><app-icono n="check" />{{ mensaje() }}</p>
+          }
+          <div class="pestanas mb-4" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              class="pestana"
+              [class.activa]="vista() === 'trabajo'"
+              [attr.aria-selected]="vista() === 'trabajo'"
+              (click)="vista.set('trabajo')">
+              <app-icono n="rejilla" [tam]="15" /> Mi trabajo
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="pestana"
+              [class.activa]="vista() === 'ingreso'"
+              [attr.aria-selected]="vista() === 'ingreso'"
+              (click)="vista.set('ingreso')">
+              <app-icono n="llave" [tam]="15" /> Cómo entraste
+            </button>
+          </div>
+
+          @if (vista() === 'trabajo') {
+            <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+              <div class="columna space-y-4">
+                <section class="tarjeta tarjeta-cuerpo animar-aparecer">
+                  <div class="flex flex-wrap items-start gap-3">
+                    <span
+                      class="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold"
+                      [class]="tema().suave + ' ' + tema().acento"
+                      >{{ iniciales(s.nombre) }}</span
+                    >
+                    <div class="min-w-0 flex-1">
+                      <h1 class="text-[18px] font-semibold">Hola, {{ s.nombre }}</h1>
+                      <p class="text-[13px] text-tinta-2">
+                        Trabajas como <b>{{ activa()?.nombre }}</b> · {{ activa()?.ambito }}
+                      </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <button type="button" class="btn btn-sm" (click)="salirLocal()">
+                        <app-icono n="salir" [tam]="15" /> Salir de aquí
+                      </button>
+                      <a
+                        routerLink="/sso/salir"
+                        [queryParams]="{ client_id: c.clientId, post_logout_redirect_uri: '/app/' + c.clientId }"
+                        class="btn-peligro-suave btn-sm"
+                        ><app-icono n="salir" [tam]="15" /> Cerrar sesión en todo</a
+                      >
+                    </div>
+                  </div>
+                  <dl class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
+                      <dt class="text-[11.5px] text-tenue">Tipo</dt>
+                      <dd class="truncate text-[13px] font-medium">{{ tipo(s.tipo) }}</dd>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
+                      <dt class="text-[11.5px] text-tenue">Ingresó con</dt>
+                      <dd class="mono truncate text-[12.5px]">{{ s.amr.join(' + ') }}</dd>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
+                      <dt class="text-[11.5px] text-tenue">Permisos</dt>
+                      <dd class="text-[13px] font-medium num">{{ permitidas().size }}</dd>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
+                      <dt class="text-[11.5px] text-tenue">Credencial vence en</dt>
+                      <dd class="text-[13px] font-medium num">{{ dur(s.exp * 1000 - relojService.ahoraSig()) }}</dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <app-modulos-aplicativo
+                  [modulos]="modulos()"
+                  [permitidas]="permitidas()"
+                  [probando]="probando()"
+                  [ultima]="ultima()"
+                  (probar)="probar($event)" />
+              </div>
+
+              <app-panel-respuesta [decision]="decision()" [alternativa]="alternativa()" [clientId]="clientId()" />
+            </div>
+          } @else {
+            <app-traza-ingreso [traza]="traza()" [carga]="carga()" />
+          }
+        }
+      }
+    </main>
+  </div>
+} @else {
+  <div class="mx-auto mt-16 max-w-md text-center">
+    <h1 class="text-[20px] font-semibold">Aplicativo no disponible</h1>
+    <p class="mt-1 text-tinta-2">No existe o solo funciona desde el teléfono.</p>
+    <a routerLink="/sistemas" class="btn-primario mt-4">Volver a los sistemas</a>
+  </div>
+}

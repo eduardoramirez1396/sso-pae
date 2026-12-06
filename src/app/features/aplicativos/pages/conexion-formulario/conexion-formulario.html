@@ -1,0 +1,152 @@
+<app-encabezado [titulo]="previa() ? previa()!.nombre : 'Nueva conexión'" />
+<div class="mt-4 grid gap-4" [class.xl:grid-cols-[minmax(0,1fr)_340px]]="!!previa()">
+  <form class="tarjeta tarjeta-cuerpo" (submit)="$event.preventDefault(); continuar()" novalidate>
+    <div class="grid gap-x-5 gap-y-4 md:grid-cols-2">
+      <div class="md:col-span-2">
+        <label class="etiqueta requerido" for="c-nom">Nombre</label>
+        <input
+          #cajaNombre
+          id="c-nom"
+          class="campo"
+          maxlength="60"
+          autocomplete="off"
+          placeholder="Ej.: Consulta de RENIEC"
+          [value]="nombre()"
+          (input)="nombre.set(cajaNombre.value)"
+          [attr.aria-invalid]="!!error('nombre')" />
+        @if (error('nombre'); as t) {
+          <p class="error-campo">
+            {{ t }}
+            @if (enlaceOtra(); as u) {
+              <a class="underline underline-offset-2" [routerLink]="u">Ver esa conexión</a>
+            }
+          </p>
+        }
+      </div>
+      <div>
+        <label class="etiqueta requerido" for="c-app">Aplicativo que la usa</label>
+        <app-selector
+          idCampo="c-app"
+          placeholder="Busca el aplicativo"
+          [requerido]="true"
+          [opciones]="apps()"
+          [(valor)]="app"
+          [invalido]="!!error('aplicativo')" />
+        @if (error('aplicativo'); as t) {
+          <p class="error-campo">{{ t }}</p>
+        }
+      </div>
+      <div>
+        <label class="etiqueta requerido" for="c-des">Se conecta a</label>
+        <app-selector
+          idCampo="c-des"
+          crear="sistema"
+          verboCrear="Usar"
+          placeholder="Busca o escribe el sistema"
+          [opciones]="destinos()"
+          [(valor)]="destino" />
+      </div>
+      <div class="md:col-span-2">
+        <label class="etiqueta requerido" for="c-dat">Datos que usa</label>
+        <app-selector
+          idCampo="c-dat"
+          [multiple]="true"
+          crear="dato"
+          verboCrear="Usar"
+          placeholder="Busca o escribe un dato"
+          [opciones]="opcionesDatos()"
+          [(valores)]="datos"
+          [invalido]="!!error('datos')" />
+        @if (error('datos'); as t) {
+          <p class="error-campo">
+            {{ t }}
+            @if (enlaceOtra(); as u) {
+              <a class="underline underline-offset-2" [routerLink]="u">Ver esa conexión</a>
+            }
+          </p>
+        }
+      </div>
+      <div>
+        <span class="etiqueta requerido" id="c-per">Qué puede hacer con ellos</span>
+        <div class="grid grid-cols-2 gap-1 rounded-lg border border-linea bg-slate-50 p-1" role="radiogroup" aria-labelledby="c-per">
+          @for (o of PERMISOS; track o.t) {
+            <button
+              type="button"
+              role="radio"
+              class="min-h-8 rounded-md text-[13px] transition-colors"
+              [class]="envia() === o.v ? 'bg-white font-semibold text-marca-700 ring-1 ring-linea' : 'text-tinta-2 hover:text-tinta'"
+              [attr.aria-checked]="envia() === o.v"
+              (click)="envia.set(o.v)">
+              {{ o.t }}
+            </button>
+          }
+        </div>
+      </div>
+      <div>
+        <label class="etiqueta requerido" for="c-rot">Cambiar la clave cada</label>
+        <app-selector idCampo="c-rot" [requerido]="true" [opciones]="plazos" [(valor)]="plazo" />
+      </div>
+      <div>
+        <label class="etiqueta" for="c-url">Dirección de la API</label>
+        <input
+          #cajaUrl
+          id="c-url"
+          class="campo mono"
+          maxlength="200"
+          autocomplete="off"
+          inputmode="url"
+          placeholder="https://"
+          [value]="url()"
+          (input)="url.set(cajaUrl.value)"
+          [attr.aria-invalid]="!!error('url')" />
+        @if (error('url'); as t) {
+          <p class="error-campo">{{ t }}</p>
+        }
+      </div>
+      <div>
+        <label class="etiqueta" for="c-cla">Clave (API key)</label>
+        <input
+          #cajaClave
+          id="c-cla"
+          type="password"
+          class="campo mono"
+          maxlength="200"
+          autocomplete="new-password"
+          [placeholder]="previa()?.claveDada ? 'Guardada. Escribe otra para cambiarla' : 'La que te dio el otro sistema'"
+          [value]="clave()"
+          (input)="clave.set(cajaClave.value)" />
+        @if (!previa()) {
+          <p class="mt-1 text-[12px] text-tenue">Si la dejas vacía, se crea una.</p>
+        }
+      </div>
+      <div class="md:col-span-2">
+        <label class="etiqueta requerido" for="c-uso">Para qué sirve</label>
+        <input
+          #cajaUso
+          id="c-uso"
+          class="campo"
+          maxlength="120"
+          autocomplete="off"
+          placeholder="Ej.: Comprueba el nombre de una persona al registrarla"
+          [value]="uso()"
+          (input)="uso.set(cajaUso.value)" />
+      </div>
+    </div>
+    <div class="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-linea pt-4">
+      @if (falta()) {
+        <p class="mr-auto text-[12.5px] text-tenue">{{ falta() }}</p>
+      }
+      <a routerLink="/admin/aplicativos" [queryParams]="{ ver: 'cuentas' }" class="btn">Cancelar</a>
+      <button type="submit" class="btn-primario" [disabled]="!!problema() || !cambio()">
+        {{ previa() ? 'Revisar y guardar' : 'Revisar y crear' }} <app-icono n="chevron-der" [tam]="16" />
+      </button>
+    </div>
+  </form>
+
+  @if (previa()) {
+    <section class="tarjeta tarjeta-cuerpo" aria-labelledby="c-his">
+      <h2 id="c-his" class="seccion-titulo mb-3">Historial</h2>
+      <app-linea-tiempo [eventos]="historial()" [max]="5" />
+    </section>
+  }
+</div>

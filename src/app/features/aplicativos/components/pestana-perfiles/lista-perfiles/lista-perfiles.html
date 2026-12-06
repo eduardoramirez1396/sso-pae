@@ -1,0 +1,56 @@
+<section class="tarjeta overflow-clip" aria-labelledby="perf-t">
+  <div class="lg:sticky lg:top-20">
+    <div class="flex items-center justify-between gap-2 border-b border-linea px-3 py-2.5">
+      <h2 id="perf-t" class="seccion-titulo">
+        Perfiles <span class="text-tenue num">({{ editor.perfiles().length }})</span>
+      </h2>
+      @if (!editor.soloVer()) {
+        <button type="button" class="btn-primario btn-sm" [disabled]="editor.seleccion() === 'nuevo'" (click)="editor.pedir('nuevo')">
+          <app-icono n="mas" [tam]="15" /> Nuevo
+        </button>
+      }
+    </div>
+    <ul class="escalonar max-h-[60vh] space-y-1 overflow-y-auto p-1.5">
+      @if (editor.seleccion() === 'nuevo') {
+        <li>
+          <div class="flex items-center gap-2.5 rounded-xl bg-marca-50 px-2.5 py-2 ring-1 ring-marca-200">
+            <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-marca-700"
+              ><app-icono n="mas" [tam]="16"
+            /></span>
+            <span class="min-w-0 flex-1 leading-tight"
+              ><b class="block truncate text-[13px]">{{ editor.borrador()?.nombre?.trim() || 'Sin nombre' }}</b
+              ><small class="text-[11.5px] text-amber-700">Creando · sin guardar</small></span
+            >
+          </div>
+        </li>
+      }
+      @for (p of editor.perfiles(); track p.id) {
+        <li>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-slate-50"
+            [class.bg-marca-50]="editor.seleccion() === p.id"
+            [class.ring-1]="editor.seleccion() === p.id"
+            [class.ring-marca-200]="editor.seleccion() === p.id"
+            (click)="editor.pedir(p.id)">
+            <span
+              class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+              [class]="p.privilegiado ? 'bg-acento-50 text-acento-700' : 'bg-slate-100 text-tinta-2'"
+              ><app-icono n="credencial" [tam]="16"
+            /></span>
+            <span class="min-w-0 flex-1 leading-tight"
+              ><b class="block truncate text-[13px]">{{ p.nombre }}</b
+              ><small class="text-[11.5px] text-tenue num"
+                >{{ (p.permisos ?? []).length }} permisos · {{ editor.personas(p.id) }}
+                {{ editor.personas(p.id) === 1 ? 'persona' : 'personas' }}</small
+              ></span
+            >
+            @if (editor.seleccion() === p.id && editor.sucio()) {
+              <span class="size-2 shrink-0 rounded-full bg-amber-500" title="Sin guardar"></span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  </div>
+</section>

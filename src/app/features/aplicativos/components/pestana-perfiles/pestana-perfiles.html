@@ -1,0 +1,148 @@
+<div class="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+  <app-lista-perfiles />
+
+  @if (editor.borrador(); as b) {
+    <section class="tarjeta animar-aparecer min-w-0" aria-labelledby="ed-t">
+      @if (editor.pendiente()) {
+        <div
+          class="animar-aparecer flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900"
+          role="alert">
+          <app-icono n="alerta" [tam]="16" /><span class="flex-1">Tienes cambios sin guardar en {{ b.nombre || 'el perfil nuevo' }}.</span>
+          <button type="button" class="btn btn-sm" (click)="editor.pendiente.set(null)">Seguir editando</button>
+          <button type="button" class="btn-peligro-suave btn-sm" (click)="descartarYCambiar()">Descartar</button>
+        </div>
+      }
+      <app-cabecera-perfil />
+
+      <fieldset class="m-0 min-w-0 space-y-6 border-0 p-4" [disabled]="editor.soloVer()">
+        @if (mostrarInicio()) {
+          <app-inicio-perfil />
+        } @else if (!b.id && editor.copiadoDe()) {
+          <div
+            class="animar-aparecer flex flex-wrap items-center gap-2 rounded-xl bg-marca-50 px-3 py-2 text-[13px] text-marca-800 ring-1 ring-marca-200">
+            <app-icono n="copiar" [tam]="15" /><span class="flex-1"
+              >Copiaste los permisos de <b>{{ editor.copiadoDe() }}</b>. Cambia lo que haga falta.</span
+            >
+            <button type="button" class="btn btn-sm" (click)="empezarDeNuevo()">Empezar de nuevo</button>
+          </div>
+        }
+
+        <section aria-labelledby="s1-t">
+          <div class="mb-2.5 flex items-center gap-2.5">
+            <span class="paso-n" [class.listo]="!editor.errNombre()">
+              @if (!editor.errNombre()) {
+                <app-icono n="check" [tam]="13" />
+              } @else {
+                1
+              }
+            </span>
+            <h3 id="s1-t" class="text-[14px] font-semibold">Cómo se llama</h3>
+          </div>
+          <div class="grid gap-4 pl-[34px] md:grid-cols-2">
+            <div>
+              <label class="etiqueta requerido" for="p-nom">Nombre</label>
+              <input
+                #cajaNombre
+                id="p-nom"
+                class="campo"
+                maxlength="60"
+                autocomplete="off"
+                placeholder="Ejemplo: Revisor de entregas"
+                [value]="b.nombre"
+                (input)="editor.cambiar({ nombre: cajaNombre.value })"
+                [attr.aria-invalid]="!!errNombreVivo()"
+                aria-describedby="p-nom-e" />
+              @if (errNombreVivo()) {
+                <p id="p-nom-e" class="error-campo">{{ errNombreVivo() }}</p>
+              }
+            </div>
+            <div>
+              <label class="etiqueta" for="p-des">Descripción <span class="font-normal text-tenue">(opcional)</span></label>
+              <input
+                #cajaDescripcion
+                id="p-des"
+                class="campo"
+                maxlength="120"
+                autocomplete="off"
+                placeholder="Para qué sirve, en pocas palabras"
+                [value]="b.descripcion"
+                (input)="editor.cambiar({ descripcion: cajaDescripcion.value })" />
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="s2-t" id="p-tipos" tabindex="-1" class="outline-none">
+          <div class="mb-1 flex items-center gap-2.5">
+            <span class="paso-n" [class.listo]="b.tipos.length > 0">
+              @if (b.tipos.length) {
+                <app-icono n="check" [tam]="13" />
+              } @else {
+                2
+              }
+            </span>
+            <h3 id="s2-t" class="text-[14px] font-semibold">Quién puede recibirlo</h3>
+          </div>
+          <p class="mb-2.5 pl-[34px] text-[12.5px] text-tenue">Solo se podrá dar a personas de los tipos que marques.</p>
+          <div class="flex flex-wrap gap-1.5 pl-[34px]" role="group" aria-labelledby="s2-t">
+            @for (t of tipos(); track t.id) {
+              <button
+                type="button"
+                class="chip-filtro"
+                [class.activo]="b.tipos.includes(t.id)"
+                [attr.aria-pressed]="b.tipos.includes(t.id)"
+                (click)="tipo(t.id)">
+                @if (b.tipos.includes(t.id)) {
+                  <span class="inline-flex size-4 items-center justify-center rounded-full bg-marca-600 text-white"
+                    ><app-icono n="check" [tam]="11"
+                  /></span>
+                } @else {
+                  <span class="size-4 rounded-full border border-slate-300 bg-white" aria-hidden="true"></span>
+                }
+                {{ t.nombre }}
+              </button>
+            }
+          </div>
+        </section>
+
+        <section aria-labelledby="s3-t" id="p-permisos" tabindex="-1" class="outline-none">
+          <div class="mb-1 flex flex-wrap items-center gap-2.5">
+            <span class="paso-n" [class.listo]="b.permisos.length > 0">
+              @if (b.permisos.length) {
+                <app-icono n="check" [tam]="13" />
+              } @else {
+                3
+              }
+            </span>
+            <h3 id="s3-t" class="text-[14px] font-semibold">Qué podrá hacer</h3>
+            <span class="i-marca num">{{ b.permisos.length }} de {{ editor.todas().length }}</span>
+            <span class="ml-auto flex flex-wrap items-center gap-1.5" [class.hidden]="editor.soloVer()">
+              <span class="text-[12px] text-tenue">Marcar:</span>
+              <button type="button" class="btn btn-sm" (click)="editor.soloConsulta()">
+                <app-icono n="ojo" [tam]="14" /> Solo consultar
+              </button>
+              <button type="button" class="btn btn-sm" (click)="fijarTodas(true)">Todo</button>
+              <button type="button" class="btn btn-sm" [disabled]="!b.permisos.length" (click)="fijarTodas(false)">Quitar todo</button>
+            </span>
+          </div>
+          <p class="mb-2.5 pl-[34px] text-[12.5px] text-tenue" [class.hidden]="editor.soloVer()">
+            Marca las acciones de cada opción. Toca el nombre de una columna para marcarla en todas las opciones. Un punto quiere decir que
+            esa opción no tiene esa acción.
+          </p>
+          <app-matriz-permisos />
+        </section>
+
+        <app-barra-guardar-perfil />
+      </fieldset>
+    </section>
+  } @else {
+    <section class="tarjeta tarjeta-cuerpo flex flex-col items-center gap-2 py-10 text-tenue">
+      <app-icono n="credencial" [tam]="28" />
+      <p class="text-[13px]">Un perfil junta lo que alguien puede hacer en este aplicativo.</p>
+      @if (!editor.soloVer()) {
+        <button type="button" class="btn-primario btn-sm mt-1" (click)="editor.pedir('nuevo')">
+          <app-icono n="mas" [tam]="15" /> Crear el primer perfil
+        </button>
+      }
+    </section>
+  }
+</div>

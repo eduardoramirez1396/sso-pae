@@ -1,0 +1,159 @@
+<div class="selector !pr-11" [class.abierto]="abierto()" [class.invalido]="invalido() || malEscrita()" [class.apagado]="deshabilitado()">
+  <input
+    [id]="idCampo() || null"
+    class="w-full bg-transparent py-0.5 outline-none placeholder:text-slate-400"
+    [value]="texto()"
+    [placeholder]="placeholder()"
+    [disabled]="deshabilitado()"
+    inputmode="numeric"
+    maxlength="10"
+    autocomplete="off"
+    [attr.aria-invalid]="invalido() || null"
+    [attr.aria-describedby]="descrito() || null"
+    [attr.aria-label]="etiqueta() || null"
+    (input)="escribir($event)"
+    (keydown.arrowdown)="abrir(); $event.preventDefault()"
+    (keydown.escape)="cerrar()"
+    (blur)="salio.emit()" />
+  <button
+    type="button"
+    class="absolute inset-y-0 right-1.5 my-auto inline-flex size-8 items-center justify-center rounded-md text-tenue transition-colors hover:bg-slate-100 hover:text-tinta"
+    [disabled]="deshabilitado()"
+    (click)="abierto() ? cerrar() : abrir()"
+    [attr.aria-label]="abierto() ? 'Cerrar el calendario' : 'Abrir el calendario'"
+    [attr.aria-expanded]="abierto()"
+    [attr.aria-controls]="uid">
+    <app-icono n="calendario" [tam]="16" />
+  </button>
+</div>
+@if (malEscrita()) {
+  <p class="error-campo">{{ malEscrita() }}</p>
+}
+
+@if (abierto()) {
+  <div
+    [id]="uid"
+    role="dialog"
+    aria-label="Calendario"
+    class="lista-selector animar-aparecer !max-h-none !p-3"
+    [style.left.px]="pos().left"
+    [style.width.px]="pos().ancho"
+    [style.top.px]="pos().arriba"
+    [style.bottom.px]="pos().abajo"
+    (keydown.escape)="cerrar()">
+    <div class="mb-2 flex items-center justify-between gap-1">
+      <button
+        type="button"
+        class="btn-icono size-8"
+        (click)="mover(-1)"
+        [attr.aria-label]="vista() === 'dias' ? 'Mes anterior' : vista() === 'meses' ? 'Año anterior' : 'Años anteriores'">
+        <app-icono n="chevron-izq" [tam]="16" />
+      </button>
+      <button
+        type="button"
+        class="rounded-lg px-2.5 py-1 text-[13.5px] font-semibold capitalize transition-colors hover:bg-marca-50 hover:text-marca-700"
+        (click)="subirVista()"
+        [attr.aria-label]="'Cambiar ' + (vista() === 'dias' ? 'mes y año' : 'año')">
+        {{
+          vista() === 'dias' ? mesNombre() + ' ' + anio() : vista() === 'meses' ? anio() : anios()[0] + ' – ' + anios()[anios().length - 1]
+        }}
+      </button>
+      <button
+        type="button"
+        class="btn-icono size-8"
+        (click)="mover(1)"
+        [attr.aria-label]="vista() === 'dias' ? 'Mes siguiente' : vista() === 'meses' ? 'Año siguiente' : 'Años siguientes'">
+        <app-icono n="chevron-der" [tam]="16" />
+      </button>
+    </div>
+
+    @switch (vista()) {
+      @case ('dias') {
+        <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-tenue">
+          @for (d of DIAS; track $index) {
+            <span class="py-1">{{ d }}</span>
+          }
+        </div>
+        <div class="grid grid-cols-7 gap-0.5" role="grid">
+          @for (c of celdas(); track c.iso) {
+            <button
+              type="button"
+              class="h-9 rounded-lg text-[13px] transition-colors disabled:cursor-not-allowed disabled:text-slate-300"
+              [class]="
+                c.iso === valor()
+                  ? 'bg-marca-600 font-semibold text-white'
+                  : c.hoy
+                    ? 'font-semibold text-marca-700 ring-1 ring-marca-200 hover:bg-marca-50'
+                    : c.fuera
+                      ? 'text-slate-400 hover:bg-slate-50'
+                      : 'hover:bg-marca-50'
+              "
+              [disabled]="c.bloqueada"
+              [attr.aria-label]="c.etiqueta"
+              [attr.aria-pressed]="c.iso === valor()"
+              (click)="elegir(c.iso)">
+              {{ c.d }}
+            </button>
+          }
+        </div>
+      }
+      @case ('meses') {
+        <div class="grid grid-cols-3 gap-1.5">
+          @for (m of MESES; track $index) {
+            <button
+              type="button"
+              class="h-10 rounded-lg text-[13px] capitalize transition-colors disabled:cursor-not-allowed disabled:text-slate-300"
+              [class]="$index === mes() && anio() === elegida()?.a ? 'bg-marca-600 font-semibold text-white' : 'hover:bg-marca-50'"
+              [disabled]="mesBloqueado($index)"
+              (click)="irMes($index)">
+              {{ m.slice(0, 3) }}
+            </button>
+          }
+        </div>
+      }
+      @case ('anios') {
+        <div class="grid grid-cols-4 gap-1.5">
+          @for (a of anios(); track a) {
+            <button
+              type="button"
+              class="h-10 rounded-lg text-[13px] transition-colors disabled:cursor-not-allowed disabled:text-slate-300"
+              [class]="
+                a === elegida()?.a
+                  ? 'bg-marca-600 font-semibold text-white'
+                  : a === hoyP.a
+                    ? 'font-semibold text-marca-700 ring-1 ring-marca-200'
+                    : 'hover:bg-marca-50'
+              "
+              [disabled]="anioBloqueado(a)"
+              (click)="irAnio(a)">
+              {{ a }}
+            </button>
+          }
+        </div>
+      }
+    }
+
+    @if (!fueraDeRango(hoyIso) || valor()) {
+      <div class="mt-2 flex items-center justify-between border-t border-linea pt-2">
+        @if (!fueraDeRango(hoyIso)) {
+          <button
+            type="button"
+            class="rounded-md px-2 py-1 text-[12.5px] font-medium text-marca-700 hover:bg-marca-50"
+            (click)="elegir(hoyIso)">
+            Hoy
+          </button>
+        } @else {
+          <span></span>
+        }
+        @if (valor()) {
+          <button
+            type="button"
+            class="rounded-md px-2 py-1 text-[12.5px] text-tenue hover:bg-slate-100 hover:text-tinta"
+            (click)="quitar()">
+            Quitar fecha
+          </button>
+        }
+      </div>
+    }
+  </div>
+}

@@ -1,0 +1,32 @@
+<div class="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+  <section class="tarjeta tarjeta-cuerpo animar-aparecer" aria-labelledby="traza-t">
+    <h2 id="traza-t" class="seccion-titulo">OIDC con PKCE, paso a paso</h2>
+    <ol class="mt-4 space-y-4">
+      @for (p of traza(); track $index) {
+        <li class="relative flex gap-3">
+          <span
+            class="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold"
+            [class]="p.ok ? 'bg-marca-50 text-marca-700' : 'bg-red-50 text-red-700'"
+            >{{ p.n }}</span
+          >
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">{{ p.titulo }}</p>
+            <p class="text-[13px] text-tinta-2">{{ p.detalle }}</p>
+            @if (p.datos?.length) {
+              <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-lg bg-slate-50 p-2.5 text-[12px]">
+                @for (d of p.datos; track d[0]) {
+                  <dt class="mono text-tenue">{{ d[0] }}</dt>
+                  <dd class="mono break-all">{{ d[1] }}</dd>
+                }
+              </dl>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+  <section class="tarjeta animar-aparecer">
+    <h2 class="seccion-titulo px-4 pt-4">id_token recibido</h2>
+    <pre class="mono mt-3 max-h-[28rem] overflow-auto border-t border-linea p-4 text-[11.5px]">{{ carga() }}</pre>
+  </section>
+</div>

@@ -1,0 +1,92 @@
+<p class="max-w-3xl text-[13.5px] text-tinta-2">
+  Sistemas que se consultan entre sí, sin que nadie entre. Por ejemplo, cada noche el SGI-PAE le pregunta al SIAF qué pagos ya se hicieron.
+</p>
+
+<div class="mt-4 mb-3 flex flex-wrap items-center gap-2">
+  <label class="relative min-w-0 flex-1 sm:max-w-sm">
+    <span class="solo-lector">Buscar conexión</span>
+    <app-icono n="buscar" [tam]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tenue" />
+    <input
+      #cajaTexto
+      class="campo pl-9"
+      type="search"
+      placeholder="Buscar conexión o sistema"
+      [value]="texto()"
+      (input)="texto.set(cajaTexto.value)" />
+  </label>
+  @for (x of filtros(); track x.id) {
+    <button type="button" class="chip-filtro" [class.activo]="filtro() === x.id" (click)="filtro.set(x.id)">
+      {{ x.t }} <span class="num text-tenue">{{ x.n }}</span>
+    </button>
+  }
+</div>
+
+<div class="escalonar grid gap-3 lg:grid-cols-2">
+  @for (x of lista(); track x.c.id) {
+    <article
+      class="tarjeta flex flex-col p-4"
+      [class.tarjeta-falla]="x.e.id === 'falla'"
+      [class.tarjeta-apagada]="x.e.id === 'desactivada'">
+      <div class="flex items-start gap-2">
+        <b class="min-w-0 flex-1 text-[15px] leading-snug">{{ x.c.nombre }}</b>
+        <span [class]="CLASE_CONEXION[x.e.id]">{{ x.e.t }}</span>
+      </div>
+      <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] font-medium">
+        <span>{{ nombreApp(x.c) }}</span><app-icono
+          [n]="x.e.id === 'desactivada' || x.e.id === 'falla' ? 'prohibido' : 'flecha-der'"
+          [tam]="15"
+          [class]="x.e.id === 'falla' ? 'text-red-600' : 'text-tenue'" /><span>{{ x.c.destino }}</span>
+      </p>
+      <p class="mt-1 text-[13px] text-tinta-2">{{ x.c.uso }}</p>
+      <dl class="mt-3 grid gap-x-4 gap-y-2 text-[13px] sm:grid-cols-2">
+        <div>
+          <dt class="text-[12px] text-tenue">{{ x.c.envia ? 'Lee y envía' : 'Solo lee' }}</dt>
+          <dd>{{ (x.c.datos ?? []).join(', ') }}</dd>
+        </div>
+        <div>
+          <dt class="text-[12px] text-tenue">Clave</dt>
+          <dd>{{ vence(x.c) }}</dd>
+        </div>
+      </dl>
+      @if (x.e.detalle) {
+        <div
+          class="mt-3 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[13px]"
+          [class]="
+            x.e.id === 'falla'
+              ? 'bg-red-50 text-red-800'
+              : x.e.id === 'por_vencer'
+                ? 'bg-amber-50 text-amber-900'
+                : 'bg-slate-100 text-tinta-2'
+          ">
+          <span class="min-w-0 flex-1">{{ x.e.detalle }}</span>
+          @if (x.e.arreglo === 'clave') {
+            <button type="button" class="font-semibold underline underline-offset-2" (click)="cambiarClave(x.c)">Cambiar clave</button>
+          }
+        </div>
+      } @else {
+        <p class="mt-3 text-[12.5px] text-tenue">Última prueba: {{ rel(x.c.prueba!.t) }}, respondió bien.</p>
+      }
+      <div class="mt-auto flex flex-wrap gap-2 pt-4">
+        @if (x.c.estado === 'activa') {
+          <button
+            type="button"
+            class="btn btn-sm"
+            [class.btn-cargando]="probando() === x.c.id"
+            [disabled]="!!probando()"
+            (click)="probar(x.c)">
+            <app-icono n="play" [tam]="15" /> Probar
+          </button>
+        }
+        <a class="btn btn-sm" [routerLink]="['/admin/aplicativos/conexiones', ref(x.c)]"><app-icono n="ajustes" [tam]="15" /> Editar</a>
+        @if (x.c.estado === 'activa' && x.e.arreglo !== 'clave') {
+          <button type="button" class="btn btn-sm" (click)="cambiarClave(x.c)"><app-icono n="refrescar" [tam]="15" /> Cambiar clave</button>
+        }
+        <button type="button" class="btn btn-sm" (click)="ir('alternar-cuenta', x.c.id)">
+          <app-icono [n]="x.c.estado === 'activa' ? 'pausa' : 'play'" [tam]="15" /> {{ x.c.estado === 'activa' ? 'Desactivar' : 'Activar' }}
+        </button>
+      </div>
+    </article>
+  } @empty {
+    <p class="tarjeta tarjeta-cuerpo text-tenue lg:col-span-2">No hay conexiones con ese filtro.</p>
+  }
+</div>

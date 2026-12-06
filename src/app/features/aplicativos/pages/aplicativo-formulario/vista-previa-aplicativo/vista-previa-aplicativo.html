@@ -1,0 +1,28 @@
+<div class="xl:sticky xl:top-20">
+  <p class="ey">Vista previa</p>
+  <div class="mt-3 flex gap-3 rounded-2xl border border-linea p-3">
+    <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl" [class]="tonoColor()"
+      ><app-icono [n]="formulario.tipo() === 'movil' ? 'movil' : 'capas'" [tam]="20"
+    /></span>
+    <span class="min-w-0"
+      ><b class="block truncate">{{ formulario.nombre() || 'Nombre del aplicativo' }}</b
+      ><span class="mono block truncate text-[12px] text-tenue">{{ formulario.clientId() || 'client_id' }}</span></span
+    >
+  </div>
+  @if (!formulario.editando()) {
+    <dl class="mt-3 grid grid-cols-2 gap-2">
+      @for (x of numeros(); track x.t) {
+        <div class="rounded-xl bg-slate-50 px-3 py-2">
+          <dt class="text-[11.5px] text-tenue">{{ x.t }}</dt>
+          <dd class="text-[18px] font-semibold num">{{ x.v }}</dd>
+        </div>
+      }
+    </dl>
+  }
+  <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[12.5px]">
+    <dt class="text-tenue">Responsable</dt>
+    <dd class="truncate">{{ formulario.responsable() || '—' }}</dd>
+    <dt class="text-tenue">Retorno</dt>
+    <dd class="mono break-all">{{ formulario.retorno() || '—' }}</dd>
+  </dl>
+</div>

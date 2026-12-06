@@ -1,0 +1,49 @@
+@let t = editor.def()!;
+<app-encabezado [titulo]="t.nombre">
+  @if (editor.puedePublicar()) {
+    <button type="button" class="btn" [disabled]="nombreNuevo() !== null" (click)="empezarRenombre(t.nombre)">Renombrar</button>
+    @if (t.id !== 'personal_pae') {
+      <button type="button" [class]="t.inactivo ? 'btn-suave' : 'btn-peligro-suave'" [disabled]="cambiando()" (click)="pedirMotivo()">
+        {{ t.inactivo ? 'Activar' : 'Desactivar' }}
+      </button>
+    }
+  }
+</app-encabezado>
+
+@if (nombreNuevo() !== null) {
+  <form
+    class="tarjeta tarjeta-cuerpo animar-aparecer mt-4 flex flex-col gap-2 sm:flex-row sm:items-start"
+    (submit)="$event.preventDefault(); renombrar()"
+    novalidate>
+    <div class="min-w-0 flex-1">
+      <label class="solo-lector" for="tu-renombrar">Nombre del tipo de usuario</label>
+      <input
+        #cajaNombre
+        id="tu-renombrar"
+        name="tu-renombrar"
+        class="campo"
+        maxlength="40"
+        autocomplete="off"
+        [value]="nombreNuevo()"
+        (input)="nombreNuevo.set(cajaNombre.value)"
+        (keydown.escape)="nombreNuevo.set(null)"
+        [attr.aria-invalid]="!!problemaNombre()" />
+      @if (problemaNombre()) {
+        <p class="error-campo">{{ problemaNombre() }}</p>
+      }
+    </div>
+    <button type="button" class="btn" (click)="nombreNuevo.set(null)">Cancelar</button>
+    <button type="submit" class="btn-suave" [disabled]="!!problemaNombre() || nombreNuevo()!.trim() === t.nombre">Guardar nombre</button>
+  </form>
+}
+
+@if (cambiando()) {
+  <div class="tarjeta tarjeta-cuerpo mt-4">
+    <app-motivo-estado
+      [activar]="!!t.inactivo"
+      [nombre]="t.nombre"
+      [ideas]="motivos()"
+      (confirmado)="alternar($event)"
+      (cancelar)="cambiando.set(false)" />
+  </div>
+}

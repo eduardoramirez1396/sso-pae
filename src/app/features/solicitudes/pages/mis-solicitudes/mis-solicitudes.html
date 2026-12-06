@@ -1,0 +1,127 @@
+<app-encabezado
+  titulo="Solicitar acceso"
+  sub="Pide un perfil en un aplicativo. Lo decide un administrador de accesos o el responsable de accesos de tu unidad; te llega un aviso con la respuesta." />
+<div class="mt-5 grid gap-4 xl:grid-cols-2">
+  <div class="columna space-y-4">
+    <form class="tarjeta tarjeta-cuerpo space-y-4" (ngSubmit)="enviar()" novalidate>
+      <h2 class="seccion-titulo flex items-center gap-2"><app-icono n="llave" [tam]="18" class="text-marca-600" /> Pedir un acceso</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="etiqueta requerido" for="s-app">Aplicativo</label>
+          <app-selector
+            idCampo="s-app"
+            placeholder="Elige el aplicativo"
+            [opciones]="opcionesApp()"
+            [valor]="appSel()"
+            (valorChange)="elegirApp($event)" />
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="s-perfil">Perfil</label>
+          <app-selector
+            idCampo="s-perfil"
+            [placeholder]="appSel() ? 'Elige el perfil' : 'Primero elige el aplicativo'"
+            [opciones]="opcionesPerfil()"
+            [(valor)]="perfil"
+            [deshabilitado]="!appSel()" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="etiqueta requerido" for="s-amb">Ámbito</label>
+          <app-selector
+            idCampo="s-amb"
+            placeholder="Dónde lo necesitas"
+            [opciones]="opcionesAmbito()"
+            [(valor)]="ambito"
+            [deshabilitado]="externo()" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="etiqueta requerido" for="s-just">Para qué lo necesitas</label>
+          <app-area-texto [valor]="justificacion()" [min]="10" [max]="300" [textos]="ideas()" (elegido)="justificacion.set($event)">
+            <textarea
+              id="s-just"
+              name="just"
+              rows="3"
+              maxlength="300"
+              class="campo !h-auto py-2"
+              [(ngModel)]="justificacion"
+              placeholder="Ej.: reemplazo temporal de la coordinación técnica por vacaciones"></textarea>
+          </app-area-texto>
+        </div>
+      </div>
+      @if (perfilSel(); as p) {
+        <div class="animar-aparecer">
+          <p class="mb-2 text-[13px] font-semibold">Qué podrás hacer</p>
+          <app-que-permite [perfil]="p.id" />
+        </div>
+      }
+      @if (error()) {
+        <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
+      }
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        @if (pendiente(); as t) {
+          <p class="text-[12.5px] sm:mr-auto" [class]="t.startsWith('Ya ') ? 'text-red-700' : 'text-tenue'">{{ t }}</p>
+        }
+        <button type="submit" class="btn-primario" [disabled]="!!pendiente()"><app-icono n="enviar" [tam]="16" /> Enviar solicitud</button>
+      </div>
+    </form>
+
+    <section class="tarjeta tarjeta-cuerpo" aria-labelledby="ya-t">
+      <h2 id="ya-t" class="seccion-titulo">Accesos que ya tienes</h2>
+      <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+        @for (a of misAccesos(); track a.id) {
+          <li class="flex h-full items-center gap-3 rounded-lg border border-linea px-3 py-2.5 text-[13px]">
+            <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-marca-50 text-marca-700"
+              ><app-icono n="check" [tam]="16"
+            /></span>
+            <span class="min-w-0"
+              ><b class="block truncate">{{ a.perfil }}</b
+              ><span class="block truncate text-[12px] text-tenue">{{ a.app }} · {{ a.ambito }}</span></span
+            >
+          </li>
+        } @empty {
+          <li class="text-[13px] text-tenue">Todavía no tienes accesos.</li>
+        }
+      </ul>
+    </section>
+  </div>
+
+  <section class="tarjeta tarjeta-cuerpo" aria-labelledby="mis-t">
+    <div class="xl:sticky xl:top-20">
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="mis-t" class="seccion-titulo">Mis solicitudes</h2>
+        <span class="i-neutra">{{ mias().length }}</span>
+      </div>
+      <ul class="mt-3 space-y-2">
+        @for (s of mias(); track s.id) {
+          <li class="rounded-xl border border-linea p-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <b class="text-[14px]">{{ appDe(s.perfil) }}</b>
+              <span [class]="'i-' + estado(s)[1]">{{ estado(s)[0] }}</span>
+              <span class="ml-auto text-[12px] text-tenue">{{ s.id }} · {{ hace(s.creada) }}</span>
+            </div>
+            <p class="mt-0.5 text-[12.5px] text-tinta-2">
+              {{ perfilNombre(s.perfil) }} en {{ s.ambito }}{{ s.sub !== yo() ? ' · para ' + nombre(s.sub) : '' }}
+            </p>
+            <p class="mt-1.5 text-[12.5px] text-tenue">{{ s.justificacion }}</p>
+            @if (s.estado !== 'pendiente') {
+              <p class="mt-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[12.5px]">
+                <b>{{ s.decididaPor }}</b> · {{ fh(s.decidida!) }}
+                @if (s.comentario) {
+                  <br /><span class="text-tinta-2">{{ s.comentario }}</span>
+                }
+              </p>
+            } @else {
+              <div class="mt-2 flex items-center justify-between gap-2">
+                <span class="flex items-center gap-1.5 text-[12.5px] text-sky-700"
+                  ><app-icono n="reloj" [tam]="14" /> Esperando decisión</span
+                >
+                <a [routerLink]="cancelarUrl(s.id)" class="btn btn-sm">Cancelar</a>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="rounded-xl border border-dashed border-linea p-6 text-center text-[13px] text-tenue">Aún no pediste ningún acceso.</li>
+        }
+      </ul>
+    </div>
+  </section>
+</div>

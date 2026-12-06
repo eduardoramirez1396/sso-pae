@@ -1,0 +1,167 @@
+<div class="modal-fondo" (click)="cancelar.emit()"></div>
+<div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="tu-titulo">
+  <form class="modal-panel" (ngSubmit)="guardar()" novalidate>
+    <div class="flex items-start gap-3">
+      <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"
+        ><app-icono [n]="icono()" [tam]="20"
+      /></span>
+      <div class="min-w-0 flex-1">
+        <h2 id="tu-titulo" class="text-[16px] font-semibold">{{ previo() ? 'Editar tipo de unidad' : 'Nuevo tipo de unidad' }}</h2>
+        <p class="text-[12.5px] text-tenue">Después podrás crear unidades de este tipo.</p>
+      </div>
+      <button type="button" class="btn-fantasma -mt-1 -mr-1 !p-1.5" aria-label="Cerrar" (click)="cancelar.emit()">
+        <app-icono n="x" [tam]="18" />
+      </button>
+    </div>
+
+    <div class="mt-4 space-y-4">
+      <div>
+        <label class="etiqueta requerido" for="tu-nombre">Nombre del tipo</label>
+        <input
+          id="tu-nombre"
+          name="nombre"
+          class="campo"
+          [ngModel]="nombre()"
+          (ngModelChange)="nombre.set($event)"
+          placeholder="Ej.: Almacén regional"
+          maxlength="40"
+          [attr.aria-invalid]="!!nombre().trim() && !!errores().nombre" />
+        @if (nombre().trim() && errores().nombre) {
+          <p class="mt-1 text-[12px] text-red-700">{{ errores().nombre }}</p>
+        }
+      </div>
+      <div>
+        <label class="etiqueta" for="tu-desc">¿Para qué sirve? <span class="font-normal text-tenue">(opcional)</span></label>
+        <input
+          id="tu-desc"
+          name="descripcion"
+          class="campo"
+          [ngModel]="descripcion()"
+          (ngModelChange)="descripcion.set($event)"
+          placeholder="Ej.: Guarda los alimentos antes de repartirlos."
+          maxlength="90" />
+      </div>
+
+      <fieldset>
+        <legend class="etiqueta requerido">¿Depende de otra unidad?</legend>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="!depende()"
+            class="opcion-tipo"
+            [class.activa]="!depende()"
+            (click)="depende.set(false)">
+            <b>No, es independiente</b><span>Como una unidad territorial o una empresa proveedora.</span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="depende()"
+            class="opcion-tipo"
+            [class.activa]="depende()"
+            (click)="depende.set(true)">
+            <b>Sí, depende de otra</b><span>Como un comité de compra, que depende de una UT.</span>
+          </button>
+        </div>
+        @if (depende()) {
+          <p class="mt-3 text-[12.5px] font-medium text-tinta-2">¿De qué tipo de unidad depende?</p>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            @for (t of opcionesPadre(); track t.id) {
+              <button
+                type="button"
+                class="chip-filtro"
+                [class.activo]="padres().includes(t.id)"
+                [attr.aria-pressed]="padres().includes(t.id)"
+                (click)="alternarPadre(t.id)">
+                {{ t.nombre }}
+              </button>
+            }
+          </div>
+          @if (errores().padre) {
+            <p class="mt-1 text-[12px] text-red-700">{{ errores().padre }}</p>
+          }
+        }
+      </fieldset>
+
+      <fieldset>
+        <legend class="etiqueta">¿Quiénes trabajan ahí?</legend>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="!externos()"
+            class="opcion-tipo"
+            [class.activa]="!externos()"
+            (click)="externos.set(false)">
+            <b>Personal del PAE</b><span>Puede tener su propio responsable de accesos.</span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="externos()"
+            class="opcion-tipo"
+            [class.activa]="externos()"
+            (click)="externos.set(true)">
+            <b>Personas de fuera del PAE</b><span>Como proveedores. Los registra el equipo de accesos.</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="grid gap-4 sm:grid-cols-[1fr_112px]">
+        <div>
+          <span class="etiqueta">Ícono</span>
+          <div class="flex flex-wrap gap-1" role="radiogroup" aria-label="Ícono">
+            @for (i of ICONOS; track i) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="icono() === i"
+                [attr.aria-label]="'Ícono ' + i"
+                class="inline-flex size-8 items-center justify-center rounded-lg border transition-colors"
+                [class.border-marca-400]="icono() === i"
+                [class.bg-marca-50]="icono() === i"
+                [class.text-marca-700]="icono() === i"
+                [class.border-linea]="icono() !== i"
+                [class.text-tinta-2]="icono() !== i"
+                (click)="icono.set(i)">
+                <app-icono [n]="i" [tam]="17" />
+              </button>
+            }
+          </div>
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="tu-codigo">Inicio del código</label>
+          <input
+            id="tu-codigo"
+            name="codigo"
+            class="campo mono uppercase"
+            [ngModel]="codigoTocado() ? codigo() : sugerido()"
+            (ngModelChange)="escribirCodigo($event)"
+            [placeholder]="sugerido()"
+            maxlength="5"
+            [attr.aria-invalid]="!!codigoFinal() && !!errores().codigo" />
+        </div>
+      </div>
+      @if (codigoFinal() && errores().codigo) {
+        <p class="-mt-2 text-[12px] text-red-700">{{ errores().codigo }}</p>
+      } @else {
+        <p class="-mt-2 text-[12px] text-tenue">
+          Sus unidades tendrán códigos <b class="mono text-tinta">{{ codigoFinal() || 'AR' }}-01</b>,
+          <b class="mono text-tinta">{{ codigoFinal() || 'AR' }}-02</b>… Lo sugerimos según el nombre.
+        </p>
+      }
+    </div>
+
+    @if (pendiente()) {
+      <p class="mt-4 text-right text-[12px] text-tenue">{{ pendiente() }}</p>
+    }
+    <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <button type="button" class="btn" (click)="cancelar.emit()">Cancelar</button>
+      <button type="submit" class="btn-primario" [disabled]="!!pendiente()">
+        <app-icono n="check" [tam]="16" /> {{ previo() ? 'Guardar cambios' : 'Crear tipo' }}
+      </button>
+    </div>
+    <p class="mt-3 text-center text-[11.5px] text-tenue">Queda en la bitácora. Los tipos del sistema no se cambian.</p>
+  </form>
+</div>

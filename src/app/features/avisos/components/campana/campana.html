@@ -1,0 +1,39 @@
+<button
+  type="button"
+  class="boton-cabecera relative"
+  aria-label="Notificaciones"
+  [class.activo]="abierta()"
+  [attr.aria-expanded]="abierta()"
+  (click)="abierta.set(!abierta())">
+  <app-icono n="campana" [tam]="19" [class.campana-viva]="sinLeer() > 0" />
+  @if (sinLeer() > 0) {
+    <span
+      class="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-peru px-1 text-[10px] leading-[18px] font-bold text-white ring-2 ring-white num"
+      >{{ sinLeer() }}</span
+    >
+  }
+</button>
+@if (abierta()) {
+  <div class="animar-aparecer absolute right-0 z-40 mt-2 w-[min(92vw,360px)] overflow-hidden rounded-2xl border border-linea bg-white">
+    <div class="flex items-center justify-between border-b border-linea px-4 py-3">
+      <b class="text-[13.5px]">Notificaciones</b
+      ><button type="button" class="enlace text-[12.5px]" (click)="leerTodo()">Marcar como leídas</button>
+    </div>
+    <ul class="max-h-80 overflow-y-auto">
+      @for (n of mias(); track n.id) {
+        <li class="flex gap-3 border-b border-linea px-4 py-3 last:border-0" [class.bg-marca-50]="!n.leida">
+          <span class="mt-1.5 size-2 shrink-0 rounded-full" [class]="n.leida ? 'bg-slate-200' : 'bg-marca-500'"></span>
+          <div class="min-w-0">
+            <p class="text-[13.5px] font-medium">{{ n.titulo }}</p>
+            <p class="text-[12.5px] text-tinta-2">{{ n.texto }}</p>
+            <p class="mt-0.5 text-[11.5px] text-tenue">{{ rel(n.t) }}</p>
+          </div>
+        </li>
+      } @empty {
+        <li class="px-4 py-10 text-center text-tenue">
+          <app-icono n="campana" [tam]="22" class="mx-auto mb-1.5 text-slate-300" />No tienes notificaciones.
+        </li>
+      }
+    </ul>
+  </div>
+}

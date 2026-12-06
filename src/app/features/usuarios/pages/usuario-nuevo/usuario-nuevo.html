@@ -1,0 +1,217 @@
+<app-encabezado
+  titulo="Nuevo usuario"
+  [sub]="puedeAsignar() ? 'Primero su cuenta; al confirmar pasas directo a elegir qué podrá usar.' : ''" />
+@if (puedeAsignar()) {
+  <app-pasos-alta class="mt-3 block" [paso]="1" />
+}
+<app-busqueda-documento [cancelar]="cancelar()" />
+@if (busqueda.paso() === 'nueva') {
+  <div class="animar-aparecer mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <form class="tarjeta tarjeta-cuerpo" (ngSubmit)="continuar()" novalidate>
+      <h2 class="seccion-titulo mb-4">Datos de la persona</h2>
+      <div class="mb-5"><app-foto-perfil [(foto)]="foto" [nombre]="nombre()" idCampo="dp-foto" /></div>
+      <app-datos-persona parte="datos" [(datos)]="busqueda.persona" />
+
+      <h2 class="seccion-titulo mt-6 mb-4 border-t border-linea pt-5">Su cuenta</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="etiqueta requerido" for="usuario">Usuario</label>
+          <input
+            id="usuario"
+            name="usuario"
+            class="campo mono"
+            [ngModel]="usuarioFinal()"
+            (ngModelChange)="escribirUsuario($event)"
+            placeholder="Ej.: rquispe"
+            maxlength="40"
+            autocomplete="off"
+            [attr.aria-invalid]="!!errUsuario()" />
+          @if (errUsuario(); as e) {
+            <p class="error-campo">
+              {{ e }}
+              @if (usuarioDuplicado()) {
+                <button type="button" class="font-semibold underline underline-offset-2" (click)="usarUsuarioLibre()">
+                  Usar {{ usuarioLibre() }}
+                </button>
+              }
+            </p>
+          } @else if (usuarioSugerido() && usuarioSugerido() !== usuarioFinal()) {
+            <p class="animar-aparecer mt-1 text-[12px] text-tenue">
+              Sugerencia libre:
+              <button
+                type="button"
+                class="mono font-semibold text-marca-700 underline-offset-2 hover:underline"
+                (click)="usuario.set(usuarioSugerido())">
+                Usar {{ usuarioSugerido() }}
+              </button>
+            </p>
+          } @else if (!usuarioFinal()) {
+            <p class="mt-1 text-[12px] text-tenue">Inicial del nombre y primer apellido.</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta requerido flex items-center gap-1.5" for="correo"
+            >{{ etiquetaCorreo() }}
+            <app-ayuda [titulo]="etiquetaCorreo()" texto="Aquí le llegan los avisos, los códigos de ingreso y los enlaces de contraseña."
+          /></label>
+          <input
+            id="correo"
+            name="correo"
+            type="email"
+            class="campo"
+            [ngModel]="correoFinal()"
+            (ngModelChange)="correo.set($event)"
+            (blur)="correoVisto.set(true)"
+            [placeholder]="esExternoSel() ? 'nombre@empresa.com' : 'nombre@' + DOMINIO_PAE"
+            maxlength="80"
+            autocomplete="off"
+            [attr.aria-invalid]="!!errCorreo()" />
+          @if (errCorreo(); as e) {
+            <p class="error-campo">{{ e }}</p>
+          } @else if (correoSugerido() && correoSugerido() !== correoFinal()) {
+            <p class="animar-aparecer mt-1 text-[12px] text-tenue">
+              Sugerencia libre:
+              <button
+                type="button"
+                class="font-semibold text-marca-700 underline-offset-2 hover:underline"
+                (click)="correo.set(correoSugerido())">
+                Usar {{ correoSugerido() }}
+              </button>
+            </p>
+          } @else if (esExternoSel() && !correoFinal()) {
+            <p class="mt-1 text-[12px] text-tenue">El de su empresa o, si no tiene, el personal.</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta" for="correo-personal">Correo personal <span class="font-normal text-tenue">(opcional)</span></label>
+          <input
+            id="correo-personal"
+            name="correo-personal"
+            type="email"
+            class="campo"
+            [ngModel]="correoPersonal()"
+            (ngModelChange)="correoPersonal.set($event)"
+            (blur)="correoPersonalVisto.set(true)"
+            placeholder="nombre@correo.com"
+            maxlength="80"
+            autocomplete="off"
+            [attr.aria-invalid]="!!errCorreoPersonal()" />
+          @if (errCorreoPersonal(); as e) {
+            <p class="error-campo">{{ e }}</p>
+          } @else {
+            <p class="mt-1 text-[12px] text-tenue">Solo para contactarle. No sirve para ingresar.</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta requerido flex items-center gap-1.5" for="tipo"
+            >Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo"
+          /></label>
+          <app-selector
+            idCampo="tipo"
+            [requerido]="true"
+            placeholder="Elige el tipo"
+            [opciones]="opcionesTipo()"
+            [valor]="tipo()"
+            (valorChange)="cambiarTipo($event)" />
+        </div>
+        <div>
+          <label class="etiqueta requerido flex items-center gap-1.5" for="unidad"
+            >Unidad <app-ayuda titulo="Unidad" [texto]="AYUDA.unidad" lado="izq"
+          /></label>
+          <app-selector
+            idCampo="unidad"
+            placeholder="Busca o escribe la unidad"
+            [opciones]="opcionesUnidad()"
+            [valor]="unidad()"
+            (valorChange)="cambiarUnidad($event)"
+            [deshabilitado]="esOrg()"
+            [crear]="puedeCrearUnidad() ? 'la unidad' : null"
+            (creado)="unidadNueva.set($event)" />
+          @if (puedeCrearUnidad()) {
+            <p class="mt-1 text-[12px] text-tenue">¿No está? Escríbela y elige Crear la unidad.</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta flex items-center gap-1.5" for="cargo">Cargo <app-ayuda titulo="Cargo" [texto]="AYUDA.cargo" /></label>
+          <app-selector
+            idCampo="cargo"
+            crear="el cargo"
+            verboCrear="Agregar"
+            placeholder="Busca o escribe un cargo"
+            [opciones]="opcionesCargo()"
+            [valor]="cargo()"
+            (valorChange)="cargo.set($event)" />
+        </div>
+        <div>
+          <label class="etiqueta" for="modalidad">Modalidad de trabajo</label>
+          <app-selector
+            idCampo="modalidad"
+            placeholder="Busca o elige"
+            [opciones]="opcionesModalidad()"
+            [valor]="modalidad()"
+            (valorChange)="modalidad.set($event)"
+            [crear]="puedeCatalogo() ? 'la modalidad' : null"
+            verboCrear="Agregar"
+            [creaFuera]="true"
+            (creado)="agregarModalidad($event)" />
+        </div>
+      </div>
+
+      @if (automaticos().length) {
+        <section class="mt-6 border-t border-linea pt-5" aria-labelledby="t-accesos">
+          <h2 id="t-accesos" class="seccion-titulo flex items-center gap-1.5">
+            Accesos <app-ayuda titulo="Acceso" [texto]="AYUDA.acceso" />
+          </h2>
+          @if (automaticos().length) {
+            <div class="animar-aparecer mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-[13px]">
+              <p class="flex items-center gap-1.5 font-medium text-emerald-800">
+                <app-icono n="check" [tam]="15" /> Le llegará solo por su cargo o su grupo
+              </p>
+              <ul class="mt-1.5 space-y-1">
+                @for (r of automaticos(); track r.id) {
+                  <li class="text-tinta-2">
+                    <b class="font-medium text-tinta">{{ r.perfil }}</b> · {{ r.app }} <span class="text-tenue">({{ r.motivo }})</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </section>
+      }
+      @if (error()) {
+        <p class="aviso-peligro mt-4"><app-icono n="alerta" />{{ error() }}</p>
+      }
+      <div class="mt-5 flex flex-col-reverse gap-2 border-t border-linea pt-4 sm:flex-row sm:items-center sm:justify-end">
+        @if (pendiente()) {
+          <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
+        }
+        <a [routerLink]="cancelar()" class="btn">Cancelar</a>
+        <button type="submit" class="btn-primario" [disabled]="!!pendiente()">
+          <app-icono n="check" [tam]="16" /> Revisar y confirmar
+        </button>
+      </div>
+    </form>
+
+    <aside class="tarjeta tarjeta-cuerpo" aria-label="Vista previa de la cuenta">
+      <app-vista-previa-cuenta
+        [nombre]="nombre()"
+        [foto]="foto()"
+        [cargo]="cargo()"
+        [unidad]="unidad()"
+        [documento]="documento()"
+        [usuario]="usuarioFinal()"
+        [correo]="correoFinal()"
+        [correoPersonal]="correoPersonalFinal()"
+        [externo]="esExternoSel()"
+        [tipo]="nombreTipoSel()"
+        [modalidad]="catalogosService.nombre('modalidad', modalidad())"
+        [automaticos]="automaticos()"
+        [puedeAsignar]="puedeAsignar()"
+        [porAprobar]="esOrg()"
+        [politica]="politicaSel()" />
+    </aside>
+  </div>
+}
+@if (unidadNueva(); as t) {
+  <app-unidad-rapida [texto]="t" (creada)="unidadCreada($event)" (cancelar)="cancelarUnidad()" />
+}

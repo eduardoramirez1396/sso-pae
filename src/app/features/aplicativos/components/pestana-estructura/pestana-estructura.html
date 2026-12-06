@@ -1,0 +1,49 @@
+<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+  <section class="tarjeta overflow-hidden" aria-labelledby="arbol-t">
+    <app-arbol-estructura (elegido)="elegir($event)" />
+  </section>
+
+  <section #detalle class="tarjeta" aria-labelledby="det-t">
+    <div class="lg:sticky lg:top-20">
+      @if (editor.info(); as i) {
+        <div class="flex items-center gap-2 border-b border-linea px-4 py-3">
+          <span class="chip-nivel" [class]="TONO_NIVEL[i.nivel]">{{ CORTO_NIVEL[i.nivel] }}</span>
+          <h2 id="det-t" class="seccion-titulo min-w-0 flex-1 truncate">{{ NOMBRE_NIVEL[i.nivel] }}: {{ i.nombre }}</h2>
+          @if (i.nivel !== 'app') {
+            <span [class]="i.estado === 'activo' && !i.apagado ? 'i-ok' : 'i-neutra'">{{
+              i.estado === 'inactivo' ? 'Inactivo' : i.apagado ? 'Inactivo por su nivel superior' : 'Activo'
+            }}</span>
+          }
+        </div>
+        @switch (editor.modo()) {
+          @case ('ver') {
+            <app-detalle-nodo (elegido)="elegir($event)" />
+          }
+          @default {
+            <app-formulario-nodo />
+          }
+        }
+      }
+    </div>
+  </section>
+</div>
+
+@if (editor.cambios().length) {
+  <div class="barra-guardar animar-aparecer" role="region" aria-label="Cambios sin guardar">
+    <span
+      class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800 num text-[13px] font-semibold"
+      >{{ editor.cambios().length }}</span
+    >
+    <span class="min-w-0 flex-1 truncate text-[13.5px]"
+      ><b>{{ editor.cambios().length === 1 ? 'Cambio sin guardar' : 'Cambios sin guardar' }}</b
+      ><span class="hidden text-tenue sm:inline"> · {{ editor.cambios()[editor.cambios().length - 1] }}</span></span
+    >
+    @if (descartando()) {
+      <button type="button" class="btn btn-sm" (click)="descartando.set(false)">No</button>
+      <button type="button" class="btn-peligro btn-sm" (click)="descartar()">Sí, descartar</button>
+    } @else {
+      <button type="button" class="btn-fantasma btn-sm" (click)="descartando.set(true)">Descartar</button>
+      <button type="button" class="btn-primario btn-sm" (click)="revisar()">Revisar y guardar</button>
+    }
+  </div>
+}
