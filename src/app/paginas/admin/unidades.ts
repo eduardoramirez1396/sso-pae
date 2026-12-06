@@ -21,7 +21,8 @@ const MIGA_UNI = { t: 'Unidades', url: '/admin/unidades' };
 const CORTO: Partial<Record<Unidad['tipo'], string>> = { sede: 'Sede', oficina: 'Oficinas', ut: 'UT', cgc: 'Comités', empresa: 'Empresas' };
 /** Prefijo que se antepone al nombre según el tipo. */
 const PREFIJO_NOMBRE: Partial<Record<Unidad['tipo'], string>> = { oficina: 'Sede central · ', ut: 'UT ', cgc: 'CGC ' };
-const EJEMPLO: Partial<Record<Unidad['tipo'], string>> = { sede: 'Sede central', oficina: 'Logística', ut: 'Puno', cgc: 'Puno 3', empresa: 'Empresa C · RUC 20•••••0000' };
+/** Ejemplos genéricos para los campos (nunca una unidad real). */
+const EJEMPLO: Partial<Record<Unidad['tipo'], string>> = { sede: 'Sede central', oficina: 'XYZ', ut: 'XYZ', cgc: 'XYZ 1', empresa: 'Empresa XYZ · RUC 20•••••0000' };
 
 type Filtro = 'todas' | Unidad['tipo'] | 'inactivas';
 
@@ -465,7 +466,7 @@ export class TiposUnidadPagina implements OnInit {
             </div>
             <div>
               <label class="etiqueta requerido" for="u-abrev">Abreviatura</label>
-              <input id="u-abrev" name="abreviatura" class="campo mono uppercase" [ngModel]="abrevTocada() ? abreviatura() : abrevSugerida()" (ngModelChange)="escribirAbrev($event)" [placeholder]="abrevSugerida() || 'UT-PUN'" maxlength="12" [attr.aria-invalid]="!!abrevFinal() && !!errores().abreviatura" />
+              <input id="u-abrev" name="abreviatura" class="campo mono uppercase" [ngModel]="abrevTocada() ? abreviatura() : abrevSugerida()" (ngModelChange)="escribirAbrev($event)" [placeholder]="abrevSugerida() || 'UT-XYZ'" maxlength="12" [attr.aria-invalid]="!!abrevFinal() && !!errores().abreviatura" />
               @if (abrevRepetida(); as r) {
                 <p class="error-campo">Esa abreviatura ya la usa {{ r }}. <button type="button" class="font-semibold underline underline-offset-2" (click)="abrevTocada.set(false)">Usar {{ abrevSugerida() }}</button></p>
               } @else if (abrevFinal() && errores().abreviatura) {

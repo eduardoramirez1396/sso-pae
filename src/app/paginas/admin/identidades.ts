@@ -251,9 +251,21 @@ export class Identidades implements OnInit {
                   <span class="min-w-0"><b class="block font-medium">{{ p.nombre }}</b><span class="line-clamp-2 text-[12px] text-tenue">{{ p.descripcion }}</span></span>
                 </label>
                 @if (on) {
-                  <div class="animar-aparecer mt-2 pl-[26px]">
-                    <label class="etiqueta requerido flex items-center gap-1.5 !text-[12px]" [for]="'amb-' + p.id">Ámbito <app-ayuda titulo="Ámbito" [texto]="AYUDA.ambito" /></label>
-                    <app-selector [idCampo]="'amb-' + p.id" placeholder="Dónde aplica" [opciones]="opcionesAmbito()" [valor]="ambitoPara(p.id)" (valorChange)="fijarAmbito(p.id, $event)" [deshabilitado]="esOrg()" />
+                  <div class="animar-aparecer mt-2 pl-[26px] text-[12.5px]">
+                    @if (editandoAmbito() === p.id) {
+                      <label class="etiqueta flex items-center gap-1.5 !text-[12px]" [for]="'amb-' + p.id">¿De qué unidad verá los datos? <app-ayuda titulo="Ámbito" [texto]="AYUDA.ambito" /></label>
+                      <app-selector [idCampo]="'amb-' + p.id" placeholder="Elige la unidad" [opciones]="opcionesAmbito()" [valor]="ambitoPara(p.id)" (valorChange)="elegirAmbito(p.id, $event)" />
+                      <button type="button" class="mt-1 text-[12px] font-medium text-marca-700 hover:underline" (click)="elegirAmbito(p.id, '')">Dejar el de su unidad</button>
+                    } @else {
+                      <p class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-tinta-2">
+                        <span class="inline-flex items-center gap-1">Ámbito <app-ayuda titulo="Ámbito" [texto]="AYUDA.ambito" />:</span>
+                        <b class="font-medium text-tinta">{{ ambitoPara(p.id) || 'el de su unidad' }}</b>
+                        <span class="text-tenue">{{ notaAmbito(p.id) }}</span>
+                        @if (!esOrg() && unidad()) {
+                          <button type="button" class="font-medium text-marca-700 hover:underline" (click)="editandoAmbito.set(p.id)">Cambiar</button>
+                        }
+                      </p>
+                    }
                   </div>
                 }
               </div>
@@ -337,9 +349,9 @@ export class IdentidadNueva implements OnInit {
   private readonly ctx = this.vig.contexto;
   protected readonly esOrg = computed(() => this.ctx().rol === 'organizador');
   protected readonly tipos = computed(() => (this.esOrg() ? TIPOS_USUARIO.filter((t) => this.ctx().delegacion?.tipos.includes(t.id)) : TIPOS_USUARIO));
-  protected b: BorradorIdentidad = { nombre: '', usuario: '', correo: '', tipo: 'personal_pae', unidad: 'UT Amazonas', cargo: '', perfiles: [], ambitos: {} };
+  protected b: BorradorIdentidad = { nombre: '', usuario: '', correo: '', tipo: 'personal_pae', unidad: '', cargo: '', perfiles: [], ambitos: {} };
   protected readonly tipoSig = signal<TipoUsuarioId>('personal_pae');
-  protected readonly unidad = signal('UT Amazonas');
+  protected readonly unidad = signal('');
   protected readonly politicaSel = computed(() => this.idp.politica(this.tipoSig()));
   protected readonly nombreTipoSel = computed(() => nombreTipo(this.tipoSig()));
   protected elegidos() {
@@ -483,7 +495,24 @@ export class IdentidadNueva implements OnInit {
     this.ambitos.update((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v === antes ? ambitoDe(u) : v])));
   }
   protected ambitoPara(id: string): string {
-    return this.ambitos()[id] ?? ambitoDe(this.unidad());
+    // Si no se eligió otro, sigue a la unidad de la persona (y cambia con ella).
+    return this.ambitos()[id] || (this.unidad() ? ambitoDe(this.unidad()) : '');
+  }
+  /** Perfil cuyo ámbito se está cambiando (solo uno a la vez). */
+  protected readonly editandoAmbito = signal<string | null>(null);
+  /** Aclara de dónde sale el ámbito: su unidad, la unidad de la que depende, u otra elegida a mano. */
+  protected notaAmbito(id: string): string {
+    const a = this.ambitoPara(id);
+    const u = this.unidad();
+    if (!u) return '(elige su unidad arriba)';
+    if (a !== ambitoDe(u)) return '(otra unidad)';
+    return a === u ? '(su unidad)' : `(su unidad depende de ${a})`;
+  }
+  /** Vacío vuelve al ámbito de su unidad. */
+  protected elegirAmbito(id: string, v: string): void {
+    if (v) this.fijarAmbito(id, v);
+    else this.ambitos.update((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
+    this.editandoAmbito.set(null);
   }
   protected fijarAmbito(id: string, v: string): void {
     this.ambitos.update((m) => ({ ...m, [id]: v }));
@@ -491,7 +520,6 @@ export class IdentidadNueva implements OnInit {
   protected alternar(id: string): void {
     const on = this.b.perfiles.includes(id);
     this.b.perfiles = on ? this.b.perfiles.filter((x) => x !== id) : [...this.b.perfiles, id];
-    if (!on) this.fijarAmbito(id, this.ambitoPara(id));
   }
   protected continuar(): void {
     this.error.set('');
@@ -1250,7 +1278,7 @@ export class Delegar implements OnInit {
       <form class="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] md:items-start" (submit)="nombrar($event)" novalidate>
         <div>
           <label class="etiqueta requerido" for="o-ofi"><span class="paso-num">1</span>Unidad que administrará</label>
-          <app-selector idCampo="o-ofi" placeholder="Ej.: UT Amazonas" [opciones]="oficinas()" [valor]="oficina()" (valorChange)="elegirOficina($event)" [invalido]="intento() && !oficina()" />
+          <app-selector idCampo="o-ofi" placeholder="Ej.: UT XYZ" [opciones]="oficinas()" [valor]="oficina()" (valorChange)="elegirOficina($event)" [invalido]="intento() && !oficina()" />
           @if (intento() && !oficina()) {
             <p class="error-campo">Elige la unidad.</p>
           } @else {

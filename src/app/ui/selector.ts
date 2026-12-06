@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, model, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, model, output, signal, viewChild } from '@angular/core';
 import { Icono } from './icono';
 
 export interface OpcionSelector {
@@ -64,7 +64,7 @@ let secuencia = 0;
     </div>
 
     @if (abierto()) {
-      <ul [id]="uid + '-lista'" role="listbox" [attr.aria-multiselectable]="multiple() || null" class="lista-selector animar-aparecer" [class.hacia-arriba]="haciaArriba()" [style.max-height.px]="altoMax()">
+      <ul [id]="uid + '-lista'" role="listbox" [attr.aria-multiselectable]="multiple() || null" class="lista-selector animar-aparecer" [class.hacia-arriba]="haciaArriba()" [style.max-height.px]="altoMax()" [style.left.px]="pos().left" [style.width.px]="pos().ancho" [style.top.px]="pos().arriba" [style.bottom.px]="pos().abajo">
         @for (g of grupos(); track g.nombre) {
           @if (g.nombre) {
             <li role="presentation" class="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-tenue uppercase">{{ g.nombre }}</li>
@@ -125,6 +125,14 @@ let secuencia = 0;
 })
 export class Selector {
   private readonly host = inject(ElementRef<HTMLElement>);
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.escuchar(false));
+  }
+  private escuchar(si: boolean): void {
+    const f = si ? 'addEventListener' : 'removeEventListener';
+    document[f]('scroll', this.alMover, true);
+    window[f]('resize', this.alRedimensionar);
+  }
   private readonly caja = viewChild.required<ElementRef<HTMLInputElement>>('caja');
   protected readonly uid = `sel-${++secuencia}`;
 
@@ -150,6 +158,14 @@ export class Selector {
   /** Si abajo no hay espacio, la lista se abre hacia arriba y su alto se ajusta a lo que se ve. */
   protected readonly haciaArriba = signal(false);
   protected readonly altoMax = signal(288);
+  /** Posición en pantalla de la lista: se mide al abrir y se recalcula al desplazar o cambiar el tamaño. */
+  protected readonly pos = signal<{ left: number; ancho: number; arriba: number | null; abajo: number | null }>({ left: 0, ancho: 0, arriba: 0, abajo: null });
+  private readonly alMover = (e: Event) => {
+    // El desplazamiento dentro de la propia lista no la mueve.
+    if (e.target instanceof Node && this.host.nativeElement.querySelector('.lista-selector')?.contains(e.target)) return;
+    this.ubicar();
+  };
+  private readonly alRedimensionar = () => this.ubicar();
   protected readonly texto = signal('');
   protected readonly activa = signal(0);
   private readonly extras = signal<OpcionSelector[]>([]);
@@ -205,6 +221,7 @@ export class Selector {
   protected abrir(): void {
     if (this.deshabilitado()) return;
     this.ubicar();
+    if (!this.abierto()) this.escuchar(true);
     this.abierto.set(true);
     const i = this.filtradas().findIndex((o) => this.esElegida(o.valor));
     this.activa.set(Math.max(0, i));
@@ -218,8 +235,10 @@ export class Selector {
     const subir = abajo < 220 && arriba > abajo;
     this.haciaArriba.set(subir);
     this.altoMax.set(Math.round(Math.max(150, Math.min(288, subir ? arriba : abajo))));
+    this.pos.set({ left: Math.round(r.left), ancho: Math.round(r.width), arriba: subir ? null : Math.round(r.bottom + 6), abajo: subir ? Math.round(window.innerHeight - r.top + 6) : null });
   }
   cerrar(): void {
+    if (this.abierto()) this.escuchar(false);
     this.abierto.set(false);
     this.texto.set('');
   }
@@ -228,6 +247,10 @@ export class Selector {
   }
   protected escribir(e: Event): void {
     this.texto.set((e.target as HTMLInputElement).value);
+    if (!this.abierto()) {
+      this.ubicar();
+      this.escuchar(true);
+    }
     this.abierto.set(true);
     this.activa.set(0);
   }
@@ -270,6 +293,8 @@ export class Selector {
       this.texto.set('');
       this.caja().nativeElement.value = '';
       this.caja().nativeElement.focus();
+      // Al sumar un chip el campo puede crecer: la lista se vuelve a pegar a él.
+      setTimeout(() => this.ubicar());
     } else {
       this.valor.set(o.valor);
       this.cerrar();

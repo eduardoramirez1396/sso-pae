@@ -35,7 +35,7 @@ export class Ayuda {
 
 /** Textos de ayuda que se repiten en varias pantallas. */
 export const AYUDA = {
-  ambito: 'Dónde vale el acceso: con qué unidad podrá trabajar. Con ámbito UT Cusco solo ve y registra datos de UT Cusco. Si dudas, deja la unidad de la persona.',
+  ambito: 'De qué unidad verá y registrará datos con este perfil. Ejemplo: con ámbito UT XYZ solo trabaja con los datos de UT XYZ. Ya viene puesto el de su unidad; cámbialo solo si trabajará para otra.',
   perfil: 'Lo que la persona puede hacer dentro del aplicativo: qué opciones ve y qué botones puede usar. Alguien puede tener varios perfiles.',
   acceso: 'Un acceso es un perfil en un aplicativo, con un ámbito y, si quieres, una fecha de fin. Es lo único que da permisos.',
   tipo: 'Define cómo ingresa: si usa doble factor, cuánto dura su sesión y cuándo se bloquea. Cada tipo tiene su política de ingreso.',

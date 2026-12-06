@@ -80,8 +80,8 @@
   .selector.invalido { @apply border-red-400 ring-2 ring-red-50; }
   .selector.apagado { @apply cursor-not-allowed bg-slate-50 text-tenue; }
   .chip-sel { @apply inline-flex items-center gap-1 rounded-full border border-marca-200 bg-marca-50 px-2 py-0.5 text-[12.5px] font-medium text-marca-800; }
-  .lista-selector { @apply absolute inset-x-0 z-50 mt-1.5 max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-linea bg-white p-1; }
-  .lista-selector.hacia-arriba { @apply mt-0 mb-1.5; top: auto; bottom: 100%; }
+  /* La lista flota sobre todo (position: fixed, pegada a su campo por JS): no la recortan tarjetas ni la tapan otros campos. */
+  .lista-selector { @apply fixed z-[80] max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-linea bg-white p-1; }
   .opcion-selector { @apply flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px]; transition: background-color 150ms; }
   .opcion-selector.activa { @apply bg-marca-50; }
   .opcion-selector.crear { @apply mt-1 text-marca-800; }
@@ -157,10 +157,11 @@
 @keyframes vt-entrar { from { opacity: 0; transform: translateY(14px) scale(.996); filter: blur(4px); } }
 
 @keyframes aparecer { from { opacity: 0; transform: translateY(8px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
-.animar-aparecer { animation: aparecer 380ms var(--suave) both; }
+/* backwards (no both): al terminar no queda un transform residual, que atraparía a las listas flotantes (position: fixed). */
+.animar-aparecer { animation: aparecer 380ms var(--suave) backwards; }
 
 /* Entrada escalonada de tarjetas */
-.escalonar > * { animation: aparecer 520ms var(--suave) both; }
+.escalonar > * { animation: aparecer 520ms var(--suave) backwards; }
 .escalonar > *:nth-child(1) { animation-delay: 40ms; }
 .escalonar > *:nth-child(2) { animation-delay: 90ms; }
 .escalonar > *:nth-child(3) { animation-delay: 140ms; }
@@ -214,7 +215,7 @@
 @keyframes giro-aparecer { from { opacity: 0; } to { opacity: 1; } }
 @keyframes giro-entrar { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes giro-respirar { 0%, 100% { transform: translateZ(0) scale(1); } 50% { transform: translateZ(0) scale(1.035); } }
-.carga-texto { animation: aparecer-suave .5s var(--suave) .2s both; }
+.carga-texto { animation: aparecer-suave .5s var(--suave) .2s backwards; }
 /* Sobre el esqueleto: el logo se queda fijo al centro de la pantalla (sticky arriba y abajo), con un halo blanco */
 .esqueleto-centro { --t-pin: clamp(84px, 24vw, 116px); pointer-events: none; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .esqueleto-centro.chico { --t-pin: clamp(56px, 15vw, 72px); }
@@ -370,9 +371,9 @@ a:hover .paso-nav, .router-link-active .paso-nav { border-color: var(--color-mar
 .modal-fondo { position: fixed; inset: 0; z-index: 70; background: rgb(15 23 42 / .32); backdrop-filter: blur(2px); animation: modal-fondo .32s var(--suave, ease) both; }
 .modal-caja { position: fixed; inset: 0; z-index: 71; display: flex; align-items: flex-end; justify-content: center; padding: 16px; pointer-events: none; }
 @media (min-width: 640px) { .modal-caja { align-items: center; } }
-.modal-panel { pointer-events: auto; width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 18px; border: 1px solid var(--color-linea); background: #fff; padding: 20px; box-shadow: 0 24px 60px -20px rgb(15 23 42 / .35); animation: modal-panel .38s var(--suave, ease) both; }
+.modal-panel { pointer-events: auto; width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 18px; border: 1px solid var(--color-linea); background: #fff; padding: 20px; box-shadow: 0 24px 60px -20px rgb(15 23 42 / .35); animation: modal-panel .38s var(--suave, ease) backwards; }
 @keyframes modal-fondo { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modal-panel { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .modal-fondo, .modal-panel { animation: none; } }
-.evento-tl { animation: aparecer-suave .35s var(--suave, ease) both; }
+.evento-tl { animation: aparecer-suave .35s var(--suave, ease) backwards; }
 @media (prefers-reduced-motion: reduce) { .evento-tl { animation: none; } }
