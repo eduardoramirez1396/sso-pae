@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Icono } from '../../ui/icono';
 import { Cargando, Encabezado, esperar } from '../../ui/comunes';
-import { Acciones } from '../../nucleo/acciones';
+import { Acciones, volverSeguro } from '../../nucleo/acciones';
 import { Interfaz, Refs } from '../../nucleo/ui-estado';
 import { Vigilante } from '../../nucleo/vigilante';
 import { SegApi } from '../../nucleo/seg-api';
@@ -194,7 +194,7 @@ const MOTIVOS_GENERALES = ['Pedido de la jefatura mediante memorando.', 'Revisi�
             <p class="aviso-peligro mt-3"><app-icono n="alerta" />{{ error() }}</p>
           }
           <div class="mt-auto flex flex-col-reverse gap-2 pt-5 sm:flex-row sm:justify-end">
-            <a [routerLink]="ruta(v.volver)" [queryParams]="consulta(v.volver)" class="btn">Cancelar</a>
+            <a [routerLink]="ruta(regreso(v.volver))" [queryParams]="consulta(regreso(v.volver))" class="btn">Cancelar</a>
             <button type="submit" [class]="v.tono === 'peligro' ? 'btn-peligro' : v.tono === 'aviso' ? 'btn-aviso' : 'btn-primario'" [disabled]="ocupado() || (v.motivo && motivo.trim().length < 5) || (!!v.casilla && !casilla)">
               @if (ocupado()) {
                 <app-cargando>Aplicando…</app-cargando>
@@ -225,6 +225,11 @@ export class Confirmar implements OnInit {
   private readonly router = inject(Router);
   readonly accion = input.required<string>();
   readonly ref = input.required<string>();
+  /** A dónde volver si se llegó desde otra pantalla (por ejemplo, la ficha abierta desde un aplicativo). */
+  readonly volver = input<string>();
+  protected regreso(porDefecto: string): string {
+    return volverSeguro(this.volver()) ?? porDefecto;
+  }
   protected motivo = '';
   protected readonly sugerencias = computed(() => MOTIVOS[this.accion()] ?? MOTIVOS_GENERALES);
   /** volver puede traer parámetros (?pestana=…): se separan para el enlace. */
@@ -262,7 +267,8 @@ export class Confirmar implements OnInit {
     this.id.set(id);
     this.revisado.set(true);
     const v = d.vista(id);
-    if (v) this.ui.fijar(v.titulo, v.migas);
+    const vol = volverSeguro(this.volver());
+    if (v) this.ui.fijar(v.titulo, vol ? v.migas.map((m) => (m.url === v.volver ? { ...m, url: vol } : m)) : v.migas);
   }
 
   protected async confirmar(): Promise<void> {
@@ -277,11 +283,14 @@ export class Confirmar implements OnInit {
     }
     this.error.set('');
     this.ocupado.set(true);
+    const antes = this.vista()?.volver;
+    const vol = volverSeguro(this.volver());
     await esperar(650);
     try {
       const r = await d.ejecutar(id, this.motivo.trim(), actor);
       this.ui.avisar(r.mensaje, 'ok');
-      await this.router.navigateByUrl(r.ir, { replaceUrl: true });
+      // Si iba a volver a la misma pantalla de donde vino, vuelve tal como estaba (con el aplicativo de origen).
+      await this.router.navigateByUrl(vol && antes && r.ir.split('?')[0] === antes.split('?')[0] ? vol : r.ir, { replaceUrl: true });
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'No se pudo aplicar la acción.');
     } finally {

@@ -1038,6 +1038,9 @@ export class IdentidadEditar implements OnInit {
   template: `
     @if (persona(); as i) {
       <app-encabezado [titulo]="i.nombre" [sub]="(i.cargo || 'Sin cargo') + ' · ' + i.unidad">
+        @if (origen(); as o) {
+          <a class="btn" [routerLink]="o.url" [queryParams]="{ pestana: 'personas' }"><app-icono n="chevron-izq" [tam]="16" /> Volver a {{ o.t }}</a>
+        }
         @for (a of principales(); track a.id) {
           <button type="button" [class]="a.tono === 'peligro' ? 'btn-peligro-suave' : 'btn'" (click)="ir(a.id)"><app-icono [n]="a.icono ?? 'clic'" [tam]="16" /> {{ a.etiqueta }}</button>
         }
@@ -1058,7 +1061,7 @@ export class IdentidadEditar implements OnInit {
             <span [class]="'i-' + tono(i)">{{ estado(i) }}</span>
             <p class="mono mt-1 truncate text-[12.5px] text-tenue">{{ i.usuario }}</p>
             @if (puedeEditar()) {
-              <a [routerLink]="['/admin/identidades', ref(), 'editar']" class="enlace mt-1 inline-flex items-center gap-1 text-[12.5px]"><app-icono n="usuario" [tam]="13" /> Editar datos</a>
+              <a [routerLink]="['/admin/identidades', ref(), 'editar']" [queryParams]="origen() ? { volver: aqui() } : null" class="enlace mt-1 inline-flex items-center gap-1 text-[12.5px]"><app-icono n="usuario" [tam]="13" /> Editar datos</a>
             }
           </div>
         </div>
@@ -1268,6 +1271,14 @@ export class IdentidadDetalle implements OnInit {
   private readonly router = inject(Router);
   private readonly ui = inject(Interfaz);
   readonly ref = input.required<string>();
+  /** Si llegó desde la pestaña Personas de un aplicativo: muestra el camino y el botón para volver ahí. */
+  readonly appOrigen = input<string | undefined>(undefined, { alias: 'app' });
+  protected readonly origen = computed(() => {
+    const ref = this.appOrigen();
+    const id = this.refs.resolver('cliente', ref);
+    const c = id ? this.idp.cliente(id) : undefined;
+    return c ? { t: c.nombre, url: `/admin/aplicativos/${ref}` } : null;
+  });
   protected readonly AYUDA = AYUDA;
   protected readonly perfilNuevo = signal('');
   protected readonly ambitoNuevo = signal('');
@@ -1390,7 +1401,16 @@ export class IdentidadDetalle implements OnInit {
     }
     this.sub.set(sub);
     this.ambitoNuevo.set(ambitoDe(i.unidad));
-    this.ui.fijar(i.nombre, [MIGA_ADMIN, MIGA_ID, { t: i.nombre }]);
+    const o = this.origen();
+    this.ui.fijar(i.nombre, o ? [MIGA_ADMIN, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: o.t, url: `${o.url}?pestana=personas` }, { t: i.nombre }] : [MIGA_ADMIN, MIGA_ID, { t: i.nombre }]);
+  }
+
+  /** Esta misma ficha, con el aplicativo de origen: las pantallas que se abren desde aquí vuelven a ella. */
+  protected aqui(): string {
+    return `/admin/identidades/${this.ref()}${this.origen() ? `?app=${encodeURIComponent(this.appOrigen()!)}` : ''}`;
+  }
+  private conVolver(url: string): string {
+    return this.origen() ? `${url}?volver=${encodeURIComponent(this.aqui())}` : url;
   }
 
   protected puede(p: Permiso): boolean {
@@ -1458,22 +1478,22 @@ export class IdentidadDetalle implements OnInit {
     return l.length ? l.join(', ') : 'todos sus perfiles';
   }
   protected ir(accion: string): void {
-    void this.router.navigateByUrl(this.acc.url(accion, this.sub()!));
+    void this.router.navigateByUrl(this.conVolver(this.acc.url(accion, this.sub()!)));
   }
   protected anular(sid: string): void {
-    void this.router.navigateByUrl(this.acc.url('anular-sesion', sid));
+    void this.router.navigateByUrl(this.conVolver(this.acc.url('anular-sesion', sid)));
   }
   protected quitar(asignacionId: string): void {
-    void this.router.navigateByUrl(this.acc.url('quitar-acceso', asignacionId));
+    void this.router.navigateByUrl(this.conVolver(this.acc.url('quitar-acceso', asignacionId)));
   }
   protected revocar(delegacionId: string): void {
-    void this.router.navigateByUrl(this.acc.url('revocar-delegacion', delegacionId));
+    void this.router.navigateByUrl(this.conVolver(this.acc.url('revocar-delegacion', delegacionId)));
   }
   protected darAcceso(): void {
     const i = this.persona()!;
     if (!this.perfilNuevo()) return;
     const b: BorradorAcceso = { sub: i.sub, perfil: this.perfilNuevo(), ambito: this.ambitoNuevo() || ambitoDe(i.unidad) };
-    void this.router.navigateByUrl(this.acc.url('dar-acceso', this.borradores.guardar('acceso', b)));
+    void this.router.navigateByUrl(this.conVolver(this.acc.url('dar-acceso', this.borradores.guardar('acceso', b))));
   }
 }
 

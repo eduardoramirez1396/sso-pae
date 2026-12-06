@@ -1617,13 +1617,13 @@ export class PestanaPerfiles implements OnInit {
 // =====================================================================
 // Pestaña: personas con acceso
 // =====================================================================
-interface FilaAcceso {
-  id: string;
+/** Una fila por persona, con todos sus perfiles en este aplicativo. */
+interface FilaPersona {
   sub: string;
   persona: string;
   usuario: string;
-  perfil: string;
-  ambito: string;
+  accesos: { perfil: string; ambito: string }[];
+  ambitos: string[];
   desde: number;
 }
 
@@ -1631,7 +1631,10 @@ interface FilaAcceso {
   selector: 'app-pestana-personas',
   imports: [Tabla],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" buscador="Buscar persona, perfil o ámbito" ordenInicial="desde" [descendente]="true" vacio="Nadie tiene acceso a este aplicativo todavía." (abrir)="abrir($event)" />`,
+  template: `
+    <p class="mb-3 text-[13px] text-tinta-2 num">{{ resumen() }}</p>
+    <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" buscador="Buscar persona, perfil o ámbito" ordenInicial="desde" [descendente]="true" vacio="Nadie tiene acceso a este aplicativo todavía." (abrir)="abrir($event)" />
+  `,
 })
 export class PestanaPersonas {
   private readonly seg = inject(SegApi);
@@ -1639,21 +1642,36 @@ export class PestanaPersonas {
   private readonly refs = inject(Refs);
   private readonly router = inject(Router);
   readonly app = input.required<string>();
-  protected readonly idFila = (f: FilaAcceso) => f.id;
-  protected readonly filas = computed<FilaAcceso[]>(() =>
-    this.seg.personasCon(this.app()).map((a) => {
+  protected readonly idFila = (f: FilaPersona) => f.sub;
+  protected readonly filas = computed<FilaPersona[]>(() => {
+    const porPersona = new Map<string, FilaPersona>();
+    for (const a of this.seg.personasCon(this.app())) {
       const i = this.idp.identidad(a.sub);
-      return { id: a.id, sub: a.sub, persona: i?.nombre ?? a.sub, usuario: i?.usuario ?? '', perfil: this.seg.perfil(a.perfil)?.nombre ?? a.perfil, ambito: a.ambito, desde: a.desde };
-    }),
-  );
-  protected readonly columnas: Columna<FilaAcceso>[] = [
+      const f = porPersona.get(a.sub) ?? { sub: a.sub, persona: i?.nombre ?? a.sub, usuario: i?.usuario ?? '', accesos: [], ambitos: [], desde: a.desde };
+      f.accesos.push({ perfil: this.seg.perfil(a.perfil)?.nombre ?? a.perfil, ambito: a.ambito });
+      if (!f.ambitos.includes(a.ambito)) f.ambitos.push(a.ambito);
+      f.desde = Math.min(f.desde, a.desde);
+      porPersona.set(a.sub, f);
+    }
+    for (const f of porPersona.values()) f.accesos.sort((x, y) => x.perfil.localeCompare(y.perfil, 'es') || x.ambito.localeCompare(y.ambito, 'es'));
+    return [...porPersona.values()];
+  });
+  protected readonly resumen = computed(() => {
+    const p = this.filas().length;
+    const a = this.filas().reduce((n, f) => n + f.accesos.length, 0);
+    return p ? `${p === 1 ? '1 persona' : `${p} personas`} con ${a === 1 ? '1 acceso' : `${a} accesos`} en total. Toca una persona para ver su ficha.` : '';
+  });
+  /** El ámbito va en cada perfil solo si la persona tiene más de uno; si no, basta la columna Ámbito. */
+  private readonly texto = (f: FilaPersona) => f.accesos.map((a) => (f.ambitos.length > 1 ? `${a.perfil} (${a.ambito})` : a.perfil)).join(', ');
+  protected readonly columnas: Columna<FilaPersona>[] = [
     { id: 'persona', titulo: 'Persona', valor: (f) => f.persona, sub: (f) => f.usuario },
-    { id: 'perfil', titulo: 'Perfil', valor: (f) => f.perfil, movil: true },
-    { id: 'ambito', titulo: 'Ámbito', valor: (f) => f.ambito },
+    { id: 'perfiles', titulo: 'Perfiles', valor: this.texto, etiquetas: (f) => f.accesos.map((a) => ({ t: a.perfil, sub: f.ambitos.length > 1 ? a.ambito : undefined })), orden: (f) => f.accesos.length, movil: true },
+    { id: 'ambito', titulo: 'Ámbito', valor: (f) => (f.ambitos.length > 1 ? `${f.ambitos.length} ámbitos` : f.ambitos[0]), orden: (f) => f.ambitos.join(', ') },
     { id: 'desde', titulo: 'Desde', valor: (f) => fecha(f.desde), orden: (f) => f.desde, movil: true },
   ];
-  protected abrir(f: FilaAcceso): void {
-    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', f.sub)]);
+  /** La ficha de la persona recuerda de qué aplicativo vienes, para volver con un toque. */
+  protected abrir(f: FilaPersona): void {
+    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', f.sub)], { queryParams: { app: this.refs.de('cliente', this.app()) } });
   }
 }
 

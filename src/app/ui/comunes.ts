@@ -17,7 +17,7 @@ import { Interfaz } from '../nucleo/ui-estado';
         @for (m of ui.migas(); track $index; let ultimo = $last) {
           <li class="flex items-center gap-1">
             @if (m.url && !ultimo) {
-              <a [routerLink]="m.url" class="hover:text-marca-700 hover:underline">{{ m.t }}</a>
+              <a [routerLink]="m.url.split('?')[0]" [queryParams]="consulta(m.url)" class="hover:text-marca-700 hover:underline">{{ m.t }}</a>
             } @else {
               <span [attr.aria-current]="ultimo ? 'page' : null" class="text-tinta-2">{{ m.t }}</span>
             }
@@ -40,6 +40,11 @@ export class Encabezado {
   protected readonly ui = inject(Interfaz);
   readonly titulo = input.required<string>();
   readonly sub = input('');
+  /** Una miga puede traer parámetros (?pestana=personas): se separan para el enlace. */
+  protected consulta(url: string): Record<string, string> | null {
+    const q = url.split('?')[1];
+    return q ? Object.fromEntries(new URLSearchParams(q)) : null;
+  }
 }
 
 /** Línea de tiempo de eventos de la bitácora: muestra unos pocos y deja ver más sin saturar. */

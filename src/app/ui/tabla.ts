@@ -17,6 +17,8 @@ export interface Columna<T> {
   movil?: boolean;
   mono?: boolean;
   orden?: (f: T) => number | string;
+  /** Muestra la celda como etiquetas. Se ven las primeras 3; el resto se abre en la misma fila con +N más. */
+  etiquetas?: (f: T) => { t: string; sub?: string }[];
 }
 
 /**
@@ -186,7 +188,18 @@ let secuenciaTabla = 0;
     </div>
 
     <ng-template #celda let-c let-f="f" let-primera="primera">
-      @if (c.tono && c.tono(f); as t) {
+      @if (c.etiquetas) {
+        @let l = c.etiquetas(f);
+        @let todas = expandidas().has(idFila()(f));
+        <span class="flex flex-wrap items-center gap-1.5 py-0.5">
+          @for (x of todas ? l : l.slice(0, 3); track $index) {
+            <span class="inline-flex max-w-full items-center gap-1 truncate rounded-md border border-linea bg-slate-50 px-2 py-0.5 text-[12.5px] text-tinta">{{ x.t }}@if (x.sub) {<span class="text-tenue">· {{ x.sub }}</span>}</span>
+          }
+          @if (l.length > 3) {
+            <button type="button" class="rounded-md px-1.5 py-0.5 text-[12.5px] font-medium text-marca-700 hover:bg-marca-50 focus-visible:outline-2 focus-visible:outline-marca-600" [attr.aria-expanded]="todas" (click)="alternarEtiquetas($event, f)">{{ todas ? 'Ver menos' : '+' + (l.length - 3) + ' más' }}</button>
+          }
+        </span>
+      } @else if (c.tono && c.tono(f); as t) {
         <span [class]="'i-' + t">{{ c.valor(f) }}</span>
       } @else {
         <span class="block truncate" [class.font-medium]="primera" [class.text-tinta]="primera" [class.mono]="c.mono">{{ c.valor(f) }}</span>
@@ -219,6 +232,8 @@ export class Tabla<T> {
   protected readonly texto = signal('');
   protected readonly pagina = signal(0);
   protected readonly abierta = signal<string | null>(null);
+  /** Filas con todas sus etiquetas a la vista. */
+  protected readonly expandidas = signal<ReadonlySet<string>>(new Set());
   protected readonly ordenCol = signal<string | null>(null);
   protected readonly ordenAsc = signal(true);
 
@@ -320,6 +335,16 @@ export class Tabla<T> {
     }
   }
 
+  protected alternarEtiquetas(e: Event, f: T): void {
+    e.stopPropagation();
+    const id = this.idFila()(f);
+    this.expandidas.update((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
   protected alternar(e: Event, f: T): void {
     e.stopPropagation();
     const id = this.idFila()(f);
