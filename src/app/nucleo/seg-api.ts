@@ -84,7 +84,7 @@ export interface ContextoConsola {
 }
 
 const TODOS: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.reactivar', 'identidades.baja', 'identidades.desbloquear', 'identidades.editar', 'identidades.clave', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'politicas.publicar', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'claves.rotar', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones', 'revisiones.revisar', 'perfiles', 'cargos', 'restricciones.ver', 'restricciones', 'reemplazos', 'notificaciones', 'catalogos'];
-const DEL_ADMIN: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.baja', 'identidades.editar', 'identidades.clave', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones.revisar', 'perfiles', 'cargos', 'restricciones.ver', 'reemplazos', 'notificaciones', 'catalogos'];
+const DEL_ADMIN: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.reactivar', 'identidades.baja', 'identidades.editar', 'identidades.clave', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones.revisar', 'perfiles', 'cargos', 'restricciones.ver', 'reemplazos', 'notificaciones', 'catalogos'];
 
 export const NOMBRE_PERMISO_DELEGADO: Record<keyof PermisosDelegados, string> = {
   crear: 'Registrar a sus compañeros (un administrador aprueba)',
@@ -518,8 +518,8 @@ export class SegApi {
     if (!c.permisos.has(permiso)) return false;
     if (objetivo && !this.alcanza(actorSub, objetivo)) return false;
     if (objetivo && objetivo.sub === actorSub && permiso !== 'identidades.ver') return false;
-    // Cambiar el correo y reiniciar la contraseña de una cuenta con permisos altos permitiría quedarse con ella: solo el oficial.
-    if (objetivo && (permiso === 'identidades.editar' || permiso === 'identidades.clave') && this.esPrivilegiada(objetivo.sub) && c.rol !== 'oficial') return false;
+    // Cambiar el correo, reiniciar la contraseña o reactivar una cuenta con permisos altos permitiría quedarse con ella: solo el oficial.
+    if (objetivo && (permiso === 'identidades.editar' || permiso === 'identidades.clave' || permiso === 'identidades.reactivar') && this.esPrivilegiada(objetivo.sub) && c.rol !== 'oficial') return false;
     return true;
   }
 

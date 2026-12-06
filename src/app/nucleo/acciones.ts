@@ -254,7 +254,7 @@ export class Acciones {
       vista: (sub) => {
         const p = this.persona(sub);
         if (!p || p.i.estado !== 'activa') return null;
-        return { titulo: `Suspender a ${p.i.nombre}`, descripcion: 'La cuenta deja de ingresar hasta que el oficial de seguridad la reactive. Se conserva todo su historial.', objeto: p.objeto, consecuencias: ['Se anulan sus sesiones abiertas en todos los dispositivos.', 'Los aplicativos dejan de aceptar su credencial en la siguiente acción.', 'Queda en la bitácora con tu nombre y el motivo.'], motivo: true, confirmar: 'Sí, suspender', tono: 'aviso', icono: 'pausa', migas: [...p.migas, { t: 'Suspender' }], volver: p.volver };
+        return { titulo: `Suspender a ${p.i.nombre}`, descripcion: 'La cuenta deja de ingresar hasta que un administrador de accesos la reactive. Se conserva todo su historial.', objeto: p.objeto, consecuencias: ['Se anulan sus sesiones abiertas en todos los dispositivos.', 'Los aplicativos dejan de aceptar su credencial en la siguiente acción.', 'Queda en la bitácora con tu nombre y el motivo.'], motivo: true, confirmar: 'Sí, suspender', tono: 'aviso', icono: 'pausa', migas: [...p.migas, { t: 'Suspender' }], volver: p.volver };
       },
       autorizado: (sub, a) => this.sobreIdentidad('identidades.suspender', sub, a),
       ejecutar: async (sub, motivo, actor) => (this.idp.suspender(sub, motivo, actor), { mensaje: 'Cuenta suspendida.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),

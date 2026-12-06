@@ -209,7 +209,7 @@ export class Identidades implements OnInit {
               @if (x.reactivar) {
                 <a class="btn-primario btn-sm" [routerLink]="x.reactivar"><app-icono n="play" [tam]="14" /> Reactivar su cuenta</a>
               } @else {
-                <p class="text-amber-900">Pídele al oficial de seguridad que la reactive.</p>
+                <p class="text-amber-900">Pídele a un administrador de accesos que la reactive.</p>
               }
               @if (x.ver) {
                 <a class="btn btn-sm" [routerLink]="x.ver">Ver su cuenta</a>
