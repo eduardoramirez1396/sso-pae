@@ -4,8 +4,8 @@ import { DIA as DIA_MS, Reloj } from './reloj';
 import { Bitacora, Buzon, Notificaciones } from './externos';
 import { Actor, CambioCuenta, cambiosCuenta, CuentaPersona, exigeFactor, Idp, IP_LOCAL, RespuestaPersona } from './idp';
 import { decodificarJwt, Jwk, verificarFirmaJwt } from './cripto';
-import { AccionApp, Asignacion, CanalAviso, DecisionRevision, EventoAviso, OrigenAcceso, Tono, Delegacion, EstadoSeg, ItemRevision, RevisionAccesos, Identidad, ModuloApp, OpcionApp, OpcionPerfil, PerfilCatalogo, PermisosDelegados, ReglaAcceso, SolicitudAcceso, TipoUnidad, TipoUnidadDef, TipoUsuarioId, Unidad } from './modelo';
-import { ambitoDe, asignacionesSemilla, AUDIENCIA_API, conAbreviaturas, conectarTiposUnidad, conProvincias, delegacionesSemilla, EMISOR, ESTRUCTURAS_SEMILLA, nombreTipo, nombreTipoUnidad, PERFILES, rutasDe, siglaUnidad, solicitudesSemilla, TIPOS_USUARIO, tipoUnidadDef, todosTiposUnidad, unidadesSemilla } from './semilla';
+import { AccionApp, Asignacion, CanalAviso, DecisionRevision, EventoAviso, OrigenAcceso, Tono, Delegacion, EstadoSeg, ItemRevision, RevisionAccesos, Identidad, ModuloApp, OpcionApp, OpcionPerfil, PerfilCatalogo, PermisosDelegados, ReglaAcceso, SolicitudAcceso, TipoUnidad, TipoUnidadDef, TipoUsuario, TipoUsuarioId, Unidad } from './modelo';
+import { ambitoDe, asignacionesSemilla, AUDIENCIA_API, conAbreviaturas, conectarTiposUnidad, conProvincias, delegacionesSemilla, EMISOR, ESTRUCTURAS_SEMILLA, nombreTipo, nombreTipoUnidad, PERFILES, rutasDe, siglaUnidad, solicitudesSemilla, tipoUnidadDef, todosTiposUnidad, unidadesSemilla } from './semilla';
 import { ubicacionTexto } from './ubigeo';
 
 export type Permiso =
@@ -944,6 +944,38 @@ export class SegApi {
     return true;
   }
 
+  // ---------- Tipos de usuario ----------
+  private exigirTipos(actor: Actor): void {
+    if (this.puede(actor.sub, 'politicas.publicar')) return;
+    this.denegar(actor, 'cambiar los tipos de usuario');
+    throw new Error('Solo el Oficial de seguridad cambia los tipos de usuario.');
+  }
+  /** El tipo nuevo recibe la política y los perfiles del que se parece (menos los de la consola y los de sistemas de baja). */
+  crearTipoUsuario(nombre: string, parecido: TipoUsuarioId, actor: Actor): { tipo: TipoUsuario; perfiles: number } {
+    this.exigirTipos(actor);
+    const tipo = this.idp.crearTipoUsuario(nombre, parecido, actor);
+    const perfiles = this.perfilesPara(parecido).filter((p) => p.app !== 'consola' && !p.privilegiado && this.idp.cliente(p.app)?.estado === 'activo');
+    this.almacen.mutar((e) => {
+      const ed = { ...(e.perfilesEditados ?? {}) };
+      for (const p of perfiles) ed[p.id] = { ...(ed[p.id] ?? {}), tipos: [...p.tipos, tipo.id] };
+      e.perfilesEditados = ed;
+    });
+    this.bitacora.registrar({ tipo: 'catalogo', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Creó el tipo de usuario ${tipo.nombre}, parecido a ${nombreTipo(parecido)}. Puede recibir ${perfiles.length} ${perfiles.length === 1 ? 'perfil' : 'perfiles'}.`, antes: '—', despues: tipo.nombre, resultado: 'ok' });
+    return { tipo, perfiles: perfiles.length };
+  }
+  renombrarTipoUsuario(id: TipoUsuarioId, nombre: string, actor: Actor): TipoUsuario {
+    this.exigirTipos(actor);
+    return this.idp.renombrarTipoUsuario(id, nombre, actor);
+  }
+  alternarTipoUsuario(id: TipoUsuarioId, actor: Actor): boolean {
+    this.exigirTipos(actor);
+    return this.idp.alternarTipoUsuario(id, actor);
+  }
+  /** Los perfiles que se le pueden dar a una persona de este tipo. */
+  perfilesPara(tipo: TipoUsuarioId): PerfilCatalogo[] {
+    return this.catalogo().filter((p) => p.tipos.includes(tipo));
+  }
+
   // ---------- Dar un acceso a varias personas o a un grupo ----------
   /** ¿La persona pertenece al grupo? Elegir Sede central incluye a las unidades que dependen de ella. */
   enGrupo(i: Identidad, tipos: TipoUsuarioId[], unidades: string[], cargos?: string[]): boolean {
@@ -1087,7 +1119,7 @@ export class SegApi {
     if (!cambios.length) return vacio;
     const c = this.contexto(actorSub);
     if (!c.permisos.has('accesos.asignar')) return { ...vacio, cambios, problema: 'Cambiar el tipo, la unidad o el cargo mueve sus accesos: necesitas permiso para asignar accesos.' };
-    if (!TIPOS_USUARIO.some((t) => t.id === nueva.tipo)) return { ...vacio, cambios, problema: 'Ese tipo de usuario no existe.' };
+    if (nueva.tipo !== i.tipo && !this.idp.tiposActivos().some((t) => t.id === nueva.tipo)) return { ...vacio, cambios, problema: 'Ese tipo de usuario no existe o está desactivado.' };
     if (!nueva.unidad) return { ...vacio, cambios, problema: 'Elige la unidad.' };
     if (nueva.unidad !== i.unidad && this.unidad(nueva.unidad)?.estado !== 'activa') return { ...vacio, cambios, problema: 'Esa unidad no existe o está inactiva.' };
     const persona: Identidad = { ...i, ...nueva };

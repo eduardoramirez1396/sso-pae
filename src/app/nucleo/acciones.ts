@@ -4,7 +4,7 @@ import { Permiso, SegApi, NOMBRE_PERMISO_DELEGADO } from './seg-api';
 import { Borradores, Miga, Refs, TipoRef } from './ui-estado';
 import { DIA, fecha, fechaHora, Reloj } from './reloj';
 import { ClienteOidc, DecisionRevision, Identidad, ModuloApp, Politica, TipoUsuarioId, PermisosDelegados, Unidad } from './modelo';
-import { ambitoDe, nombreTipo, nombreTipoUnidad } from './semilla';
+import { ambitoDe, esExterno, nombreTipo, nombreTipoUnidad } from './semilla';
 import { ubicacionTexto } from './ubigeo';
 import { Notificaciones } from './externos';
 import { BorradorEstructura, BorradorPerfil, EdicionAplicativo } from './edicion-app';
@@ -529,7 +529,7 @@ export class Acciones {
           titulo: 'Confirmar el nuevo usuario',
           descripcion: sigue ? 'Paso 1 de 2. Revisa los datos. Al confirmar se crea la cuenta y pasas a elegir qué podrá usar.' : 'Revisa los datos. Al confirmar, se crea la cuenta y se le avisa a su correo cómo ingresar.',
           objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Documento', documentoTexto({ tipoDocumento: b.persona.tipoDocumento || undefined, numeroDocumento: b.persona.numeroDocumento })], ['Usuario', b.usuario], ['Correo institucional', b.correo], ...(b.correoPersonal ? [['Correo personal', b.correoPersonal] as [string, string]] : []), ...(b.foto ? [['Foto', 'Sí'] as [string, string]] : []), ['Tipo de usuario', nombreTipo(b.tipo)], ...(b.modalidad ? [['Modalidad de trabajo', this.catalogos.nombre('modalidad', b.modalidad)] as [string, string]] : []), ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || (sigue ? 'Los eliges en el paso 2' : 'Se dan después, en Accesos')]] },
-          consecuencias: [`Su política: doble factor ${pol.dobleFactor}, sesión de ${pol.sesionMin / 60} h, bloqueo a los ${pol.intentos} intentos.`, pol.metodoIngreso === 'directorio' && !esExternoTipo(b.tipo) ? 'Ingresa con su usuario y contraseña de red.' : pol.primeraClave === 'documento' && b.persona.numeroDocumento ? 'Su primera contraseña es su número de documento: debe cambiarla al ingresar (vence en 72 h).' : 'Crea su contraseña con el enlace (vence en 24 h). Nadie más la conoce.', 'La credencial no llevará sus perfiles: se consultan aparte.'],
+          consecuencias: [`Su política: doble factor ${pol.dobleFactor}, sesión de ${pol.sesionMin / 60} h, bloqueo a los ${pol.intentos} intentos.`, pol.metodoIngreso === 'directorio' && !esExterno(b.tipo) ? 'Ingresa con su usuario y contraseña de red.' : pol.primeraClave === 'documento' && b.persona.numeroDocumento ? 'Su primera contraseña es su número de documento: debe cambiarla al ingresar (vence en 72 h).' : 'Crea su contraseña con el enlace (vence en 24 h). Nadie más la conoce.', 'La credencial no llevará sus perfiles: se consultan aparte.'],
           motivo: false,
           confirmar: sigue ? 'Crear y elegir accesos' : 'Crear usuario',
           tono: 'primario',
@@ -745,7 +745,7 @@ export class Acciones {
       autorizado: (id, a) => {
         const b = this.borradores.leer<BorradorDelegacion>(id, 'delegacion');
         const i = b ? this.idp.identidad(b.sub) : undefined;
-        return !!b && !!i && this.seg.puede(a, 'delegaciones', i) && !esExternoTipo(i.tipo);
+        return !!b && !!i && this.seg.puede(a, 'delegaciones', i) && !esExterno(i.tipo);
       },
       ejecutar: async (id, _m, actor) => {
         const b = this.borradores.leer<BorradorDelegacion>(id, 'delegacion')!;
@@ -1097,8 +1097,8 @@ export class Acciones {
           confirmar: 'Publicar versión',
           tono: 'primario',
           icono: 'ajustes',
-          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Políticas', url: '/admin/politicas' }, { t: nombreTipo(b.politica.tipo), url: `/admin/politicas/${this.refs.de('politica', b.politica.tipo)}` }, { t: 'Publicar' }],
-          volver: `/admin/politicas/${this.refs.de('politica', b.politica.tipo)}`,
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Catálogos generales', url: '/admin/catalogos' }, { t: nombreTipo(b.politica.tipo), url: `/admin/catalogos/usuario/${b.politica.tipo}` }, { t: 'Publicar' }],
+          volver: `/admin/catalogos/usuario/${b.politica.tipo}`,
         };
       },
       autorizado: (_id, a) => this.seg.puede(a, 'politicas.publicar'),
@@ -1107,7 +1107,7 @@ export class Acciones {
         const r = this.idp.publicarPolitica(b.politica, actor, b.cerrarSesiones);
         if (!r.ok) throw new Error(r.mensaje);
         this.borradores.borrar(id);
-        return { mensaje: r.mensaje, ir: `/admin/politicas/${this.refs.de('politica', b.politica.tipo)}` };
+        return { mensaje: r.mensaje, ir: `/admin/catalogos/usuario/${b.politica.tipo}` };
       },
     },
     'guardar-aplicativo': {
@@ -1490,8 +1490,4 @@ export function estadoTexto(i: { bloqueada: boolean; estado: string }): string {
 export function estadoTono(i: { bloqueada: boolean; estado: string }): 'ok' | 'aviso' | 'peligro' | 'neutra' | 'info' {
   if (i.bloqueada) return 'peligro';
   return ({ activa: 'ok', pendiente: 'info', suspendida: 'aviso', baja: 'neutra' } as Record<string, 'ok' | 'aviso' | 'peligro' | 'neutra' | 'info'>)[i.estado] ?? 'neutra';
-}
-
-function esExternoTipo(t: TipoUsuarioId): boolean {
-  return t === 'miembro_cgc' || t === 'proveedor';
 }

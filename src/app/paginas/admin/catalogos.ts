@@ -2,35 +2,54 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { Router } from '@angular/router';
 import { Icono } from '../../ui/icono';
 import { Encabezado } from '../../ui/comunes';
+import { OpcionSelector, Selector } from '../../ui/selector';
 import { Idp } from '../../nucleo/idp';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Interfaz } from '../../nucleo/ui-estado';
-import { CATALOGOS, Catalogos, ItemCatalogo, TipoCatalogo, textoCatalogo } from '../../nucleo/catalogos';
+import { CATALOGOS, Catalogos, ItemCatalogo, sinTildes, TipoCatalogo, textoCatalogo } from '../../nucleo/catalogos';
 import { TIPOS_DOCUMENTO } from '../../nucleo/persona';
 import { fecha } from '../../nucleo/reloj';
+import { TiposUsuario } from './tipos-usuario';
 
-type Pestana = TipoCatalogo | 'documento';
+type CatalogoId = TipoCatalogo | 'usuario' | 'documento';
 
 /** Catálogos generales: las listas de opciones de los formularios, que el administrador mantiene. */
 @Component({
   selector: 'app-catalogos',
-  imports: [Encabezado, Icono],
+  imports: [Encabezado, Icono, Selector, TiposUsuario],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Catálogos generales" sub="Las listas de opciones de los formularios. Agrega, corrige o desactiva opciones sin tocar el sistema." />
+    <app-encabezado titulo="Catálogos generales" />
 
-    <div class="pestanas mt-4" role="tablist" aria-label="Catálogos">
-      @for (p of pestanas(); track p.id) {
-        <button type="button" role="tab" class="pestana" [class.activa]="actual() === p.id" [attr.aria-selected]="actual() === p.id" (click)="elegir(p.id)"><app-icono [n]="p.icono" [tam]="16" />{{ p.nombre }}<span class="contador">{{ p.n }}</span></button>
-      }
-    </div>
+    <div class="mt-4 grid items-start gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
+    <!-- En el celular se elige en un buscador; en pantalla grande, en la lista de la izquierda -->
+    <app-selector class="lg:hidden" idCampo="cat-movil" [requerido]="true" etiqueta="Catálogo" placeholder="Elige un catálogo" [opciones]="opciones()" [valor]="actual()" (valorChange)="$event && elegir($any($event))" />
+    <nav class="tarjeta hidden p-2 lg:sticky lg:top-20 lg:block" aria-label="Catálogos">
+      <label class="relative block">
+        <span class="solo-lector">Buscar un catálogo</span>
+        <app-icono n="buscar" [tam]="15" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tenue" />
+        <input type="search" class="campo pl-9" placeholder="Buscar" autocomplete="off" [value]="busca()" (input)="busca.set($any($event.target).value)" />
+      </label>
+      <ul class="mt-2 max-h-[60vh] space-y-0.5 overflow-y-auto">
+        @for (k of lista(); track k.id) {
+          <li>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] transition-colors" [class]="actual() === k.id ? 'bg-marca-50 font-semibold text-marca-700' : 'text-tinta-2 hover:bg-slate-50'" [attr.aria-current]="actual() === k.id ? 'true' : null" (click)="elegir(k.id)">
+              <app-icono [n]="k.icono" [tam]="16" class="shrink-0" />
+              <span class="min-w-0 flex-1">{{ k.nombre }}@if (k.halla) {<small class="block text-[11.5px] font-normal text-tenue">{{ k.halla }}</small>}</span>
+              <span class="num text-[12px] font-normal text-tenue">{{ k.n }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="px-2.5 py-4 text-center text-[12.5px] text-tenue">Ningún catálogo con ese nombre.</li>
+        }
+      </ul>
+    </nav>
 
-    @if (actual() === 'documento') {
-      <section class="tarjeta tarjeta-cuerpo animar-aparecer mt-3">
-        <div class="flex items-start gap-3">
-          <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"><app-icono n="credencial" [tam]="18" /></span>
-          <div><h2 class="seccion-titulo">Tipos de documento</h2><p class="text-[12.5px] text-tenue">Sus reglas (cuántos dígitos, si lleva letras) vienen del propio documento y se revisan mientras se escribe. Por eso no se editan aquí.</p></div>
-        </div>
+    @if (actual() === 'usuario') {
+      <app-tipos-usuario />
+    } @else if (actual() === 'documento') {
+      <section class="tarjeta tarjeta-cuerpo animar-aparecer">
+        <div><h2 class="seccion-titulo">Tipos de documento</h2><p class="text-[12.5px] text-tenue">Vienen con el sistema: cada documento tiene sus propias reglas.</p></div>
         <ul class="mt-4 divide-y divide-linea rounded-xl border border-linea">
           @for (t of TIPOS_DOCUMENTO; track t.id) {
             <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-[13.5px]">
@@ -43,11 +62,8 @@ type Pestana = TipoCatalogo | 'documento';
       </section>
     } @else {
       @let def = defActual()!;
-      <section class="tarjeta tarjeta-cuerpo animar-aparecer mt-3">
-        <div class="flex flex-wrap items-start gap-3">
-          <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"><app-icono [n]="def.icono" [tam]="18" /></span>
-          <div class="min-w-0 flex-1"><h2 class="seccion-titulo">{{ def.nombre }}</h2><p class="text-[12.5px] text-tenue">{{ def.descripcion }} Se usa en: {{ def.donde }}.</p></div>
-        </div>
+      <section class="tarjeta tarjeta-cuerpo animar-aparecer">
+        <div><h2 class="seccion-titulo">{{ def.nombre }}</h2><p class="text-[12.5px] text-tenue">Se usa en {{ def.donde }}.</p></div>
 
         @if (puedeEditar()) {
           <form class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start" (submit)="$event.preventDefault(); agregar()" novalidate>
@@ -94,9 +110,10 @@ type Pestana = TipoCatalogo | 'documento';
             </li>
           }
         </ul>
-        <p class="mt-3 flex items-start gap-2 text-[12.5px] text-tenue"><app-icono n="info" [tam]="14" class="mt-0.5 shrink-0" />Una opción no se borra: se desactiva. Quien ya la tiene la conserva y ya no se ofrece a las personas nuevas. Todo cambio queda en la bitácora.</p>
+        <p class="mt-3 text-[12.5px] text-tenue">Si desactivas una opción, quien ya la tiene la conserva.</p>
       </section>
     }
+    </div>
   `,
 })
 export class CatalogosPagina implements OnInit {
@@ -107,17 +124,27 @@ export class CatalogosPagina implements OnInit {
   private readonly router = inject(Router);
   readonly c = input<string>();
   protected readonly TIPOS_DOCUMENTO = TIPOS_DOCUMENTO;
-  protected readonly actual = linkedSignal<Pestana>(() => (['modalidad', 'grado', 'documento'].includes(this.c() ?? '') ? (this.c() as Pestana) : 'modalidad'));
+  protected readonly actual = linkedSignal<CatalogoId>(() => this.todos().find((k) => k.id === this.c())?.id ?? 'usuario');
   protected readonly defActual = computed(() => CATALOGOS.find((d) => d.id === this.actual()));
-  protected readonly pestanas = computed(() => [
-    ...CATALOGOS.map((d) => ({ id: d.id as Pestana, nombre: d.nombre, icono: d.icono, n: this.cat.activos(d.id).length })),
-    { id: 'documento' as Pestana, nombre: 'Tipos de documento', icono: 'credencial', n: TIPOS_DOCUMENTO.length },
+  private readonly todos = computed(() => [
+    { id: 'usuario' as CatalogoId, nombre: 'Tipos de usuario', icono: 'usuarios', valores: this.idp.tiposActivos().map((t) => t.nombre) },
+    { id: 'documento' as CatalogoId, nombre: 'Tipos de documento', icono: 'credencial', valores: TIPOS_DOCUMENTO.map((t) => t.nombre) },
+    ...CATALOGOS.map((d) => ({ id: d.id as CatalogoId, nombre: d.nombre, icono: d.icono, valores: this.cat.activos(d.id).map((i) => i.nombre) })),
   ]);
-  protected readonly items = computed(() => (this.actual() === 'documento' ? [] : [...this.cat.items(this.actual() as TipoCatalogo)].sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre))));
+  protected readonly busca = signal('');
+  /** Se encuentra por el nombre del catálogo o por una de sus opciones (teletrabajo lleva a Modalidades). */
+  protected readonly lista = computed(() => {
+    const q = sinTildes(this.busca().trim());
+    return this.todos()
+      .map((k) => ({ ...k, n: k.valores.length, halla: q && !sinTildes(k.nombre).includes(q) ? (k.valores.find((v) => sinTildes(v).includes(q)) ?? '') : '' }))
+      .filter((k) => !q || k.halla || sinTildes(k.nombre).includes(q));
+  });
+  protected readonly opciones = computed<OpcionSelector[]>(() => this.todos().map((k) => ({ valor: k.id, etiqueta: k.nombre, detalle: `${k.valores.length} opciones` })));
+  protected readonly items = computed(() => (!this.defActual() ? [] : [...this.cat.items(this.actual() as TipoCatalogo)].sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre))));
   protected readonly puedeEditar = computed(() => this.vig.contexto().permisos.has('catalogos'));
   protected readonly nuevo = signal('');
   protected readonly nuevoVisto = signal(false);
-  protected readonly problemaNuevo = computed(() => (this.actual() === 'documento' ? '' : this.cat.problemaNombre(this.actual() as TipoCatalogo, this.nuevo())));
+  protected readonly problemaNuevo = computed(() => (!this.defActual() ? '' : this.cat.problemaNombre(this.actual() as TipoCatalogo, this.nuevo())));
   /** El repetido se avisa al escribir; lo demás, al salir del campo. */
   protected readonly errNuevo = computed(() => {
     const p = this.problemaNuevo();
@@ -140,7 +167,7 @@ export class CatalogosPagina implements OnInit {
   ngOnInit(): void {
     this.ui.fijar('Catálogos generales', [{ t: 'Administración', url: '/admin' }, { t: 'Catálogos generales' }]);
   }
-  protected elegir(p: Pestana): void {
+  protected elegir(p: CatalogoId): void {
     this.actual.set(p);
     this.nuevo.set('');
     this.nuevoVisto.set(false);

@@ -7,7 +7,7 @@ import { ElegirPerfil, Sistemas } from './paginas/portal/sistemas';
 import { Aplicativo, AplicativoCallback } from './paginas/apps/apps';
 import { Confirmar } from './paginas/admin/confirmar';
 import { Delegar, IdentidadDetalle, IdentidadEditar, IdentidadNueva, Identidades, IdentidadesImportar, Organizadores } from './paginas/admin/identidades';
-import { BitacoraPagina, PoliticaEditor, Politicas, Resumen, Sesiones } from './paginas/admin/consola';
+import { BitacoraPagina, PoliticaEditor, Resumen, Sesiones } from './paginas/admin/consola';
 import { AplicativoDetalle, AplicativoFormulario, AplicativosPagina } from './paginas/admin/aplicativos';
 import { ConexionFormulario } from './paginas/admin/conexiones';
 import { MisSolicitudes, SolicitudDetalle, SolicitudesPagina } from './paginas/admin/solicitudes';
@@ -58,8 +58,6 @@ export const routes: Routes = [
       { path: 'admin/identidades/:ref/delegar', component: Delegar, canActivate: [conPermiso('delegaciones')] },
       { path: 'admin/identidades/:ref/editar', component: IdentidadEditar, canActivate: [conPermiso('identidades.editar')] },
       { path: 'admin/organizadores', component: Organizadores, canActivate: [conPermiso('delegaciones')] },
-      { path: 'admin/politicas', component: Politicas, canActivate: [conPermiso('politicas.ver')] },
-      { path: 'admin/politicas/:tipo', component: PoliticaEditor, canActivate: [conPermiso('politicas.ver')] },
       { path: 'admin/sesiones', component: Sesiones, canActivate: [conPermiso('sesiones')] },
       { path: 'admin/aplicativos', component: AplicativosPagina, canActivate: [conPermiso('aplicativos')] },
       { path: 'admin/aplicativos/nuevo', component: AplicativoFormulario, canActivate: [conPermiso('aplicativos')] },
@@ -90,6 +88,10 @@ export const routes: Routes = [
       { path: 'admin/restricciones', redirectTo: 'admin' },
       { path: 'admin/notificaciones', component: AvisosPagina, canActivate: [conPermiso('notificaciones')] },
       { path: 'admin/catalogos', component: CatalogosPagina, canActivate: [conPermiso('catalogos')] },
+      { path: 'admin/catalogos/usuario/:tipo', component: PoliticaEditor, canActivate: [conPermiso('politicas.ver')] },
+      // Las políticas de ingreso ahora están en cada tipo de usuario.
+      { path: 'admin/politicas', redirectTo: 'admin/catalogos' },
+      { path: 'admin/politicas/:tipo', redirectTo: 'admin/catalogos/usuario/:tipo' },
       { path: 'admin/confirmar/:accion/:ref', component: Confirmar, canActivate: [conPermiso('consola')] },
     ],
   },

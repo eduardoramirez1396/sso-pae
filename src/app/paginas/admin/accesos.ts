@@ -16,7 +16,7 @@ import { Acciones, BorradorAccesos, BorradorRenovacion } from '../../nucleo/acci
 import { PasosAlta } from '../../ui/pasos-alta';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, isoLocal, Reloj } from '../../nucleo/reloj';
-import { nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
+import { nombreTipo, nombreTipoUnidad } from '../../nucleo/semilla';
 import { Asignacion, Identidad, ReglaAcceso, TipoUsuarioId } from '../../nucleo/modelo';
 import { Origenes } from '../../nucleo/origen';
 
@@ -756,8 +756,8 @@ export class DarAcceso implements OnInit {
     return !this.perfilesSel().length || this.perfilesSel().some((p) => p.tipos.includes(t));
   }
   protected readonly tiposDisponibles = computed(() => {
-    const permit = this.esOrg() ? (this.ctx().delegacion?.tipos ?? []) : TIPOS_USUARIO.map((t) => t.id);
-    return TIPOS_USUARIO.filter((t) => permit.includes(t.id) && this.admite(t.id));
+    const permit = this.esOrg() ? (this.ctx().delegacion?.tipos ?? []) : this.idp.tiposUsuario().map((t) => t.id);
+    return this.idp.tiposUsuario().filter((t) => permit.includes(t.id) && this.admite(t.id));
   });
   private readonly visibles = computed(() => this.seg.visiblesPara(this.yo()).filter((i) => i.estado !== 'baja'));
   /** Por qué alguien no puede recibir lo elegido; null si puede. Así nadie desaparece de la lista sin explicación. */

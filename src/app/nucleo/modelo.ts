@@ -1,6 +1,7 @@
 // Modelo de datos del prototipo. Todo es ficticio.
 
-export type TipoUsuarioId = 'personal_pae' | 'miembro_cgc' | 'proveedor' | 'personal_campo';
+/** Los cuatro del sistema y los que se crean en Catálogos generales (tu-…). */
+export type TipoUsuarioId = 'personal_pae' | 'miembro_cgc' | 'proveedor' | 'personal_campo' | `tu-${string}`;
 export type MetodoFactor = 'correo' | 'app';
 export type MetodoIngreso = 'cuenta_pae' | 'directorio';
 export type EstadoIdentidad = 'pendiente' | 'activa' | 'suspendida' | 'baja';
@@ -14,7 +15,8 @@ export interface TipoUsuario {
   id: TipoUsuarioId;
   nombre: string;
   externo: boolean;
-  descripcion: string;
+  /** Ya no se ofrece a personas nuevas. Quien lo tiene lo conserva, con su política. */
+  inactivo?: boolean;
 }
 
 // ---------- Esquema idp: quién eres ----------
@@ -217,6 +219,8 @@ export interface EstadoIdp {
   directorioCaido: boolean;
   /** Versión de los datos de prueba de la persona ya completados (para migrar una sola vez). */
   datosPersona?: number;
+  /** Tipos de usuario creados en la consola y los del sistema que cambiaron de nombre o estado. */
+  tiposUsuario?: TipoUsuario[];
 }
 
 // ---------- Esquema seg: qué puedes ----------

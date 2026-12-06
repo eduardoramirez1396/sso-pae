@@ -8,7 +8,7 @@ import { Autenticador, Buzon } from '../../nucleo/externos';
 import { Demo } from '../../nucleo/demo';
 import { duracion, Reloj } from '../../nucleo/reloj';
 import { pestana } from '../../nucleo/persistencia';
-import { CLAVE_DEMO, PERFILES_RAPIDOS } from '../../nucleo/semilla';
+import { CLAVE_DEMO, esExterno, PERFILES_RAPIDOS } from '../../nucleo/semilla';
 import { pasoTotp, PASO_TOTP } from '../../nucleo/cripto';
 
 /** Marco de las pantallas de ingreso: panel de marca a la izquierda y contenido a la derecha. */
@@ -179,7 +179,7 @@ export class Ingreso implements OnInit {
         ...p,
         nombre,
         corto: partes.length > 2 ? `${partes[0]} ${partes[1]}` : nombre,
-        grupo: GRUPO[i?.tipo ?? 'personal_pae'],
+        grupo: GRUPO[i?.tipo ?? 'personal_pae'] ?? GRUPO[esExterno(i!.tipo) ? 'proveedor' : 'personal_pae'],
         factor: sinFactor ? 'Sin doble factor' : app ? 'App autenticadora' : 'Código al correo',
         icono: sinFactor ? 'candado-abierto' : app ? 'movil' : 'correo',
       };

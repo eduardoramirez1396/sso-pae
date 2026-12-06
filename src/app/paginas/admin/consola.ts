@@ -14,7 +14,7 @@ import { Bitacora, Buzon, ETIQUETA_EVENTO, TONO_EVENTO } from '../../nucleo/exte
 import { Acciones, BorradorPolitica } from '../../nucleo/acciones';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, fechaHora, hace, MIN, Reloj } from '../../nucleo/reloj';
-import { nombreTipo, TIPOS_USUARIO } from '../../nucleo/semilla';
+import { nombreTipo, tipoUsuarioDef } from '../../nucleo/semilla';
 import { Evento, Politica, Sesion, Tono, TipoUsuarioId } from '../../nucleo/modelo';
 import { Origenes } from '../../nucleo/origen';
 
@@ -24,6 +24,7 @@ function conReglaDocumento<T extends Pick<Politica, 'dobleFactor' | 'primeraClav
 }
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
+const MIGA_TIPOS = { t: 'Tipos de usuario', url: '/admin/catalogos?c=usuario' };
 
 // =====================================================================
 // Resumen
@@ -159,7 +160,7 @@ export class Resumen implements OnInit {
     const uni = this.seg.unidadesActivas();
     const apps = this.idp.clientes().filter((c) => c.estado === 'activo').length;
     const perfiles = this.seg.catalogo().filter((p) => p.app !== 'consola').length;
-    const politicas = TIPOS_USUARIO.filter((t) => !!this.idp.politica(t.id)).length;
+    const tipos = this.idp.tiposActivos().length;
     const conGente = uni.filter((u) => ['sede', 'oficina', 'ut'].includes(u.tipo) && this.seg.usoDe(u.nombre).personas > 0);
     const conOrg = conGente.filter((u) => this.seg.usoDe(u.nombre).organizadores.length > 0).length;
     const cuentas = this.idp.identidades().filter((i) => i.estado === 'activa').length;
@@ -171,8 +172,8 @@ export class Resumen implements OnInit {
     const revEstado = abierta ? `${abierta.id} abierta · ${Math.round((abierta.items.filter((it) => this.seg.estadoItem(it) !== 'pendiente').length / Math.max(1, abierta.items.length)) * 100)} % revisado` : ultima ? `Última: ${fecha(ultima.cerrada)}` : 'Aún no se hizo ninguna';
     return [
       { n: 1, t: 'Unidades', d: 'Todas las unidades: sede central, oficinas de la sede, UT, comités y empresas.', quien: 'Oficial o administrador', estado: `${uni.length} unidades activas`, ok: uni.length > 0, url: '/admin/unidades' },
-      { n: 2, t: 'Aplicativos y perfiles', d: 'Cada sistema que usará el ingreso único y sus perfiles.', quien: 'Oficial o administrador', estado: `${apps} aplicativos · ${perfiles} perfiles`, ok: apps > 0 && perfiles > 0, url: '/admin/aplicativos' },
-      { n: 3, t: 'Políticas de ingreso', d: 'Doble factor, duración de sesión y bloqueo por tipo de usuario.', quien: 'Oficial de seguridad', estado: `${politicas} de ${TIPOS_USUARIO.length} tipos`, ok: politicas === TIPOS_USUARIO.length, url: '/admin/politicas' },
+      { n: 2, t: 'Tipos de usuario', d: 'Quiénes ingresan y con qué política: doble factor, duración de la sesión y bloqueo.', quien: 'Oficial de seguridad', estado: `${tipos} tipos con su política`, ok: tipos > 0, url: '/admin/catalogos' },
+      { n: 3, t: 'Aplicativos y perfiles', d: 'Cada sistema que usará el ingreso único y sus perfiles.', quien: 'Oficial o administrador', estado: `${apps} aplicativos · ${perfiles} perfiles`, ok: apps > 0 && perfiles > 0, url: '/admin/aplicativos' },
       { n: 4, t: 'Responsables de accesos', d: 'Una persona de cada unidad registra a sus compañeros y les da accesos, sin esperar a tecnología.', quien: 'Oficial o administrador', estado: `${conOrg} de ${conGente.length} unidades`, ok: conGente.length > 0 && conOrg === conGente.length, url: '/admin/organizadores' },
       { n: 5, t: 'Usuarios', d: 'Registrar a cada persona con sus datos y su cuenta: una por una o desde un archivo.', quien: 'Responsables de accesos y administradores', estado: `${cuentas} cuentas activas`, ok: cuentas > 1, url: '/admin/identidades' },
       { n: 6, t: 'Accesos', d: 'Dar a cada persona el perfil que necesita, en su ámbito y con vigencia: a una, a varias o a un grupo.', quien: 'Responsables de accesos y administradores', estado: `${accesos.length} accesos`, ok: accesos.length > 0, url: '/admin/accesos/dar' },
@@ -187,60 +188,58 @@ export class Resumen implements OnInit {
 }
 
 // =====================================================================
-// Políticas
+// Tipo de usuario y su política de ingreso (se llega desde Catálogos generales)
 // =====================================================================
-@Component({
-  selector: 'app-politicas',
-  imports: [Encabezado, RouterLink, Icono],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-encabezado titulo="Políticas de ingreso" sub="Una por tipo de usuario. Cada cambio crea una versión nueva con su sustento y queda en la bitácora." />
-    <div class="escalonar mt-5 grid gap-4 md:grid-cols-2">
-      @for (p of politicas(); track p.tipo) {
-        <a [routerLink]="['/admin/politicas', p.tipo]" class="group tarjeta tarjeta-cuerpo transition-colors hover:border-marca-300">
-          <div class="flex items-center justify-between"><b>{{ nombre(p.tipo) }}</b><span class="i-neutra">v{{ p.version }}</span></div>
-          <div class="mt-3 grid grid-cols-2 gap-2 text-[13px]">
-            <span class="rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Doble factor</span>{{ p.dobleFactor === 'obligatorio' ? 'Obligatorio' : 'Opcional' }}</span>
-            <span class="rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Sesión</span>{{ p.sesionMin / 60 }} h · {{ p.inactividadMin }} min</span>
-            <span class="rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Bloqueo</span>{{ p.intentos }} intentos</span>
-            <span class="rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Sesión y ventana</span>{{ p.sesionUnica ? 'Una sesión' : 'Varias' }} · {{ p.ventanaUnica ? 'una ventana' : 'varias' }}</span>
-            <span class="col-span-2 rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Primera contraseña</span>{{ p.metodoIngreso === 'directorio' ? 'Su contraseña de red' : p.primeraClave === 'documento' ? 'Su número de documento, que cambia al ingresar' : 'Enlace al correo' }}</span>
-          </div>
-          <p class="mt-3 flex items-center gap-1 text-[12.5px] text-tenue">Publicada {{ fecha(p.publicada) }} · {{ p.autor }}<app-icono n="chevron-der" [tam]="14" class="ml-auto transition-transform group-hover:translate-x-0.5" /></p>
-        </a>
-      }
-    </div>
-  `,
-})
-export class Politicas implements OnInit {
-  private readonly idp = inject(Idp);
-  private readonly ui = inject(Interfaz);
-  protected readonly politicas = computed(() => TIPOS_USUARIO.map((t) => this.idp.politica(t.id)));
-  ngOnInit(): void {
-    this.ui.fijar('Políticas', [MIGA_ADMIN, { t: 'Políticas' }]);
-  }
-  protected nombre(t: TipoUsuarioId): string {
-    return nombreTipo(t);
-  }
-  protected fecha(t: number): string {
-    return fecha(t);
-  }
-}
-
 @Component({
   selector: 'app-politica-editor',
   imports: [Encabezado, FormsModule, RouterLink, Icono, AreaTexto, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (actual(); as a) {
-      <app-encabezado [titulo]="'Política · ' + nombre()" [sub]="'Versión vigente: v' + a.version + ', publicada el ' + fh(a.publicada) + ' por ' + a.autor + '.'" />
+      @let t = def()!;
+      <app-encabezado [titulo]="t.nombre">
+        @if (puedePublicar()) {
+          <button type="button" class="btn" [disabled]="nombreNuevo() !== null" (click)="nombreNuevo.set(t.nombre)">Renombrar</button>
+          @if (t.id !== 'personal_pae') {
+            <button type="button" [class]="t.inactivo ? 'btn-suave' : 'btn-peligro-suave'" (click)="alternarTipo()">{{ t.inactivo ? 'Activar' : 'Desactivar' }}</button>
+          }
+        }
+      </app-encabezado>
+
+      @if (nombreNuevo() !== null) {
+        <form class="tarjeta tarjeta-cuerpo animar-aparecer mt-4 flex flex-col gap-2 sm:flex-row sm:items-start" (submit)="$event.preventDefault(); renombrar()" novalidate>
+          <div class="min-w-0 flex-1">
+            <label class="solo-lector" for="tu-renombrar">Nombre del tipo de usuario</label>
+            <input id="tu-renombrar" name="tu-renombrar" class="campo" maxlength="40" autocomplete="off" [value]="nombreNuevo()" (input)="nombreNuevo.set($any($event.target).value)" (keydown.escape)="nombreNuevo.set(null)" [attr.aria-invalid]="!!problemaNombre()" />
+            @if (problemaNombre()) {
+              <p class="error-campo">{{ problemaNombre() }}</p>
+            }
+          </div>
+          <button type="button" class="btn" (click)="nombreNuevo.set(null)">Cancelar</button>
+          <button type="submit" class="btn-suave" [disabled]="!!problemaNombre() || nombreNuevo()!.trim() === t.nombre">Guardar nombre</button>
+        </form>
+      }
+
+      <section class="tarjeta tarjeta-cuerpo mt-4" aria-label="Datos del tipo de usuario">
+        <dl class="datos-franja grid gap-4 sm:grid-cols-[auto_auto_1fr] sm:gap-x-10">
+          <div><dt>Quiénes son</dt><dd class="flex items-center gap-2">{{ t.externo ? 'Personas de fuera del PAE' : 'Personal del PAE' }}@if (t.inactivo) {<span class="i-neutra">Desactivado</span>}</dd></div>
+          <div><dt>Usuarios</dt><dd><a routerLink="/admin/identidades" [queryParams]="{ tipo: t.id }" class="enlace num">{{ personas() }} {{ personas() === 1 ? 'persona' : 'personas' }}</a></dd></div>
+          <div class="min-w-0"><dt>Perfiles que puede recibir</dt>
+            @for (g of perfiles(); track g.app) {
+              <dd><span class="font-normal text-tenue">{{ g.app }}:</span> {{ g.nombres }}</dd>
+            } @empty {
+              <dd class="font-normal">Ninguno todavía. Márcalo en los perfiles de cada <a routerLink="/admin/aplicativos" class="enlace">aplicativo</a>.</dd>
+            }
+          </div>
+        </dl>
+      </section>
 
       @if (!puedePublicar()) {
         <div class="aviso-info mt-4 items-center">
           <app-icono n="candado" [tam]="18" class="shrink-0" />
           <p class="flex-1">Estás como <b>{{ rolNombre() }}</b>: puedes ver la política y su historial, pero <b>solo el Oficial de seguridad publica cambios</b>.</p>
           @if (puedeSerOficial()) {
-            <a routerLink="/perfil" [queryParams]="{ sistema: 'consola', continuar: '/admin/politicas/' + tipo() }" class="btn shrink-0 !bg-white"><app-icono n="cambiar" [tam]="16" />Entrar como Oficial de seguridad</a>
+            <a routerLink="/perfil" [queryParams]="{ sistema: 'consola', continuar: '/admin/catalogos/usuario/' + tipo() }" class="btn shrink-0 !bg-white"><app-icono n="cambiar" [tam]="16" />Entrar como Oficial de seguridad</a>
           } @else {
             <span class="shrink-0 text-[12.5px]">Pídeselo al oficial de seguridad.</span>
           }
@@ -250,7 +249,7 @@ export class Politicas implements OnInit {
       <div class="mt-5 grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <form class="tarjeta tarjeta-cuerpo space-y-4" (ngSubmit)="continuar()">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="seccion-titulo">{{ puedePublicar() ? 'Editar la política' : 'Valores vigentes' }}</h2>
+            <h2 class="seccion-titulo">Política de ingreso</h2>
             @if (restaurando(); as r) {
               <span class="i-aviso">Con los valores de la v{{ r }}</span>
             } @else {
@@ -318,7 +317,7 @@ export class Politicas implements OnInit {
             @if (cambios().length && puedePublicar()) {
               <button type="button" class="btn" (click)="descartar()">Descartar cambios</button>
             }
-            <a routerLink="/admin/politicas" class="btn">Volver</a>
+            <a routerLink="/admin/catalogos" [queryParams]="{ c: 'usuario' }" class="btn">Volver</a>
             @if (puedePublicar()) {
               <button type="submit" class="btn-primario" [disabled]="!cambios().length">Revisar y publicar v{{ a.version + 1 }}</button>
             }
@@ -434,7 +433,6 @@ export class PoliticaEditor implements OnInit {
   private readonly seg = inject(SegApi);
   private readonly vig = inject(Vigilante);
   private readonly acc = inject(Acciones);
-  private readonly refs = inject(Refs);
   private readonly borradores = inject(Borradores);
   private readonly router = inject(Router);
   private readonly ui = inject(Interfaz);
@@ -465,9 +463,19 @@ export class PoliticaEditor implements OnInit {
     { k: 'intentos', t: 'Intentos antes del bloqueo', min: 3, max: 10 },
     { k: 'diasSinIngreso', t: 'Días sin ingreso para suspender', min: 30, max: 365 },
   ];
-  /** Acepta el tipo (personal_pae) o la referencia opaca que usan las confirmaciones. */
-  private readonly tipoId = computed(() => (this.refs.resolver('politica', this.tipo()) ?? this.tipo()) as TipoUsuarioId);
-  protected readonly actual = computed(() => (TIPOS_USUARIO.some((t) => t.id === this.tipoId()) ? this.idp.politica(this.tipoId()) : undefined));
+  private readonly tipoId = computed(() => this.tipo() as TipoUsuarioId);
+  protected readonly def = computed(() => tipoUsuarioDef(this.tipoId()));
+  protected readonly actual = computed(() => (this.def() ? this.idp.politica(this.tipoId()) : undefined));
+  protected readonly personas = computed(() => this.idp.identidades().filter((i) => i.tipo === this.tipoId() && i.estado !== 'baja').length);
+  /** Los perfiles que admiten este tipo, por sistema. */
+  protected readonly perfiles = computed(() => {
+    const m = new Map<string, string[]>();
+    for (const p of this.seg.perfilesPara(this.tipoId())) m.set(p.app, [...(m.get(p.app) ?? []), p.nombre]);
+    return [...m].map(([app, l]) => ({ app: this.idp.nombreApp(app), nombres: l.join(', ') }));
+  });
+  /** Nombre que se está escribiendo; null si no se está cambiando. */
+  protected readonly nombreNuevo = signal<string | null>(null);
+  protected readonly problemaNombre = computed(() => (this.nombreNuevo() === null ? '' : this.idp.problemaTipoUsuario(this.nombreNuevo()!, this.tipoId())));
   protected readonly b = signal<Politica>({} as Politica);
   protected readonly PRIMERA_CLAVE: { id: 'enlace' | 'documento'; t: string; d: string }[] = [
     { id: 'enlace', t: 'Enlace al correo', d: 'Le llega un enlace de un solo uso para crearla. Vence en 24 h. Es lo más seguro.' },
@@ -502,14 +510,36 @@ export class PoliticaEditor implements OnInit {
   ngOnInit(): void {
     const a = this.actual();
     if (!a) {
-      void this.router.navigateByUrl('/admin/politicas');
+      void this.router.navigateByUrl(MIGA_TIPOS.url);
       return;
     }
     this.b.set({ ...structuredClone(a), primeraClave: a.primeraClave ?? 'enlace' });
     const vs = this.versiones();
     this.hasta.set(a.version);
     this.desde.set(vs[1]?.version ?? a.version);
-    this.ui.fijar(`Política · ${this.nombre()}`, [MIGA_ADMIN, { t: 'Políticas', url: '/admin/politicas' }, { t: this.nombre() }]);
+    this.fijarTitulo();
+  }
+  private fijarTitulo(): void {
+    this.ui.fijar(this.nombre(), [MIGA_ADMIN, { t: 'Catálogos generales', url: '/admin/catalogos' }, MIGA_TIPOS, { t: this.nombre() }]);
+  }
+  protected renombrar(): void {
+    try {
+      const t = this.seg.renombrarTipoUsuario(this.tipoId(), this.nombreNuevo() ?? '', this.vig.actor()!);
+      this.nombreNuevo.set(null);
+      this.fijarTitulo();
+      this.ui.avisar(`Ahora se llama ${t.nombre}.`, 'ok');
+    } catch (e) {
+      this.ui.avisar((e as Error).message, 'peligro');
+    }
+  }
+  protected alternarTipo(): void {
+    try {
+      const activo = this.seg.alternarTipoUsuario(this.tipoId(), this.vig.actor()!);
+      const n = this.personas();
+      this.ui.avisar(activo ? `${this.nombre()} vuelve a ofrecerse.` : `${this.nombre()} ya no se ofrece a usuarios nuevos.${n ? ' Quienes lo tienen lo conservan.' : ''}`, activo ? 'ok' : 'info');
+    } catch (e) {
+      this.ui.avisar((e as Error).message, 'peligro');
+    }
   }
   protected fh(t: number): string {
     return fechaHora(t);

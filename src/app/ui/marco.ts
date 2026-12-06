@@ -59,17 +59,16 @@ const GRUPOS_ADMIN: GrupoNav[] = [
     t: 'Organización',
     items: [
       { t: 'Unidades', url: '/admin/unidades', icono: 'edificio', permiso: 'unidades', paso: 1 },
-      { t: 'Catálogos generales', url: '/admin/catalogos', icono: 'lista', permiso: 'catalogos' },
+      { t: 'Catálogos generales', url: '/admin/catalogos', icono: 'lista', permiso: 'catalogos', paso: 2, claves: 'tipos de usuario politicas de ingreso doble factor bloqueo contraseña modalidad grado documento' },
     ],
   },
   {
     t: 'Catálogo de sistemas',
-    items: [{ t: 'Aplicativos', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 2, claves: 'sistemas perfiles permisos modulos opciones conexiones api' }],
+    items: [{ t: 'Aplicativos', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 3, claves: 'sistemas perfiles permisos modulos opciones conexiones api' }],
   },
   {
     t: 'Autenticación',
     items: [
-      { t: 'Políticas de ingreso', url: '/admin/politicas', icono: 'ajustes', permiso: 'politicas.ver', paso: 3 },
       { t: 'Sesiones activas', url: '/admin/sesiones', icono: 'monitor', permiso: 'sesiones' },
     ],
   },

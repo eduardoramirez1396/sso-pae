@@ -15,7 +15,7 @@ import { Vigilante } from '../../nucleo/vigilante';
 import { Acciones } from '../../nucleo/acciones';
 import { Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { fechaHora, hace, Reloj } from '../../nucleo/reloj';
-import { ambitoDe, nombreTipo } from '../../nucleo/semilla';
+import { ambitoDe, esExterno, nombreTipo } from '../../nucleo/semilla';
 import { EstadoSolicitud, Identidad, SolicitudAcceso, Tono } from '../../nucleo/modelo';
 import { Origenes } from '../../nucleo/origen';
 
@@ -422,7 +422,7 @@ export class MisSolicitudes implements OnInit {
   protected readonly error = signal('');
   protected readonly yo = computed(() => this.idp.personaActual()?.sub ?? '');
   private readonly persona = computed(() => this.idp.personaActual());
-  protected readonly externo = computed(() => this.persona()?.tipo === 'proveedor' || this.persona()?.tipo === 'miembro_cgc');
+  protected readonly externo = computed(() => !!this.persona() && esExterno(this.persona()!.tipo));
   protected readonly opcionesApp = computed<OpcionSelector[]>(() => {
     const t = this.persona()?.tipo;
     return this.idp

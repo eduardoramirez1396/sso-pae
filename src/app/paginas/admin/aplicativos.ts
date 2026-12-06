@@ -14,7 +14,7 @@ import { Acciones, BorradorAplicativo } from '../../nucleo/acciones';
 import { Borradores, Interfaz, Refs } from '../../nucleo/ui-estado';
 import { BorradorPerfil, EdicionAplicativo } from '../../nucleo/edicion-app';
 import { fecha, fechaHora, Reloj } from '../../nucleo/reloj';
-import { ACCIONES_BASE, rutasDe, TIPOS_USUARIO } from '../../nucleo/semilla';
+import { ACCIONES_BASE, nombreTipo, rutasDe } from '../../nucleo/semilla';
 import { ClienteOidc, EstadoRecurso, ModuloApp, TipoUsuarioId } from '../../nucleo/modelo';
 import { Arrastre, reordenar } from '../../ui/ordenar';
 import { Origenes } from '../../nucleo/origen';
@@ -1090,7 +1090,7 @@ interface Falta {
               </div>
               <p class="mb-2.5 pl-[34px] text-[12.5px] text-tenue">Solo se podrá dar a personas de los tipos que marques.</p>
               <div class="flex flex-wrap gap-1.5 pl-[34px]" role="group" aria-labelledby="s2-t">
-                @for (t of TIPOS; track t.id) {
+                @for (t of tipos(); track t.id) {
                   <button type="button" class="chip-filtro" [class.activo]="b.tipos.includes(t.id)" [attr.aria-pressed]="b.tipos.includes(t.id)" (click)="tipo(t.id)">
                     @if (b.tipos.includes(t.id)) {
                       <span class="inline-flex size-4 items-center justify-center rounded-full bg-marca-600 text-white"><app-icono n="check" [tam]="11" /></span>
@@ -1205,6 +1205,7 @@ interface Falta {
   `,
 })
 export class PestanaPerfiles implements OnInit {
+  private readonly idp = inject(Idp);
   private readonly seg = inject(SegApi);
   protected readonly origenes = inject(Origenes);
   private readonly ed = inject(EdicionAplicativo);
@@ -1215,7 +1216,7 @@ export class PestanaPerfiles implements OnInit {
   private readonly vig = inject(Vigilante);
   readonly app = input.required<string>();
   readonly perfilRef = input<string>();
-  protected readonly TIPOS = TIPOS_USUARIO;
+  protected readonly tipos = computed(() => this.idp.tiposUsuario().filter((t) => !t.inactivo || this.borrador()?.tipos.includes(t.id)));
   protected readonly seleccion = signal<string | null>(null);
   protected readonly pendiente = signal<string | null>(null);
   /** El perfil nuevo ya eligió cómo empezar (o lo dejó en blanco). */
@@ -1296,11 +1297,11 @@ export class PestanaPerfiles implements OnInit {
       .filter((x) => x.n > 0)
       .map((x, k) => `${this.nombreAccion(x.c).toLowerCase()} en ${x.n}${k === 0 ? (x.n === 1 ? ' opción' : ' opciones') : ''}`);
     const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : (partes[0] ?? '');
-    const tipos = b.tipos.map((t) => TIPOS_USUARIO.find((x) => x.id === t)?.nombre ?? t).join(', ');
+    const tipos = b.tipos.map(nombreTipo).join(', ');
     return `Podrá ${lista}. Para: ${tipos}.`;
   });
   protected readonly opcionesCopiar = computed<OpcionSelector[]>(() =>
-    this.perfiles().map((p) => ({ valor: p.id, etiqueta: p.nombre, detalle: `${(p.permisos ?? []).length} permisos · ${p.tipos.map((t) => TIPOS_USUARIO.find((x) => x.id === t)?.nombre ?? t).join(', ')}` })),
+    this.perfiles().map((p) => ({ valor: p.id, etiqueta: p.nombre, detalle: `${(p.permisos ?? []).length} permisos · ${p.tipos.map(nombreTipo).join(', ')}` })),
   );
   protected readonly puedeDar = computed(() => this.vig.contexto().permisos.has('accesos.asignar'));
 
@@ -1917,7 +1918,7 @@ function codigoDe(nombre: string, usados: Set<string>): string {
                         </div>
                         <div>
                           <label class="etiqueta requerido" [for]="'pt-' + p.id">Tipos de usuario</label>
-                          <app-selector [idCampo]="'pt-' + p.id" [multiple]="true" placeholder="Elige" [opciones]="tiposUsuario" [valores]="p.tipos" (valoresChange)="editarPerfil(pi, { tipos: $event })" [invalido]="intento3() && !p.tipos.length" />
+                          <app-selector [idCampo]="'pt-' + p.id" [multiple]="true" placeholder="Elige" [opciones]="tiposUsuario()" [valores]="p.tipos" (valoresChange)="editarPerfil(pi, { tipos: $event })" [invalido]="intento3() && !p.tipos.length" />
                         </div>
                       </div>
                       <div>
@@ -2032,7 +2033,7 @@ export class AplicativoFormulario implements OnInit {
     { id: 'consulta', t: 'Solo consultar' },
     { id: 'nada', t: 'Nada' },
   ] as const;
-  protected readonly tiposUsuario: OpcionSelector[] = TIPOS_USUARIO.map((t) => ({ valor: t.id, etiqueta: t.nombre, grupo: t.externo ? 'Externos' : 'Internos' }));
+  protected readonly tiposUsuario = computed<OpcionSelector[]>(() => this.idp.tiposActivos().map((t) => ({ valor: t.id, etiqueta: t.nombre, grupo: t.externo ? 'Externos' : 'Internos' })));
 
   protected readonly existente = computed(() => {
     const id = this.refs.resolver('cliente', this.ref());
@@ -2294,7 +2295,7 @@ export class AplicativoFormulario implements OnInit {
     return p.permisos.filter((x) => r.has(x));
   }
   protected nombresTipos(t: string[]): string {
-    return t.length ? t.map((x) => TIPOS_USUARIO.find((u) => u.id === x)?.nombre ?? x).join(', ') : 'sin tipo de usuario';
+    return t.length ? t.map((x) => nombreTipo(x as TipoUsuarioId)).join(', ') : 'sin tipo de usuario';
   }
   private preset(id: string): string[] {
     const r = this.rutas();

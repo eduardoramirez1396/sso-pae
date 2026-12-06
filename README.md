@@ -32,7 +32,7 @@ hay que escribir el código del correo o de la app autenticadora (se ve en el bu
 |---|---|
 | **Lucía Ferrer** · Oficial de seguridad | Es el súper administrador: toda la consola. Publica políticas, desbloquea, reactiva, rota claves y registra aplicativos. |
 | **Martín Rojas** · Administrador de accesos | Identidades, aplicativos, cuentas de servicio. No publica políticas ni desbloquea. |
-| **Carmen Aliaga** · Organizadora de UT Amazonas | Administración delegada: crea, importa, suspende y da accesos solo en su unidad. Lo que crea queda **por aprobar**. |
+| **Carmen Aliaga** · Responsable de accesos de UT Amazonas | Administración delegada: crea, importa, suspende y da accesos solo en su unidad. Lo que crea queda **por aprobar**. |
 | **Jorge Paredes** · Miembro de CGC | Su política deja el doble factor como opcional. |
 | **Elena Campos** · Proveedora | Externa. Código al correo en cada ingreso. |
 | **Raúl Mendoza** · Personal en campo | Sesión de 12 h, app autenticadora, sesión sin señal (anulación pendiente). |
@@ -42,13 +42,12 @@ hay que escribir el código del correo o de la app autenticadora (se ve en el bu
 El Resumen muestra la ruta en 7 pasos. El menú sigue el mismo orden y cada pantalla lleva su número de paso:
 
 1. **Unidades** (Oficial de seguridad): sede central, oficinas de la sede, UT, comités y empresas: todo es una unidad. Todo selector de unidad sale de aquí.
-   Al lado están los **Catálogos generales** (modalidad de trabajo, grado de instrucción y tipos de documento).
-2. **Aplicativos y perfiles** (Administrador de accesos): registrar el aplicativo, su estructura y sus perfiles.
-3. **Políticas de ingreso** (Oficial de seguridad): doble factor, duración de sesión, bloqueo, renovación de clave y
-   **primera contraseña** por tipo de usuario.
-4. **Organizadores** (Oficial de seguridad): una persona por unidad que administra a su gente, con límites.
-5. **Usuarios** (organizadores y administradores): altas una por una o desde un archivo, con los datos de la persona.
-6. **Asignación de accesos** (organizadores y administradores): **Dar acceso** a una persona, a varias o a un grupo.
+2. **Catálogos generales** (Oficial de seguridad): los **tipos de usuario**, cada uno con su **política de ingreso**
+   (doble factor, duración de sesión, bloqueo y primera contraseña), y las listas de los formularios.
+3. **Aplicativos y perfiles** (Administrador de accesos): registrar el aplicativo, su estructura y sus perfiles.
+4. **Responsables** (Oficial de seguridad): una persona por unidad que administra a su gente, con límites.
+5. **Usuarios** (responsables y administradores): altas una por una o desde un archivo, con los datos de la persona.
+6. **Accesos** (responsables y administradores): **Dar acceso** a una persona, a varias o a un grupo.
 7. **Revisión periódica** (Oficial de seguridad): cada responsable confirma los accesos de su gente.
 
 ## Qué simula cada pantalla
@@ -94,7 +93,7 @@ factor obligatorio, firmada por Sistema.
 - **Solicitar acceso** (`/solicitudes`): quien ya tiene cuenta pide un perfil (aplicativo, perfil, ámbito y para qué)
   y ve el estado de sus pedidos; puede cancelar los pendientes. Desde Sin perfil en un aplicativo se llega aquí.
 - **Mi cuenta**: dos tarjetas a la misma altura, **Tus datos personales** (nombre, documento, sexo, edad, nacimiento,
-  celular y grado; para corregirlos se pide al organizador) y **Tu cuenta** (usuario, correo, tipo, unidad, cargo,
+  celular y grado; para corregirlos se pide al responsable) y **Tu cuenta** (usuario, correo, tipo, unidad, cargo,
   modalidad y segundo factor). Debajo, cambio de contraseña en dos pasos (anula las otras sesiones), sesiones propias
   e historial.
 - **Avisos de sesión**: franja tu sesión está por cerrarse con Seguir conectado, y cierre por inactividad o por duración.
@@ -116,13 +115,13 @@ hasta cuándo. Los números (1 a 7) marcan el orden de puesta en marcha y van en
 
 | Grupo del menú (dominio) | Pantallas | Pregunta que responde | Quién lo ve |
 |---|---|---|---|
-| Consola | Resumen (la pantalla inicial de la consola) | ¿En qué paso vamos y qué requiere atención? | Oficial, administrador y organizador |
-| Organización | Unidades (1), Catálogos generales | ¿Cómo está organizada la institución? | Oficial y administrador |
-| Catálogo de sistemas | Aplicativos (2), con sus conexiones | ¿Qué sistemas hay y qué se puede hacer en cada uno? | Oficial y administrador |
-| Autenticación | Políticas de ingreso (3), Sesiones activas | ¿Cómo se comprueba la identidad? Doble factor y sesiones | Oficial (publica) y administrador |
-| Identidades | Organizadores (4), Usuarios (5) | ¿Quién es quién y en qué unidad trabaja? | Oficial y administrador; el organizador ve los usuarios de su unidad |
-| Gobierno de acceso | Perfiles de acceso, Perfiles por cargo, Asignación de accesos (6), Aprobaciones, Delegaciones temporales, Revisión de accesos (7) | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el organizador, lo de su unidad (asignación, bandeja y revisión) |
-| Auditoría y notificaciones | Bitácora, Reportes de auditoría, Notificaciones | ¿Qué pasó, quién lo hizo y a quién se avisa? | Oficial y administrador; el organizador, bitácora y reportes de su unidad |
+| Consola | Resumen (la pantalla inicial de la consola) | ¿En qué paso vamos y qué requiere atención? | Oficial, administrador y responsable |
+| Organización | Unidades (1), Catálogos generales (2), con los tipos de usuario y sus políticas | ¿Cómo está organizada la institución y cómo ingresa cada tipo de usuario? | Oficial (publica políticas) y administrador |
+| Catálogo de sistemas | Aplicativos (3), con sus conexiones | ¿Qué sistemas hay y qué se puede hacer en cada uno? | Oficial y administrador |
+| Autenticación | Sesiones activas | ¿Quién está dentro ahora? | Oficial y administrador |
+| Identidades | Responsables (4), Usuarios (5) | ¿Quién es quién y en qué unidad trabaja? | Oficial y administrador; el responsable ve los usuarios de su unidad |
+| Gobierno de acceso | Accesos (6), con los perfiles por cargo y los reemplazos; Por aprobar (7), con la revisión periódica | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el responsable, lo de su unidad |
+| Auditoría y notificaciones | Bitácora, Reportes de auditoría, Notificaciones | ¿Qué pasó, quién lo hizo y a quién se avisa? | Oficial y administrador; el responsable, bitácora y reportes de su unidad |
 | Mi espacio | Solicitar acceso, Mi cuenta | ¿Qué pedí y cómo está mi cuenta? | Todo usuario |
 
 En el celular el menú lateral se abre con el botón de hamburguesa y abajo queda una barra con Resumen, Sistemas,
@@ -130,7 +129,7 @@ Pedir acceso y Cuenta. En tableta y escritorio el menú queda fijo a la izquierd
 
 Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Unidades**: catálogo de unidades (sede, oficinas de la sede, UT, comités CGC y empresas), con de qué unidad depende cada una (las UT y
-  las empresas no dependen de ninguna), abreviatura, ubicación, personas y organizador. Crear, editar y desactivar (no
+  las empresas no dependen de ninguna), abreviatura, ubicación, personas y responsable. Crear, editar y desactivar (no
   se puede cambiar el nombre ni el tipo de una unidad en uso). Los nombres se escriben y se listan en mayúscula. La
   **abreviatura** (UT-AMA, CGC-AMA1) y el **código** se sugieren libres según el tipo (UT-22, CGC-01-3, PRV-4512,
   SC-LOG); si se escribe uno que ya existe, se avisa al instante y se ofrece uno libre. La **ubicación** es
@@ -140,13 +139,21 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   **Tipos de unidad**: además de los del sistema, se pueden agregar tipos (desde la caja Otro tipo de unidad o en
   Unidades › Tipos de unidad), marcando si dependen de otro tipo, si su gente es de fuera del PAE, su ícono y el inicio
   de sus códigos. Se editan, y se eliminan si ninguna unidad los usa.
-- **Catálogos generales**: listas que usan los formularios, en pestañas: **modalidad de trabajo** (presencial,
-  teletrabajo, mixta…), **grado de instrucción** y **tipos de documento** (DNI, carné de extranjería, pasaporte; fijos).
+- **Catálogos generales**: una lista a la izquierda con buscador y, al lado, el catálogo elegido; así entran los que
+  hagan falta (en el celular se elige en un selector). Se busca por el catálogo o por una de sus opciones.
+  **Tipos de usuario**: los cuatro del sistema y los que se creen con **Nuevo tipo**: se pone el nombre y a cuál se
+  parece, y empieza con su misma política y sus mismos perfiles (nunca los de la consola). Dentro de cada tipo están sus
+  usuarios, los perfiles que puede recibir y su **política de ingreso**. Solo el Oficial de seguridad publica, crea,
+  renombra o desactiva. **Historial de versiones** con lo que cambió en cada una, ver cómo quedó, **comparar dos
+  versiones** campo por campo y **restaurar** valores anteriores (se publica como versión nueva). Un tipo desactivado ya
+  no se ofrece; quien lo tiene lo conserva. Desde la ficha del usuario se abre la política que le toca.
+  Los demás: **modalidad de trabajo** (presencial, teletrabajo, mixta…), **grado académico** y **tipos de documento**
+  (DNI, carné de extranjería, pasaporte; fijos).
   Agregar con vista de cómo se guardará (sin espacios de más y con mayúscula inicial), renombrar en la misma fila
   (Enter guarda, Esc cancela) y activar o desactivar; nunca se borra, porque hay personas que lo usan (se ve cuántas).
   Los repetidos se avisan al escribir y se vuelven a revisar en la capa de datos. También se puede agregar un valor
   nuevo desde el mismo selector del formulario.
-- **Asignación de accesos**: cada acceso en una fila con **persona, cargo, perfil, sistema, ámbito, vigencia y origen**
+- **Accesos**: cada acceso en una fila con **persona, cargo, perfil, sistema, ámbito, vigencia y origen**
   (carga inicial, asignación directa, por cargo, por grupo, por solicitud o delegación temporal). Pestañas de vigentes,
   por vencer en 15 días y vencidos. Renovar 30, 90 o 365 días, quitar la fecha de fin, quitar el acceso. **Dar acceso** en 3 pasos: aplicativo y
   perfil → a quién (un grupo por tipo y unidades, varias personas o una) → ámbito, vencimiento y motivo, con vista previa
@@ -154,8 +161,6 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   confirmar, vuelve a su ficha. Un grupo puede seguir dándose solo a quienes se registren después. Los perfiles privilegiados
   no se dan en bloque.
 - **Resumen**: cifras y lo que requiere atención (solicitudes por decidir, altas por aprobar, bloqueadas, inactivas, secretos por rotar).
-- **Perfiles de acceso**: todos los perfiles de todos los sistemas en una tabla: para quién son, cuántas personas los
-  tienen, qué cargos los reciben, con cuáles no se pueden juntar y si son del sistema de seguridad.
 - **Perfiles por cargo**: se elige un cargo (o se escribe uno nuevo) y se le agregan perfiles con su ámbito (la unidad
   de cada persona o una fija). Quien llegue con ese cargo los recibe solo al registrarse; se puede dar ya a quienes lo
   tienen, con vista previa de a quiénes les llega y a quiénes no (y por qué). Dejar de dar o quitar a todos.
@@ -167,15 +172,15 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Por aprobar**: accesos pedidos, altas por aprobar e historial. La lista, el detalle y la confirmación dicen el
   **sistema**, los **módulos**, el perfil, el ámbito y qué podrá hacer en cada opción. El oficial ve las de todos los
   sistemas y unidades; el responsable de una unidad, solo las de la suya. El resto no entra a la consola: solo pide. Aprobar da el perfil al instante; rechazar pide motivo.
-  Separación de funciones: ni quien pide ni quien recibe el acceso pueden aprobarlo. El organizador solo decide los de su unidad.
-- **Organizadores**: primero se elige la **unidad** y después solo aparecen las personas que trabajan en ella (un
-  organizador solo administra su propia unidad). Si la persona no está, se la **registra desde el mismo buscador** y, al
+  Separación de funciones: ni quien pide ni quien recibe el acceso pueden aprobarlo. El responsable solo decide los de su unidad.
+- **Responsables**: primero se elige la **unidad** y después solo aparecen las personas que trabajan en ella (un
+  responsable solo administra su propia unidad). Si la persona no está, se la **registra desde el mismo buscador** y, al
   crear su cuenta, se vuelve con ella ya elegida. Lo mismo en Dar acceso a una persona. Se nombra con lo que puede hacer
   (crear usuarios con aprobación, suspender, dar de baja, cerrar sesiones, dar accesos), los tipos de usuario, los
   aplicativos y **los perfiles exactos** que puede dar, siempre con el ámbito de su unidad y nunca perfiles de seguridad.
 - **Usuarios**: tabla con filtros por estado y tipo, búsqueda, orden mayor a menor, paginación, menú ⋮ (con Dar acceso)
-  y clic derecho. Alta, **importación CSV** con validación por fila, **aprobación** de altas pedidas por organizadores,
-  suspensión, reactivación, baja, desbloqueo, cierre de sesiones, accesos y **nombrar organizador** (administración
+  y clic derecho. Alta, **importación CSV** con validación por fila, **aprobación** de altas pedidas por responsables,
+  suspensión, reactivación, baja, desbloqueo, cierre de sesiones, accesos y **nombrar responsable de accesos** (administración
   delegada con límites). **Datos de la persona** en el alta y en Editar datos: nombres, apellido paterno y materno
   (sin espacios de más y con mayúscula inicial), tipo y número de documento (DNI de 8 cifras, carné de extranjería o CPP de 9,
   pasaporte de 6 a 12 letras o números; el repetido se avisa al escribir), sexo, fecha de nacimiento (entre 18 y 90 años), celular de 9 cifras que
@@ -186,7 +191,7 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   El alta empieza por el **documento**: si la persona ya tiene cuenta se muestra la suya (ver, dar acceso o reactivar) y
   no se registra otra; si no, se abre el resto del formulario. Con un DNI y la conexión Consulta de RENIEC activa
   (Aplicativos, Conexiones), los nombres, el sexo y la fecha de nacimiento llegan solos (respuesta de ejemplo).
-  El alta **solo crea la cuenta**: los accesos se dan después, en el paso 6 (Asignación de accesos), y al
+  El alta **solo crea la cuenta**: los accesos se dan después, en el paso 6 (Accesos), y al
   confirmar se llega a su ficha con el botón Dar acceso. El usuario y el correo **no se llenan solos**: se sugiere uno
   libre y se usa con un toque. El usuario sigue la regla del PAE: inicial del nombre y primer apellido (`rquispe`); si
   ya existe, se agrega la inicial del segundo nombre o, si no tiene, la segunda letra del primero (`requispe`,
@@ -198,9 +203,6 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Revisión de accesos**: cada cierto tiempo, cada responsable confirma si su gente aún necesita sus accesos
   (Mantener o Quitar, con sugerencias). Quitar es inmediato; al cerrar, lo no revisado se mantiene o se quita según se
   eligió. Resultado descargable.
-- **Políticas**: una por tipo de usuario. Solo el Oficial de seguridad publica (si entras como Administración de
-  accesos, un aviso ofrece entrar como Oficial). **Historial de versiones** con lo que cambió en cada una, ver cómo quedó,
-  **comparar dos versiones** campo por campo y **restaurar** valores anteriores (se publica como versión nueva).
 - **Sesiones activas**: quién está en línea, inactivo o sin señal; anular una sesión o todas las de una persona.
 - **Aplicativos**: registrar un **aplicativo nuevo con un asistente de 3 pasos** en una sola confirmación:
   datos y direcciones, estructura (módulos, opciones y acciones; se puede copiar de otro aplicativo) y perfiles con
@@ -217,12 +219,12 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Bitácora**: ingreso, salida, fallido, bloqueo, desbloqueo, anulación y cambios de administración. Solo se agrega.
   Comprueba que **ningún código de doble factor** aparezca. Exportación CSV.
 - **Reportes de auditoría**: accesos vigentes, cuentas privilegiadas, cuentas inactivas, fallidos y bloqueos, cambios
-  de accesos, accesos negados, solicitudes y organizadores vigentes. Periodo (7, 30, 90 días o todo) y exportación CSV
+  de accesos, accesos negados, solicitudes y responsables vigentes. Periodo (7, 30, 90 días o todo) y exportación CSV
   (cada exportación queda en la bitácora; se neutralizan fórmulas en las celdas).
 
 Los campos de texto largo (motivo, justificación, sustento) tienen **contador** (mínimo y máximo) y un botón de
 **sugerencias** que escribe un texto frecuente en el campo (cada toque trae otro; se puede deshacer; simulado, sin IA
-real). Los términos difíciles (ámbito, tipo de usuario, acceso, organizador…) tienen un **?** con una explicación corta.
+real). Los términos difíciles (ámbito, tipo de usuario, acceso, responsable…) tienen un **?** con una explicación corta.
 Mientras algo carga se ve el **logo con tres órbitas** (rojo, verde y azul) al centro de la pantalla, en cualquier
 tamaño. Las tarjetas que van lado a lado siempre terminan a la misma altura.
 
@@ -249,13 +251,13 @@ queda en la bitácora.
 | **RQ-AUT-03** Perfil del sistema de seguridad exige app autenticadora | Lucía y Martín; al dar un perfil privilegiado se marca `exigeAutenticador` |
 | **RQ-AUT-04** Contraseña con algoritmo adaptativo y sal | PBKDF2-SHA512, 100 000 iteraciones, sal de 128 bits (WebCrypto) |
 | **RQ-AUT-05** Bloqueo por intentos fallidos | Intentos de la política, correo de aviso, desbloqueo solo del oficial |
-| **RQ-AUT-06** Políticas parametrizables con versión y sustento | Editor de políticas con diferencias, impacto e historial |
+| **RQ-AUT-06** Políticas parametrizables con versión y sustento | Catálogos generales, Tipos de usuario: política con diferencias, impacto e historial |
 | **RQ-AUT-07** Inactividad y suspensión | Cierre por inactividad, aviso previo, suspensión manual y por días sin ingreso |
 | **RQ-AUT-08** Cuentas de servicio con rotación | Aplicativos, pestaña Conexiones: cambio de clave (solo se guarda la huella) y prueba |
 | **RQ-AUT-09** Credencial sin señal, anulable | Sesión de Raúl en campo: anulación pendiente hasta reconectar |
 | **RQ-AUT-10** Credencial sin perfiles ni documento | Mi credencial: solo sub, tipo_usuario, amr, name, exp; permisos en `/autorizacion/mi-contexto` |
 | **RQ-AUT-11** Directorio institucional (LDAPS) | Opcional, solo personal interno, **por confirmar con la UTI (P-42)**; simulación de caída en `/demo` (ruta oculta, fuera del menú) |
-| **RQ-IDE-05** Suspender y reactivar | Identidades: suspender (admin u organizador) y reactivar (solo oficial) |
+| **RQ-IDE-05** Suspender y reactivar | Identidades: suspender (administrador o responsable) y reactivar (solo oficial) |
 
 ## Qué es simulado
 

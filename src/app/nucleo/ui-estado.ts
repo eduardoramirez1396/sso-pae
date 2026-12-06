@@ -11,7 +11,7 @@ import { IP_LOCAL } from './idp';
  * se usa un token aleatorio que solo vale en esta pestaña (mapa de referencias indirectas).
  * Si alguien escribe o altera la referencia, no se resuelve y queda en la bitácora.
  */
-export type TipoRef = 'identidad' | 'sesion' | 'cuenta' | 'cliente' | 'delegacion' | 'evento' | 'asignacion' | 'borrador' | 'politica' | 'perfil' | 'solicitud' | 'unidad' | 'regla' | 'revision';
+export type TipoRef = 'identidad' | 'sesion' | 'cuenta' | 'cliente' | 'delegacion' | 'evento' | 'asignacion' | 'borrador' | 'perfil' | 'solicitud' | 'unidad' | 'regla' | 'revision';
 
 @Injectable({ providedIn: 'root' })
 export class Refs {

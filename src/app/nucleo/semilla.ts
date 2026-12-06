@@ -24,15 +24,24 @@ export const CLAVE_DEMO = 'Clave.Demo.2026';
 export const EMISOR = 'https://idp.sgi-pae.example';
 export const AUDIENCIA_API = 'seg-api';
 
-export const TIPOS_USUARIO: TipoUsuario[] = [
-  { id: 'personal_pae', nombre: 'Personal del PAE', externo: false, descripcion: 'Sede central y unidades territoriales. Cuenta institucional.' },
-  { id: 'miembro_cgc', nombre: 'Miembro de CGC', externo: true, descripcion: 'Integrantes de los comités de compra. Cuenta externa del PAE.' },
-  { id: 'proveedor', nombre: 'Proveedor', externo: true, descripcion: 'Personal de las empresas proveedoras. Cuenta externa del PAE.' },
-  { id: 'personal_campo', nombre: 'Personal en campo', externo: false, descripcion: 'Supervisión en planta y en la institución educativa. Usa la app de campo.' },
+const TIPOS_USUARIO: TipoUsuario[] = [
+  { id: 'personal_pae', nombre: 'Personal del PAE', externo: false },
+  { id: 'miembro_cgc', nombre: 'Miembro de CGC', externo: true },
+  { id: 'proveedor', nombre: 'Proveedor', externo: true },
+  { id: 'personal_campo', nombre: 'Personal en campo', externo: false },
 ];
-
-export const nombreTipo = (id: TipoUsuarioId): string => TIPOS_USUARIO.find((t) => t.id === id)?.nombre ?? id;
-export const esExterno = (id: TipoUsuarioId): boolean => TIPOS_USUARIO.find((t) => t.id === id)?.externo ?? true;
+/** De dónde salen los tipos creados o cambiados desde la consola (lo conecta Idp; leerlo dentro de un computed lo vuelve reactivo). */
+let tiposGuardados: () => TipoUsuario[] = () => [];
+export function conectarTiposUsuario(fuente: () => TipoUsuario[]): void {
+  tiposGuardados = fuente;
+}
+export const todosTiposUsuario = (): TipoUsuario[] => {
+  const g = tiposGuardados();
+  return [...TIPOS_USUARIO.map((t) => g.find((x) => x.id === t.id) ?? t), ...g.filter((x) => !TIPOS_USUARIO.some((t) => t.id === x.id))];
+};
+export const tipoUsuarioDef = (id: TipoUsuarioId): TipoUsuario | undefined => todosTiposUsuario().find((t) => t.id === id);
+export const nombreTipo = (id: TipoUsuarioId): string => tipoUsuarioDef(id)?.nombre ?? id;
+export const esExterno = (id: TipoUsuarioId): boolean => tipoUsuarioDef(id)?.externo ?? true;
 
 export const UNIDADES = [
   'Sede central · Oficina de seguridad',
@@ -182,6 +191,11 @@ const GENERADOS: { tipo: TipoUsuarioId; unidad: string; cargo: string; factor: M
 ];
 
 export const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** Primera letra en mayúscula y espacios de más fuera. */
+export function textoCatalogo(t: string): string {
+  const v = (t ?? '').trim().replace(/\s+/g, ' ');
+  return v ? v.charAt(0).toLocaleUpperCase('es') + v.slice(1) : '';
+}
 
 export function personasSemilla(ahora: number): Identidad[] {
   const base = (d: DefPersona): Identidad => ({

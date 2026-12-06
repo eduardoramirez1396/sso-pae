@@ -30,6 +30,7 @@ import {
   Politica,
   Sesion,
   TipoDocumento,
+  TipoUsuario,
   TipoUsuarioId,
   TxIngreso,
 } from './modelo';
@@ -46,7 +47,10 @@ import {
   eventosSemilla,
   nombreTipo,
   personasSemilla,
-  TIPOS_USUARIO,
+  conectarTiposUsuario,
+  textoCatalogo,
+  tipoUsuarioDef,
+  todosTiposUsuario,
   politicasSemilla,
   sesionesSemilla,
   sinTildes,
@@ -214,6 +218,11 @@ export class Idp {
     const s = this.sesionActual();
     return s ? (this.identidad(s.sub) ?? null) : null;
   });
+  private readonly _tiposUsuario = conectarTiposUsuario(() => this.estado().tiposUsuario ?? []);
+  /** Los del sistema y los creados en Catálogos generales. */
+  readonly tiposUsuario = computed(() => todosTiposUsuario());
+  /** Los que se ofrecen al registrar o cambiar a una persona. */
+  readonly tiposActivos = computed(() => this.tiposUsuario().filter((t) => !t.inactivo));
   readonly politicasVigentes = computed(() => {
     const mapa = new Map<TipoUsuarioId, Politica>();
     for (const p of this.estado().politicas) {
@@ -1086,6 +1095,7 @@ export class Idp {
     if (!/^[a-z0-9._-]{3,}$/.test(usuario)) return { ok: false, mensaje: 'El usuario solo admite letras, números, punto y guion.' };
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) return { ok: false, mensaje: 'El correo no tiene un formato válido.' };
     if (!d.unidad) return { ok: false, mensaje: 'Falta la unidad.' };
+    if (!this.tiposActivos().some((t) => t.id === d.tipo)) return { ok: false, mensaje: 'Ese tipo de usuario no existe o está desactivado.' };
     if (this.estado().identidades.some((i) => i.usuario === usuario || i.correo.toLowerCase() === usuario)) return { ok: false, mensaje: 'Ese nombre de usuario ya está en uso.' };
     if (this.duenoCorreo(correo)) return { ok: false, mensaje: 'Ya existe un usuario con ese correo.' };
     const correoPersonal = d.correoPersonal?.trim().toLowerCase() || undefined;
@@ -1262,7 +1272,7 @@ export class Idp {
     const id = this.identidad(sub);
     if (!id) throw new Error('La cuenta ya no existe.');
     if (id.estado === 'baja') throw new Error('La cuenta está dada de baja.');
-    if (!TIPOS_USUARIO.some((t) => t.id === d.tipo)) throw new Error('Ese tipo de usuario no existe.');
+    if (d.tipo !== id.tipo && !this.tiposActivos().some((t) => t.id === d.tipo)) throw new Error('Ese tipo de usuario no existe o está desactivado.');
     const unidad = d.unidad.trim();
     if (!unidad) throw new Error('Elige la unidad.');
     const nueva: CuentaPersona = { tipo: d.tipo, unidad, cargo: d.cargo.trim() };
@@ -1413,6 +1423,64 @@ export class Idp {
         this.finalizarSesion(s.sid, 'anulada', `Nueva versión ${nueva.version} de la política`, actor);
     }
     return { ok: true, mensaje: `Se publicó la versión ${nueva.version} de ${nombreTipo(nueva.tipo)}.` };
+  }
+
+  // ---------- Tipos de usuario (los métodos que cambian algo solo los llama el seg-api, que revisa el permiso) ----------
+  problemaTipoUsuario(nombre: string, excluir?: TipoUsuarioId): string {
+    const v = textoCatalogo(nombre);
+    if (!v) return 'Escribe el nombre.';
+    if (v.length < 3) return 'Usa al menos 3 letras.';
+    if (v.length > 40) return 'Usa como máximo 40 caracteres.';
+    if (!/^[\p{L}\d][\p{L}\d .,()/-]*$/u.test(v)) return 'Usa solo letras, números, espacios y . , ( ) / -';
+    const igual = this.tiposUsuario().find((t) => t.id !== excluir && sinTildes(t.nombre) === sinTildes(v));
+    if (igual) return igual.inactivo ? `Ya existe y está desactivado: ${igual.nombre}. Actívalo en lugar de crear otro.` : `Ya existe: ${igual.nombre}.`;
+    return '';
+  }
+  /** El tipo nuevo empieza con la política del que se parece: así nunca queda alguien sin reglas de ingreso. */
+  crearTipoUsuario(nombre: string, parecido: TipoUsuarioId, actor: Actor): TipoUsuario {
+    const p = this.problemaTipoUsuario(nombre);
+    if (p) throw new Error(p);
+    const base = tipoUsuarioDef(parecido);
+    if (!base) throw new Error('Elige a qué tipo se parece.');
+    const v = textoCatalogo(nombre);
+    const raiz = sinTildes(v).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tipo';
+    let id: TipoUsuarioId = `tu-${raiz}`;
+    for (let n = 2; tipoUsuarioDef(id); n++) id = `tu-${raiz}-${n}`;
+    const t: TipoUsuario = { id, nombre: v, externo: base.externo };
+    const origen = this.politica(parecido);
+    const politica: Politica = { ...structuredClone(origen), tipo: id, version: 1, publicada: this.reloj.ahora(), autor: actor.nombre, sustento: `Versión inicial: empieza igual que ${base.nombre} (v${origen.version}).` };
+    this.almacen.mutar((e) => {
+      e.tiposUsuario = [...(e.tiposUsuario ?? []), t];
+      e.politicas.push(politica);
+    });
+    this.bitacora.registrar({ tipo: 'politica', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Publicó la versión 1 de ${v}. Sustento: ${politica.sustento}`, resultado: 'ok' });
+    return t;
+  }
+  renombrarTipoUsuario(id: TipoUsuarioId, nombre: string, actor: Actor): TipoUsuario {
+    const t = tipoUsuarioDef(id);
+    if (!t) throw new Error('Ese tipo de usuario ya no existe.');
+    const p = this.problemaTipoUsuario(nombre, id);
+    if (p) throw new Error(p);
+    const v = textoCatalogo(nombre);
+    if (v === t.nombre) throw new Error('El nombre es el mismo.');
+    this.guardarTipo({ ...t, nombre: v });
+    this.bitacora.registrar({ tipo: 'catalogo', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Cambió el nombre del tipo de usuario ${t.nombre} por ${v}.`, antes: t.nombre, despues: v, resultado: 'ok' });
+    return { ...t, nombre: v };
+  }
+  /** Devuelve si quedó activo. */
+  alternarTipoUsuario(id: TipoUsuarioId, actor: Actor): boolean {
+    const t = tipoUsuarioDef(id);
+    if (!t) throw new Error('Ese tipo de usuario ya no existe.');
+    if (id === 'personal_pae') throw new Error('Este tipo no se desactiva: lo usan quienes administran la consola.');
+    this.guardarTipo({ ...t, inactivo: !t.inactivo });
+    this.bitacora.registrar({ tipo: 'catalogo', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `${t.inactivo ? 'Activó' : 'Desactivó'} el tipo de usuario ${t.nombre}.`, resultado: 'ok' });
+    return !!t.inactivo;
+  }
+  private guardarTipo(t: TipoUsuario): void {
+    this.almacen.mutar((e) => {
+      const l = e.tiposUsuario ?? [];
+      e.tiposUsuario = l.some((x) => x.id === t.id) ? l.map((x) => (x.id === t.id ? t : x)) : [...l, t];
+    });
   }
 
   /** Cambia el orden de los aplicativos: así se listan en Tus sistemas y en los selectores. Solo lo llama el seg-api. */

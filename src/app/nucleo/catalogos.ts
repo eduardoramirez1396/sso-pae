@@ -3,6 +3,7 @@ import { Almacen } from './persistencia';
 import { Reloj } from './reloj';
 import { Bitacora } from './externos';
 import { Actor, IP_LOCAL } from './idp';
+import { sinTildes, textoCatalogo } from './semilla';
 
 /**
  * Catálogos generales: listas de opciones que el administrador mantiene sin tocar código
@@ -24,14 +25,13 @@ export interface DefCatalogo {
   nombre: string;
   singular: string;
   articulo: string; // la, el
-  descripcion: string;
   donde: string;
   icono: string;
 }
 
 export const CATALOGOS: DefCatalogo[] = [
-  { id: 'modalidad', nombre: 'Modalidades de trabajo', singular: 'modalidad', articulo: 'la', descripcion: 'Cómo trabaja la persona: en la oficina, desde casa o de las dos formas.', donde: 'Su cuenta, al crear o editar un usuario', icono: 'monitor' },
-  { id: 'grado', nombre: 'Grados académicos', singular: 'grado académico', articulo: 'el', descripcion: 'El último grado o título que tiene la persona.', donde: 'Datos de la persona', icono: 'documento' },
+  { id: 'modalidad', nombre: 'Modalidades de trabajo', singular: 'modalidad', articulo: 'la', donde: 'la cuenta del usuario', icono: 'monitor' },
+  { id: 'grado', nombre: 'Grados académicos', singular: 'grado académico', articulo: 'el', donde: 'los datos del usuario', icono: 'documento' },
 ];
 
 const SEMILLA: Record<TipoCatalogo, [string, string][]> = {
@@ -51,13 +51,7 @@ const SEMILLA: Record<TipoCatalogo, [string, string][]> = {
   ],
 };
 
-export const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-/** Primera letra en mayúscula y espacios de más fuera. */
-export function textoCatalogo(t: string): string {
-  const v = (t ?? '').trim().replace(/\s+/g, ' ');
-  return v ? v.charAt(0).toLocaleUpperCase('es') + v.slice(1) : '';
-}
+export { sinTildes, textoCatalogo };
 
 @Injectable({ providedIn: 'root' })
 export class Catalogos {

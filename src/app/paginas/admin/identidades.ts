@@ -11,7 +11,7 @@ import { Bitacora } from '../../nucleo/externos';
 import { Acciones, BorradorAcceso, BorradorDelegacion, BorradorIdentidad, BorradorPersona, cuentaNoActiva, estadoTexto, estadoTono, volverSeguro } from '../../nucleo/acciones';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, fechaHora, hace, isoLocal, Reloj } from '../../nucleo/reloj';
-import { ambitoDe, nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
+import { ambitoDe, esExterno, nombreTipo, nombreTipoUnidad } from '../../nucleo/semilla';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { Ayuda, AYUDA } from '../../ui/ayuda';
 import { UnidadRapida } from './unidades';
@@ -101,7 +101,7 @@ function accionesDe(i: Identidad, puede: (p: Permiso, i: Identidad) => boolean, 
     <div class="mt-3">
       <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por nombre, usuario, documento o unidad" ordenInicial="creado" [descendente]="true" vacio="No hay usuarios con este filtro." (accion)="alAccion($event)" (abrir)="abrir($event)">
         <div filtros class="flex flex-wrap items-center gap-2">
-          <app-selector class="w-full sm:w-52" [compacto]="true" [opciones]="opcionesTipo" placeholder="Todos los tipos" etiqueta="Filtrar por tipo de usuario" [valor]="tipo()" (valorChange)="tipo.set($event)" />
+          <app-selector class="w-full sm:w-52" [compacto]="true" [opciones]="opcionesTipo()" placeholder="Todos los tipos" etiqueta="Filtrar por tipo de usuario" [valor]="tipo()" (valorChange)="tipo.set($event)" />
           @if (ctx().rol !== 'organizador') {
             <app-selector class="w-full sm:w-64" [compacto]="true" [opciones]="unidadesFiltro()" placeholder="Todas las unidades" etiqueta="Filtrar por unidad" [valor]="unidadFiltro()" (valorChange)="unidadFiltro.set($event)" />
           }
@@ -120,10 +120,10 @@ export class Identidades implements OnInit {
   private readonly ui = inject(Interfaz);
   private readonly reloj = inject(Reloj);
   readonly filtroInicial = input<string>(undefined, { alias: 'filtro' });
-  protected readonly TIPOS = TIPOS_USUARIO;
+  readonly tipoQ = input<string>(undefined, { alias: 'tipo' });
   protected readonly ctx = this.vig.contexto;
   protected readonly filtro = signal('todas');
-  protected readonly tipo = signal('');
+  protected readonly tipo = linkedSignal(() => this.tipoQ() ?? '');
 
   private readonly visibles = computed(() => {
     const p = this.idp.personaActual();
@@ -149,7 +149,7 @@ export class Identidades implements OnInit {
   );
   readonly unidadQ = input<string>(undefined, { alias: 'unidad' });
   protected readonly unidadFiltro = linkedSignal(() => this.unidadQ() ?? '');
-  protected readonly opcionesTipo: OpcionSelector[] = TIPOS_USUARIO.map((t) => ({ valor: t.id, etiqueta: t.nombre }));
+  protected readonly opcionesTipo = computed<OpcionSelector[]>(() => this.idp.tiposUsuario().map((t) => ({ valor: t.id, etiqueta: t.nombre })));
   protected readonly unidadesFiltro = computed<OpcionSelector[]>(() => this.seg.unidades().map((u) => ({ valor: u.nombre, etiqueta: u.nombre, detalle: nombreTipoUnidad(u.tipo) })));
   protected readonly filas = computed(() => this.visibles().filter((i) => this.coincide[this.filtro()](i) && (!this.tipo() || i.tipo === this.tipo()) && (!this.unidadFiltro() || i.unidad === this.unidadFiltro())));
 
@@ -410,7 +410,7 @@ export class IdentidadNueva implements OnInit {
   protected readonly esOrg = computed(() => this.ctx().rol === 'organizador');
   /** Si puede dar accesos, al crear la cuenta sigue directo al paso 2. */
   protected readonly puedeAsignar = computed(() => this.ctx().permisos.has('accesos.asignar'));
-  protected readonly tipos = computed(() => (this.esOrg() ? TIPOS_USUARIO.filter((t) => this.ctx().delegacion?.tipos.includes(t.id)) : TIPOS_USUARIO));
+  protected readonly tipos = computed(() => this.idp.tiposActivos().filter((t) => !this.esOrg() || this.ctx().delegacion?.tipos.includes(t.id)));
   protected b: BorradorIdentidad = { nombre: '', persona: personaVacia(), usuario: '', correo: '', tipo: 'personal_pae', unidad: '', cargo: '', perfiles: [], ambitos: {} };
   protected readonly tipoSig = signal<TipoUsuarioId>('personal_pae');
   protected readonly unidad = signal('');
@@ -532,7 +532,7 @@ export class IdentidadNueva implements OnInit {
   /** Inicial del nombre y primer apellido (rquispe); si ya existe, se agrega una letra más (ver sugerirUsuario). */
   protected readonly usuarioSugerido = computed(() => sugerirUsuario(this.persona(), (u) => !!this.idp.porUsuario(u)));
   protected readonly usuarioFinal = computed(() => this.usuario().trim().toLowerCase());
-  protected readonly esExternoSel = computed(() => !!TIPOS_USUARIO.find((t) => t.id === this.tipoSig())?.externo);
+  protected readonly esExternoSel = computed(() => esExterno(this.tipoSig()));
   /** Correo institucional sugerido para el personal interno, solo si nadie lo usa. A los externos no se les sugiere. */
   protected readonly correoSugerido = computed(() => {
     if (this.esExternoSel()) return '';
@@ -759,7 +759,7 @@ export class IdentidadesImportar implements OnInit {
     this.ui.fijar('Importar usuarios', [MIGA_ADMIN, MIGA_ID, { t: 'Importar' }]);
   }
   protected tipo(t: TipoUsuarioId): string {
-    return TIPOS_USUARIO.some((x) => x.id === t) ? nombreTipo(t) : String(t || '¿tipo?');
+    return t ? nombreTipo(t) : '¿tipo?';
   }
   private readonly catalogos = inject(Catalogos);
   /** Acepta el código o el nombre de la opción (sin importar tildes ni mayúsculas). Undefined si no existe. */
@@ -767,6 +767,10 @@ export class IdentidadesImportar implements OnInit {
     if (!v.trim()) return '';
     const x = sinTildesCat(v.trim());
     return this.catalogos.activos(t).find((i) => i.id === x || sinTildesCat(i.nombre) === x)?.id;
+  }
+  /** El tipo de usuario también se acepta por su código o por su nombre. */
+  private tipoDe(v: string): TipoUsuarioId {
+    return this.idp.tiposActivos().find((t) => sinTildesCat(t.nombre) === sinTildesCat(v))?.id ?? (v as TipoUsuarioId);
   }
   protected doc(f: FilaImport): string {
     return documentoTexto({ tipoDocumento: f.datos.persona.tipoDocumento || undefined, numeroDocumento: f.datos.persona.numeroDocumento }) || 'Sin documento';
@@ -805,7 +809,7 @@ export class IdentidadesImportar implements OnInit {
         grado: this.deCatalogo('grado', get('grado')) ?? '',
       });
       const modalidad = this.deCatalogo('modalidad', get('modalidad'));
-      const d: BorradorIdentidad = { nombre: nombreCompleto(persona), persona, modalidad: modalidad || undefined, usuario: get('usuario').trim().toLowerCase(), correo: get('correo').toLowerCase(), correoPersonal: get('correo_personal').toLowerCase() || undefined, tipo: get('tipo') as TipoUsuarioId, unidad: get('unidad'), cargo: get('cargo'), perfiles: [] };
+      const d: BorradorIdentidad = { nombre: nombreCompleto(persona), persona, modalidad: modalidad || undefined, usuario: get('usuario').trim().toLowerCase(), correo: get('correo').toLowerCase(), correoPersonal: get('correo_personal').toLowerCase() || undefined, tipo: this.tipoDe(get('tipo')), unidad: get('unidad'), cargo: get('cargo'), perfiles: [] };
       const claveDoc = `${persona.tipoDocumento}:${persona.numeroDocumento}`;
       let error = '';
       if (get('tipo_documento') && !persona.tipoDocumento) error = `Tipo de documento desconocido: ${get('tipo_documento')}. Usa DNI, CE, CPP o PAS.`;
@@ -815,7 +819,7 @@ export class IdentidadesImportar implements OnInit {
       else if (problemaPersona(persona, ahora, (t, n) => this.idp.porDocumento(t, n))) error = problemaPersona(persona, ahora, (t, n) => this.idp.porDocumento(t, n));
       else if (!d.usuario || !d.correo) error = 'Faltan el usuario o el correo.';
       else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo)) error = 'El correo no es válido.';
-      else if (!TIPOS_USUARIO.some((t) => t.id === d.tipo)) error = `Tipo desconocido: ${d.tipo}.`;
+      else if (!this.idp.tiposActivos().some((t) => t.id === d.tipo)) error = `Tipo desconocido o desactivado: ${d.tipo}. Revísalo en Catálogos generales.`;
       else if (this.seg.unidad(d.unidad)?.estado !== 'activa') error = `Unidad desconocida o inactiva: ${d.unidad}. Créala primero en Unidades.`;
       else if (this.idp.porUsuario(d.usuario) || this.idp.duenoCorreo(d.correo)) error = 'Ya existe un usuario con ese usuario o correo.';
       else if (d.correoPersonal && errorCorreoPersonal(d.correoPersonal, d.correo, this.idp.duenoCorreo(d.correoPersonal))) error = `Correo personal: ${errorCorreoPersonal(d.correoPersonal, d.correo, this.idp.duenoCorreo(d.correoPersonal))}`;
@@ -996,7 +1000,7 @@ export class IdentidadEditar implements OnInit {
     if (d) return `Ese correo ya lo usa ${d.nombre}.`;
     return this.correoVisto() && !FORMA_CORREO.test(c) ? 'Revisa el correo: debe tener la forma nombre@dominio.pe.' : '';
   });
-  protected readonly etiquetaCorreo = computed(() => (TIPOS_USUARIO.find((t) => t.id === this.tipo())?.externo ? 'Correo principal' : 'Correo institucional'));
+  protected readonly etiquetaCorreo = computed(() => (esExterno(this.tipo()) ? 'Correo principal' : 'Correo institucional'));
   private readonly correoPersonalLimpio = computed(() => this.correoPersonal().trim().toLowerCase());
   private readonly problemaCorreoPersonal = computed(() => errorCorreoPersonal(this.correoPersonalLimpio(), this.correoLimpio(), this.idp.duenoCorreo(this.correoPersonalLimpio(), this.sub() ?? undefined)));
   /** Repetido, igual al institucional o del PAE se avisa al momento; la forma, al salir del campo. */
@@ -1019,7 +1023,7 @@ export class IdentidadEditar implements OnInit {
   protected readonly cargo = signal('');
   private readonly cuenta = computed<CuentaPersona>(() => ({ tipo: this.tipo(), unidad: this.unidad(), cargo: this.cargo() }));
   protected readonly opcionesTipo = computed<OpcionSelector[]>(() =>
-    TIPOS_USUARIO.filter((t) => !this.esOrg() || this.ctx().delegacion?.tipos.includes(t.id) || t.id === this.persona()?.tipo).map((t) => ({ valor: t.id, etiqueta: t.nombre, grupo: t.externo ? 'Externos' : 'Internos' })),
+    this.idp.tiposUsuario().filter((t) => t.id === this.persona()?.tipo || (!t.inactivo && (!this.esOrg() || this.ctx().delegacion?.tipos.includes(t.id)))).map((t) => ({ valor: t.id, etiqueta: t.nombre, grupo: t.externo ? 'Externos' : 'Internos' })),
   );
   protected readonly opcionesUnidad = computed(() => (this.esOrg() ? opcionesDe([this.ctx().unidad!]) : opcionesDe([...this.seg.unidadesActivas().map((u) => u.nombre), this.persona()?.unidad ?? ''])));
   protected readonly opcionesCargo = computed<OpcionSelector[]>(() => {
@@ -1188,7 +1192,7 @@ export class IdentidadEditar implements OnInit {
           <div><dt>Celular</dt><dd class="mono">{{ celular(i.celular) || '—' }}</dd></div>
           <div><dt>Sexo y edad</dt><dd>{{ sexoEdad(i) || '—' }}</dd></div>
           <div><dt>Grado académico</dt><dd>{{ catalogos.nombre('grado', i.grado) || '—' }}</dd></div>
-          <div><dt class="flex items-center gap-1">Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo" /></dt><dd>{{ tipoNombre(i.tipo) }}</dd></div>
+          <div><dt class="flex items-center gap-1">Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo" /></dt><dd>{{ tipoNombre(i.tipo) }}@if (puedePolitica()) {<a [routerLink]="['/admin/catalogos/usuario', i.tipo]" class="enlace block text-[12px] font-normal">Ver su política de ingreso</a>}</dd></div>
           <div><dt>Unidad</dt><dd>{{ i.unidad }}</dd></div>
           <div><dt>Modalidad de trabajo</dt><dd>{{ catalogos.nombre('modalidad', i.modalidad) || '—' }}</dd></div>
           <div><dt>Cuenta creada</dt><dd>{{ fecha(i.creado) }}<span class="block text-[12px] font-normal text-tenue">por {{ i.creadoPor }}</span></dd></div>
@@ -1394,6 +1398,7 @@ export class IdentidadDetalle implements OnInit {
   protected readonly persona = computed(() => (this.sub() ? this.idp.identidad(this.sub()!) : undefined));
   private readonly actor = computed(() => this.idp.personaActual()?.sub ?? '');
   protected readonly pol = computed(() => this.idp.politica(this.persona()!.tipo));
+  protected readonly puedePolitica = computed(() => this.vig.contexto().permisos.has('politicas.ver'));
   protected readonly sesiones = computed(() => this.idp.sesionesDe(this.sub() ?? '').filter((s) => s.estado === 'activa'));
   protected readonly asignaciones = computed(() => this.seg.asignacionesDe(this.sub() ?? ''));
   protected readonly delegacion = computed(() => this.seg.delegacionDe(this.sub() ?? ''));
@@ -1571,7 +1576,7 @@ export class IdentidadDetalle implements OnInit {
     return estadoTono(i);
   }
   protected esExterno(i: Identidad): boolean {
-    return !!TIPOS_USUARIO.find((t) => t.id === i.tipo)?.externo;
+    return esExterno(i.tipo);
   }
   protected tipoNombre(t: TipoUsuarioId): string {
     return nombreTipo(t);
@@ -1685,7 +1690,7 @@ export class IdentidadDetalle implements OnInit {
         <fieldset>
           <legend class="etiqueta requerido"><span class="paso-num">3</span>¿A quiénes de {{ b.unidad }}?</legend>
           <div class="flex flex-wrap gap-2">
-            @for (t of TIPOS; track t.id) {
+            @for (t of tipos(); track t.id) {
               <label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-[13.5px] transition-colors" [class]="b.tipos.includes(t.id) ? 'border-marca-300 bg-marca-50/50' : 'border-linea'"><input type="checkbox" class="size-4 accent-marca-600" [checked]="b.tipos.includes(t.id)" (change)="alternarTipo(t.id)" />{{ t.nombre }}</label>
             }
           </div>
@@ -1805,7 +1810,7 @@ export class Delegar implements OnInit {
   }
   /** Unidad que administraba antes, si ya no es donde trabaja. */
   protected readonly antes = signal('');
-  protected readonly TIPOS = TIPOS_USUARIO;
+  protected readonly tipos = computed(() => this.idp.tiposUsuario().filter((t) => !t.inactivo || this.b.tipos.includes(t.id)));
   protected readonly NOMBRES = NOMBRE_PERMISO_DELEGADO;
   protected readonly PERMISOS = Object.keys(NOMBRE_PERMISO_DELEGADO) as (keyof PermisosDelegados)[];
   protected readonly clientes = computed(() => this.idp.clientes().filter((c) => c.estado === 'activo'));
