@@ -18,6 +18,7 @@ import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, isoLocal, Reloj } from '../../nucleo/reloj';
 import { nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
 import { Asignacion, ReglaAcceso, TipoUsuarioId } from '../../nucleo/modelo';
+import { Origenes } from '../../nucleo/origen';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 const MIGA_ACC = { t: 'Accesos', url: '/admin/accesos' };
@@ -145,11 +146,12 @@ export class AccesosPagina implements OnInit {
     if (d <= 15) return `En ${d} ${d === 1 ? 'día' : 'días'}`;
     return fecha(a.hasta);
   }
+  private readonly origenes = inject(Origenes);
   protected verPersona(sub: string): void {
-    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', sub)]);
+    this.origenes.verPersona(sub);
   }
   protected ir(accion: string, id: string): void {
-    void this.router.navigateByUrl(this.acc.url(accion, id));
+    void this.router.navigateByUrl(this.origenes.conVolver(this.acc.url(accion, id)));
   }
   protected alAccion(e: { id: string; fila: FilaAcceso }): void {
     if (e.id === 'persona') return this.verPersona(e.fila.sub);
@@ -580,7 +582,7 @@ const MOTIVOS = [
           <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ error() }}</p>
         }
         <div class="flex flex-wrap justify-end gap-2">
-          <a [routerLink]="ficha() ?? '/admin/accesos'" class="btn">{{ recien() ? 'Lo haré después' : 'Cancelar' }}</a>
+          <a [routerLink]="(regreso() ?? '/admin/accesos').split('?')[0]" [queryParams]="consulta(regreso())" class="btn">{{ recien() ? 'Lo haré después' : 'Cancelar' }}</a>
           <button type="submit" class="btn-primario">Revisar y dar acceso <app-icono n="chevron-der" [tam]="16" /></button>
         </div>
       </div>
@@ -608,6 +610,14 @@ export class DarAcceso implements OnInit {
   /** Llega desde un perfil: ya viene marcado. */
   readonly perfilQ = input<string>(undefined, { alias: 'perfil' });
   protected readonly refPersona = computed(() => this.personaQ() ?? this.nuevoQ());
+  /** Si se abrió desde otro módulo (un aplicativo, la ficha de una persona): Cancelar y el final vuelven ahí. */
+  readonly origenQ = input<string>(undefined, { alias: 'origen' });
+  private readonly origenesDar = inject(Origenes);
+  protected readonly origen = computed(() => this.origenesDar.de(this.origenQ()));
+  protected consulta(url: string | null): Record<string, string> | null {
+    const q = url?.split('?')[1];
+    return q ? Object.fromEntries(new URLSearchParams(q)) : null;
+  }
   private readonly refs = inject(Refs);
   protected readonly fecha = fecha;
   protected readonly MOTIVOS = MOTIVOS;
@@ -675,6 +685,8 @@ export class DarAcceso implements OnInit {
   protected readonly soltar = signal(false);
   protected readonly paraUna = computed(() => (this.soltar() ? null : this.fija()));
   protected readonly ficha = computed(() => (this.fija() ? `/admin/identidades/${this.refPersona()}` : null));
+  /** A dónde se vuelve: la pantalla de origen o, si se vino de la ficha, la ficha. */
+  protected readonly regreso = computed(() => this.origen()?.url ?? this.ficha());
   /** Si se eligió mal el tipo, la unidad o el cargo: se corrige en Editar datos y se vuelve aquí con la misma persona. */
   protected readonly puedeCorregir = computed(() => {
     const i = this.fija();
@@ -840,7 +852,8 @@ export class DarAcceso implements OnInit {
   }
   ngOnInit(): void {
     const f = this.fija();
-    this.ui.fijar('Dar acceso', f ? [MIGA_ADMIN, { t: 'Usuarios', url: '/admin/identidades' }, { t: f.nombre, url: this.ficha()! }, { t: 'Dar acceso' }] : [MIGA_ADMIN, MIGA_ACC, { t: 'Dar acceso' }]);
+    const o = this.origen();
+    this.ui.fijar('Dar acceso', o ? [MIGA_ADMIN, ...o.migas, { t: 'Dar acceso' }] : f ? [MIGA_ADMIN, { t: 'Usuarios', url: '/admin/identidades' }, { t: f.nombre, url: this.ficha()! }, { t: 'Dar acceso' }] : [MIGA_ADMIN, MIGA_ACC, { t: 'Dar acceso' }]);
     const pedido = this.refs.resolver('perfil', this.perfilQ());
     if (pedido && this.dables().some((p) => p.id === pedido && this.appsSel().includes(p.app))) {
       this.sel.set([pedido]);
@@ -912,7 +925,8 @@ export class DarAcceso implements OnInit {
       hasta: this.hasta(),
       motivo: this.motivo().trim(),
       modo: this.modo(),
-      ...(this.paraUna() ? { ficha: this.ficha()!, persona: this.refPersona() } : {}),
+      ...(this.paraUna() ? { ficha: this.regreso()!, persona: this.refPersona() } : this.origen() ? { ficha: this.origen()!.url } : {}),
+      volverA: this.router.url,
       ...(this.modo() === 'grupo' ? { grupo: { tipos: this.tipos(), unidades: this.unidadesGrupo(), automatica: this.automatica() } } : {}),
     };
     const id = this.borradores.guardar('accesos', b);

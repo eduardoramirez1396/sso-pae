@@ -15,6 +15,7 @@ import { Exportador } from '../../nucleo/exportar';
 import { DIA, fecha, hace, Reloj } from '../../nucleo/reloj';
 import { nombreTipoUnidad } from '../../nucleo/semilla';
 import { DecisionRevision, ItemRevision, RevisionAccesos } from '../../nucleo/modelo';
+import { Origenes } from '../../nucleo/origen';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 const MIGA_REV = { t: 'Revisión periódica', url: '/admin/revisiones' };
@@ -649,7 +650,8 @@ export class RevisionDetalle implements OnInit {
     });
     this.exportador.csv(`Revisión de accesos ${r.id}`, ['Persona', 'Usuario', 'Unidad', 'Perfil', 'Aplicativo', 'Ámbito', 'Responsable', 'Papel del responsable', 'Decisión', 'Decidió', 'Fecha'], filas, { detalle: `Descargó el resultado de la revisión ${r.id} (${filas.length} accesos).` });
   }
+  private readonly origenes = inject(Origenes);
   protected verPersona(sub: string): void {
-    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', sub)]);
+    this.origenes.verPersona(sub);
   }
 }

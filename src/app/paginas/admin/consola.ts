@@ -16,6 +16,7 @@ import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, fechaHora, hace, MIN, Reloj } from '../../nucleo/reloj';
 import { nombreTipo, TIPOS_USUARIO } from '../../nucleo/semilla';
 import { Evento, Politica, Sesion, Tono, TipoUsuarioId } from '../../nucleo/modelo';
+import { Origenes } from '../../nucleo/origen';
 
 /** Con el documento como primera contraseña, el doble factor siempre queda obligatorio. */
 function conReglaDocumento<T extends Pick<Politica, 'dobleFactor' | 'primeraClave'>>(p: T): T {
@@ -702,12 +703,13 @@ export class Sesiones implements OnInit {
   protected conteo(v: VistaSesion): number {
     return this.abiertas().filter((s) => this.enVista(s, v)).length;
   }
+  private readonly origenes = inject(Origenes);
   protected verPersona(s: Sesion): void {
-    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', s.sub)]);
+    this.origenes.verPersona(s.sub);
   }
   protected alAccion(e: { id: string; fila: Sesion }): void {
     if (e.id === 'persona') return this.verPersona(e.fila);
-    void this.router.navigateByUrl(this.acc.url(e.id, e.id === 'cerrar-sesiones' ? e.fila.sub : e.fila.sid));
+    void this.router.navigateByUrl(this.origenes.conVolver(this.acc.url(e.id, e.id === 'cerrar-sesiones' ? e.fila.sub : e.fila.sid)));
   }
 }
 

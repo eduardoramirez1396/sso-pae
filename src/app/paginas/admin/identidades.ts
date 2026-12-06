@@ -23,6 +23,7 @@ import { CampoFecha } from '../../ui/fecha';
 import { celularTexto, DatosPersona, datosDe, documentoTexto, DOMINIO_PAE, edad, errorCorreoPersonal, fechaIso, FORMA_CORREO, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, sugerirUsuario, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
 import { cambiosCuenta, cambiosPersona, CuentaPersona } from '../../nucleo/idp';
 import { Identidad, PermisosDelegados, Sesion, TipoUsuarioId } from '../../nucleo/modelo';
+import { Origenes } from '../../nucleo/origen';
 
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
@@ -1039,7 +1040,7 @@ export class IdentidadEditar implements OnInit {
     @if (persona(); as i) {
       <app-encabezado [titulo]="i.nombre" [sub]="(i.cargo || 'Sin cargo') + ' · ' + i.unidad">
         @if (origen(); as o) {
-          <a class="btn" [routerLink]="o.url" [queryParams]="{ pestana: 'personas' }"><app-icono n="chevron-izq" [tam]="16" /> Volver a {{ o.t }}</a>
+          <a class="btn" [routerLink]="o.url.split('?')[0]" [queryParams]="consulta(o.url)"><app-icono n="chevron-izq" [tam]="16" /> Volver a {{ o.t }}</a>
         }
         @for (a of principales(); track a.id) {
           <button type="button" [class]="a.tono === 'peligro' ? 'btn-peligro-suave' : 'btn'" (click)="ir(a.id)"><app-icono [n]="a.icono ?? 'clic'" [tam]="16" /> {{ a.etiqueta }}</button>
@@ -1095,7 +1096,7 @@ export class IdentidadEditar implements OnInit {
               <p class="mt-0.5 text-[12.5px] text-tenue">{{ resumenAccesos() }}</p>
             </div>
             @if (puedeDar()) {
-              <a routerLink="/admin/accesos/dar" [queryParams]="{ modo: 'una', persona: ref() }" class="btn-primario btn-sm"><app-icono n="llave" [tam]="15" /> Dar acceso</a>
+              <a routerLink="/admin/accesos/dar" [queryParams]="conOrigen({ modo: 'una', persona: ref() })" class="btn-primario btn-sm"><app-icono n="llave" [tam]="15" /> Dar acceso</a>
             }
           </div>
           <ul class="mt-3 space-y-2">
@@ -1130,7 +1131,7 @@ export class IdentidadEditar implements OnInit {
                 <b class="text-[14px] font-semibold">Aún no puede usar ningún aplicativo</b>
                 <p class="max-w-sm text-[12.5px] text-tenue">Dale su primer acceso: el aplicativo le aparecerá la próxima vez que entre.</p>
                 @if (puedeDar()) {
-                  <a routerLink="/admin/accesos/dar" [queryParams]="{ modo: 'una', persona: ref() }" class="btn-suave btn-sm mt-1"><app-icono n="llave" [tam]="15" /> Dar su primer acceso</a>
+                  <a routerLink="/admin/accesos/dar" [queryParams]="conOrigen({ modo: 'una', persona: ref() })" class="btn-suave btn-sm mt-1"><app-icono n="llave" [tam]="15" /> Dar su primer acceso</a>
                 }
               </li>
             }
@@ -1160,7 +1161,7 @@ export class IdentidadEditar implements OnInit {
               <p class="text-[12px] font-semibold text-tinta-2">También podría usar</p>
               <div class="mt-1.5 flex flex-wrap gap-1.5">
                 @for (o of otrasApps(); track o.id) {
-                  <a routerLink="/admin/accesos/dar" [queryParams]="{ modo: 'una', persona: ref(), app: o.id }" class="permiso-chip hover:border-marca-300 hover:text-marca-700"><app-icono n="mas" [tam]="13" /> {{ o.nombre }} <span class="text-tenue">· {{ o.n }} {{ o.n === 1 ? 'perfil' : 'perfiles' }}</span></a>
+                  <a routerLink="/admin/accesos/dar" [queryParams]="conOrigen({ modo: 'una', persona: ref(), app: o.id })" class="permiso-chip hover:border-marca-300 hover:text-marca-700"><app-icono n="mas" [tam]="13" /> {{ o.nombre }} <span class="text-tenue">· {{ o.n }} {{ o.n === 1 ? 'perfil' : 'perfiles' }}</span></a>
                 }
               </div>
             </div>
@@ -1229,12 +1230,12 @@ export class IdentidadEditar implements OnInit {
                 </div>
                 <p class="mt-2 text-[12.5px] text-tenue">Tipos: {{ tiposDe(d.tipos) }} · Aplicativos: {{ appsDe(d.apps, d.perfiles) }}</p>
                 <div class="mt-3 flex gap-2">
-                  <a [routerLink]="['/admin/identidades', ref(), 'delegar']" class="btn btn-sm">Cambiar</a>
+                  <a [routerLink]="['/admin/identidades', ref(), 'delegar']" [queryParams]="conOrigen()" class="btn btn-sm">Cambiar</a>
                   <button type="button" class="btn-peligro-suave btn-sm" (click)="revocar(d.id)">Revocar</button>
                 </div>
               } @else {
                 <p class="mt-1 text-[12.5px] text-tenue">Puede administrar a la gente de su unidad, con los límites que tú pongas.</p>
-                <a [routerLink]="['/admin/identidades', ref(), 'delegar']" class="btn-suave btn-sm mt-3"><app-icono n="usuario-mas" [tam]="15" /> Nombrarlo responsable de accesos</a>
+                <a [routerLink]="['/admin/identidades', ref(), 'delegar']" [queryParams]="conOrigen()" class="btn-suave btn-sm mt-3"><app-icono n="usuario-mas" [tam]="15" /> Nombrarlo responsable de accesos</a>
               }
             </section>
           }
@@ -1271,14 +1272,12 @@ export class IdentidadDetalle implements OnInit {
   private readonly router = inject(Router);
   private readonly ui = inject(Interfaz);
   readonly ref = input.required<string>();
-  /** Si llegó desde la pestaña Personas de un aplicativo: muestra el camino y el botón para volver ahí. */
+  private readonly origenes = inject(Origenes);
+  /** Si llegó desde otro módulo (un aplicativo, Sesiones, Accesos…): muestra el camino real y el botón para volver ahí. */
+  readonly origenQ = input<string | undefined>(undefined, { alias: 'origen' });
+  /** Enlaces antiguos desde un aplicativo (?app=…). */
   readonly appOrigen = input<string | undefined>(undefined, { alias: 'app' });
-  protected readonly origen = computed(() => {
-    const ref = this.appOrigen();
-    const id = this.refs.resolver('cliente', ref);
-    const c = id ? this.idp.cliente(id) : undefined;
-    return c ? { t: c.nombre, url: `/admin/aplicativos/${ref}` } : null;
-  });
+  protected readonly origen = computed(() => this.origenes.de(this.origenQ() ?? (this.appOrigen() ? `/admin/aplicativos/${this.appOrigen()}?pestana=personas` : null)));
   protected readonly AYUDA = AYUDA;
   protected readonly perfilNuevo = signal('');
   protected readonly ambitoNuevo = signal('');
@@ -1402,15 +1401,23 @@ export class IdentidadDetalle implements OnInit {
     this.sub.set(sub);
     this.ambitoNuevo.set(ambitoDe(i.unidad));
     const o = this.origen();
-    this.ui.fijar(i.nombre, o ? [MIGA_ADMIN, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: o.t, url: `${o.url}?pestana=personas` }, { t: i.nombre }] : [MIGA_ADMIN, MIGA_ID, { t: i.nombre }]);
+    this.ui.fijar(i.nombre, o ? [MIGA_ADMIN, ...o.migas, { t: i.nombre }] : [MIGA_ADMIN, MIGA_ID, { t: i.nombre }]);
   }
 
-  /** Esta misma ficha, con el aplicativo de origen: las pantallas que se abren desde aquí vuelven a ella. */
+  /** Esta misma ficha, con su origen: las pantallas que se abren desde aquí vuelven a ella. */
   protected aqui(): string {
-    return `/admin/identidades/${this.ref()}${this.origen() ? `?app=${encodeURIComponent(this.appOrigen()!)}` : ''}`;
+    return this.origenes.aqui();
+  }
+  protected consulta(url: string): Record<string, string> | null {
+    const q = url.split('?')[1];
+    return q ? Object.fromEntries(new URLSearchParams(q)) : null;
+  }
+  /** Para Dar acceso y Responsable de accesos: si vino de otro módulo, al terminar vuelve a esta ficha con su botón Volver. */
+  protected conOrigen(q: Record<string, string> = {}): Record<string, string> {
+    return this.origen() ? { ...q, origen: this.aqui() } : q;
   }
   private conVolver(url: string): string {
-    return this.origen() ? `${url}?volver=${encodeURIComponent(this.aqui())}` : url;
+    return this.origen() ? this.origenes.conVolver(url) : url;
   }
 
   protected puede(p: Permiso): boolean {
@@ -1585,7 +1592,7 @@ export class IdentidadDetalle implements OnInit {
           <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
         }
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <a [routerLink]="['/admin/identidades', ref()]" class="btn">Cancelar</a>
+          <a [routerLink]="(origen()?.url ?? '/admin/identidades/' + ref()).split('?')[0]" [queryParams]="consulta(origen()?.url)" class="btn">Cancelar</a>
           <button type="submit" class="btn-primario" [disabled]="!!bloqueo()">Revisar y confirmar</button>
         </div>
       </form>
@@ -1647,6 +1654,14 @@ export class Delegar implements OnInit {
   private readonly router = inject(Router);
   private readonly ui = inject(Interfaz);
   readonly ref = input.required<string>();
+  private readonly origenes = inject(Origenes);
+  /** Si se abrió desde Responsables de accesos u otra pantalla: Cancelar y Confirmar vuelven ahí. */
+  readonly origenQ = input<string | undefined>(undefined, { alias: 'origen' });
+  protected readonly origen = computed(() => this.origenes.de(this.origenQ()));
+  protected consulta(url?: string): Record<string, string> | null {
+    const q = url?.split('?')[1];
+    return q ? Object.fromEntries(new URLSearchParams(q)) : null;
+  }
   /** Unidad que administraba antes, si ya no es donde trabaja. */
   protected readonly antes = signal('');
   protected readonly TIPOS = TIPOS_USUARIO;
@@ -1704,7 +1719,8 @@ export class Delegar implements OnInit {
     this.b = d ? { sub: sub!, unidad: i.unidad, tipos: [...d.tipos], permisos: { ...d.permisos }, apps: [...d.apps], perfiles: [...(d.perfiles ?? [])], hasta: d.hasta } : { ...this.b, sub: sub!, unidad: i.unidad, hasta: this.finEnMeses(6) };
     if (d && d.unidad !== i.unidad) this.antes.set(d.unidad);
     this.hasta.set(isoLocal(this.b.hasta));
-    this.ui.fijar('Nombrar responsable de accesos', [MIGA_ADMIN, MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.ref()}` }, { t: 'Responsable de accesos' }]);
+    const o = this.origen();
+    this.ui.fijar('Nombrar responsable de accesos', o ? [MIGA_ADMIN, ...o.migas, { t: i.nombre }] : [MIGA_ADMIN, MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.ref()}` }, { t: 'Responsable de accesos' }]);
   }
   protected alternarTipo(t: TipoUsuarioId): void {
     this.b.tipos = this.b.tipos.includes(t) ? this.b.tipos.filter((x) => x !== t) : [...this.b.tipos, t];
@@ -1750,7 +1766,7 @@ export class Delegar implements OnInit {
     if (!Object.values(this.b.permisos).some(Boolean)) return this.error.set('Marca al menos una cosa que podrá hacer.');
     if (!this.b.tipos.length) return this.error.set('Elige al menos un tipo de usuario.');
     if (!hasta || hasta <= this.reloj.ahora()) return this.error.set('La fecha de fin debe ser futura.');
-    const id = this.borradores.guardar('delegacion', { ...this.b, hasta });
+    const id = this.borradores.guardar('delegacion', { ...this.b, hasta, ...(this.origen() ? { volver: this.origen()!.url } : {}) });
     void this.router.navigateByUrl(this.acc.url('delegar', id));
   }
 }
@@ -1814,7 +1830,7 @@ export class Delegar implements OnInit {
           <div class="flex items-center gap-3">
             <app-avatar [nombre]="nombre(d.sub)" [tam]="42" />
             <div class="min-w-0 flex-1">
-              <a [routerLink]="['/admin/identidades', refDe(d.sub)]" class="block truncate font-semibold hover:text-marca-700 hover:underline">{{ nombre(d.sub) }}</a>
+              <a [routerLink]="['/admin/identidades', refDe(d.sub)]" [queryParams]="{ origen: origenes.lateral() }" class="block truncate font-semibold hover:text-marca-700 hover:underline">{{ nombre(d.sub) }}</a>
               <small class="block truncate text-tenue">{{ cargo(d.sub) }}</small>
             </div>
           </div>
@@ -1833,7 +1849,7 @@ export class Delegar implements OnInit {
             <dt class="text-tenue">Vence</dt><dd [class.text-amber-700]="d.hasta - ahora() < 30 * DIA">{{ fecha(d.hasta) }}</dd>
           </dl>
           <div class="mt-auto flex gap-2 pt-4">
-            <a [routerLink]="['/admin/identidades', refDe(d.sub), 'delegar']" class="btn btn-sm flex-1"><app-icono n="ajustes" [tam]="15" /> Cambiar</a>
+            <a [routerLink]="['/admin/identidades', refDe(d.sub), 'delegar']" [queryParams]="{ origen: origenes.aqui() }" class="btn btn-sm flex-1"><app-icono n="ajustes" [tam]="15" /> Cambiar</a>
             <button type="button" class="btn-peligro-suave btn-sm flex-1" (click)="revocar(d.id)"><app-icono n="prohibido" [tam]="15" /> Revocar</button>
           </div>
         </article>
@@ -1847,6 +1863,7 @@ export class Delegar implements OnInit {
   `,
 })
 export class Organizadores implements OnInit {
+  protected readonly origenes = inject(Origenes);
   private readonly idp = inject(Idp);
   private readonly seg = inject(SegApi);
   private readonly acc = inject(Acciones);
@@ -1922,10 +1939,10 @@ export class Organizadores implements OnInit {
     if (!this.listo()) return;
     const motivo = this.seg.motivoNoOrganizador(this.persona(), this.oficina());
     if (motivo) return this.ui.avisar(motivo, 'aviso');
-    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', this.persona()), 'delegar'], { queryParams: { unidad: this.oficina() } });
+    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', this.persona()), 'delegar'], { queryParams: { unidad: this.oficina(), origen: this.origenes.aqui() } });
   }
   protected revocar(id: string): void {
-    void this.router.navigateByUrl(this.acc.url('revocar-delegacion', id));
+    void this.router.navigateByUrl(this.origenes.conVolver(this.acc.url('revocar-delegacion', id)));
   }
   protected refDe(sub: string): string {
     return this.refs.de('identidad', sub);

@@ -90,6 +90,8 @@ export interface BorradorDelegacion {
   apps: string[];
   perfiles?: string[];
   hasta: number;
+  /** Si se empezó en otra pantalla (Responsables de accesos, la ficha abierta desde un módulo): se vuelve ahí. */
+  volver?: string;
 }
 
 export type BorradorAplicativo = ClienteOidc & {
@@ -122,9 +124,11 @@ export interface BorradorAccesos {
   motivo: string;
   modo: 'grupo' | 'varias' | 'una';
   grupo?: { tipos: TipoUsuarioId[]; unidades: string[]; automatica: boolean };
-  /** Si se empezó desde la ficha de la persona: se vuelve ahí al terminar. */
+  /** Si se empezó desde la ficha de la persona o desde otro módulo (un aplicativo): se vuelve ahí al terminar. */
   ficha?: string;
   persona?: string;
+  /** La pantalla de Dar acceso tal como estaba, para volver a corregir desde la confirmación. */
+  volverA?: string;
 }
 
 export interface BorradorRenovacion {
@@ -745,7 +749,7 @@ export class Acciones {
         const b = this.borradores.leer<BorradorDelegacion>(id, 'delegacion')!;
         this.seg.delegar(b, actor);
         this.borradores.borrar(id);
-        return { mensaje: `Listo: ${this.idp.identidad(b.sub)?.nombre ?? 'la persona'} ya es responsable de accesos de ${b.unidad}.`, ir: `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
+        return { mensaje: `Listo: ${this.idp.identidad(b.sub)?.nombre ?? 'la persona'} ya es responsable de accesos de ${b.unidad}.`, ir: volverSeguro(b.volver) ?? `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
       },
     },
     'guardar-unidad': {
@@ -851,7 +855,7 @@ export class Acciones {
           tono: 'primario',
           icono: 'llave',
           migas: [{ t: 'Administración', url: '/admin' }, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Dar acceso', url: '/admin/accesos/dar' }, { t: 'Confirmar' }],
-          volver: b.ficha && b.persona ? `/admin/accesos/dar?modo=una&persona=${b.persona}` : '/admin/accesos/dar',
+          volver: volverSeguro(b.volverA) ?? (b.ficha && b.persona ? `/admin/accesos/dar?modo=una&persona=${b.persona}` : '/admin/accesos/dar'),
         };
       },
       autorizado: (id, a) => {

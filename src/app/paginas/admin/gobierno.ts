@@ -16,6 +16,7 @@ import { Bitacora } from '../../nucleo/externos';
 import { DIA, fecha, Reloj } from '../../nucleo/reloj';
 import { nombreTipo } from '../../nucleo/semilla';
 import { Asignacion, CanalAviso, EventoAviso, PerfilCatalogo, TipoUsuarioId } from '../../nucleo/modelo';
+import { Origenes } from '../../nucleo/origen';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo completar la acción.');
@@ -30,6 +31,7 @@ abstract class Base {
   protected readonly refs = inject(Refs);
   protected readonly acc = inject(Acciones);
   protected readonly reloj = inject(Reloj);
+  protected readonly origenes = inject(Origenes);
   protected readonly fecha = fecha;
   protected readonly yo = computed(() => this.idp.personaActual()?.sub ?? '');
   protected readonly permisos = computed(() => this.vig.contexto().permisos);
@@ -63,10 +65,10 @@ abstract class Base {
       .sort((a, b) => (a.grupo ?? '').localeCompare(b.grupo ?? '', 'es') || a.etiqueta.localeCompare(b.etiqueta, 'es'));
   }
   protected verPersona(sub: string): void {
-    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', sub)]);
+    this.origenes.verPersona(sub);
   }
   protected ir(accion: string, id: string): void {
-    void this.router.navigateByUrl(this.acc.url(accion, id));
+    void this.router.navigateByUrl(this.origenes.conVolver(this.acc.url(accion, id)));
   }
 }
 

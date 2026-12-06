@@ -18,6 +18,7 @@ import { DIA, fecha, fechaHora, hace, Reloj } from '../../nucleo/reloj';
 import { ACCIONES_BASE, rutasDe, TIPOS_USUARIO } from '../../nucleo/semilla';
 import { ClienteOidc, CuentaServicio, EstadoRecurso, ModuloApp, TipoUsuarioId } from '../../nucleo/modelo';
 import { Arrastre, reordenar } from '../../ui/ordenar';
+import { Origenes } from '../../nucleo/origen';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 const TONO_APP: Record<ClienteOidc['color'], string> = {
@@ -1190,7 +1191,7 @@ interface Falta {
               }
             </div>
             @if (b.id && !sucio() && puedeDar()) {
-              <a routerLink="/admin/accesos/dar" [queryParams]="{ app: app(), perfil: refPerfil(b.id) }" class="btn btn-sm"><app-icono n="llave" [tam]="14" /> Dar este perfil</a>
+              <a routerLink="/admin/accesos/dar" [queryParams]="{ app: app(), perfil: refPerfil(b.id), origen: origenes.aqui() }" class="btn btn-sm"><app-icono n="llave" [tam]="14" /> Dar este perfil</a>
             }
           </div>
 
@@ -1382,6 +1383,7 @@ interface Falta {
 })
 export class PestanaPerfiles implements OnInit {
   private readonly seg = inject(SegApi);
+  protected readonly origenes = inject(Origenes);
   private readonly ed = inject(EdicionAplicativo);
   private readonly refs = inject(Refs);
   private readonly borradores = inject(Borradores);
@@ -1669,9 +1671,10 @@ export class PestanaPersonas {
     { id: 'ambito', titulo: 'Ámbito', valor: (f) => (f.ambitos.length > 1 ? `${f.ambitos.length} ámbitos` : f.ambitos[0]), orden: (f) => f.ambitos.join(', ') },
     { id: 'desde', titulo: 'Desde', valor: (f) => fecha(f.desde), orden: (f) => f.desde, movil: true },
   ];
+  private readonly origenes = inject(Origenes);
   /** La ficha de la persona recuerda de qué aplicativo vienes, para volver con un toque. */
   protected abrir(f: FilaPersona): void {
-    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', f.sub)], { queryParams: { app: this.refs.de('cliente', this.app()) } });
+    this.origenes.verPersona(f.sub);
   }
 }
 
@@ -1783,7 +1786,7 @@ const PESTANAS = [
         <button type="button" class="btn" (click)="alternar(c.clientId)"><app-icono [n]="c.estado === 'activo' ? 'pausa' : 'play'" [tam]="16" /> {{ c.estado === 'activo' ? 'Desactivar' : 'Activar' }}</button>
         <a [routerLink]="['/admin/aplicativos', ref(), 'editar']" class="btn"><app-icono n="ajustes" [tam]="16" /> Editar</a>
         @if (c.estado === 'activo') {
-          <a routerLink="/admin/accesos/dar" [queryParams]="{ app: c.clientId }" class="btn-primario"><app-icono n="llave" [tam]="16" /> Dar acceso</a>
+          <a routerLink="/admin/accesos/dar" [queryParams]="{ app: c.clientId, origen: origenes.aqui() }" class="btn-primario"><app-icono n="llave" [tam]="16" /> Dar acceso</a>
         }
       </app-encabezado>
       <div class="mt-1.5 flex flex-wrap items-center gap-2">
@@ -1826,6 +1829,7 @@ const PESTANAS = [
 })
 export class AplicativoDetalle implements OnInit {
   private readonly idp = inject(Idp);
+  protected readonly origenes = inject(Origenes);
   private readonly refs = inject(Refs);
   private readonly ui = inject(Interfaz);
   private readonly vig = inject(Vigilante);

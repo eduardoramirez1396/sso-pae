@@ -283,14 +283,13 @@ export class Confirmar implements OnInit {
     }
     this.error.set('');
     this.ocupado.set(true);
-    const antes = this.vista()?.volver;
     const vol = volverSeguro(this.volver());
     await esperar(650);
     try {
       const r = await d.ejecutar(id, this.motivo.trim(), actor);
       this.ui.avisar(r.mensaje, 'ok');
-      // Si iba a volver a la misma pantalla de donde vino, vuelve tal como estaba (con el aplicativo de origen).
-      await this.router.navigateByUrl(vol && antes && r.ir.split('?')[0] === antes.split('?')[0] ? vol : r.ir, { replaceUrl: true });
+      // Si se llegó desde otra pantalla, se vuelve a ella tal como estaba (con sus filtros y su propio origen).
+      await this.router.navigateByUrl(vol ?? r.ir, { replaceUrl: true });
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'No se pudo aplicar la acción.');
     } finally {

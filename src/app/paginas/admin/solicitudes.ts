@@ -15,6 +15,7 @@ import { Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fechaHora, hace, Reloj } from '../../nucleo/reloj';
 import { ambitoDe, nombreTipo } from '../../nucleo/semilla';
 import { EstadoSolicitud, Identidad, SolicitudAcceso, Tono } from '../../nucleo/modelo';
+import { Origenes } from '../../nucleo/origen';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 export const ESTADO_SOLICITUD: Record<EstadoSolicitud, [string, Tono]> = {
@@ -191,16 +192,17 @@ export class SolicitudesPagina implements OnInit {
   ngOnInit(): void {
     this.ui.fijar('Por aprobar · Pedidos', [MIGA_ADMIN, { t: 'Por aprobar' }, { t: 'Pedidos' }]);
   }
+  private readonly origenes = inject(Origenes);
   protected verPersona(sub: string): void {
-    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', sub)]);
+    this.origenes.verPersona(sub);
   }
   protected alAccion(e: { id: string; fila: SolicitudAcceso }): void {
     if (e.id === 'persona') return this.verPersona(e.fila.sub);
-    void this.router.navigateByUrl(this.acc.url(e.id, e.fila.id));
+    void this.router.navigateByUrl(this.origenes.conVolver(this.acc.url(e.id, e.fila.id)));
   }
   protected alAccionAlta(e: { id: string; fila: Identidad }): void {
     if (e.id === 'persona') return this.verPersona(e.fila.sub);
-    void this.router.navigateByUrl(this.acc.url(e.id, e.fila.sub));
+    void this.router.navigateByUrl(this.origenes.conVolver(this.acc.url(e.id, e.fila.sub)));
   }
 }
 
