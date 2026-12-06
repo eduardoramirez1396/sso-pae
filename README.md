@@ -188,7 +188,10 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   pegar con guiones o espacios se limpian sin perder cifras. Menú ⋮ con **Desbloquear**, **Reiniciar contraseña** y
   **Editar datos** (si cambia el correo, se avisa al anterior y al nuevo). La **importación CSV** acepta
   `fecha_nacimiento` en dd/mm/aaaa (como sale de Excel) y el celular con +51; cada fila con error dice cuál y por qué.
-  En el alta, la unidad que no existe se crea sin perder lo escrito, y se ve qué
+  El alta **solo crea la cuenta**: los accesos se dan después, en el paso 6 (Asignación de accesos), y al
+  confirmar se llega a su ficha con el botón Dar acceso. El usuario y el correo **no se llenan solos**: se sugiere uno
+  libre (para el personal interno, `nombre.apellido@pae.gob.pe`; a los externos no se les sugiere correo) y se usa con
+  un toque. En el alta, la unidad que no existe se crea sin perder lo escrito, y se ve qué
   accesos le llegarán solos por su grupo. La **ficha** dice en palabras simples lo que puede usar (con Dar acceso y
   sugerencias de aplicativos que aún no tiene), cómo ingresa, dónde tiene sesión abierta, lo último que pasó y su
   actividad de 30 días. Los perfiles de la consola (permisos altos) se dan solo desde la ficha, uno por uno.

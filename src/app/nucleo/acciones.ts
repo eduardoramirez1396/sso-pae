@@ -436,7 +436,7 @@ export class Acciones {
         return {
           titulo: 'Confirmar el nuevo usuario',
           descripcion: 'Revisa los datos. Al confirmar, se crea la cuenta y se le avisa a su correo cómo ingresar.',
-          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Documento', documentoTexto({ tipoDocumento: b.persona.tipoDocumento || undefined, numeroDocumento: b.persona.numeroDocumento })], ['Usuario', b.usuario], ['Correo', b.correo], ['Tipo de usuario', nombreTipo(b.tipo)], ...(b.modalidad ? [['Modalidad de trabajo', this.catalogos.nombre('modalidad', b.modalidad)] as [string, string]] : []), ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || 'Ninguno por ahora']] },
+          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Documento', documentoTexto({ tipoDocumento: b.persona.tipoDocumento || undefined, numeroDocumento: b.persona.numeroDocumento })], ['Usuario', b.usuario], ['Correo', b.correo], ['Tipo de usuario', nombreTipo(b.tipo)], ...(b.modalidad ? [['Modalidad de trabajo', this.catalogos.nombre('modalidad', b.modalidad)] as [string, string]] : []), ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || 'Se dan después, en Asignación de accesos']] },
           consecuencias: [`Su política: doble factor ${pol.dobleFactor}, sesión de ${pol.sesionMin / 60} h, bloqueo a los ${pol.intentos} intentos.`, pol.metodoIngreso === 'directorio' && !esExternoTipo(b.tipo) ? 'Ingresa con su usuario y contraseña de red.' : pol.primeraClave === 'documento' && b.persona.numeroDocumento ? 'Su primera contraseña es su número de documento: debe cambiarla al ingresar (vence en 72 h).' : 'Crea su contraseña con el enlace (vence en 24 h). Nadie más la conoce.', 'La credencial no llevará sus perfiles: se consultan aparte.'],
           motivo: false,
           confirmar: 'Crear usuario',
@@ -465,7 +465,7 @@ export class Acciones {
         const auto = this.seg.aplicarReglas(r.identidad.sub, actor);
         if (pendiente) this.avisarAprobadores(1, actor);
         this.borradores.borrar(id);
-        const extra = auto ? ` Recibió ${auto} acceso${auto === 1 ? '' : 's'} de grupo automáticamente.` : '';
+        const extra = (auto ? ` Recibió ${auto} acceso${auto === 1 ? '' : 's'} de grupo automáticamente.` : '') + (pendiente ? '' : ' Siguiente paso: Dar acceso, desde su ficha.');
         return { mensaje: (pendiente ? `Se pidió el alta de ${r.identidad.nombre}. Queda por aprobar.` : `Se creó la cuenta de ${r.identidad.nombre}. ${({ red: 'Ingresa con su cuenta de red.', documento: 'Ingresa con su número de documento y lo cambia al entrar.', enlace: 'Ya le llegó el correo para crear su contraseña.' } as const)[this.idp.modoClave(r.identidad)]}`) + extra, ir: b.volver?.startsWith('/admin/') ? `${b.volver}${b.volver.includes('?') ? '&' : '?'}nuevo=${this.refs.de('identidad', r.identidad.sub)}` : `/admin/identidades/${this.refs.de('identidad', r.identidad.sub)}` };
       },
     },

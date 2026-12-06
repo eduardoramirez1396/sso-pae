@@ -22,6 +22,9 @@ import { celularTexto, DatosPersona, datosDe, documentoTexto, edad, fechaIso, li
 import { cambiosPersona } from '../../nucleo/idp';
 import { Identidad, PermisosDelegados, Sesion, TipoUsuarioId } from '../../nucleo/modelo';
 
+/** Dominio del correo institucional que se sugiere al personal interno. */
+const DOMINIO_PAE = 'pae.gob.pe';
+
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 const MIGA_ID = { t: 'Usuarios', url: '/admin/identidades' };
 
@@ -198,24 +201,28 @@ export class Identidades implements OnInit {
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
           <label class="etiqueta requerido" for="usuario">Usuario</label>
-          <input id="usuario" name="usuario" class="campo mono" [ngModel]="usuarioFinal()" (ngModelChange)="escribirUsuario($event)" maxlength="40" autocomplete="off" [attr.aria-invalid]="!!errUsuario()" />
+          <input id="usuario" name="usuario" class="campo mono" [ngModel]="usuarioFinal()" (ngModelChange)="escribirUsuario($event)" placeholder="nombre.apellido" maxlength="40" autocomplete="off" [attr.aria-invalid]="!!errUsuario()" />
           @if (errUsuario(); as e) {
             <p class="error-campo">{{ e }}
               @if (usuarioDuplicado()) {
                 <button type="button" class="font-semibold underline underline-offset-2" (click)="usarUsuarioLibre()">Usar {{ usuarioLibre() }}</button>
               }
             </p>
-          } @else if (usuarioFinal() && !usuarioTocado()) {
-            <p class="mt-1 text-[12px] text-tenue">Sale del nombre y está libre.</p>
+          } @else if (usuarioSugerido() && usuarioSugerido() !== usuarioFinal()) {
+            <p class="animar-aparecer mt-1 text-[12px] text-tenue">Sugerencia libre: <button type="button" class="mono font-semibold text-marca-700 underline-offset-2 hover:underline" (click)="usuario.set(usuarioSugerido())">Usar {{ usuarioSugerido() }}</button></p>
+          } @else if (!usuarioFinal()) {
+            <p class="mt-1 text-[12px] text-tenue">Escríbelo tú o, al poner nombres y apellidos, te sugerimos uno libre.</p>
           }
         </div>
         <div>
           <label class="etiqueta requerido" for="correo">Correo</label>
-          <input id="correo" name="correo" type="email" class="campo" [ngModel]="correoFinal()" (ngModelChange)="escribirCorreo($event)" (blur)="correoVisto.set(true)" maxlength="80" autocomplete="off" [attr.aria-invalid]="!!errCorreo()" />
+          <input id="correo" name="correo" type="email" class="campo" [ngModel]="correoFinal()" (ngModelChange)="correo.set($event)" (blur)="correoVisto.set(true)" [placeholder]="esExternoSel() ? 'nombre@empresa.com' : 'nombre@' + DOMINIO_PAE" maxlength="80" autocomplete="off" [attr.aria-invalid]="!!errCorreo()" />
           @if (errCorreo(); as e) {
             <p class="error-campo">{{ e }}</p>
-          } @else if (correoFinal() && !correoTocado()) {
-            <p class="mt-1 text-[12px] text-tenue">Sugerido y libre. Cámbialo por su correo real.</p>
+          } @else if (correoSugerido() && correoSugerido() !== correoFinal()) {
+            <p class="animar-aparecer mt-1 text-[12px] text-tenue">Sugerencia libre: <button type="button" class="font-semibold text-marca-700 underline-offset-2 hover:underline" (click)="correo.set(correoSugerido())">Usar {{ correoSugerido() }}</button></p>
+          } @else if (esExternoSel() && !correoFinal()) {
+            <p class="mt-1 text-[12px] text-tenue">Escribe su correo personal o el de su empresa.</p>
           }
         </div>
         <div>
@@ -240,17 +247,11 @@ export class Identidades implements OnInit {
         </div>
       </div>
 
-      <fieldset class="mt-6 border-t border-linea pt-5">
-        <legend class="sr-only">Accesos</legend>
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 class="seccion-titulo flex items-center gap-1.5">¿Qué podrá usar? <app-ayuda titulo="Acceso" [texto]="AYUDA.acceso" /></h2>
-          <span class="text-[12.5px] text-tenue">Opcional: también puedes darlo después.</span>
-          @if (b.perfiles.length) {
-            <span class="i-marca ml-auto">{{ b.perfiles.length }} {{ b.perfiles.length === 1 ? 'elegido' : 'elegidos' }}</span>
-          }
-        </div>
+      <section class="mt-6 border-t border-linea pt-5" aria-labelledby="t-accesos">
+        <h2 id="t-accesos" class="seccion-titulo flex items-center gap-1.5">Accesos <app-ayuda titulo="Acceso" [texto]="AYUDA.acceso" /></h2>
+        <p class="mt-1 flex items-start gap-2 text-[13px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0 text-tenue" /><span>Aquí solo se crea la cuenta. Qué podrá usar se decide después, en el paso 6 <b class="font-medium text-tinta">Asignación de accesos</b>: al confirmar, desde su ficha tocas <b class="font-medium text-tinta">Dar acceso</b>.</span></p>
         @if (automaticos().length) {
-          <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-[13px]">
+          <div class="animar-aparecer mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-[13px]">
             <p class="flex items-center gap-1.5 font-medium text-emerald-800"><app-icono n="check" [tam]="15" /> Le llegará solo por su cargo o su grupo</p>
             <ul class="mt-1.5 space-y-1">
               @for (r of automaticos(); track r.id) {
@@ -262,44 +263,7 @@ export class Identidades implements OnInit {
         @if (choque(); as c) {
           <p class="animar-aparecer mt-3 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-[13px] text-red-800" role="alert"><app-icono n="prohibido" [tam]="16" class="mt-0.5 shrink-0" />{{ c }}</p>
         }
-        @for (g of grupos(); track g.app) {
-          <p class="mt-4 mb-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-tinta-2"><app-icono n="apps" [tam]="14" class="text-tenue" />{{ app(g.app) }}</p>
-          <div class="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
-            @for (p of g.perfiles; track p.id) {
-              @let on = b.perfiles.includes(p.id);
-              <div class="rounded-xl border p-2.5 transition-colors duration-300" [class]="on ? 'border-marca-300 bg-marca-50/50' : 'border-linea hover:bg-slate-50'">
-                <label class="flex cursor-pointer items-start gap-2.5 text-[13.5px]">
-                  <input type="checkbox" class="mt-0.5 size-4 accent-marca-600" [checked]="on" (change)="alternar(p.id)" />
-                  <span class="min-w-0"><b class="block font-medium">{{ p.nombre }}</b><span class="line-clamp-2 text-[12px] text-tenue">{{ p.descripcion }}</span></span>
-                </label>
-                @if (on) {
-                  <div class="animar-aparecer mt-2 pl-[26px] text-[12.5px]">
-                    @if (editandoAmbito() === p.id) {
-                      <label class="etiqueta flex items-center gap-1.5 !text-[12px]" [for]="'amb-' + p.id">¿De qué unidad verá los datos? <app-ayuda titulo="Ámbito" [texto]="AYUDA.ambito" /></label>
-                      <app-selector [idCampo]="'amb-' + p.id" placeholder="Elige la unidad" [opciones]="opcionesAmbito()" [valor]="ambitoPara(p.id)" (valorChange)="elegirAmbito(p.id, $event)" />
-                      <button type="button" class="mt-1 text-[12px] font-medium text-marca-700 hover:underline" (click)="elegirAmbito(p.id, '')">Dejar el de su unidad</button>
-                    } @else {
-                      <p class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-tinta-2">
-                        <span class="inline-flex items-center gap-1">Ámbito <app-ayuda titulo="Ámbito" [texto]="AYUDA.ambito" />:</span>
-                        <b class="font-medium text-tinta">{{ ambitoPara(p.id) || 'el de su unidad' }}</b>
-                        <span class="text-tenue">{{ notaAmbito(p.id) }}</span>
-                        @if (!esOrg() && unidad()) {
-                          <button type="button" class="font-medium text-marca-700 hover:underline" (click)="editandoAmbito.set(p.id)">Cambiar</button>
-                        }
-                      </p>
-                    }
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        } @empty {
-          <p class="mt-3 text-[13px] text-tenue">No hay perfiles que puedas dar para este tipo de usuario.</p>
-        }
-        @if (!esOrg()) {
-          <p class="mt-3 flex items-start gap-1.5 text-[12px] text-tenue"><app-icono n="escudo" [tam]="14" class="mt-px shrink-0" />Los perfiles de la consola de seguridad no se dan al crear la cuenta: se dan después, uno por uno, desde su ficha.</p>
-        }
-      </fieldset>
+      </section>
       @if (error()) {
         <p class="aviso-peligro mt-4"><app-icono n="alerta" />{{ error() }}</p>
       }
@@ -337,11 +301,8 @@ export class Identidades implements OnInit {
           @for (r of automaticos(); track r.id) {
             <li class="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5"><span class="min-w-0"><b class="block truncate text-[12.5px]">{{ perfilNombre(r.perfil) }}</b><span class="text-[12px] text-tenue">{{ app(appDe(r.perfil)) }}</span></span><span class="i-ok shrink-0">Llega solo</span></li>
           }
-          @for (p of elegidos(); track p.id) {
-            <li class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5"><span class="min-w-0"><b class="block truncate text-[12.5px]">{{ p.nombre }}</b><span class="text-[12px] text-tenue">{{ app(p.app) }}</span></span><span class="i-marca shrink-0">{{ ambitoPara(p.id) }}</span></li>
-          }
-          @if (!elegidos().length && !automaticos().length) {
-            <li class="text-tenue">Nada todavía. Puedes darlo ahora o después.</li>
+          @if (!automaticos().length) {
+            <li class="text-tenue">Nada todavía. Se da después, en Asignación de accesos.</li>
           }
         </ul>
       </div>
@@ -353,7 +314,7 @@ export class Identidades implements OnInit {
           } @else {
             <li class="flex gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />La cuenta se crea activa.</li>
           }
-          <li class="flex gap-2"><app-icono n="correo" [tam]="14" class="mt-0.5 shrink-0 text-tenue" />Recibe un correo para crear su contraseña.</li>
+          <li class="flex gap-2"><app-icono n="correo" [tam]="14" class="mt-0.5 shrink-0 text-tenue" />{{ politicaSel().primeraClave === 'documento' ? 'Su primera contraseña es su número de documento: la cambia al ingresar.' : 'Recibe un correo para crear su contraseña.' }}</li>
           <li class="flex gap-2"><app-icono n="escudo" [tam]="14" class="mt-0.5 shrink-0 text-tenue" />Doble factor {{ politicaSel().dobleFactor === 'obligatorio' ? 'obligatorio' : 'opcional' }}; sesión de {{ politicaSel().sesionMin / 60 }} h (política de {{ nombreTipoSel() }}).</li>
         </ul>
       </div>
@@ -380,23 +341,11 @@ export class IdentidadNueva implements OnInit {
   protected readonly unidad = signal('');
   protected readonly politicaSel = computed(() => this.idp.politica(this.tipoSig()));
   protected readonly nombreTipoSel = computed(() => nombreTipo(this.tipoSig()));
-  protected elegidos() {
-    return this.b.perfiles.map((id) => this.perfiles().find((p) => p.id === id)).filter((p) => !!p);
-  }
-  private readonly ambitos = signal<Record<string, string>>({});
   protected readonly error = signal('');
   private readonly seg = inject(SegApi);
   protected readonly AYUDA = AYUDA;
-  /** Perfiles que se pueden dar al crear la cuenta: nunca los de la consola de seguridad (esos se dan uno por uno). */
-  protected readonly perfiles = computed(() => this.seg.catalogo().filter((p) => p.tipos.includes(this.tipoSig()) && !p.privilegiado && p.app !== 'consola' && (!this.esOrg() || this.seg.delegable(this.ctx().delegacion, p.id)) && !this.automaticos().some((r) => r.perfil === p.id)));
-  protected readonly grupos = computed(() => {
-    const m = new Map<string, typeof this.perfiles extends () => infer T ? T : never>();
-    for (const p of this.perfiles()) m.set(p.app, [...(m.get(p.app) ?? []), p]);
-    return [...m].map(([app, perfiles]) => ({ app, perfiles }));
-  });
   /** Accesos a grupos automáticos que recibirá por su tipo y unidad. */
   protected readonly cargoSig = signal('');
-  protected readonly perfilesSig = signal<string[]>([]);
   protected readonly automaticos = computed(() => {
     const ahora = Date.now();
     const t = this.tipoSig();
@@ -404,9 +353,9 @@ export class IdentidadNueva implements OnInit {
     const c = this.cargoSig().trim();
     return this.seg.reglas().filter((r) => r.estado === 'vigente' && r.automatica && (!r.hasta || r.hasta > ahora) && (!r.tipos.length || r.tipos.includes(t)) && (!r.unidades.length || r.unidades.includes(u) || r.unidades.includes(ambitoDe(u))) && (!r.cargos?.length || r.cargos.includes(c)) && !!this.seg.perfil(r.perfil)?.tipos.includes(t));
   });
-  /** Perfiles elegidos (o que le llegarán solos) que nadie puede tener juntos. */
+  /** Perfiles que le llegarán solos y que nadie puede tener juntos. */
   protected readonly choque = computed(() => {
-    const c = this.seg.choqueEntre([...this.perfilesSig(), ...this.automaticos().map((r) => r.perfil)]);
+    const c = this.seg.choqueEntre(this.automaticos().map((r) => r.perfil));
     return c ? this.seg.textoCombinacion(c) : '';
   });
   protected readonly puedeCrearUnidad = computed(() => !this.esOrg() && this.ctx().permisos.has('unidades'));
@@ -417,7 +366,6 @@ export class IdentidadNueva implements OnInit {
     const cargos = [...new Set(this.idp.identidades().map((i) => i.cargo).filter(Boolean))].sort();
     return cargos.map((c) => ({ valor: c, etiqueta: c, grupo: 'Cargos registrados' }));
   });
-  protected readonly opcionesAmbito = computed(() => opcionesDe(this.seg.ambitos()));
   protected readonly catalogos = inject(Catalogos);
   protected readonly modalidad = signal('');
   protected readonly opcionesModalidad = computed<OpcionSelector[]>(() => this.catalogos.opciones('modalidad'));
@@ -442,11 +390,11 @@ export class IdentidadNueva implements OnInit {
   protected readonly documento = computed(() => documentoTexto({ tipoDocumento: this.persona().tipoDocumento || undefined, numeroDocumento: this.persona().numeroDocumento }));
   private readonly reloj = inject(Reloj);
   private readonly problemaDatos = computed(() => problemaPersona(this.persona(), this.reloj.ahora(), (t, n) => this.idp.porDocumento(t, n)));
+  /** Lo que escribe la persona: nunca se rellena solo; la sugerencia se usa con un toque. */
   protected readonly usuario = signal('');
-  protected readonly usuarioTocado = signal(false);
   protected readonly correo = signal('');
-  protected readonly correoTocado = signal(false);
   protected readonly correoVisto = signal(false);
+  protected readonly DOMINIO_PAE = DOMINIO_PAE;
   /** Primer usuario libre a partir de una base: ana.ruiz, ana.ruiz2, ana.ruiz3… */
   private libre(base: string): string {
     if (!base) return '';
@@ -461,8 +409,17 @@ export class IdentidadNueva implements OnInit {
     const a = limpio(this.persona().apellidoPaterno);
     return n && a ? `${n}.${a}` : '';
   });
-  protected readonly usuarioFinal = computed(() => (this.usuarioTocado() ? this.usuario() : this.libre(this.baseUsuario())).trim().toLowerCase());
-  protected readonly correoFinal = computed(() => (this.correoTocado() ? this.correo() : this.usuarioFinal() ? `${this.usuarioFinal()}@correo.example` : '').trim().toLowerCase());
+  protected readonly usuarioSugerido = computed(() => this.libre(this.baseUsuario()));
+  protected readonly usuarioFinal = computed(() => this.usuario().trim().toLowerCase());
+  protected readonly esExternoSel = computed(() => !!TIPOS_USUARIO.find((t) => t.id === this.tipoSig())?.externo);
+  /** Correo institucional sugerido para el personal interno, solo si nadie lo usa. A los externos no se les sugiere. */
+  protected readonly correoSugerido = computed(() => {
+    if (this.esExternoSel()) return '';
+    const u = /^[a-z0-9._-]{3,}$/.test(this.usuarioFinal()) ? this.usuarioFinal() : this.usuarioSugerido();
+    const c = u ? `${u}@${DOMINIO_PAE}` : '';
+    return c && !this.idp.porUsuario(c) ? c : '';
+  });
+  protected readonly correoFinal = computed(() => this.correo().trim().toLowerCase());
   /** Quién usa ya el usuario escrito (por usuario o por correo). */
   protected readonly usuarioDuplicado = computed(() => (this.usuarioFinal() ? this.idp.porUsuario(this.usuarioFinal()) : undefined));
   protected readonly usuarioLibre = computed(() => this.libre(this.usuarioFinal().replace(/\d+$/, '')));
@@ -506,15 +463,9 @@ export class IdentidadNueva implements OnInit {
   }
   protected escribirUsuario(v: string): void {
     this.usuario.set(v.toLowerCase().replace(/\s+/g, ''));
-    this.usuarioTocado.set(!!v.trim());
   }
   protected usarUsuarioLibre(): void {
     this.usuario.set(this.usuarioLibre());
-    this.usuarioTocado.set(true);
-  }
-  protected escribirCorreo(v: string): void {
-    this.correo.set(v);
-    this.correoTocado.set(!!v.trim());
   }
   protected app(id: string): string {
     return id === 'consola' ? 'Consola del SSO' : (this.idp.cliente(id)?.nombre ?? id);
@@ -540,58 +491,26 @@ export class IdentidadNueva implements OnInit {
     if (!t) return;
     this.b.tipo = t as TipoUsuarioId;
     this.tipoSig.set(this.b.tipo);
-    this.b.perfiles = [];
-    this.ambitos.set({});
   }
   /** Al cambiar la unidad, los accesos que seguían el ámbito anterior pasan al nuevo. */
   protected cambiarUnidad(u: string): void {
     // Un texto que no es una unidad del catálogo se crea primero en la ventana.
     if (u && !this.seg.unidad(u) && !this.esOrg()) return;
-    const antes = ambitoDe(this.b.unidad);
     this.b.unidad = u;
     this.unidad.set(u);
-    this.ambitos.update((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v === antes ? ambitoDe(u) : v])));
-  }
-  protected ambitoPara(id: string): string {
-    // Si no se eligió otro, sigue a la unidad de la persona (y cambia con ella).
-    return this.ambitos()[id] || (this.unidad() ? ambitoDe(this.unidad()) : '');
-  }
-  /** Perfil cuyo ámbito se está cambiando (solo uno a la vez). */
-  protected readonly editandoAmbito = signal<string | null>(null);
-  /** Aclara de dónde sale el ámbito: su unidad, la unidad de la que depende, u otra elegida a mano. */
-  protected notaAmbito(id: string): string {
-    const a = this.ambitoPara(id);
-    const u = this.unidad();
-    if (!u) return '(elige su unidad arriba)';
-    if (a !== ambitoDe(u)) return '(otra unidad)';
-    return a === u ? '(su unidad)' : `(su unidad depende de ${a})`;
-  }
-  /** Vacío vuelve al ámbito de su unidad. */
-  protected elegirAmbito(id: string, v: string): void {
-    if (v) this.fijarAmbito(id, v);
-    else this.ambitos.update((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
-    this.editandoAmbito.set(null);
-  }
-  protected fijarAmbito(id: string, v: string): void {
-    this.ambitos.update((m) => ({ ...m, [id]: v }));
-  }
-  protected alternar(id: string): void {
-    const on = this.b.perfiles.includes(id);
-    this.b.perfiles = on ? this.b.perfiles.filter((x) => x !== id) : [...this.b.perfiles, id];
-    this.perfilesSig.set(this.b.perfiles);
   }
   protected continuar(): void {
     this.error.set('');
-    const ambitos = Object.fromEntries(this.b.perfiles.map((p) => [p, this.ambitoPara(p)]));
+    // Los accesos se dan después, en Asignación de accesos: el alta solo crea la cuenta.
+    const ambitos = {};
     // Se revisa otra vez aunque el botón esté apagado: alguien pudo quitarle el disabled.
     if (this.pendiente()) return this.error.set(this.pendiente());
-    const b: BorradorIdentidad = { ...this.b, nombre: this.nombre(), persona: limpiarPersona(this.persona()), modalidad: this.modalidad() || undefined, usuario: this.usuarioFinal(), correo: this.correoFinal(), cargo: this.b.cargo.trim(), ambitos, automaticos: this.automaticos().map((r) => `${this.perfilNombre(r.perfil)} en ${this.app(this.appDe(r.perfil))}`), volver: this.volver() || undefined };
+    const b: BorradorIdentidad = { ...this.b, perfiles: [], nombre: this.nombre(), persona: limpiarPersona(this.persona()), modalidad: this.modalidad() || undefined, usuario: this.usuarioFinal(), correo: this.correoFinal(), cargo: this.b.cargo.trim(), ambitos, automaticos: this.automaticos().map((r) => `${this.perfilNombre(r.perfil)} en ${this.app(this.appDe(r.perfil))}`), volver: this.volver() || undefined };
     if (this.problemaDatos()) return this.error.set(this.problemaDatos());
     if (!b.nombre || !b.usuario || !b.correo) return this.error.set('Completa nombres, usuario y correo.');
     if (!/^[a-z0-9._-]{3,}$/.test(b.usuario)) return this.error.set('El usuario solo admite letras, números, punto y guion.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.correo)) return this.error.set('El correo no tiene un formato válido.');
     if (!b.unidad) return this.error.set('Elige o crea la unidad.');
-    if (b.perfiles.some((p) => !ambitos[p])) return this.error.set('Cada acceso necesita su ámbito.');
     if (this.idp.porUsuario(b.usuario) || this.idp.porUsuario(b.correo)) return this.error.set('Ya existe un usuario con ese usuario o correo.');
     const id = this.borradores.guardar('identidad', b);
     void this.router.navigateByUrl(this.acc.url('crear-identidad', id));
@@ -608,11 +527,11 @@ interface FilaImport {
 }
 
 const EJEMPLO_CSV = `nombres,apellido_paterno,apellido_materno,tipo_documento,numero_documento,sexo,usuario,correo,tipo,unidad,cargo,celular
-Diego,Salas,Paredes,DNI,45781230,M,diego.salas,diego.salas@correo.example,personal_campo,UT Amazonas,Supervisor de campo,987654321
-Valeria,Ortiz,Lozano,DNI,46902317,F,valeria.ortiz,valeria.ortiz@correo.example,personal_pae,UT Amazonas,Nutricionista,
-Marco,Quispe,,CE,001234567,M,marco.quispe,marco.quispe@correo.example,personal_pae,UT Amazonas,Asistente técnico,
-Lucía,Ferrer,Salas,DNI,48123456,F,lucia.ferrer,lucia.ferrer@correo.example,personal_pae,UT Amazonas,Duplicada,
-Tomás,Vera,Luna,DNI,4512,M,tomas.vera,tomas.vera@correo.example,personal_pae,UT Amazonas,Técnico,`;
+Diego,Salas,Paredes,DNI,45781230,M,diego.salas,diego.salas@pae.gob.pe,personal_campo,UT Amazonas,Supervisor de campo,987654321
+Valeria,Ortiz,Lozano,DNI,46902317,F,valeria.ortiz,valeria.ortiz@pae.gob.pe,personal_pae,UT Amazonas,Nutricionista,
+Marco,Quispe,,CE,001234567,M,marco.quispe,marco.quispe@pae.gob.pe,personal_pae,UT Amazonas,Asistente técnico,
+Lucía,Ferrer,Salas,DNI,48123456,F,lucia.ferrer,lucia.ferrer@pae.gob.pe,personal_pae,UT Amazonas,Duplicada,
+Tomás,Vera,Luna,DNI,4512,M,tomas.vera,tomas.vera@pae.gob.pe,personal_pae,UT Amazonas,Técnico,`;
 const COLUMNAS_CSV = ['nombres', 'apellido_paterno', 'apellido_materno', 'tipo_documento', 'numero_documento', 'sexo', 'usuario', 'correo', 'tipo', 'unidad', 'cargo', 'celular'];
 
 @Component({
