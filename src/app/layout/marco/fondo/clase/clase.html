@@ -1,0 +1,30 @@
+<svg:g>
+  <path d="M474 252 L500 60 M766 252 L740 60" stroke="#b98a55" stroke-width="8" stroke-linecap="round" />
+  <rect x="460" y="46" width="320" height="158" rx="7" fill="#c9975c" />
+  <rect x="469" y="55" width="302" height="140" rx="3" fill="#3d7d67" />
+  <text x="494" y="112" class="tiza">2 + 3 = 5</text>
+  <g fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M506 150 q-12 -10 -20 4 q-4 18 12 24 q8 2 8 -1 q0 3 8 1 q16 -6 12 -24 q-8 -14 -20 -4 q0 -9 7 -13" />
+    <path
+      class="trazo"
+      d="M568 178 L598 150 L628 178 M576 172 V184 H620 V172 M592 184 V170 H604 V184 M672 150 m-11 0 a11 11 0 1 0 22 0 a11 11 0 1 0 -22 0 M672 130 v-5 M672 175 v-5 M692 150 h5 M647 150 h5" />
+  </g>
+  <g transform="translate(880 276) scale(.84)">
+    <g app-de-pie [persona]="profesor" [adulto]="true" brazo="senala"></g>
+  </g>
+  @for (c of carpetas; track c.x; let i = $index) {
+    <g [attr.transform]="'translate(' + c.x + ' 232) scale(.84)'">
+      @if (c.mano) {
+        <g class="saludo lento" [style.animation-delay]="-i + 's'">
+          <path d="M33 -20 Q48 -44 43 -84" class="manga" [attr.stroke]="ninos[c.n].ropa" />
+          <circle cx="42" cy="-94" r="8" [attr.fill]="ninos[c.n].piel" />
+        </g>
+      }
+      <g app-busto [persona]="ninos[c.n]"></g>
+      <path d="M-58 8 H58 L68 30 H-68Z" fill="#f3d9b1" />
+      <rect x="-68" y="30" width="136" height="9" rx="3" fill="#d8a66b" />
+      <path d="M-56 39 h11 v30 h-11z M45 39 h11 v30 h-11z" fill="#c08d54" />
+      <path d="M-24 14 L0 18 L24 14 V24 L0 28 L-24 24Z" fill="#fff" stroke="#9fb0cc" stroke-width="1.5" />
+    </g>
+  }
+</svg:g>

@@ -343,4 +343,6 @@ features/usuarios/
 - Cada pantalla se carga recién cuando se abre (`loadComponent` y `loadChildren`).
 - Importaciones con alias: `@core`, `@shared`, `@layout` y `@features`. Dentro del mismo módulo, rutas relativas.
 - Lo que cambia datos se valida dos veces: en el formulario, mientras se escribe, y en el servicio.
+- Los dibujos (cielo, comedor y fondo) se animan solo con `transform` y `opacity`, para que no pesen en computadoras
+  modestas. En la consola solo existe la escena que se está viendo.
 - Formato con Prettier: `npm run format`.

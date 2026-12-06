@@ -1,4 +1,5 @@
 import { Escolar } from '../models/personaje.model';
+import { oscurecer } from '../utils/oscurecer.util';
 
 export const COLORES_PARAGUAS = ['#f4b53d', '#3f8de0', '#e8584f', '#8a63d2', '#34a56f', '#ef7fb0'];
 
@@ -70,3 +71,5 @@ export const ESCOLARES: Escolar[] = [
     plato: 'sopa',
   },
 ];
+
+export const COLORES_MANGA = ESCOLARES.map((e) => oscurecer(e.ropa, 0.93));

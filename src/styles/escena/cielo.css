@@ -366,16 +366,16 @@
       width 4s ease-in-out;
   }
   .escena .astro {
-    translate: calc(var(--mx, 0) * -34px) calc(var(--my, 0) * -20px);
+    translate: calc(var(--mx) * -34px) calc(var(--my) * -20px);
   }
   .escena .constelacion {
-    translate: calc(var(--mx, 0) * -16px) calc(var(--my, 0) * -10px);
+    translate: calc(var(--mx) * -16px) calc(var(--my) * -10px);
   }
   .escena .nube {
-    translate: calc(var(--mx, 0) * 30px) 0;
+    translate: calc(var(--mx) * 30px) 0;
   }
   .escena .nube.lejana {
-    translate: calc(var(--mx, 0) * 14px) 0;
+    translate: calc(var(--mx) * 14px) 0;
   }
 }
 @keyframes gota {

@@ -146,13 +146,10 @@
   }
 }
 .turno {
-  animation: turno 75s linear infinite;
+  animation: entrar-turno 1.9s linear both;
 }
-.turno.dos {
-  animation-delay: -50s;
-}
-.turno.tres {
-  animation-delay: -25s;
+.turno.se-va {
+  animation: salir-turno 1.9s linear both;
 }
 .salto {
   animation: salto 1.5s ease-in-out infinite;
@@ -180,7 +177,7 @@
 }
 .trazo {
   stroke-dasharray: 420;
-  animation: trazo 12s ease-in-out infinite;
+  animation: trazo 4.2s ease-in-out both;
 }
 @keyframes bandada-consola {
   0% {
@@ -198,20 +195,14 @@
     transform: translate(118vw, 1rem);
   }
 }
-@keyframes turno {
-  0% {
+@keyframes entrar-turno {
+  from {
     opacity: 0;
-    visibility: visible;
   }
-  2.5%,
-  32.5% {
-    opacity: 1;
-    visibility: visible;
-  }
-  35%,
-  100% {
+}
+@keyframes salir-turno {
+  to {
     opacity: 0;
-    visibility: hidden;
   }
 }
 @keyframes salto {
@@ -249,14 +240,7 @@
   }
 }
 @keyframes trazo {
-  0% {
-    stroke-dashoffset: 420;
-  }
-  35%,
-  90% {
-    stroke-dashoffset: 0;
-  }
-  100% {
+  from {
     stroke-dashoffset: 420;
   }
 }
@@ -264,10 +248,6 @@
   .fondo-consola * {
     animation: none !important;
     transition: none !important;
-  }
-  .turno.dos,
-  .turno.tres {
-    display: none;
   }
   .trazo {
     stroke-dasharray: none;

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
-import { COLORES_PARAGUAS, ESCOLARES } from '../../data/mesa.data';
+import { COLORES_MANGA, COLORES_PARAGUAS, ESCOLARES } from '../../data/mesa.data';
 import { mecer } from '../../utils/mecer.util';
 import { Busto } from '../busto/busto';
 
@@ -15,6 +15,7 @@ export class Mesa {
   readonly paraguas = input(false);
 
   protected readonly telas = COLORES_PARAGUAS;
+  protected readonly mangas = COLORES_MANGA;
   protected readonly escolares = ESCOLARES;
 
   protected alegrar(i: number): void {

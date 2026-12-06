@@ -84,7 +84,7 @@
 }
 @media (hover: hover) {
   .escena :is(.p-monte, .p-nieve) {
-    translate: calc(var(--mx, 0) * -14px) 0;
+    translate: calc(var(--mx) * -14px) 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
