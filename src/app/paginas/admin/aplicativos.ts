@@ -1617,7 +1617,7 @@ const PESTANAS = [
       @if (c.estado === 'inactivo') {
         <p class="tarjeta-baja animar-aparecer mt-3 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] text-red-900" role="status">
           <app-icono n="prohibido" [tam]="18" class="mt-0.5 shrink-0" />
-          <span><b>{{ c.baja ? 'De baja desde el ' + f(c.baja) + '.' : 'De baja.' }}</b> Nadie puede entrar ni se puede agregar estructura, perfiles o accesos. Su nombre, color y datos sí se pueden editar.</span>
+          <span><b>{{ c.baja ? 'De baja desde el ' + f(c.baja) + '.' : 'De baja.' }}</b> {{ c.motivoBaja ? 'Motivo: ' + c.motivoBaja + '.' : '' }} Nadie puede entrar ni se puede agregar estructura, perfiles o accesos. Su nombre, color y datos sí se pueden editar.</span>
         </p>
       }
 

@@ -87,9 +87,12 @@ factor obligatorio, firmada por Sistema.
 - **Tus sistemas** (`/sistemas`): la primera pantalla después de ingresar. Las tarjetas van al centro y se acomodan
   según cuántas sean; al pie, un dibujo del comedor escolar hecho en SVG (no descarga fotos ni videos). El cielo
   cambia con la hora: amanecer, día con sol y aves, atardecer, noche con luna y madrugada, con estrellas fugaces. Para ver
-  otro momento sin esperar la hora: `/sistemas?cielo=noche` (o `madrugada`, `amanecer`, `dia`, `atardecer`). Muestra los sistemas de la persona con sus
+  otro momento sin esperar la hora: `/sistemas?cielo=noche` (o `madrugada`, `amanecer`, `dia`, `atardecer`).
+  Los niños llevan trajes de la sierra, Cusco, la selva, la costa norte y Puno. Al tocar tres veces una nube, llueve y abren
+  sus paraguas; el sol sonríe, la luna suelta estrellas fugaces y cada niño saluda. Muestra los sistemas de la persona con sus
   perfiles en cada uno; la consola de seguridad es uno más. También dice cuándo y desde dónde fue su ingreso anterior.
-  Un sistema desactivado, o que solo se usa en el celular, se ve pero no se abre.
+  Solo salen los activos: uno desactivado no se muestra hasta que se vuelva a activar. El que se usa solo en el celular
+  se ve, pero no se abre.
 - **Elegir perfil** (`/perfil?sistema=…`): el perfil va con el sistema. Se pide recién al entrar a uno y solo si la
   persona tiene varios en él. Para cambiar de perfil o de sistema se vuelve a Sistemas, desde la barra superior.
 - **Solicitar acceso** (`/solicitudes`): quien ya tiene cuenta pide un perfil (aplicativo, perfil, ámbito y para qué)
@@ -228,7 +231,8 @@ Los campos de texto largo (motivo, justificación, sustento) tienen **contador**
 **sugerencias** que escribe un texto frecuente en el campo (cada toque trae otro; se puede deshacer; simulado, sin IA
 real). Los términos difíciles (ámbito, tipo de usuario, acceso, responsable…) tienen un **?** con una explicación corta.
 Mientras algo carga se ve el **logo con tres órbitas** (rojo, verde y azul) al centro de la pantalla, en cualquier
-tamaño. Las tarjetas que van lado a lado siempre terminan a la misma altura.
+tamaño. Las tarjetas que van lado a lado siempre terminan a la misma altura. Detrás de las tarjetas de la consola hay un
+**fondo suave** con el mismo cielo según la hora y tres escenas que se turnan: el desayuno, la llegada al colegio y la clase.
 
 **Selectores y fechas**: todos los selectores tienen buscador, se abren por encima del resto sin montarse ni salirse
 de la pantalla (también en el celular) y, donde tiene sentido, dejan agregar lo que no está. Las fechas usan un
@@ -241,6 +245,8 @@ saltarse el botón apagado desde F12 (lo rechaza la capa de datos); bloqueo, rec
 contraseña con documento hasta entrar al portal.
 
 Toda acción pasa por una **pantalla de confirmación** con lo que va a pasar y, cuando corresponde, el motivo.
+**Activar y desactivar** un aplicativo, una conexión, una unidad, un tipo de usuario o una opción de catálogo siempre pide
+el motivo, con sugerencias según el caso (textos preparados). El motivo queda en la bitácora y la capa de datos lo vuelve a exigir.
 Los identificadores de la URL son **referencias opacas** que solo valen en la pestaña: si se alteran, se niega y
 queda en la bitácora.
 

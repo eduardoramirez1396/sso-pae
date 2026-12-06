@@ -123,6 +123,7 @@ export interface ClienteOidc {
   responsable?: string;
   /** Desde cuándo está de baja. */
   baja?: number;
+  motivoBaja?: string;
 }
 
 export interface CuentaServicio {

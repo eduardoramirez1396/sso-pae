@@ -11,6 +11,7 @@ import { BorradorEstructura, BorradorPerfil, EdicionAplicativo } from './edicion
 import { rutasDe } from './semilla';
 import { celularTexto, DatosPersona, datosDe, documentoTexto, limpiarPersona, nombreCompleto, textoSexo } from './persona';
 import { Catalogos } from './catalogos';
+import { ideasEstado } from './motivos';
 import { cambiosCuenta, cambiosPersona, CuentaPersona } from './idp';
 
 export interface VistaConfirmacion {
@@ -21,6 +22,8 @@ export interface VistaConfirmacion {
   perfil?: string;
   consecuencias: string[];
   motivo: boolean;
+  /** Sugerencias propias de este caso. Sin ellas se usan las frecuentes de la acción. */
+  ideas?: string[];
   confirmar: string;
   tono: 'primario' | 'peligro' | 'aviso';
   casilla?: string;
@@ -797,6 +800,7 @@ export class Acciones {
           objeto: { titulo: u.nombre, subtitulo: nombreTipoUnidad(u.tipo), datos: [['Personas', String(uso.personas)], ['Accesos con este ámbito', String(uso.accesos)], ['Organizadores', String(uso.organizadores.length)], ['Unidades que le pertenecen', String(uso.hijas)]] },
           consecuencias: des ? ['Las personas no pierden su cuenta ni sus accesos: muévelas o dales de baja aparte si corresponde.', 'No se borra nada; se puede volver a activar.', 'Queda en la bitácora con el motivo.'] : ['Se podrá usar de nuevo en todo el sistema.'],
           motivo: true,
+          ideas: ideasEstado('unidad', !des, { nombre: u.nombre, personas: uso.personas }),
           confirmar: des ? 'Desactivar unidad' : 'Activar unidad',
           tono: des ? 'aviso' : 'primario',
           icono: 'edificio',
@@ -1255,6 +1259,7 @@ export class Acciones {
               ...(conexiones.length ? [['Conexiones', conexiones.map((x) => x.nombre).join(', ')] as [string, string]] : []),
               ...(pedidos ? [['Solicitudes por decidir', String(pedidos)] as [string, string]] : []),
               ...(!baja && c.baja ? [['De baja desde', fecha(c.baja)] as [string, string]] : []),
+              ...(!baja && c.motivoBaja ? [['Motivo de la baja', c.motivoBaja] as [string, string]] : []),
             ],
           },
           consecuencias: baja
@@ -1265,7 +1270,8 @@ export class Acciones {
                 'Puedes volver a activarlo cuando quieras.',
               ]
             : [personas ? `${personas === 1 ? '1 persona vuelve' : `${personas} personas vuelven`} a entrar con los accesos que tenían.` : 'Ya se podrá entrar.', 'Se pueden agregar módulos, perfiles y accesos otra vez.'],
-          motivo: false,
+          motivo: true,
+          ideas: ideasEstado('aplicativo', !baja, { nombre: c.nombre, personas, motivoBaja: c.motivoBaja }),
           confirmar: baja ? 'Dar de baja' : 'Activar',
           tono: baja ? 'peligro' : 'primario',
           icono: 'capas',
@@ -1274,11 +1280,11 @@ export class Acciones {
         };
       },
       autorizado: (_id, a) => this.seg.puede(a, 'aplicativos'),
-      ejecutar: async (id, _m, actor) => {
+      ejecutar: async (id, motivo, actor) => {
         const c = this.idp.cliente(id)!;
         const desde = c.baja;
         const baja = c.estado === 'activo';
-        this.idp.alternarCliente(id, actor);
+        this.idp.alternarCliente(id, motivo, actor);
         if (baja) {
           this.edicion.descartarEstructura(id);
           this.edicion.fijarPerfil(id, null);
@@ -1378,7 +1384,8 @@ export class Acciones {
           consecuencias: quitar
             ? [`${app} deja de ${c.envia ? 'enviar datos a' : 'recibir datos de'} ${destino}. Lo que ya recibió no se borra.`, `Las personas siguen entrando a ${app} como siempre.`, 'Puedes volver a activarla cuando quieras.']
             : [`${app} vuelve a ${c.envia ? 'enviar datos a' : 'recibir datos de'} ${destino}.`, 'Se prueba al activarla, para saber si responde.'],
-          motivo: false,
+          motivo: true,
+          ideas: ideasEstado('conexion', !quitar, { nombre: c.nombre, falla: this.idp.estadoConexion(c).id === 'falla' }),
           confirmar: quitar ? 'Desactivar' : 'Activar',
           tono: quitar ? 'peligro' : 'primario',
           icono: 'servidor',
@@ -1387,8 +1394,8 @@ export class Acciones {
         };
       },
       autorizado: (_id, a) => this.seg.puede(a, 'cuentas'),
-      ejecutar: async (id, _m, actor) => {
-        this.idp.alternarCuenta(id, actor);
+      ejecutar: async (id, motivo, actor) => {
+        this.idp.alternarCuenta(id, motivo, actor);
         const c = this.idp.conexion(id)!;
         if (c.estado !== 'activa') return { mensaje: `${c.nombre} quedó desactivada.`, ir: CONEXIONES };
         const r = await this.idp.probarConexion(id, actor);

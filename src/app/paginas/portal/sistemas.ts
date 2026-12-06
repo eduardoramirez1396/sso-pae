@@ -1,16 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, Injectable, input, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injectable, input, OnInit, signal, viewChild } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { Icono } from '../../ui/icono';
 import { esperar } from '../../ui/comunes';
 import { SelectorPerfil } from '../../ui/perfiles';
 import { AvisosSesion, Campana, MenuCuenta, RelojSesion } from '../../ui/cabecera';
-import { Cielo, esMomento, esOscuro, momentoDe } from '../../ui/cielo';
+import { Cielo, esOscuro, Lluvia, momentoActual } from '../../ui/cielo';
 import { Comedor } from '../../ui/comedor';
 import { Idp, RUTA_SISTEMAS } from '../../nucleo/idp';
 import { SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Interfaz } from '../../nucleo/ui-estado';
-import { fechaHora, Reloj } from '../../nucleo/reloj';
+import { fechaHora } from '../../nucleo/reloj';
 import { nombreTipo } from '../../nucleo/semilla';
 import { ClienteOidc, OpcionPerfil } from '../../nucleo/modelo';
 
@@ -37,7 +37,7 @@ interface Sistema {
   cerrado?: string;
 }
 
-/** Los sistemas de la persona que ingresó, cada uno con sus perfiles. La consola de seguridad es uno más. */
+/** Los sistemas activos de la persona que ingresó, cada uno con sus perfiles. La consola de seguridad es uno más. */
 @Injectable({ providedIn: 'root' })
 export class MisSistemas {
   private readonly idp = inject(Idp);
@@ -48,7 +48,7 @@ export class MisSistemas {
     if (!p) return [];
     const lista = this.seg
       .appsDe(p.sub)
-      .filter((a) => a.app !== 'consola')
+      .filter((a) => a.app !== 'consola' && this.idp.cliente(a.app)?.estado === 'activo')
       .map((a) => {
         const c = this.idp.cliente(a.app);
         return this.armar(a.app, {
@@ -57,7 +57,7 @@ export class MisSistemas {
           icono: c?.tipo === 'movil' ? 'movil' : 'capas',
           color: COLOR_SISTEMA[c?.color ?? 'violeta'],
           entrada: `/app/${a.app}?entrar=1`,
-          cerrado: c?.estado !== 'activo' ? 'Desactivado por ahora' : c.tipo === 'movil' ? 'Se usa desde el celular' : c.ejecutable ? undefined : 'Sin dirección configurada',
+          cerrado: c?.tipo === 'movil' ? 'Se usa desde el celular' : c?.ejecutable ? undefined : 'Sin dirección configurada',
         });
       });
     const consola = this.armar('consola', { nombre: 'Consola de seguridad', descripcion: 'Usuarios, sistemas, accesos y bitácora.', icono: 'escudo', color: 'bg-acento-50 text-acento-700 ring-acento-100', entrada: '/admin' });
@@ -73,11 +73,11 @@ export class MisSistemas {
 /** Marco sin menú lateral para lo que va antes de entrar a un sistema. */
 @Component({
   selector: 'app-marco-sistemas',
-  imports: [RouterLink, Campana, MenuCuenta, RelojSesion, AvisosSesion, Cielo, Comedor],
+  imports: [RouterLink, Campana, MenuCuenta, RelojSesion, AvisosSesion, Cielo, Comedor, Lluvia],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="escena" [class]="momento()">
-      <app-cielo [momento]="momento()" />
+    <div #escena class="escena" [class]="momento()">
+      <app-cielo [momento]="momento()" [(lluvia)]="lluvia" />
       <header class="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-linea bg-white px-3 sm:gap-2.5 sm:px-6">
         <a routerLink="/sistemas" class="flex items-center gap-2.5" aria-label="SGI-PAE, tus sistemas">
           <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-8 w-auto sm:h-9" />
@@ -90,19 +90,37 @@ export class MisSistemas {
         <app-menu-cuenta [rol]="tipo()" />
       </header>
       <app-avisos-sesion />
-      <main class="vt-contenido relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 pt-24 pb-8 sm:px-6 sm:pt-10 sm:pb-10"><ng-content /></main>
-      <app-comedor [luces]="oscuro()" />
+      <main class="vt-contenido sobre-escena relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 pt-24 pb-8 sm:px-6 sm:pt-10 sm:pb-10"><ng-content /></main>
+      <app-comedor [luces]="oscuro()" [lluvia]="lluvia()" />
+      @if (lluvia()) {
+        <app-lluvia animate.leave="se-va" />
+      }
       <footer class="escena-pie">Sistema de Gestión Integral del PAE · Prototipo con datos ficticios</footer>
     </div>
   `,
 })
 export class MarcoSistemas {
   private readonly idp = inject(Idp);
-  private readonly reloj = inject(Reloj);
-  /** Para mostrar otro momento sin esperar la hora: /sistemas?cielo=noche */
-  private readonly pedido = inject(ActivatedRoute).snapshot.queryParamMap.get('cielo');
-  protected readonly momento = computed(() => (esMomento(this.pedido) ? this.pedido : momentoDe(this.reloj.ahoraSig())));
+  protected readonly momento = momentoActual();
   protected readonly oscuro = computed(() => esOscuro(this.momento()));
+  protected readonly lluvia = signal(false);
+  private readonly escena = viewChild.required<ElementRef<HTMLElement>>('escena');
+
+  constructor() {
+    // Con el mouse, el cielo y los cerros se mueven apenas: da sensación de profundidad. Va fuera de Angular porque solo toca dos variables de estilo.
+    const salir = inject(DestroyRef);
+    afterNextRender(() => {
+      if (!matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
+      const e = this.escena().nativeElement;
+      const mover = (ev: PointerEvent) => {
+        e.style.setProperty('--mx', (ev.clientX / innerWidth - 0.5).toFixed(3));
+        e.style.setProperty('--my', (ev.clientY / innerHeight - 0.5).toFixed(3));
+      };
+      e.addEventListener('pointermove', mover, { passive: true });
+      salir.onDestroy(() => e.removeEventListener('pointermove', mover));
+    });
+  }
+
   protected readonly tipo = computed(() => {
     const p = this.idp.personaActual();
     return p ? nombreTipo(p.tipo) : '';
@@ -145,7 +163,7 @@ export class MarcoSistemas {
             </li>
           } @empty {
             <li class="tarjeta tarjeta-cuerpo !w-full max-w-md text-center">
-              <p class="font-medium">Todavía no tienes sistemas</p>
+              <p class="font-medium">No tienes sistemas activos</p>
               <p class="mt-1 text-[13.5px] text-tinta-2">Pide el acceso que necesitas. Cuando lo aprueben, el sistema aparecerá aquí.</p>
               <a routerLink="/solicitudes" class="btn-primario mt-4"><app-icono n="enviar" [tam]="16" /> Solicitar acceso</a>
             </li>

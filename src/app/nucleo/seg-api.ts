@@ -1,3 +1,4 @@
+import { exigirMotivo } from './motivos';
 import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from './persistencia';
 import { DIA as DIA_MS, Reloj } from './reloj';
@@ -888,9 +889,10 @@ export class SegApi {
   }
   alternarUnidad(id: string, motivo: string, actor: Actor): void {
     const u = this.unidadPorId(id)!;
+    const m = exigirMotivo(motivo);
     const nuevo = u.estado === 'activa' ? 'inactiva' : 'activa';
     this.almacen.mutar((e) => (e.unidades!.find((x) => x.id === id)!.estado = nuevo));
-    this.bitacora.registrar({ tipo: 'unidad', actor: actor.nombre, actorSub: actor.sub, unidad: u.nombre, ip: IP_LOCAL, detalle: `${nuevo === 'inactiva' ? 'Desactivó' : 'Volvió a activar'} la unidad ${u.nombre}. Motivo: ${motivo}.`, antes: u.estado, despues: nuevo, resultado: 'ok' });
+    this.bitacora.registrar({ tipo: 'unidad', actor: actor.nombre, actorSub: actor.sub, unidad: u.nombre, ip: IP_LOCAL, detalle: `${nuevo === 'inactiva' ? 'Desactivó' : 'Volvió a activar'} la unidad ${u.nombre}. Motivo: ${m}.`, antes: u.estado, despues: nuevo, resultado: 'ok' });
   }
 
   // ---------- Tipos de unidad ----------
@@ -967,9 +969,9 @@ export class SegApi {
     this.exigirTipos(actor);
     return this.idp.renombrarTipoUsuario(id, nombre, actor);
   }
-  alternarTipoUsuario(id: TipoUsuarioId, actor: Actor): boolean {
+  alternarTipoUsuario(id: TipoUsuarioId, motivo: string, actor: Actor): boolean {
     this.exigirTipos(actor);
-    return this.idp.alternarTipoUsuario(id, actor);
+    return this.idp.alternarTipoUsuario(id, motivo, actor);
   }
   /** Los perfiles que se le pueden dar a una persona de este tipo. */
   perfilesPara(tipo: TipoUsuarioId): PerfilCatalogo[] {

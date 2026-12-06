@@ -2,11 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { Router } from '@angular/router';
 import { Icono } from '../../ui/icono';
 import { Encabezado } from '../../ui/comunes';
+import { MotivoEstado } from '../../ui/motivo-estado';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { Idp } from '../../nucleo/idp';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Interfaz } from '../../nucleo/ui-estado';
 import { CATALOGOS, Catalogos, ItemCatalogo, sinTildes, TipoCatalogo, textoCatalogo } from '../../nucleo/catalogos';
+import { ideasEstado } from '../../nucleo/motivos';
 import { TIPOS_DOCUMENTO } from '../../nucleo/persona';
 import { fecha } from '../../nucleo/reloj';
 import { TiposUsuario } from './tipos-usuario';
@@ -16,7 +18,7 @@ type CatalogoId = TipoCatalogo | 'usuario' | 'documento';
 /** Catálogos generales: las listas de opciones de los formularios, que el administrador mantiene. */
 @Component({
   selector: 'app-catalogos',
-  imports: [Encabezado, Icono, Selector, TiposUsuario],
+  imports: [Encabezado, Icono, MotivoEstado, Selector, TiposUsuario],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Catálogos generales" />
@@ -103,8 +105,11 @@ type CatalogoId = TipoCatalogo | 'usuario' | 'documento';
                 @if (puedeEditar()) {
                   <div class="flex gap-1.5">
                     <button type="button" class="btn-fantasma btn-sm" (click)="editar(it)">Renombrar</button>
-                    <button type="button" class="btn-sm" [class]="it.activo ? 'btn-peligro-suave' : 'btn-suave'" (click)="alternar(it)">{{ it.activo ? 'Desactivar' : 'Activar' }}</button>
+                    <button type="button" class="btn-sm" [class]="it.activo ? 'btn-peligro-suave' : 'btn-suave'" [disabled]="cambiando() === it.id" (click)="editando.set(null); cambiando.set(it.id)">{{ it.activo ? 'Desactivar' : 'Activar' }}</button>
                   </div>
+                  @if (cambiando() === it.id) {
+                    <app-motivo-estado class="border-t border-linea pt-3" [activar]="!it.activo" [nombre]="it.nombre" [ideas]="ideas(it)" (confirmado)="alternar(it, $event)" (cancelar)="cambiando.set(null)" />
+                  }
                 }
               }
             </li>
@@ -153,6 +158,8 @@ export class CatalogosPagina implements OnInit {
   });
   protected readonly editando = signal<string | null>(null);
   protected readonly nombreEdit = signal('');
+  /** La opción que se está por activar o desactivar: falta su motivo. */
+  protected readonly cambiando = signal<string | null>(null);
   private readonly cuenta = computed(() => {
     const m = new Map<string, number>();
     for (const i of this.idp.identidades()) {
@@ -172,6 +179,7 @@ export class CatalogosPagina implements OnInit {
     this.nuevo.set('');
     this.nuevoVisto.set(false);
     this.editando.set(null);
+    this.cambiando.set(null);
     void this.router.navigate([], { queryParams: { c: p }, replaceUrl: true });
   }
   protected usos(id: string): number {
@@ -202,6 +210,7 @@ export class CatalogosPagina implements OnInit {
     }
   }
   protected editar(it: ItemCatalogo): void {
+    this.cambiando.set(null);
     this.editando.set(it.id);
     this.nombreEdit.set(it.nombre);
   }
@@ -214,9 +223,13 @@ export class CatalogosPagina implements OnInit {
       this.ui.avisar((e as Error).message, 'peligro');
     }
   }
-  protected alternar(it: ItemCatalogo): void {
+  protected ideas(it: ItemCatalogo): string[] {
+    return ideasEstado('opcion', !it.activo, { nombre: it.nombre });
+  }
+  protected alternar(it: ItemCatalogo, motivo: string): void {
     try {
-      const activo = this.cat.alternar(this.actual() as TipoCatalogo, it.id, this.vig.actor()!);
+      const activo = this.cat.alternar(this.actual() as TipoCatalogo, it.id, motivo, this.vig.actor()!);
+      this.cambiando.set(null);
       const n = this.usos(it.id);
       this.ui.avisar(activo ? `${it.nombre} vuelve a ofrecerse.` : `${it.nombre} ya no se ofrece.${n ? ` Las ${n} personas que la tienen la conservan.` : ''}`, activo ? 'ok' : 'info');
     } catch (e) {

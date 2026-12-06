@@ -1,3 +1,4 @@
+import { exigirMotivo } from './motivos';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Almacen, leer, guardar, pestana } from './persistencia';
 import { DIA, MIN, Reloj, fechaHora } from './reloj';
@@ -1468,12 +1469,13 @@ export class Idp {
     return { ...t, nombre: v };
   }
   /** Devuelve si quedó activo. */
-  alternarTipoUsuario(id: TipoUsuarioId, actor: Actor): boolean {
+  alternarTipoUsuario(id: TipoUsuarioId, motivo: string, actor: Actor): boolean {
     const t = tipoUsuarioDef(id);
     if (!t) throw new Error('Ese tipo de usuario ya no existe.');
     if (id === 'personal_pae') throw new Error('Este tipo no se desactiva: lo usan quienes administran la consola.');
+    const m = exigirMotivo(motivo);
     this.guardarTipo({ ...t, inactivo: !t.inactivo });
-    this.bitacora.registrar({ tipo: 'catalogo', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `${t.inactivo ? 'Activó' : 'Desactivó'} el tipo de usuario ${t.nombre}.`, resultado: 'ok' });
+    this.bitacora.registrar({ tipo: 'catalogo', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `${t.inactivo ? 'Activó' : 'Desactivó'} el tipo de usuario ${t.nombre}. Motivo: ${m}.`, resultado: 'ok' });
     return !!t.inactivo;
   }
   private guardarTipo(t: TipoUsuario): void {
@@ -1498,7 +1500,7 @@ export class Idp {
     this.almacen.mutar((e) => {
       const i = e.clientes.findIndex((x) => x.clientId === c.clientId);
       // Editar los datos no activa ni da de baja: eso tiene su propia acción.
-      if (i >= 0) e.clientes[i] = { ...c, estado: e.clientes[i].estado, baja: e.clientes[i].baja };
+      if (i >= 0) e.clientes[i] = { ...c, estado: e.clientes[i].estado, baja: e.clientes[i].baja, motivoBaja: e.clientes[i].motivoBaja };
       else e.clientes.push(c);
     });
     this.registrarAdmin('aplicativo', actor, existe ? `Actualizó el aplicativo ${c.nombre} (${c.clientId}).` : `Registró el aplicativo ${c.nombre} (${c.clientId}) con PKCE obligatorio y sin pantalla de consentimiento.`, {
@@ -1509,15 +1511,18 @@ export class Idp {
     });
   }
 
-  alternarCliente(clientId: string, actor: Actor): void {
-    const c = this.cliente(clientId)!;
+  alternarCliente(clientId: string, motivo: string, actor: Actor): void {
+    const c = this.cliente(clientId);
+    if (!c) throw new Error('El aplicativo ya no existe.');
+    const m = exigirMotivo(motivo);
     const estado = c.estado === 'activo' ? 'inactivo' : 'activo';
     this.almacen.mutar((e) => {
       const x = e.clientes.find((y) => y.clientId === clientId)!;
       x.estado = estado;
       x.baja = estado === 'inactivo' ? this.reloj.ahora() : undefined;
+      x.motivoBaja = estado === 'inactivo' ? m : undefined;
     });
-    this.registrarAdmin('aplicativo', actor, estado === 'activo' ? `Volvió a activar el aplicativo ${c.nombre}.` : `Dio de baja el aplicativo ${c.nombre}. Nadie puede entrar hasta que se active.`, { sujeto: c.nombre, aplicativo: clientId, antes: c.estado === 'activo' ? 'activo' : 'de baja', despues: estado === 'activo' ? 'activo' : 'de baja' });
+    this.registrarAdmin('aplicativo', actor, estado === 'activo' ? `Volvió a activar el aplicativo ${c.nombre}. Motivo: ${m}.` : `Dio de baja el aplicativo ${c.nombre}. Nadie puede entrar hasta que se active. Motivo: ${m}.`, { sujeto: c.nombre, aplicativo: clientId, antes: c.estado === 'activo' ? 'activo' : 'de baja', despues: estado === 'activo' ? 'activo' : 'de baja' });
   }
 
   /** Qué impide guardar la conexión. La pantalla lo muestra al escribir y guardarConexion() lo vuelve a revisar. */
@@ -1594,16 +1599,17 @@ export class Idp {
     this.registrarAdmin('cuenta_servicio', actor, `Cambió la clave de ${c.nombre}. La nueva se guardó y no se muestra.`, { sujeto: `${id} · ${c.nombre}`, aplicativo: c.aplicativo, antes: `versión ${c.versionSecreto}`, despues: `versión ${c.versionSecreto + 1}` });
   }
 
-  alternarCuenta(id: string, actor: Actor): void {
+  alternarCuenta(id: string, motivo: string, actor: Actor): void {
     const c = this.conexion(id);
     if (!c) throw new Error('La conexión ya no existe.');
+    const m = exigirMotivo(motivo);
     const estado = c.estado === 'activa' ? 'suspendida' : 'activa';
     this.almacen.mutar((e) => {
       const x = e.cuentas.find((y) => y.id === id)!;
       x.estado = estado;
       if (estado === 'activa') x.prueba = undefined;
     });
-    this.registrarAdmin('cuenta_servicio', actor, `${estado === 'activa' ? 'Activó' : 'Desactivó'} la conexión ${c.nombre}.`, { sujeto: `${id} · ${c.nombre}`, aplicativo: c.aplicativo, antes: c.estado === 'activa' ? 'activa' : 'desactivada', despues: estado === 'activa' ? 'activa' : 'desactivada' });
+    this.registrarAdmin('cuenta_servicio', actor, `${estado === 'activa' ? 'Activó' : 'Desactivó'} la conexión ${c.nombre}. Motivo: ${m}.`, { sujeto: `${id} · ${c.nombre}`, aplicativo: c.aplicativo, antes: c.estado === 'activa' ? 'activa' : 'desactivada', despues: estado === 'activa' ? 'activa' : 'desactivada' });
   }
 
   private async huella(secreto: string): Promise<string> {

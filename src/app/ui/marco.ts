@@ -5,6 +5,7 @@ import { filter, map } from 'rxjs';
 import { Icono } from './icono';
 import { Avatar } from './comunes';
 import { AvisosSesion, Campana, MenuCuenta, RelojSesion } from './cabecera';
+import { Fondo } from './fondo';
 import { porDecidir, porRevisar } from './secciones';
 import { SegApi } from '../nucleo/seg-api';
 import { Interfaz } from '../nucleo/ui-estado';
@@ -110,7 +111,7 @@ function coincide(i: ItemNav, ruta: string): boolean {
 /** Marco del portal: barra superior, menú lateral, migas, pie y barra inferior en móvil. */
 @Component({
   selector: 'app-marco',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icono, Avatar, Campana, MenuCuenta, RelojSesion, AvisosSesion],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icono, Avatar, Campana, MenuCuenta, RelojSesion, AvisosSesion, Fondo],
   host: { '(document:keydown.escape)': 'menu.set(false)', '(document:keydown.meta.k)': 'abrirBusqueda($event)', '(document:keydown.control.k)': 'abrirBusqueda($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -144,7 +145,8 @@ function coincide(i: ItemNav, ruta: string): boolean {
         </div>
       </aside>
 
-      <div class="flex min-w-0 flex-col">
+      <div class="relative flex min-h-dvh min-w-0 flex-col">
+        <app-fondo />
         <!-- Barra superior -->
         <header class="cabecera sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-linea bg-white/90 px-3 backdrop-blur-md sm:gap-2.5 sm:px-5">
           <button type="button" class="btn-icono -ml-1 lg:hidden" aria-label="Abrir el menú" [attr.aria-expanded]="menu()" aria-controls="menu-movil" (click)="menu.set(true)"><app-icono n="menu" [tam]="22" /></button>
@@ -154,7 +156,7 @@ function coincide(i: ItemNav, ruta: string): boolean {
           </a>
 
           <!-- Buscador rápido de páginas -->
-          <div class="relative hidden w-full max-w-sm md:block">
+          <div class="relative hidden w-full max-w-sm min-w-0 md:block">
             <label class="buscador-cabecera" [class.activo]="buscando()">
               <app-icono n="buscar" [tam]="16" class="shrink-0 text-tenue" />
               <span class="solo-lector">Ir a una página</span>
@@ -193,7 +195,7 @@ function coincide(i: ItemNav, ruta: string): boolean {
         </header>
         <app-avisos-sesion />
 
-        <main id="contenido" class="vt-contenido w-full min-w-0 flex-1 px-3 pt-3 pb-28 sm:px-4 sm:pt-4 lg:px-5 lg:pb-6">
+        <main id="contenido" class="vt-contenido con-fondo w-full min-w-0 flex-1 px-3 pt-3 sm:px-4 sm:pt-4 lg:px-5">
           <router-outlet />
         </main>
 

@@ -229,7 +229,7 @@ export class Confirmar implements OnInit {
     return volverSeguro(this.volver()) ?? porDefecto;
   }
   protected motivo = '';
-  protected readonly sugerencias = computed(() => MOTIVOS[this.accion()] ?? MOTIVOS_GENERALES);
+  protected readonly sugerencias = computed(() => this.vista()?.ideas ?? MOTIVOS[this.accion()] ?? MOTIVOS_GENERALES);
   /** volver puede traer parámetros (?pestana=…): se separan para el enlace. */
   protected ruta(url: string): string {
     return url.split('?')[0];

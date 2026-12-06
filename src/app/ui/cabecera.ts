@@ -74,13 +74,13 @@ export class Campana {
   host: { class: 'relative shrink-0', '(document:pointerdown)': 'fuera($event)', '(document:keydown.escape)': 'cerrar()' },
   template: `
     @if (idp.personaActual(); as p) {
-      <button type="button" class="flex items-center gap-2.5 rounded-full p-1 transition-colors hover:bg-slate-50 md:pr-3" [class.bg-slate-50]="abierto()" [attr.aria-expanded]="abierto()" aria-label="Menú de tu cuenta" (click)="alternar()">
+      <button type="button" class="flex items-center gap-2.5 rounded-full p-1 transition-colors hover:bg-slate-50 lg:pr-3" [class.bg-slate-50]="abierto()" [attr.aria-expanded]="abierto()" aria-label="Menú de tu cuenta" (click)="alternar()">
         <span class="relative inline-flex rounded-full ring-2 ring-marca-100">
           <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="34" />
           <span class="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden="true"></span>
         </span>
-        <span class="hidden max-w-44 text-left leading-tight md:block"><b class="block truncate text-[13px]">{{ p.nombre }}</b><small class="block truncate text-[11.5px] text-tenue">{{ rol() }}</small></span>
-        <app-icono n="chevron-abajo" [tam]="15" class="text-tenue transition-transform duration-300 max-md:hidden" [class.rotate-180]="abierto()" />
+        <span class="hidden max-w-44 text-left leading-tight lg:block"><b class="block truncate text-[13px]">{{ p.nombre }}</b><small class="block truncate text-[11.5px] text-tenue">{{ rol() }}</small></span>
+        <app-icono n="chevron-abajo" [tam]="15" class="text-tenue transition-transform duration-300 max-lg:hidden" [class.rotate-180]="abierto()" />
       </button>
       @if (abierto()) {
         <div class="animar-aparecer absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-linea bg-white">
@@ -167,6 +167,7 @@ export class MenuCuenta {
 /** Lo que le queda a la sesión, siempre a la vista. */
 @Component({
   selector: 'app-reloj-sesion',
+  host: { class: 'shrink-0 whitespace-nowrap' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (vig.restante(); as r) {

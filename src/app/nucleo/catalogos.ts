@@ -1,3 +1,4 @@
+import { exigirMotivo } from './motivos';
 import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from './persistencia';
 import { Reloj } from './reloj';
@@ -123,12 +124,13 @@ export class Catalogos {
     this.registrar(actor, `Cambió ${it.nombre} por ${v} en ${this.def(t).nombre}. Quienes la tenían ven el nombre nuevo.`);
   }
 
-  alternar(t: TipoCatalogo, id: string, actor: Actor): boolean {
+  alternar(t: TipoCatalogo, id: string, motivo: string, actor: Actor): boolean {
     const it = this.items(t).find((i) => i.id === id);
     if (!it) throw new Error('Esa opción ya no existe.');
     if (it.activo && this.activos(t).length <= 1) throw new Error('Debe quedar al menos una opción activa.');
+    const m = exigirMotivo(motivo);
     this.almacen.mutar((e) => (e[t].find((i) => i.id === id)!.activo = !it.activo));
-    this.registrar(actor, `${it.activo ? 'Desactivó' : 'Activó'} ${it.nombre} en ${this.def(t).nombre}.`);
+    this.registrar(actor, `${it.activo ? 'Desactivó' : 'Activó'} ${it.nombre} en ${this.def(t).nombre}. Motivo: ${m}.`);
     return !it.activo;
   }
 

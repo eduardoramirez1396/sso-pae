@@ -6,6 +6,8 @@ import { Cifra, Encabezado, LineaTiempo } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { AreaTexto } from '../../ui/area-texto';
+import { MotivoEstado } from '../../ui/motivo-estado';
+import { ideasEstado } from '../../nucleo/motivos';
 import { cargaInicial, Esqueleto } from '../../ui/carga';
 import { describirAmr, diferencias, Idp, valorPolitica } from '../../nucleo/idp';
 import { SegApi } from '../../nucleo/seg-api';
@@ -192,16 +194,16 @@ export class Resumen implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-politica-editor',
-  imports: [Encabezado, FormsModule, RouterLink, Icono, AreaTexto, Selector],
+  imports: [Encabezado, FormsModule, RouterLink, Icono, AreaTexto, Selector, MotivoEstado],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (actual(); as a) {
       @let t = def()!;
       <app-encabezado [titulo]="t.nombre">
         @if (puedePublicar()) {
-          <button type="button" class="btn" [disabled]="nombreNuevo() !== null" (click)="nombreNuevo.set(t.nombre)">Renombrar</button>
+          <button type="button" class="btn" [disabled]="nombreNuevo() !== null" (click)="cambiando.set(false); nombreNuevo.set(t.nombre)">Renombrar</button>
           @if (t.id !== 'personal_pae') {
-            <button type="button" [class]="t.inactivo ? 'btn-suave' : 'btn-peligro-suave'" (click)="alternarTipo()">{{ t.inactivo ? 'Activar' : 'Desactivar' }}</button>
+            <button type="button" [class]="t.inactivo ? 'btn-suave' : 'btn-peligro-suave'" [disabled]="cambiando()" (click)="nombreNuevo.set(null); cambiando.set(true)">{{ t.inactivo ? 'Activar' : 'Desactivar' }}</button>
           }
         }
       </app-encabezado>
@@ -218,6 +220,10 @@ export class Resumen implements OnInit {
           <button type="button" class="btn" (click)="nombreNuevo.set(null)">Cancelar</button>
           <button type="submit" class="btn-suave" [disabled]="!!problemaNombre() || nombreNuevo()!.trim() === t.nombre">Guardar nombre</button>
         </form>
+      }
+
+      @if (cambiando()) {
+        <div class="tarjeta tarjeta-cuerpo mt-4"><app-motivo-estado [activar]="!!t.inactivo" [nombre]="t.nombre" [ideas]="ideasTipo()" (confirmado)="alternarTipo($event)" (cancelar)="cambiando.set(false)" /></div>
       }
 
       <section class="tarjeta tarjeta-cuerpo mt-4" aria-label="Datos del tipo de usuario">
@@ -475,6 +481,9 @@ export class PoliticaEditor implements OnInit {
   });
   /** Nombre que se está escribiendo; null si no se está cambiando. */
   protected readonly nombreNuevo = signal<string | null>(null);
+  /** Está por activarse o desactivarse: falta el motivo. */
+  protected readonly cambiando = signal(false);
+  protected readonly ideasTipo = computed(() => ideasEstado('tipo', !!this.def()?.inactivo, { nombre: this.nombre() }));
   protected readonly problemaNombre = computed(() => (this.nombreNuevo() === null ? '' : this.idp.problemaTipoUsuario(this.nombreNuevo()!, this.tipoId())));
   protected readonly b = signal<Politica>({} as Politica);
   protected readonly PRIMERA_CLAVE: { id: 'enlace' | 'documento'; t: string; d: string }[] = [
@@ -532,9 +541,10 @@ export class PoliticaEditor implements OnInit {
       this.ui.avisar((e as Error).message, 'peligro');
     }
   }
-  protected alternarTipo(): void {
+  protected alternarTipo(motivo: string): void {
     try {
-      const activo = this.seg.alternarTipoUsuario(this.tipoId(), this.vig.actor()!);
+      const activo = this.seg.alternarTipoUsuario(this.tipoId(), motivo, this.vig.actor()!);
+      this.cambiando.set(false);
       const n = this.personas();
       this.ui.avisar(activo ? `${this.nombre()} vuelve a ofrecerse.` : `${this.nombre()} ya no se ofrece a usuarios nuevos.${n ? ' Quienes lo tienen lo conservan.' : ''}`, activo ? 'ok' : 'info');
     } catch (e) {
