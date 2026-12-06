@@ -4,6 +4,10 @@ export type TipoUsuarioId = 'personal_pae' | 'miembro_cgc' | 'proveedor' | 'pers
 export type MetodoFactor = 'correo' | 'app';
 export type MetodoIngreso = 'cuenta_pae' | 'directorio';
 export type EstadoIdentidad = 'pendiente' | 'activa' | 'suspendida' | 'baja';
+export type TipoDocumento = 'DNI' | 'CE' | 'PAS' | 'CPP';
+/** Grado académico: valor del catálogo general (secundaria, tecnico, bachiller…). */
+export type GradoAcademico = string;
+export type Sexo = 'F' | 'M';
 export type Tono = 'neutra' | 'ok' | 'aviso' | 'peligro' | 'info' | 'marca';
 
 export interface TipoUsuario {
@@ -18,7 +22,17 @@ export interface Identidad {
   sub: string; // identificador opaco: es lo único que viaja en la credencial
   codigo: string; // código corto para leer (u15)
   usuario: string;
-  nombre: string; // nombre para mostrar
+  nombre: string; // nombre para mostrar: nombres y apellidos
+  // Datos de la persona: sirven a los demás sistemas que se conecten después.
+  nombres?: string;
+  apellidoPaterno?: string;
+  apellidoMaterno?: string;
+  tipoDocumento?: TipoDocumento;
+  numeroDocumento?: string;
+  sexo?: Sexo;
+  nacimiento?: string; // AAAA-MM-DD
+  celular?: string;
+  grado?: GradoAcademico;
   correo: string; // verificado
   tipo: TipoUsuarioId;
   unidad: string;
@@ -29,6 +43,11 @@ export interface Identidad {
   fallidos: number;
   claveHash?: string;
   claveCambiada?: number;
+  /** Tiene una contraseña temporal (su número de documento): al ingresar debe cambiarla. */
+  debeCambiarClave?: boolean;
+  claveTemporalVence?: number;
+  /** Modalidad de trabajo (del catálogo general): presencial, teletrabajo… */
+  modalidad?: string;
   factor: MetodoFactor | null; // segundo factor configurado
   totp?: string; // secreto TOTP (en producción, cifrado)
   totpUltimoPaso?: number; // el mismo código TOTP no sirve dos veces
@@ -53,6 +72,8 @@ export interface Politica {
   inactividadMin: number;
   intentos: number;
   diasSinIngreso: number;
+  /** Cómo recibe su primera contraseña quien ingresa con cuenta del PAE: un enlace al correo o su número de documento (que cambia al primer ingreso). */
+  primeraClave?: 'enlace' | 'documento';
   sesionUnica: boolean; // una sola sesión a la vez por persona
   ventanaUnica: boolean; // una sola ventana o pestaña activa a la vez
 }
@@ -133,6 +154,9 @@ export interface TxIngreso {
   totpUltimoPaso?: number;
   enrolar?: string; // secreto nuevo si debe registrar su aplicación
   via: MetodoIngreso;
+  /** Ya comprobó quién es, pero antes de entrar debe cambiar su contraseña temporal. */
+  cambiarClave?: boolean;
+  amr?: string[];
   continuar?: string;
 }
 
@@ -154,6 +178,8 @@ export interface EnlaceUnico {
   tipo: 'recuperar' | 'activar';
   vence: number;
   usado: boolean;
+  /** Lo pidió la persona desde el ingreso o lo envió un administrador al reiniciar su contraseña. */
+  origen?: 'persona' | 'admin';
 }
 
 export interface EstadoIdp {
@@ -167,6 +193,8 @@ export interface EstadoIdp {
   codigos: CodigoAutorizacion[];
   enlaces: EnlaceUnico[];
   directorioCaido: boolean;
+  /** Versión de los datos de prueba de la persona ya completados (para migrar una sola vez). */
+  datosPersona?: number;
 }
 
 // ---------- Esquema seg: qué puedes ----------
@@ -428,6 +456,10 @@ export type TipoEvento =
   | 'credencial_emitida'
   | 'credencial_rechazada'
   | 'cambio_clave'
+  | 'reinicio_clave'
+  | 'reinicio_factor'
+  | 'datos_persona'
+  | 'catalogo'
   | 'recuperacion'
   | 'alta'
   | 'suspension'

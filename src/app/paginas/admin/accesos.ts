@@ -6,13 +6,14 @@ import { Avatar, Cifra, Encabezado } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { AreaTexto } from '../../ui/area-texto';
+import { CampoFecha } from '../../ui/fecha';
 import { Ayuda, AYUDA } from '../../ui/ayuda';
 import { Idp } from '../../nucleo/idp';
 import { SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Acciones, BorradorAccesos, BorradorRenovacion } from '../../nucleo/acciones';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
-import { DIA, fecha, Reloj } from '../../nucleo/reloj';
+import { DIA, fecha, isoLocal, Reloj } from '../../nucleo/reloj';
 import { nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
 import { Asignacion, TipoUsuarioId } from '../../nucleo/modelo';
 
@@ -231,7 +232,7 @@ const MOTIVOS = [
 
 @Component({
   selector: 'app-dar-acceso',
-  imports: [Encabezado, Icono, FormsModule, Selector, AreaTexto, Avatar, RouterLink, Ayuda],
+  imports: [Encabezado, Icono, FormsModule, Selector, AreaTexto, Avatar, RouterLink, Ayuda, CampoFecha],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (paraUna(); as i) {
@@ -379,7 +380,7 @@ const MOTIVOS = [
                 }
               </div>
               @if (vence() === 'fecha') {
-                <input type="date" name="fin" class="campo mt-2 max-w-52" [min]="manana" [ngModel]="fechaFin()" (ngModelChange)="fechaFin.set($event)" [attr.aria-invalid]="intento() && !hasta()" />
+                <app-fecha class="mt-2 block max-w-52" etiqueta="Fecha en que vence" [min]="manana" [valor]="fechaFin()" (valorChange)="fechaFin.set($event)" [invalido]="intento() && !hasta()" />
               }
               <p class="mt-2 text-[12px] text-tenue">{{ hasta() ? 'El ' + fecha(hasta()!) + ' deja de valer solo. Te avisamos 15 días antes para renovarlo.' : 'Queda hasta que alguien lo quite. Para accesos temporales, pon una fecha.' }}</p>
             </div>
@@ -491,7 +492,7 @@ export class DarAcceso implements OnInit {
     { id: '180', t: '6 meses' },
     { id: 'fecha', t: 'Elegir fecha' },
   ];
-  protected readonly manana = new Date(Date.now() + DIA).toISOString().slice(0, 10);
+  protected readonly manana = isoLocal(Date.now() + DIA);
 
   protected readonly ctx = this.vig.contexto;
   protected readonly esOrg = computed(() => this.ctx().rol === 'organizador');

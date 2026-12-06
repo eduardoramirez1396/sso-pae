@@ -44,31 +44,15 @@ const GRUPOS_ADMIN: GrupoNav[] = [
     items: [{ t: 'Resumen', url: '/admin', icono: 'apps', permiso: 'consola', exacto: true }],
   },
   {
-    t: 'Identidades y organización',
+    t: 'Organización',
     items: [
-      { t: 'Usuarios', url: '/admin/identidades', icono: 'usuarios', permiso: 'identidades.ver' },
       { t: 'Unidades', url: '/admin/unidades', icono: 'edificio', permiso: 'unidades', paso: 1 },
-      { t: 'Organizadores', url: '/admin/organizadores', icono: 'red', permiso: 'delegaciones', paso: 4 },
+      { t: 'Catálogos generales', url: '/admin/catalogos', icono: 'lista', permiso: 'catalogos' },
     ],
   },
   {
     t: 'Catálogo de sistemas',
     items: [{ t: 'Aplicativos y claves', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 2 }],
-  },
-  {
-    t: 'Gobierno de acceso',
-    items: [
-      { t: 'Perfiles de acceso', url: '/admin/perfiles', icono: 'rejilla', permiso: 'perfiles', exacto: true },
-      { t: 'Perfiles por cargo', url: '/admin/perfiles-cargo', icono: 'credencial', permiso: 'perfiles' },
-      { t: 'Asignación de accesos', url: '/admin/accesos', icono: 'llave', permiso: 'accesos.asignar' },
-      { t: 'Aprobaciones', url: '/admin/solicitudes', icono: 'usuario-check', permiso: 'solicitudes', contador: 'solicitudes' },
-      { t: 'Delegaciones temporales', url: '/admin/delegaciones', icono: 'reloj', permiso: 'reemplazos' },
-      { t: 'Revisión de accesos', url: '/admin/revisiones', icono: 'escudo-check', permiso: 'revisiones.revisar', contador: 'revisiones' },
-    ],
-  },
-  {
-    t: 'Controles y seguridad',
-    items: [{ t: 'Combinaciones prohibidas', url: '/admin/restricciones', icono: 'prohibido', permiso: 'restricciones.ver' }],
   },
   {
     t: 'Autenticación',
@@ -78,9 +62,31 @@ const GRUPOS_ADMIN: GrupoNav[] = [
     ],
   },
   {
+    t: 'Identidades',
+    items: [
+      { t: 'Organizadores', url: '/admin/organizadores', icono: 'red', permiso: 'delegaciones', paso: 4 },
+      { t: 'Usuarios', url: '/admin/identidades', icono: 'usuarios', permiso: 'identidades.ver', paso: 5 },
+    ],
+  },
+  {
+    t: 'Gobierno de acceso',
+    items: [
+      { t: 'Perfiles de acceso', url: '/admin/perfiles', icono: 'rejilla', permiso: 'perfiles', exacto: true },
+      { t: 'Perfiles por cargo', url: '/admin/perfiles-cargo', icono: 'credencial', permiso: 'perfiles' },
+      { t: 'Asignación de accesos', url: '/admin/accesos', icono: 'llave', permiso: 'accesos.asignar', paso: 6 },
+      { t: 'Aprobaciones', url: '/admin/solicitudes', icono: 'usuario-check', permiso: 'solicitudes', contador: 'solicitudes' },
+      { t: 'Delegaciones temporales', url: '/admin/delegaciones', icono: 'reloj', permiso: 'reemplazos' },
+      { t: 'Revisión de accesos', url: '/admin/revisiones', icono: 'escudo-check', permiso: 'revisiones.revisar', contador: 'revisiones', paso: 7 },
+    ],
+  },
+  {
+    t: 'Controles y seguridad',
+    items: [{ t: 'Combinaciones prohibidas', url: '/admin/restricciones', icono: 'prohibido', permiso: 'restricciones.ver' }],
+  },
+  {
     t: 'Auditoría y notificaciones',
     items: [
-      { t: 'Bitácora', url: '/admin/bitacora', icono: 'lista', permiso: 'bitacora' },
+      { t: 'Bitácora', url: '/admin/bitacora', icono: 'historial', permiso: 'bitacora' },
       { t: 'Reportes de auditoría', url: '/admin/reportes', icono: 'documento', permiso: 'reportes' },
       { t: 'Notificaciones', url: '/admin/notificaciones', icono: 'campana', permiso: 'notificaciones' },
     ],

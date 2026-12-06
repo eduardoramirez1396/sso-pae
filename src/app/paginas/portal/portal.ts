@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, si
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { JsonPipe } from '@angular/common';
+import { OpcionSelector, Selector } from '../../ui/selector';
 import { Icono } from '../../ui/icono';
 import { Avatar, Cargando, Encabezado, LineaTiempo, esperar } from '../../ui/comunes';
 import { Tabla, Columna } from '../../ui/tabla';
@@ -19,6 +20,8 @@ import { borrarTodo } from '../../nucleo/persistencia';
 import { Demo } from '../../nucleo/demo';
 import { OidcCliente } from '../../nucleo/oidc-cliente';
 import { Sesion, TipoUsuarioId } from '../../nucleo/modelo';
+import { Catalogos } from '../../nucleo/catalogos';
+import { celularTexto, documentoTexto, edad, textoSexo } from '../../nucleo/persona';
 
 const COLOR_APP: Record<string, string> = {
   violeta: 'bg-marca-50 text-marca-700 ring-marca-100',
@@ -422,53 +425,74 @@ export class Credencial implements OnInit {
   template: `
     @if (idp.personaActual(); as p) {
       <app-encabezado titulo="Mi cuenta" sub="Tus datos, tu contraseña, tus sesiones y tu historial." />
-      <div class="mt-5 grid gap-4 lg:grid-cols-2">
-        <section class="tarjeta tarjeta-cuerpo" aria-labelledby="datos-t">
-          <h2 id="datos-t" class="seccion-titulo">Tus datos</h2>
+      <div class="escalonar mt-5 grid gap-4 lg:grid-cols-2">
+        <section class="tarjeta tarjeta-cuerpo flex flex-col" aria-labelledby="datos-t">
+          <h2 id="datos-t" class="seccion-titulo flex items-center gap-2"><app-icono n="usuario" [tam]="17" class="text-marca-600" />Tus datos personales</h2>
+          <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13.5px]">
+            <dt class="text-tenue">Nombre</dt><dd>{{ p.nombre }}</dd>
+            <dt class="text-tenue">Documento</dt><dd class="num">{{ documento() || '—' }}</dd>
+            <dt class="text-tenue">Sexo</dt><dd>{{ sexo() || '—' }}</dd>
+            <dt class="text-tenue">Nacimiento</dt><dd>{{ nacimiento() || '—' }}</dd>
+            <dt class="text-tenue">Celular</dt><dd class="num">{{ celular() || '—' }}</dd>
+            <dt class="text-tenue">Grado académico</dt><dd>{{ grado() || '—' }}</dd>
+          </dl>
+          <p class="mt-auto flex items-start gap-2 pt-4 text-[12.5px] text-tenue"><app-icono n="info" [tam]="14" class="mt-0.5 shrink-0" />¿Algún dato está mal? Pide al administrador o al organizador de tu unidad que lo corrija. Así queda registrado quién lo cambió.</p>
+        </section>
+
+        <section class="tarjeta tarjeta-cuerpo flex flex-col" aria-labelledby="cuenta-t">
+          <h2 id="cuenta-t" class="seccion-titulo flex items-center gap-2"><app-icono n="credencial" [tam]="17" class="text-marca-600" />Tu cuenta</h2>
           <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13.5px]">
             <dt class="text-tenue">Usuario</dt><dd class="mono">{{ p.usuario }}</dd>
             <dt class="text-tenue">Correo</dt><dd class="break-all">{{ p.correo }}</dd>
             <dt class="text-tenue">Tipo</dt><dd>{{ tipo() }}</dd>
-            <dt class="text-tenue">Unidad</dt><dd>{{ p.unidad }}</dd>
+            <dt class="text-tenue">Unidad</dt><dd>{{ p.unidad }}{{ p.cargo ? ' · ' + p.cargo : '' }}</dd>
+            <dt class="text-tenue">Modalidad</dt><dd>{{ modalidad() || '—' }}</dd>
             <dt class="text-tenue">Segundo factor</dt><dd>{{ p.factor === 'app' ? 'Aplicación autenticadora' : p.factor === 'correo' ? 'Código al correo' : 'No configurado' }}</dd>
-            <dt class="text-tenue">Contraseña</dt><dd>{{ p.claveCambiada ? 'Cambiada ' + rel(p.claveCambiada) : 'Sin cambios recientes' }}</dd>
           </dl>
+          <p class="mt-auto flex items-start gap-2 pt-4 text-[12.5px] text-tenue"><app-icono n="escudo" [tam]="14" class="mt-0.5 shrink-0" />{{ p.claveCambiada ? 'Cambiaste tu contraseña ' + rel(p.claveCambiada) + '.' : 'Aún no cambias tu contraseña.' }} Si perdiste tu celular con el autenticador, pide que reinicien tu doble factor.</p>
         </section>
+      </div>
 
-        <section class="tarjeta tarjeta-cuerpo" aria-labelledby="clave-t">
-          <h2 id="clave-t" class="seccion-titulo">Cambiar contraseña</h2>
-          @if (paso() === 'form') {
-            <form class="mt-3 space-y-3" (ngSubmit)="revisar()">
+      <section class="tarjeta tarjeta-cuerpo mt-4" aria-labelledby="clave-t">
+        <h2 id="clave-t" class="seccion-titulo">Cambiar contraseña</h2>
+        @if (paso() === 'form') {
+          <form class="mt-3 grid gap-4 md:grid-cols-2" (ngSubmit)="revisar()">
+            <div class="space-y-3">
               <div><label class="etiqueta requerido" for="c0">Contraseña actual</label><input id="c0" name="c0" type="password" class="campo" autocomplete="current-password" [(ngModel)]="actual" /></div>
               <div><label class="etiqueta requerido" for="c1">Contraseña nueva</label><input id="c1" name="c1" type="password" class="campo" autocomplete="new-password" [(ngModel)]="nueva" (ngModelChange)="tecla.set($event)" /></div>
-              <ul class="grid gap-1 text-[12px] sm:grid-cols-2">
+            </div>
+            <div class="flex flex-col">
+              <p class="etiqueta">Tu contraseña nueva debe cumplir:</p>
+              <ul class="grid gap-1 text-[12.5px] sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
                 @for (r of reglas(); track r.texto) {
-                  <li class="flex items-center gap-1.5" [class.text-emerald-700]="r.ok" [class.text-tenue]="!r.ok"><app-icono [n]="r.ok ? 'check' : 'x'" [tam]="13" />{{ r.texto }}</li>
+                  <li class="flex items-center gap-1.5 transition-colors duration-300" [class.text-emerald-700]="r.ok" [class.text-tenue]="!r.ok"><app-icono [n]="r.ok ? 'check' : 'x'" [tam]="13" />{{ r.texto }}</li>
                 }
               </ul>
               @if (error()) {
-                <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
+                <p class="aviso-peligro mt-3"><app-icono n="alerta" />{{ error() }}</p>
               }
-              <button type="submit" class="btn-primario">Continuar</button>
-            </form>
-          } @else {
-            <div class="animar-aparecer mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-              <p class="font-medium">¿Cambiar tu contraseña ahora?</p>
-              <p class="mt-1 text-[13px] text-tinta-2">Se cerrarán tus sesiones en otros dispositivos ({{ otras() }}). Esta sesión sigue abierta. Te llegará un correo de aviso.</p>
-              <div class="mt-3 flex flex-wrap gap-2">
-                <button type="button" class="btn" (click)="paso.set('form')" [disabled]="ocupado()">Volver</button>
-                <button type="button" class="btn-primario" (click)="cambiar()" [disabled]="ocupado()">
-                  @if (ocupado()) {
-                    <app-cargando>Guardando…</app-cargando>
-                  } @else {
-                    Sí, cambiar
-                  }
-                </button>
+              <div class="mt-auto flex justify-end pt-3">
+                <button type="submit" class="btn-primario" [disabled]="!actual || reglas().some(noCumple)">Continuar</button>
               </div>
             </div>
-          }
-        </section>
-      </div>
+          </form>
+        } @else {
+          <div class="animar-aparecer mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <p class="font-medium">¿Cambiar tu contraseña ahora?</p>
+            <p class="mt-1 text-[13px] text-tinta-2">Se cerrarán tus sesiones en otros dispositivos ({{ otras() }}). Esta sesión sigue abierta. Te llegará un correo de aviso.</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="button" class="btn" (click)="paso.set('form')" [disabled]="ocupado()">Volver</button>
+              <button type="button" class="btn-primario" (click)="cambiar()" [disabled]="ocupado()">
+                @if (ocupado()) {
+                  <app-cargando>Guardando…</app-cargando>
+                } @else {
+                  Sí, cambiar
+                }
+              </button>
+            </div>
+          </div>
+        }
+      </section>
 
       <section class="mt-6" aria-labelledby="ses-t">
         <h2 id="ses-t" class="seccion-titulo mb-3">Tus sesiones</h2>
@@ -497,6 +521,14 @@ export class Cuenta implements OnInit {
   protected readonly ocupado = signal(false);
 
   protected readonly tipo = computed(() => nombreTipo(this.idp.personaActual()?.tipo ?? 'personal_pae'));
+  private readonly cat = inject(Catalogos);
+  protected readonly documento = computed(() => { const p = this.idp.personaActual(); return p ? documentoTexto(p) : ''; });
+  protected readonly sexo = computed(() => { const p = this.idp.personaActual(); if (!p?.sexo) return ''; const e = edad(p.nacimiento, this.reloj.ahora()); return textoSexo(p.sexo) + (e ? ` · ${e} años` : ''); });
+  protected readonly nacimiento = computed(() => { const n = this.idp.personaActual()?.nacimiento; if (!n) return ''; const [y, m, d] = n.split('-'); return `${d}/${m}/${y}`; });
+  protected readonly celular = computed(() => celularTexto(this.idp.personaActual()?.celular));
+  protected readonly grado = computed(() => this.cat.nombre('grado', this.idp.personaActual()?.grado));
+  protected readonly modalidad = computed(() => this.cat.nombre('modalidad', this.idp.personaActual()?.modalidad));
+  protected readonly noCumple = (r: { ok: boolean }) => !r.ok;
   protected readonly reglas = computed(() => this.idp.reglasClave(this.tecla(), this.idp.personaActual() ?? undefined));
   protected readonly sesiones = computed(() => this.idp.sesionesDe(this.idp.personaActual()?.sub ?? ''));
   protected readonly otras = computed(() => this.sesiones().filter((s) => s.estado === 'activa' && s.sid !== this.idp.sid()).length);
@@ -552,7 +584,7 @@ export class Cuenta implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-demo',
-  imports: [RouterLink, Icono, FormsModule],
+  imports: [RouterLink, Icono, FormsModule, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-dvh bg-fondo">
@@ -574,12 +606,7 @@ export class Cuenta implements OnInit {
           <section id="buzon" class="tarjeta" aria-labelledby="buzon-t">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-linea px-4 py-3">
               <h2 id="buzon-t" class="seccion-titulo flex items-center gap-2"><app-icono n="correo" /> Buzón simulado</h2>
-              <select class="campo !h-9 !w-auto text-[13px]" [ngModel]="filtroSig()" (ngModelChange)="filtroSig.set($event)" aria-label="Filtrar por destinatario">
-                <option value="">Todos los correos</option>
-                @for (d of destinatarios(); track d) {
-                  <option [value]="d">{{ d }}</option>
-                }
-              </select>
+              <app-selector class="w-full sm:w-64" [compacto]="true" [opciones]="opcionesDestinatario()" placeholder="Todos los correos" etiqueta="Filtrar por destinatario" [valor]="filtroSig()" (valorChange)="filtroSig.set($event)" />
             </div>
             <ul class="max-h-[460px] divide-y divide-linea overflow-y-auto">
               @for (c of correos(); track c.id) {
@@ -660,6 +687,7 @@ export class DemoPagina {
     'Adelanta el reloj +30 min: aparece el aviso de sesión y luego el cierre. Cierra sesión en todo.',
   ];
   protected readonly destinatarios = computed(() => [...new Set(this.buzon.correos().map((c) => c.para))].sort());
+  protected readonly opcionesDestinatario = computed<OpcionSelector[]>(() => this.destinatarios().map((d) => ({ valor: d, etiqueta: d })));
   protected readonly correos = computed(() => this.buzon.correos().filter((c) => !this.filtroSig() || c.para === this.filtroSig()));
   protected readonly filtroSig = signal('');
 

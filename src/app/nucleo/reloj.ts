@@ -38,9 +38,10 @@ export class Reloj {
 export const MIN = 60_000;
 export const DIA = 86_400_000;
 
+// Hora de 24 h: 14:05 en lugar de 2:05 p. m. (más clara en una bitácora y sin el punto final que choca con el texto).
 export function fechaHora(ms: number | undefined): string {
   if (!ms) return '—';
-  return new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(ms);
+  return new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }).format(ms);
 }
 
 export function fecha(ms: number | undefined): string {
@@ -50,7 +51,7 @@ export function fecha(ms: number | undefined): string {
 
 export function hora(ms: number | undefined): string {
   if (!ms) return '—';
-  return new Intl.DateTimeFormat('es-PE', { timeStyle: 'medium' }).format(ms);
+  return new Intl.DateTimeFormat('es-PE', { timeStyle: 'medium', hourCycle: 'h23' }).format(ms);
 }
 
 /** 2 h 15 min, 4 min 05 s, 35 s. */
@@ -78,4 +79,10 @@ export function hace(ms: number | undefined, ahora: number): string {
   if (h < 24) return `hace ${h} h`;
   const d = Math.floor(h / 24);
   return `hace ${d} d`;
+}
+
+/** AAAA-MM-DD en la hora local (toISOString usa UTC y puede correr el día). */
+export function isoLocal(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

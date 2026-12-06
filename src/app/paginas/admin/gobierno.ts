@@ -5,6 +5,7 @@ import { Avatar, Cifra, Encabezado } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { AreaTexto } from '../../ui/area-texto';
+import { CampoFecha } from '../../ui/fecha';
 import { Idp } from '../../nucleo/idp';
 import { EVENTOS_AVISO, SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
@@ -498,7 +499,7 @@ type FilaReemplazo = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencid
 
 @Component({
   selector: 'app-reemplazos',
-  imports: [Encabezado, Icono, Selector, AreaTexto, Tabla, RouterLink],
+  imports: [Encabezado, Icono, Selector, AreaTexto, Tabla, RouterLink, CampoFecha],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Delegaciones temporales" sub="Cuando alguien sale de vacaciones o con licencia, presta sus accesos a otra persona por un tiempo. Vencen solos en la fecha elegida.">
@@ -552,7 +553,7 @@ type FilaReemplazo = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencid
                 @for (d of PLAZOS; track d) {
                   <button type="button" class="chip-filtro" [class.chip-sel]="plazo() === d" (click)="elegirPlazo(d)">{{ d }} días</button>
                 }
-                <input type="date" class="campo !w-auto" aria-label="Fecha de fin" [min]="minFecha()" [max]="maxFecha()" [value]="fechaTexto()" (change)="fijarFecha($any($event.target).value)" />
+                <app-fecha class="w-full sm:w-44" etiqueta="Fecha de fin del reemplazo" placeholder="u otra fecha" [min]="minFecha()" [max]="maxFecha()" [valor]="fechaTexto()" (valorChange)="fijarFecha($event)" />
               </div>
               <p class="mt-1 text-[12px] text-tenue">Máximo {{ seg.maxDiasReemplazo }} días. El acceso prestado se quita solo ese día.</p>
             </div>

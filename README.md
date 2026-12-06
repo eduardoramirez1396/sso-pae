@@ -39,14 +39,17 @@ hay que escribir el código del correo o de la app autenticadora (se ve en el bu
 
 ### Orden de puesta en marcha
 
-El Resumen muestra la ruta en 6 pasos (el menú de Configuración lleva el número de paso):
+El Resumen muestra la ruta en 7 pasos. El menú sigue el mismo orden y cada pantalla lleva su número de paso:
 
 1. **Unidades** (Oficial de seguridad): sede central, oficinas de la sede, UT, comités y empresas: todo es una unidad. Todo selector de unidad sale de aquí.
+   Al lado están los **Catálogos generales** (modalidad de trabajo, grado de instrucción y tipos de documento).
 2. **Aplicativos y perfiles** (Administrador de accesos): registrar el aplicativo, su estructura y sus perfiles.
-3. **Políticas de ingreso** (Oficial de seguridad): doble factor, duración de sesión, bloqueo y renovación de clave por tipo de usuario.
+3. **Políticas de ingreso** (Oficial de seguridad): doble factor, duración de sesión, bloqueo, renovación de clave y
+   **primera contraseña** por tipo de usuario.
 4. **Organizadores** (Oficial de seguridad): una persona por unidad que administra a su gente, con límites.
-5. **Personas y accesos** (organizadores y administradores): altas, importación y **Dar acceso** por grupo.
-6. **Revisión** (Oficial de seguridad): accesos por vencer, bitácora y reportes.
+5. **Usuarios** (organizadores y administradores): altas una por una o desde un archivo, con los datos de la persona.
+6. **Asignación de accesos** (organizadores y administradores): **Dar acceso** a una persona, a varias o a un grupo.
+7. **Revisión periódica** (Oficial de seguridad): cada responsable confirma los accesos de su gente.
 
 ## Qué simula cada pantalla
 
@@ -57,7 +60,19 @@ El Resumen muestra la ruta en 6 pasos (el menú de Configuración lleva el núme
   sirve una vez, se guarda solo su huella), reenvío con espera de 30 s y máximo 3, o TOTP (RFC 6238) con registro
   de la app la primera vez. Un código errado cuenta como intento fallido.
 - **`/sso/recuperar`** y **`/sso/restablecer`**: enlace de un solo uso por correo (mismo mensaje exista o no la cuenta)
-  y reglas de la contraseña nueva.
+  y reglas de la contraseña nueva. Si la cuenta estaba bloqueada, la contraseña se guarda pero la cuenta sigue
+  bloqueada hasta que la desbloquee el Oficial de seguridad, y la pantalla lo dice claro.
+- **`/sso/nueva-clave`**: cambio obligatorio después del doble factor cuando la contraseña es temporal (primera
+  contraseña o reinicio). La nueva no puede contener el número de documento.
+
+#### Ciclo de la contraseña
+| Momento | Qué pasa |
+|---|---|
+| Alta | La política del tipo de usuario dice cómo es la **primera contraseña**: el **número de documento** de la persona (para empresas, el del representante, no el RUC; vence en 72 h) o un **enlace al correo** para que la cree ella misma (vence en 24 h). |
+| Primer ingreso | Usuario y primera contraseña → doble factor → cambio obligatorio → recién entra al portal. |
+| Olvido | La persona pide un enlace en `/sso/recuperar`; no se revela si la cuenta existe. |
+| Reinicio por el administrador | Desde el menú ⋮ del usuario: según la política, vuelve al número de documento con cambio obligatorio o envía un enlace nuevo. En los dos casos cierra sus sesiones. |
+| Bloqueo | A los intentos fallidos de la política. Se desbloquea desde el menú ⋮ (solo el Oficial de seguridad). |
 - **`/sso/authorize`**: endpoint de autorización OIDC con pantalla de carga. Revisa aplicativo, dirección de retorno
   exacta, PKCE S256 y sesión. Errores en español sin redirección abierta.
 - **Cerrar sesión en todo**: la confirmación sale en el menú de la cuenta. Cierra la sesión del idp, avisa a los
@@ -72,7 +87,10 @@ El Resumen muestra la ruta en 6 pasos (el menú de Configuración lleva el núme
   pase alterado (firma inválida y 401 del seg-api).
 - **Solicitar acceso** (`/solicitudes`): quien ya tiene cuenta pide un perfil (aplicativo, perfil, ámbito y para qué)
   y ve el estado de sus pedidos; puede cancelar los pendientes. Desde Sin perfil en un aplicativo se llega aquí.
-- **Mi cuenta**: datos, cambio de contraseña en dos pasos (anula las otras sesiones), sesiones propias e historial.
+- **Mi cuenta**: dos tarjetas a la misma altura, **Tus datos personales** (nombre, documento, sexo, edad, nacimiento,
+  celular y grado; para corregirlos se pide al organizador) y **Tu cuenta** (usuario, correo, tipo, unidad, cargo,
+  modalidad y segundo factor). Debajo, cambio de contraseña en dos pasos (anula las otras sesiones), sesiones propias
+  e historial.
 - **Avisos de sesión**: franja tu sesión está por cerrarse con Seguir conectado, y cierre por inactividad o por duración.
 - **Una sola sesión / una sola ventana**: un ingreso nuevo anula la sesión anterior y avisa; si abres otra pestaña,
   la anterior queda en pausa (BroadcastChannel).
@@ -90,17 +108,22 @@ desde la barra de color sin volver a ingresar.
 
 ### Consola de seguridad (`/admin`)
 El menú sigue los **dominios** del sistema. El núcleo es el **gobierno de acceso**: quién puede hacer qué, dónde y
-hasta cuándo. Los números (1 a 4) marcan el orden de puesta en marcha.
+hasta cuándo. Los números (1 a 7) marcan el orden de puesta en marcha y van en orden de arriba abajo.
 
 | Grupo del menú (dominio) | Pantallas | Pregunta que responde | Quién lo ve |
 |---|---|---|---|
 | Mi espacio | Inicio, Mi pase de ingreso, Solicitar acceso, Mi cuenta | ¿Qué puedo usar y qué pedí? | Todo usuario |
-| Identidades y organización | Usuarios, Unidades (1), Organizadores (4) | ¿Quién es quién y en qué unidad trabaja? | Oficial y administrador; el organizador ve los usuarios de su unidad |
+| Consola | Resumen | ¿En qué paso vamos y qué requiere atención? | Oficial, administrador y organizador |
+| Organización | Unidades (1), Catálogos generales | ¿Cómo está organizada la institución? | Oficial y administrador |
 | Catálogo de sistemas | Aplicativos y claves (2) | ¿Qué sistemas hay y qué se puede hacer en cada uno? | Oficial y administrador |
-| Gobierno de acceso | Perfiles de acceso, Perfiles por cargo, Asignación de accesos, Aprobaciones (la bandeja de aprobaciones), Delegaciones temporales, Revisión de accesos | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el organizador, lo de su unidad (asignación, bandeja y revisión) |
-| Controles y seguridad | Combinaciones prohibidas | ¿Qué combinaciones de perfiles están prohibidas? | Oficial (las define) y administrador (las ve) |
 | Autenticación | Políticas de ingreso (3), Sesiones activas | ¿Cómo se comprueba la identidad? Doble factor y sesiones | Oficial (publica) y administrador |
+| Identidades | Organizadores (4), Usuarios (5) | ¿Quién es quién y en qué unidad trabaja? | Oficial y administrador; el organizador ve los usuarios de su unidad |
+| Gobierno de acceso | Perfiles de acceso, Perfiles por cargo, Asignación de accesos (6), Aprobaciones, Delegaciones temporales, Revisión de accesos (7) | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el organizador, lo de su unidad (asignación, bandeja y revisión) |
+| Controles y seguridad | Combinaciones prohibidas | ¿Qué combinaciones de perfiles están prohibidas? | Oficial (las define) y administrador (las ve) |
 | Auditoría y notificaciones | Bitácora, Reportes de auditoría, Notificaciones | ¿Qué pasó, quién lo hizo y a quién se avisa? | Oficial y administrador; el organizador, bitácora y reportes de su unidad |
+
+En el celular el menú lateral se abre con el botón de hamburguesa y abajo queda una barra con Inicio, Mi pase, Admin
+y Cuenta. En tableta y escritorio el menú queda fijo a la izquierda.
 
 Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Unidades**: catálogo de unidades (sede, oficinas de la sede, UT, comités CGC y empresas), con de qué unidad depende cada una (las UT y
@@ -114,6 +137,12 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   **Tipos de unidad**: además de los del sistema, se pueden agregar tipos (desde la caja Otro tipo de unidad o en
   Unidades › Tipos de unidad), marcando si dependen de otro tipo, si su gente es de fuera del PAE, su ícono y el inicio
   de sus códigos. Se editan, y se eliminan si ninguna unidad los usa.
+- **Catálogos generales**: listas que usan los formularios, en pestañas: **modalidad de trabajo** (presencial,
+  teletrabajo, mixta…), **grado de instrucción** y **tipos de documento** (DNI, carné de extranjería, pasaporte; fijos).
+  Agregar con vista de cómo se guardará (sin espacios de más y con mayúscula inicial), renombrar en la misma fila
+  (Enter guarda, Esc cancela) y activar o desactivar; nunca se borra, porque hay personas que lo usan (se ve cuántas).
+  Los repetidos se avisan al escribir y se vuelven a revisar en la capa de datos. También se puede agregar un valor
+  nuevo desde el mismo selector del formulario.
 - **Asignación de accesos**: cada acceso en una fila con **persona, cargo, perfil, sistema, ámbito, vigencia y origen**
   (carga inicial, asignación directa, por cargo, por grupo, por solicitud o delegación temporal). Pestañas de vigentes,
   por vencer en 15 días y vencidos. Renovar 30, 90 o 365 días, quitar la fecha de fin, quitar el acceso. **Dar acceso** en 3 pasos: aplicativo y
@@ -147,7 +176,14 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Usuarios**: tabla con filtros por estado y tipo, búsqueda, orden mayor a menor, paginación, menú ⋮ (con Dar acceso)
   y clic derecho. Alta, **importación CSV** con validación por fila, **aprobación** de altas pedidas por organizadores,
   suspensión, reactivación, baja, desbloqueo, cierre de sesiones, accesos y **nombrar organizador** (administración
-  delegada con límites). En el alta, la unidad que no existe se crea en una ventana sin perder lo escrito, y se ve qué
+  delegada con límites). **Datos de la persona** en el alta y en Editar datos: nombres, apellido paterno y materno
+  (sin espacios de más y con mayúscula inicial), tipo y número de documento (DNI de 8 cifras, carné de extranjería o CPP de 9,
+  pasaporte de 6 a 12 letras o números; el repetido se avisa al escribir), sexo, fecha de nacimiento (entre 18 y 90 años), celular de 9 cifras que
+  empieza con 9 (se quita el +51 al pegar), grado de instrucción y, para el personal, **modalidad de trabajo**. Al
+  pegar con guiones o espacios se limpian sin perder cifras. Menú ⋮ con **Desbloquear**, **Reiniciar contraseña** y
+  **Editar datos** (si cambia el correo, se avisa al anterior y al nuevo). La **importación CSV** acepta
+  `fecha_nacimiento` en dd/mm/aaaa (como sale de Excel) y el celular con +51; cada fila con error dice cuál y por qué.
+  En el alta, la unidad que no existe se crea sin perder lo escrito, y se ve qué
   accesos le llegarán solos por su grupo. La **ficha** dice en palabras simples lo que puede usar (con Dar acceso y
   sugerencias de aplicativos que aún no tiene), cómo ingresa, dónde tiene sesión abierta, lo último que pasó y su
   actividad de 30 días. Los perfiles de la consola (permisos altos) se dan solo desde la ficha, uno por uno.
@@ -178,6 +214,16 @@ Los campos de texto largo (motivo, justificación, sustento) tienen **contador**
 real). Los términos difíciles (ámbito, tipo de usuario, acceso, organizador…) tienen un **?** con una explicación corta.
 Mientras algo carga se ve el **logo con tres órbitas** (rojo, verde y azul) al centro de la pantalla, en cualquier
 tamaño. Las tarjetas que van lado a lado siempre terminan a la misma altura.
+
+**Selectores y fechas**: todos los selectores tienen buscador, se abren por encima del resto sin montarse ni salirse
+de la pantalla (también en el celular) y, donde tiene sentido, dejan agregar lo que no está. Las fechas usan un
+**calendario propio**: se escribe dd/mm/aaaa o se elige en vistas de días, meses y años (para la fecha de nacimiento
+abre en años), con límites de mínimo y máximo. Las horas se muestran en formato de 24 h.
+
+**Pruebas hechas** (a mano, en el navegador): celular 390 px, tableta 820 px y escritorio 1440 px sin desborde
+horizontal; importación de 503 filas (500 válidas, 3 errores bien explicados); triple clic que crea un solo usuario;
+saltarse el botón apagado desde F12 (lo rechaza la capa de datos); bloqueo, recuperación y desbloqueo; primera
+contraseña con documento hasta entrar al portal.
 
 Toda acción pasa por una **pantalla de confirmación** con lo que va a pasar y, cuando corresponde, el motivo.
 Los identificadores de la URL son **referencias opacas** que solo valen en la pestaña: si se alteran, se niega y

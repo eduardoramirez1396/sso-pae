@@ -1,11 +1,11 @@
 import { Routes } from '@angular/router';
 import { Marco } from './ui/marco';
 import { conPerfil, conPermiso, conSesion } from './nucleo/vigilante';
-import { Autorizar, ElegirPerfil, Ingreso, Recuperar, Restablecer, Salir, Verificacion } from './paginas/sso/sso';
+import { Autorizar, ElegirPerfil, Ingreso, NuevaClave, Recuperar, Restablecer, Salir, Verificacion } from './paginas/sso/sso';
 import { AccesoDenegado, Credencial, Cuenta, DemoPagina, Inicio, SalirPortal } from './paginas/portal/portal';
 import { Aplicativo, AplicativoCallback } from './paginas/apps/apps';
 import { Confirmar } from './paginas/admin/confirmar';
-import { Delegar, IdentidadDetalle, IdentidadNueva, Identidades, IdentidadesImportar, Organizadores } from './paginas/admin/identidades';
+import { Delegar, IdentidadDetalle, IdentidadEditar, IdentidadNueva, Identidades, IdentidadesImportar, Organizadores } from './paginas/admin/identidades';
 import { BitacoraPagina, PoliticaEditor, Politicas, Resumen, Sesiones } from './paginas/admin/consola';
 import { AplicativoDetalle, AplicativoFormulario, AplicativosPagina } from './paginas/admin/aplicativos';
 import { MisSolicitudes, SolicitudesPagina } from './paginas/admin/solicitudes';
@@ -13,6 +13,7 @@ import { ReportesPagina } from './paginas/admin/reportes';
 import { TiposUnidadPagina, UnidadesPagina, UnidadFormulario } from './paginas/admin/unidades';
 import { AccesosPagina, DarAcceso } from './paginas/admin/accesos';
 import { RevisionDetalle, RevisionesPagina, RevisionNueva } from './paginas/admin/revisiones';
+import { CatalogosPagina } from './paginas/admin/catalogos';
 import { AvisosPagina, PerfilesCargoPagina, PerfilesPagina, ReemplazosPagina, RestriccionesPagina } from './paginas/admin/gobierno';
 
 export const routes: Routes = [
@@ -23,6 +24,7 @@ export const routes: Routes = [
   { path: 'sso/verificacion', component: Verificacion, title: 'Segundo factor · SGI-PAE' },
   { path: 'sso/recuperar', component: Recuperar, title: 'Recuperar acceso · SGI-PAE' },
   { path: 'sso/restablecer', component: Restablecer, title: 'Nueva contraseña · SGI-PAE' },
+  { path: 'sso/nueva-clave', component: NuevaClave, title: 'Crea tu contraseña · SGI-PAE' },
   { path: 'sso/authorize', component: Autorizar, title: 'Conectando · SGI-PAE' },
   { path: 'sso/salir', component: Salir, title: 'Cerrar sesión · SGI-PAE' },
   { path: 'demo', component: DemoPagina, title: 'Herramientas de la demo · SGI-PAE' },
@@ -51,6 +53,7 @@ export const routes: Routes = [
       { path: 'admin/identidades/importar', component: IdentidadesImportar, canActivate: [conPermiso('identidades.importar')] },
       { path: 'admin/identidades/:ref', component: IdentidadDetalle, canActivate: [conPermiso('identidades.ver')] },
       { path: 'admin/identidades/:ref/delegar', component: Delegar, canActivate: [conPermiso('delegaciones')] },
+      { path: 'admin/identidades/:ref/editar', component: IdentidadEditar, canActivate: [conPermiso('identidades.editar')] },
       { path: 'admin/organizadores', component: Organizadores, canActivate: [conPermiso('delegaciones')] },
       { path: 'admin/politicas', component: Politicas, canActivate: [conPermiso('politicas.ver')] },
       { path: 'admin/politicas/:tipo', component: PoliticaEditor, canActivate: [conPermiso('politicas.ver')] },
@@ -76,6 +79,7 @@ export const routes: Routes = [
       { path: 'admin/delegaciones', component: ReemplazosPagina, canActivate: [conPermiso('reemplazos')] },
       { path: 'admin/restricciones', component: RestriccionesPagina, canActivate: [conPermiso('restricciones.ver')] },
       { path: 'admin/notificaciones', component: AvisosPagina, canActivate: [conPermiso('notificaciones')] },
+      { path: 'admin/catalogos', component: CatalogosPagina, canActivate: [conPermiso('catalogos')] },
       { path: 'admin/confirmar/:accion/:ref', component: Confirmar, canActivate: [conPermiso('consola')] },
     ],
   },

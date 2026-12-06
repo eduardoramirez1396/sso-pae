@@ -29,9 +29,11 @@ import {
   MetodoIngreso,
   Politica,
   Sesion,
+  TipoDocumento,
   TipoUsuarioId,
   TxIngreso,
 } from './modelo';
+import { camposPersona, completarDemo, DatosPersona, VERSION_DATOS_PERSONA, datosDe, limpiarPersona, problemaPersona } from './persona';
 import {
   AUDIENCIA_API,
   CLAVE_DEMO,
@@ -56,6 +58,7 @@ export const PARAMETROS = {
   codigoAutorizacionSeg: 60,
   enlaceRecuperarMin: 30,
   enlaceActivarHoras: 24,
+  claveTemporalHoras: 72,
   claveMinima: 12,
 };
 
@@ -73,6 +76,15 @@ export type ResIngreso =
   | { tipo: 'no_disponible'; mensaje: string }
   | { tipo: 'factor'; txId: string }
   | { tipo: 'listo'; destino: string };
+
+export const RUTA_NUEVA_CLAVE = '/sso/nueva-clave';
+
+export interface EstadoClave {
+  tipo: 'red' | 'creada' | 'temporal' | 'temporal_vencida' | 'pendiente' | 'vencida';
+  origen?: 'activar' | 'reinicio';
+  vence?: number;
+  cambiada?: number;
+}
 
 export type ResAutorizar =
   | { tipo: 'error'; titulo: string; mensaje: string; codigo: string }
@@ -203,6 +215,12 @@ export class Idp {
 
   async iniciar(): Promise<void> {
     if (this.almacen.existe() && this.estado().identidades.length > 0) {
+      // Las cuentas guardadas antes de pedir los datos de la persona reciben datos de prueba.
+      if ((this.estado().datosPersona ?? 0) < VERSION_DATOS_PERSONA)
+        this.almacen.mutar((e) => {
+          e.identidades = e.identidades.map(completarDemo);
+          e.datosPersona = VERSION_DATOS_PERSONA;
+        });
       this.reanimarSesiones();
       this.listo.set(true);
       return;
@@ -247,6 +265,7 @@ export class Idp {
       codigos: [],
       enlaces: [],
       directorioCaido: false,
+      datosPersona: VERSION_DATOS_PERSONA,
     });
     this.bitacora.cargar(eventosSemilla(ahora));
     this.listo.set(true);
@@ -262,6 +281,35 @@ export class Idp {
   porUsuario(identificador: string): Identidad | undefined {
     const t = identificador.trim().toLowerCase();
     return this.estado().identidades.find((i) => i.usuario === t || i.correo.toLowerCase() === t);
+  }
+
+  /** Quién tiene ya ese documento (el documento identifica a la persona: no puede haber dos cuentas con el mismo). */
+  porDocumento(tipo: TipoDocumento, numero: string): Identidad | undefined {
+    const n = numero.replace(/\s+/g, '').toUpperCase();
+    return n ? this.estado().identidades.find((i) => i.tipoDocumento === tipo && i.numeroDocumento === n && i.estado !== 'baja') : undefined;
+  }
+
+  /** Por dónde ingresa: con su cuenta de red (la contraseña la gestiona la UTI) o con su cuenta del SGI-PAE. */
+  viaIngreso(i: Identidad): MetodoIngreso {
+    return this.politica(i.tipo).metodoIngreso === 'directorio' && !esExterno(i.tipo) && !!i.idDirectorio ? 'directorio' : 'cuenta_pae';
+  }
+
+  /** En qué está su contraseña, para explicarlo en su ficha. */
+  estadoClave(i: Identidad): EstadoClave {
+    if (this.viaIngreso(i) === 'directorio') return { tipo: 'red' };
+    if (i.claveHash && i.debeCambiarClave) return { tipo: (i.claveTemporalVence ?? 0) > this.reloj.ahora() ? 'temporal' : 'temporal_vencida', vence: i.claveTemporalVence };
+    if (i.claveHash) return { tipo: 'creada', cambiada: i.claveCambiada };
+    const enlaces = this.estado().enlaces.filter((e) => e.sub === i.sub && !e.usado);
+    const ultimo = enlaces.sort((a, b) => b.vence - a.vence)[0];
+    const origen = ultimo?.tipo === 'activar' || !ultimo ? 'activar' : 'reinicio';
+    if (ultimo && ultimo.vence > this.reloj.ahora()) return { tipo: 'pendiente', origen, vence: ultimo.vence };
+    return { tipo: 'vencida', origen, vence: ultimo?.vence };
+  }
+
+  /** Cómo recibirá su contraseña al crear la cuenta o al reiniciarla. */
+  modoClave(i: Identidad): 'red' | 'documento' | 'enlace' {
+    if (this.viaIngreso(i) === 'directorio') return 'red';
+    return this.politica(i.tipo).primeraClave === 'documento' && !!i.numeroDocumento ? 'documento' : 'enlace';
   }
 
   politica(tipo: TipoUsuarioId): Politica {
@@ -381,6 +429,10 @@ export class Idp {
     if (!correcta) {
       this.registrarFallo(id, via === 'directorio' ? 'Contraseña de red incorrecta' : 'Contraseña incorrecta');
       return { tipo: 'error', mensaje: MENSAJE_GENERICO };
+    }
+    if (id.debeCambiarClave && (id.claveTemporalVence ?? 0) <= this.reloj.ahora()) {
+      this.bitacora.registrar({ ...base, tipo: 'intento_fallido', detalle: 'Usó su contraseña temporal después de que venció.', resultado: 'fallido' });
+      return { tipo: 'error', mensaje: 'Tu contraseña temporal venció. Pide al administrador que la renueve.' };
     }
     const requiere = pol.dobleFactor === 'obligatorio' || id.factor !== null;
     if (!requiere) return this.completar(id, ['pwd'], via, continuar);
@@ -532,6 +584,17 @@ export class Idp {
   }
 
   private completar(id: Identidad, amr: string[], via: MetodoIngreso, continuar?: string): ResIngreso {
+    if (id.debeCambiarClave) {
+      // Ya comprobó quién es, pero no entra hasta cambiar su contraseña temporal.
+      const ahora = this.reloj.ahora();
+      const tx: TxIngreso = { id: uuid(), sub: id.sub, creado: ahora, vence: ahora + PARAMETROS.txMin * MIN, requiereFactor: false, metodos: [], metodo: null, envios: 0, via, continuar: this.destinoSeguro(continuar), cambiarClave: true, amr };
+      this.almacen.mutar((e) => {
+        e.txs = e.txs.filter((t) => t.sub !== id.sub && t.vence > ahora);
+        e.txs.push(tx);
+      });
+      pestana.guardar('tx', tx.id);
+      return { tipo: 'listo', destino: RUTA_NUEVA_CLAVE };
+    }
     this.crearSesion(id, amr, via);
     const destino = this.destinoSeguro(continuar) ?? '/inicio';
     if (destino.startsWith('/sso/authorize')) pestana.guardar('recien-ingreso', true);
@@ -772,6 +835,7 @@ export class Idp {
       { ok: clave.length >= PARAMETROS.claveMinima, texto: `Al menos ${PARAMETROS.claveMinima} caracteres` },
       { ok: /[a-záéíóúñ]/i.test(clave) && /\d/.test(clave), texto: 'Letras y números' },
       { ok: !id || !clave.toLowerCase().includes(id.usuario.split('.')[0]), texto: 'No contiene tu nombre de usuario' },
+      ...(id?.numeroDocumento ? [{ ok: !clave.toUpperCase().includes(id.numeroDocumento), texto: 'No contiene tu número de documento' }] : []),
       { ok: !comunes.includes(clave.toLowerCase()), texto: 'No es una contraseña conocida' },
     ];
   }
@@ -790,7 +854,7 @@ export class Idp {
     }
     const token = tokenAleatorio(32);
     const hash = hex(await sha256(token));
-    this.almacen.mutar((e) => e.enlaces.push({ hash, sub: id.sub, tipo: 'recuperar', vence: this.reloj.ahora() + PARAMETROS.enlaceRecuperarMin * MIN, usado: false }));
+    this.almacen.mutar((e) => e.enlaces.push({ hash, sub: id.sub, tipo: 'recuperar', vence: this.reloj.ahora() + PARAMETROS.enlaceRecuperarMin * MIN, usado: false, origen: 'persona' }));
     this.buzon.enviar({ para: id.correo, asunto: 'Recupera tu acceso al SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nPara crear una contraseña nueva, abre el enlace. Vence en ${PARAMETROS.enlaceRecuperarMin} minutos y sirve una sola vez.\n\nAl ingresar se te pedirá igual tu segundo factor. Si tu cuenta está bloqueada, el desbloqueo lo hace el oficial de seguridad.`, enlace: `/sso/restablecer?t=${token}` });
     this.bitacora.registrar({ tipo: 'recuperacion', actor: '(sin sesión)', sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, detalle: `Enlace de recuperación enviado a ${enmascararCorreo(id.correo)} (vence en ${PARAMETROS.enlaceRecuperarMin} min).`, resultado: 'ok' });
   }
@@ -814,9 +878,18 @@ export class Idp {
       const x = e.identidades.find((i) => i.sub === id.sub)!;
       x.claveHash = claveHash;
       x.claveCambiada = this.reloj.ahora();
+      x.debeCambiarClave = undefined;
+      x.claveTemporalVence = undefined;
+      // Los intentos fallidos con la contraseña anterior ya no cuentan. Si está bloqueada, sigue así: la desbloquea el oficial.
+      if (!x.bloqueada) x.fallidos = 0;
     });
     for (const s of this.estado().sesiones.filter((x) => x.sub === id.sub && x.estado === 'activa')) this.finalizarSesion(s.sid, 'anulada', 'Cambio de contraseña', { nombre: 'Sistema', sub: '' });
     const activar = enlace.tipo === 'activar';
+    if (id.bloqueada) {
+      this.bitacora.registrar({ tipo: 'cambio_clave', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, detalle: 'Creó una contraseña nueva con el enlace. Su cuenta sigue bloqueada hasta que el oficial la desbloquee.', resultado: 'ok' });
+      this.buzon.enviar({ para: id.correo, asunto: 'Guardaste tu contraseña nueva del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nTu contraseña nueva quedó guardada, pero tu cuenta sigue bloqueada. Pide el desbloqueo al oficial de seguridad: ya no necesitas otra contraseña.` });
+      return { ok: true, mensaje: 'Tu contraseña nueva quedó guardada, pero tu cuenta sigue bloqueada. Pide el desbloqueo al oficial de seguridad: no necesitas otra contraseña.' };
+    }
     this.bitacora.registrar({ tipo: 'cambio_clave', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, detalle: activar ? 'Activó su cuenta y creó su contraseña.' : 'Creó una contraseña nueva con el enlace de recuperación. Sus sesiones abiertas se anularon.', resultado: 'ok' });
     this.buzon.enviar({ para: id.correo, asunto: activar ? 'Tu cuenta del SGI-PAE está activa' : 'Cambiaste tu contraseña del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\n${activar ? 'Tu cuenta quedó activa.' : 'Tu contraseña se cambió.'} Si no fuiste tú, avisa al oficial de seguridad.` });
     return { ok: true, mensaje: activar ? 'Tu cuenta está activa. Ya puedes ingresar.' : 'Listo. Ya puedes ingresar con tu contraseña nueva.' };
@@ -844,12 +917,40 @@ export class Idp {
       x.claveHash = claveHash;
       x.claveCambiada = this.reloj.ahora();
       x.fallidos = 0;
+      x.debeCambiarClave = undefined;
+      x.claveTemporalVence = undefined;
     });
     const otras = this.estado().sesiones.filter((x) => x.sub === id.sub && x.estado === 'activa' && x.sid !== s.sid);
     for (const o of otras) this.finalizarSesion(o.sid, 'anulada', 'Cambio de contraseña', { nombre: id.nombre, sub: id.sub });
     this.bitacora.registrar({ tipo: 'cambio_clave', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, dispositivo: s.dispositivo, detalle: `Cambió su contraseña. ${otras.length ? `Se anularon ${otras.length} sesiones en otros dispositivos.` : 'No tenía otras sesiones abiertas.'}`, resultado: 'ok' });
     this.buzon.enviar({ para: id.correo, asunto: 'Cambiaste tu contraseña del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nTu contraseña se cambió desde ${s.dispositivo}. Si no fuiste tú, avisa al oficial de seguridad.` });
     return { ok: true, mensaje: 'Tu contraseña se cambió.' };
+  }
+
+  /** Primer ingreso con contraseña temporal: crea la suya y recién entonces entra. */
+  async cambiarClaveInicial(txId: string, nueva: string): Promise<{ ok: true; destino: string } | { ok: false; mensaje: string; reiniciar?: boolean }> {
+    const tx = this.tx(txId);
+    const ahora = this.reloj.ahora();
+    if (!tx || !tx.cambiarClave || tx.vence < ahora) return { ok: false, mensaje: 'Pasó mucho tiempo. Vuelve a ingresar.', reiniciar: true };
+    const id = this.identidad(tx.sub);
+    if (!id || id.estado !== 'activa' || id.bloqueada) return { ok: false, mensaje: 'Tu cuenta no está disponible. Vuelve a ingresar.', reiniciar: true };
+    if (this.reglasClave(nueva, id).some((r) => !r.ok)) return { ok: false, mensaje: 'La contraseña nueva no cumple las reglas.' };
+    if (id.claveHash && (await verificarClave(nueva, id.claveHash))) return { ok: false, mensaje: 'Debe ser distinta de tu contraseña temporal.' };
+    const claveHash = await hashClave(nueva);
+    this.almacen.mutar((e) => {
+      const x = e.identidades.find((i) => i.sub === id.sub)!;
+      x.claveHash = claveHash;
+      x.claveCambiada = ahora;
+      x.debeCambiarClave = undefined;
+      x.claveTemporalVence = undefined;
+      x.fallidos = 0;
+      e.txs = e.txs.filter((t) => t.id !== txId);
+    });
+    pestana.borrar('tx');
+    this.bitacora.registrar({ tipo: 'cambio_clave', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, dispositivo: dispositivoActual().nombre, detalle: 'Cambió su contraseña temporal en su primer ingreso, como pide la política.', resultado: 'ok' });
+    this.buzon.enviar({ para: id.correo, asunto: 'Creaste tu contraseña del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nTu contraseña temporal ya no sirve: desde ahora ingresas con la que acabas de crear. Si no fuiste tú, avisa al oficial de seguridad.` });
+    const r = this.completar(this.identidad(id.sub)!, tx.amr ?? ['pwd'], tx.via, tx.continuar);
+    return { ok: true, destino: r.tipo === 'listo' ? r.destino : '/inicio' };
   }
 
   // =====================================================================
@@ -864,10 +965,13 @@ export class Idp {
     return { sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad };
   }
 
-  async altaIdentidad(d: { nombre: string; usuario: string; correo: string; tipo: TipoUsuarioId; unidad: string; cargo: string }, actor: Actor, pendiente = false): Promise<{ ok: true; identidad: Identidad } | { ok: false; mensaje: string }> {
+  async altaIdentidad(d: { persona: DatosPersona; modalidad?: string; usuario: string; correo: string; tipo: TipoUsuarioId; unidad: string; cargo: string }, actor: Actor, pendiente = false): Promise<{ ok: true; identidad: Identidad } | { ok: false; mensaje: string }> {
     const usuario = d.usuario.trim().toLowerCase();
     const correo = d.correo.trim().toLowerCase();
-    if (!d.nombre.trim()) return { ok: false, mensaje: 'Falta el nombre.' };
+    // Se revisa otra vez aquí aunque la pantalla ya lo haya hecho: el botón se puede encender a mano.
+    const problema = problemaPersona(d.persona, this.reloj.ahora(), (t, n) => this.porDocumento(t, n));
+    if (problema) return { ok: false, mensaje: problema };
+    const persona = camposPersona(d.persona);
     if (!/^[a-z0-9._-]{3,}$/.test(usuario)) return { ok: false, mensaje: 'El usuario solo admite letras, números, punto y guion.' };
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) return { ok: false, mensaje: 'El correo no tiene un formato válido.' };
     if (!d.unidad) return { ok: false, mensaje: 'Falta la unidad.' };
@@ -879,11 +983,13 @@ export class Idp {
       sub: uuid(),
       codigo: `u${numero}`,
       usuario,
-      nombre: d.nombre.trim(),
+      ...persona,
+      nombre: persona.nombre!,
+      modalidad: d.modalidad || undefined,
       correo,
       tipo: d.tipo,
       unidad: d.unidad,
-      cargo: d.cargo.trim(),
+      cargo: d.cargo.trim().replace(/\s+/g, ' '),
       estado: pendiente ? 'pendiente' : 'activa',
       bloqueada: false,
       fallidos: 0,
@@ -904,6 +1010,20 @@ export class Idp {
     return { ok: true, identidad: id };
   }
 
+  /** Su número de documento como contraseña temporal: vence pronto y obliga a cambiarla al primer ingreso. */
+  private async claveTemporal(id: Identidad): Promise<number> {
+    const claveHash = await hashClave(id.numeroDocumento!);
+    const vence = this.reloj.ahora() + PARAMETROS.claveTemporalHoras * 60 * MIN;
+    this.almacen.mutar((e) => {
+      for (const x of e.enlaces) if (x.sub === id.sub && !x.usado) x.usado = true;
+      const x = e.identidades.find((i) => i.sub === id.sub)!;
+      x.claveHash = claveHash;
+      x.debeCambiarClave = true;
+      x.claveTemporalVence = vence;
+    });
+    return vence;
+  }
+
   private async enviarBienvenida(id: Identidad): Promise<void> {
     const ahora = this.reloj.ahora();
     const correo = id.correo;
@@ -911,10 +1031,17 @@ export class Idp {
     const pol = this.politica(d.tipo);
     if (pol.metodoIngreso === 'directorio' && id.idDirectorio) {
       this.buzon.enviar({ para: correo, asunto: 'Bienvenida al SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nYa tienes acceso al SGI-PAE. Ingresa con tu usuario y contraseña de red.` });
+    } else if (this.modoClave(id) === 'documento') {
+      await this.claveTemporal(id);
+      this.buzon.enviar({ para: correo, asunto: 'Tu cuenta del SGI-PAE está lista', cuerpo: `Hola, ${id.nombre}.\n\nSe creó tu cuenta del SGI-PAE (${nombreTipo(d.tipo)}). Ingresa con tu usuario ${id.usuario} y, como primera contraseña, tu número de documento. Al ingresar te pediremos cambiarla.\n\nEsa contraseña temporal vence en ${PARAMETROS.claveTemporalHoras} horas. Nadie del equipo te pedirá tu contraseña.` });
     } else {
       const token = tokenAleatorio(32);
       const hash = hex(await sha256(token));
-      this.almacen.mutar((e) => e.enlaces.push({ hash, sub: id.sub, tipo: 'activar', vence: ahora + PARAMETROS.enlaceActivarHoras * 60 * MIN, usado: false }));
+      this.almacen.mutar((e) => {
+        // Un enlace nuevo deja sin efecto los anteriores que no se usaron.
+        for (const x of e.enlaces) if (x.sub === id.sub && !x.usado) x.usado = true;
+        e.enlaces.push({ hash, sub: id.sub, tipo: 'activar', vence: ahora + PARAMETROS.enlaceActivarHoras * 60 * MIN, usado: false });
+      });
       this.buzon.enviar({ para: correo, asunto: 'Activa tu cuenta del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nSe creó tu cuenta del SGI-PAE (${nombreTipo(d.tipo)}). Para activarla, crea tu contraseña con el enlace. Vence en ${PARAMETROS.enlaceActivarHoras} horas y sirve una sola vez.`, enlace: `/sso/restablecer?t=${token}` });
     }
   }
@@ -971,6 +1098,98 @@ export class Idp {
     this.registrarAdmin('desbloqueo', actor, `Cuenta desbloqueada. Motivo: ${motivo}.`, { ...this.sujeto(id), antes: 'bloqueada', despues: 'desbloqueada' });
     this.buzon.enviar({ para: id.correo, asunto: 'Tu cuenta del SGI-PAE se desbloqueó', cuerpo: `Hola, ${id.nombre}.\n\nEl oficial de seguridad desbloqueó tu cuenta. Ya puedes ingresar.` });
     this.notificaciones.avisar(id.sub, 'Tu cuenta se desbloqueó', `Motivo registrado: ${motivo}.`, 'ok');
+  }
+
+  /** Corrige los datos de la persona y su correo. El usuario no cambia. */
+  editarPersona(sub: string, d: { persona: DatosPersona; correo: string; modalidad?: string }, motivo: string, actor: Actor): string[] {
+    const id = this.identidad(sub);
+    if (!id) throw new Error('La cuenta ya no existe.');
+    const problema = problemaPersona(d.persona, this.reloj.ahora(), (t, n) => {
+      const x = this.porDocumento(t, n);
+      return x && x.sub !== sub ? x : undefined;
+    });
+    if (problema) throw new Error(problema);
+    const correo = d.correo.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) throw new Error('El correo no tiene un formato válido.');
+    if (this.estado().identidades.some((i) => i.sub !== sub && (i.correo.toLowerCase() === correo || i.usuario === correo))) throw new Error('Ese correo ya lo usa otra persona.');
+    const cambios = cambiosPersona(id, d.persona, correo, d.modalidad);
+    if (!cambios.length) throw new Error('No cambiaste ningún dato.');
+    const antes = id.correo;
+    this.almacen.mutar((e) => {
+      const x = e.identidades.find((i) => i.sub === sub)!;
+      Object.assign(x, { apellidoMaterno: undefined, nacimiento: undefined, celular: undefined, grado: undefined }, camposPersona(d.persona), { correo, modalidad: d.modalidad || undefined });
+    });
+    this.registrarAdmin('datos_persona', actor, `Corrigió ${cambios.join(', ')}. Motivo: ${motivo}.`, this.sujeto(this.identidad(sub)!));
+    if (antes !== correo) {
+      // Se avisa también al correo anterior: si no fue un pedido suyo, lo sabrá.
+      this.buzon.enviar({ para: antes, asunto: 'Cambió el correo de tu cuenta del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nEl correo de tu cuenta se cambió a ${enmascararCorreo(correo)}. Si no lo pediste, avisa al oficial de seguridad.` });
+      this.buzon.enviar({ para: correo, asunto: 'Este es ahora el correo de tu cuenta del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nDesde ahora los avisos y los enlaces para crear tu contraseña llegan a este correo.` });
+    }
+    return cambios;
+  }
+
+  /**
+   * El administrador nunca ve ni escribe la contraseña: la actual deja de servir y a la persona
+   * le llega un enlace de un solo uso para crear la suya.
+   */
+  async reiniciarClave(sub: string, motivo: string, actor: Actor, desbloquear: boolean): Promise<void> {
+    const id = this.identidad(sub);
+    if (!id || id.estado !== 'activa') throw new Error('Solo se reinicia la contraseña de una cuenta activa.');
+    if (this.viaIngreso(id) === 'directorio') throw new Error('Ingresa con su cuenta de red: esa contraseña la cambia la mesa de ayuda de la UTI.');
+    const documento = this.modoClave(id) === 'documento';
+    const token = tokenAleatorio(32);
+    const hash = hex(await sha256(token));
+    const ahora = this.reloj.ahora();
+    const estabaBloqueada = id.bloqueada;
+    if (documento) await this.claveTemporal(id);
+    this.almacen.mutar((e) => {
+      for (const x of e.enlaces) if (x.sub === sub && !x.usado) x.usado = true;
+      if (!documento) e.enlaces.push({ hash, sub, tipo: 'recuperar', vence: ahora + PARAMETROS.enlaceActivarHoras * 60 * MIN, usado: false, origen: 'admin' });
+      const x = e.identidades.find((i) => i.sub === sub)!;
+      if (!documento) {
+        x.claveHash = undefined;
+        x.debeCambiarClave = undefined;
+        x.claveTemporalVence = undefined;
+      }
+      if (desbloquear && x.bloqueada) {
+        x.bloqueada = false;
+        x.bloqueadaEn = undefined;
+      }
+      if (!x.bloqueada) x.fallidos = 0;
+    });
+    const n = this.anularTodas(sub, `Contraseña reiniciada: ${motivo}`, actor);
+    const como = documento ? `volvió a ser su número de documento, como contraseña temporal que debe cambiar al ingresar (vence en ${PARAMETROS.claveTemporalHoras} h)` : `se envió un enlace de un solo uso a ${enmascararCorreo(id.correo)} (vence en ${PARAMETROS.enlaceActivarHoras} h)`;
+    this.registrarAdmin('reinicio_clave', actor, `Reinició la contraseña: la anterior dejó de servir y ${como}. Motivo: ${motivo}.${n ? ` Se anularon ${n} sesiones.` : ''}`, this.sujeto(id));
+    if (desbloquear && estabaBloqueada) this.registrarAdmin('desbloqueo', actor, `Cuenta desbloqueada al reiniciar la contraseña. Motivo: ${motivo}.`, { ...this.sujeto(id), antes: 'bloqueada', despues: 'desbloqueada' });
+    if (documento) {
+      this.buzon.enviar({ para: id.correo, asunto: 'Se reinició tu contraseña del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nSe reinició tu contraseña a tu pedido. Ingresa con tu número de documento como contraseña temporal: al ingresar te pediremos crear una nueva. Vence en ${PARAMETROS.claveTemporalHoras} horas.\n\nSi no lo pediste, avisa al oficial de seguridad.` });
+      this.notificaciones.avisar(sub, 'Se reinició tu contraseña', 'Ingresa con tu número de documento y crea una nueva.', 'aviso');
+      return;
+    }
+    this.buzon.enviar({ para: id.correo, asunto: 'Crea tu contraseña nueva del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nSe reinició tu contraseña a tu pedido. La anterior ya no sirve. Crea la nueva con el enlace: vence en ${PARAMETROS.enlaceActivarHoras} horas y sirve una sola vez.\n\nNadie del equipo conoce tu contraseña ni te la pedirá. Si no lo pediste, avisa al oficial de seguridad.`, enlace: `/sso/restablecer?t=${token}` });
+    this.notificaciones.avisar(sub, 'Se reinició tu contraseña', 'Revisa tu correo: llegó el enlace para crear la nueva.', 'aviso');
+  }
+
+  /** Para quien no activó su cuenta a tiempo: un enlace nuevo deja sin efecto el anterior. */
+  async reenviarActivacion(sub: string, actor: Actor): Promise<void> {
+    const id = this.identidad(sub);
+    if (!id || id.estado !== 'activa' || id.claveHash || this.viaIngreso(id) === 'directorio') throw new Error('Esta cuenta no está esperando su activación.');
+    await this.enviarBienvenida(id);
+    this.registrarAdmin('alta', actor, `Reenvió el enlace de activación a ${enmascararCorreo(id.correo)} (vence en ${PARAMETROS.enlaceActivarHoras} h). El enlace anterior dejó de servir.`, this.sujeto(id));
+  }
+
+  /** Perdió o cambió el celular: al ingresar vuelve a registrar su aplicación autenticadora. */
+  reiniciarFactor(sub: string, motivo: string, actor: Actor): void {
+    const id = this.identidad(sub);
+    if (!id || !id.totp) throw new Error('Esta persona no tiene una aplicación autenticadora registrada.');
+    this.almacen.mutar((e) => {
+      const x = e.identidades.find((i) => i.sub === sub)!;
+      x.totp = undefined;
+      x.totpUltimoPaso = undefined;
+    });
+    const n = this.anularTodas(sub, `Doble factor reiniciado: ${motivo}`, actor);
+    this.registrarAdmin('reinicio_factor', actor, `Reinició la aplicación autenticadora: la anterior deja de servir y al ingresar registrará la nueva. Motivo: ${motivo}.${n ? ` Se anularon ${n} sesiones.` : ''}`, this.sujeto(id));
+    this.buzon.enviar({ para: id.correo, asunto: 'Registra de nuevo tu aplicación autenticadora', cuerpo: `Hola, ${id.nombre}.\n\nSe reinició tu doble factor. Los códigos de tu celular anterior ya no sirven. La próxima vez que ingreses te pediremos registrar la aplicación en tu celular nuevo. Si no lo pediste, avisa al oficial de seguridad.` });
   }
 
   /** RQ-AUT-03: el seg-api avisa cuando la persona tiene un perfil del propio sistema de seguridad. */
@@ -1133,6 +1352,7 @@ const ETIQUETAS_POLITICA: [keyof Politica, string, (v: unknown) => string][] = [
   ['dobleFactor', 'Doble factor', (v) => (v === 'obligatorio' ? 'Obligatorio' : 'Opcional')],
   ['metodos', 'Métodos', (v) => (v as string[]).map((m) => (m === 'app' ? 'Aplicación autenticadora' : 'Código al correo')).join(' y ')],
   ['metodoIngreso', 'Con qué se comprueba la contraseña', (v) => (v === 'directorio' ? 'Directorio institucional (LDAPS)' : 'Cuenta del PAE')],
+  ['primeraClave', 'Primera contraseña', (v) => (v === 'documento' ? 'Su número de documento (la cambia al ingresar)' : 'Enlace al correo')],
   ['sesionMin', 'Duración de la sesión', (v) => `${v} min`],
   ['inactividadMin', 'Cierre por inactividad', (v) => `${v} min`],
   ['intentos', 'Intentos antes del bloqueo', (v) => String(v)],
@@ -1141,10 +1361,28 @@ const ETIQUETAS_POLITICA: [keyof Politica, string, (v: unknown) => string][] = [
   ['ventanaUnica', 'Una sola ventana a la vez', (v) => (v ? 'Sí' : 'No')],
 ];
 
-export function diferencias(a: Politica, b: Politica): Cambio[] {
+export function diferencias(a0: Politica, b0: Politica): Cambio[] {
+  // Las versiones guardadas antes de existir la primera contraseña usan el enlace al correo.
+  const [a, b] = [a0, b0].map((p) => ({ ...p, primeraClave: p.primeraClave ?? 'enlace' }));
   return ETIQUETAS_POLITICA.filter(([k]) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map(([k, campo, f]) => ({ campo, antes: f(a[k]), despues: f(b[k]) }));
 }
 
 export function valorPolitica(p: Politica): { campo: string; valor: string }[] {
   return ETIQUETAS_POLITICA.map(([k, campo, f]) => ({ campo, valor: f(p[k]) }));
+}
+
+/** Qué datos cambian, en palabras simples. */
+export function cambiosPersona(i: Identidad, d0: DatosPersona, correo: string, modalidad?: string): string[] {
+  const a = datosDe(i);
+  const d = limpiarPersona(d0);
+  const l: string[] = [];
+  if (a.nombres !== d.nombres || a.apellidoPaterno !== d.apellidoPaterno || (a.apellidoMaterno ?? '') !== d.apellidoMaterno) l.push('nombres y apellidos');
+  if (a.tipoDocumento !== d.tipoDocumento || a.numeroDocumento !== d.numeroDocumento) l.push('documento');
+  if (a.sexo !== d.sexo) l.push('sexo');
+  if (a.nacimiento !== d.nacimiento) l.push('fecha de nacimiento');
+  if (a.celular !== d.celular) l.push('celular');
+  if (a.grado !== d.grado) l.push('grado académico');
+  if ((i.modalidad ?? '') !== (modalidad ?? '')) l.push('modalidad de trabajo');
+  if (i.correo !== correo) l.push('correo');
+  return l;
 }

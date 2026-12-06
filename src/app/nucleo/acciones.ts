@@ -9,6 +9,9 @@ import { ubicacionTexto } from './ubigeo';
 import { Notificaciones } from './externos';
 import { BorradorEstructura, BorradorPerfil, EdicionAplicativo } from './edicion-app';
 import { rutasDe } from './semilla';
+import { celularTexto, DatosPersona, datosDe, documentoTexto, limpiarPersona, nombreCompleto, textoSexo } from './persona';
+import { Catalogos } from './catalogos';
+import { cambiosPersona } from './idp';
 
 export interface VistaConfirmacion {
   titulo: string;
@@ -33,7 +36,11 @@ interface DefAccion {
 }
 
 export interface BorradorIdentidad {
+  /** Nombre para mostrar: sale de nombres y apellidos. */
   nombre: string;
+  persona: DatosPersona;
+  /** Modalidad de trabajo (catálogo general). */
+  modalidad?: string;
   usuario: string;
   correo: string;
   tipo: TipoUsuarioId;
@@ -46,6 +53,14 @@ export interface BorradorIdentidad {
   automaticos?: string[];
   /** Pantalla a la que se vuelve al terminar, con la persona nueva ya elegida. */
   volver?: string;
+}
+
+/** Corrección de los datos de la persona. */
+export interface BorradorPersona {
+  sub: string;
+  persona: DatosPersona;
+  correo: string;
+  modalidad?: string;
 }
 
 export interface BorradorAcceso {
@@ -136,6 +151,13 @@ export class Acciones {
   private readonly reloj = inject(Reloj);
   private readonly notif = inject(Notificaciones);
   private readonly edicion = inject(EdicionAplicativo);
+  private readonly catalogos = inject(Catalogos);
+
+  /** Las opciones de catálogo se revisan otra vez al guardar: alguien pudo desactivarlas o cambiar el valor a mano. */
+  private revisarCatalogos(grado: string | undefined, modalidad: string | undefined, actual?: { grado?: string; modalidad?: string }): void {
+    if (!this.catalogos.valido('grado', grado || undefined, actual?.grado)) throw new Error('El grado académico elegido ya no está en el catálogo.');
+    if (!this.catalogos.valido('modalidad', modalidad || undefined, actual?.modalidad)) throw new Error('La modalidad de trabajo elegida ya no está en el catálogo.');
+  }
 
   private readonly MIGA_ID: Miga = { t: 'Usuarios', url: '/admin/identidades' };
 
@@ -146,7 +168,7 @@ export class Acciones {
       i,
       objeto: {
         titulo: i.nombre,
-        subtitulo: `${i.cargo} · ${i.unidad}`,
+        subtitulo: [i.cargo, i.unidad].filter(Boolean).join(' · '),
         datos: [
           ['Usuario', i.usuario],
           ['Tipo de usuario', nombreTipo(i.tipo)],
@@ -251,6 +273,143 @@ export class Acciones {
       autorizado: (sub, a) => this.sobreIdentidad('identidades.desbloquear', sub, a),
       ejecutar: async (sub, motivo, actor) => (this.idp.desbloquear(sub, motivo, actor), { mensaje: 'Cuenta desbloqueada.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),
     },
+    'reiniciar-clave': {
+      tipoRef: 'identidad',
+      permiso: 'identidades.clave',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || p.i.estado !== 'activa' || this.idp.viaIngreso(p.i) === 'directorio') return null;
+        const desbloquea = p.i.bloqueada && this.seg.puede(this.idp.personaActual()?.sub ?? '', 'identidades.desbloquear', p.i);
+        const documento = this.idp.modoClave(p.i) === 'documento';
+        const renovar = this.idp.estadoClave(p.i).tipo === 'temporal_vencida';
+        return {
+          titulo: renovar ? `Renovar la contraseña temporal de ${p.i.nombre}` : `Reiniciar la contraseña de ${p.i.nombre}`,
+          descripcion: renovar ? 'Su contraseña temporal venció sin que ingresara. Se le da otro plazo.' : 'Para cuando la olvidó y no puede recuperarla sola, o si alguien más pudo conocerla. Tú no ves ni escribes la contraseña.',
+          objeto: { ...p.objeto, datos: [[documento ? 'Contraseña temporal' : 'Correo al que llega el enlace', documento ? `Su ${documentoTexto(p.i)}` : p.i.correo], ...p.objeto.datos.slice(0, 1)] },
+          consecuencias: [
+            'Su contraseña actual deja de servir en este momento.',
+            documento ? `Ingresa con su número de documento como contraseña temporal y debe cambiarla al entrar. Vence en 72 h (lo dice la política de ${nombreTipo(p.i.tipo)}).` : `Le llega a ${p.i.correo} un enlace de un solo uso para crear la nueva. Vence en 24 h.`,
+            'Se cierran sus sesiones abiertas.',
+            ...(p.i.bloqueada ? [desbloquea ? 'Su cuenta también se desbloquea.' : 'Su cuenta sigue bloqueada: la desbloquea el oficial de seguridad.'] : []),
+            documento ? 'Se le avisa a su correo, sin escribir el número.' : 'Si el correo ya no es suyo, corrígelo primero en Editar datos.',
+          ],
+          motivo: true,
+          confirmar: renovar ? 'Sí, renovar' : 'Sí, reiniciar contraseña',
+          tono: 'aviso',
+          icono: 'llave',
+          migas: [...p.migas, { t: 'Reiniciar contraseña' }],
+          volver: p.volver,
+        };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.clave', sub, a),
+      ejecutar: async (sub, motivo, actor) => {
+        const i = this.idp.identidad(sub)!;
+        const desbloquea = i.bloqueada && this.seg.puede(actor.sub, 'identidades.desbloquear', i);
+        const documento = this.idp.modoClave(i) === 'documento';
+        await this.idp.reiniciarClave(sub, motivo, actor, desbloquea);
+        return { mensaje: `${documento ? 'Listo. Ya puede ingresar con su número de documento y crear una contraseña nueva.' : `Listo. Le llegó a ${i.correo} el enlace para crear su contraseña nueva.`}${desbloquea ? ' Su cuenta quedó desbloqueada.' : ''}`, ir: `/admin/identidades/${this.refs.de('identidad', sub)}` };
+      },
+    },
+    'reenviar-activacion': {
+      tipoRef: 'identidad',
+      permiso: 'identidades.clave',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || p.i.estado !== 'activa' || p.i.claveHash || this.idp.viaIngreso(p.i) === 'directorio') return null;
+        const e = this.idp.estadoClave(p.i);
+        return {
+          titulo: `Reenviar la activación a ${p.i.nombre}`,
+          descripcion: e.tipo === 'vencida' ? `Su enlace venció${e.vence ? ' el ' + fechaHora(e.vence) : ''} sin que creara su contraseña.` : `Aún no crea su contraseña. Su enlace vence el ${fechaHora(e.vence)}.`,
+          objeto: { ...p.objeto, datos: [['Correo al que llega el enlace', p.i.correo], ...p.objeto.datos.slice(0, 1)] },
+          consecuencias: ['Le llega un enlace nuevo para crear su contraseña. Vence en 24 h.', 'El enlace anterior deja de servir.', 'Si el correo está mal, corrígelo primero en Editar datos.'],
+          motivo: false,
+          confirmar: 'Reenviar enlace',
+          tono: 'primario',
+          icono: 'correo',
+          migas: [...p.migas, { t: 'Reenviar activación' }],
+          volver: p.volver,
+        };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.clave', sub, a),
+      ejecutar: async (sub, _m, actor) => {
+        await this.idp.reenviarActivacion(sub, actor);
+        return { mensaje: `Se envió un enlace nuevo a ${this.idp.identidad(sub)!.correo}.`, ir: `/admin/identidades/${this.refs.de('identidad', sub)}` };
+      },
+    },
+    'reiniciar-factor': {
+      tipoRef: 'identidad',
+      permiso: 'identidades.clave',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || !p.i.totp) return null;
+        return {
+          titulo: `Reiniciar el doble factor de ${p.i.nombre}`,
+          descripcion: 'Para cuando perdió o cambió el celular donde tenía la aplicación autenticadora.',
+          objeto: p.objeto,
+          consecuencias: ['Los códigos de su celular anterior dejan de servir.', 'La próxima vez que ingrese, registrará la aplicación en su celular nuevo.', 'Se cierran sus sesiones abiertas, también la del celular perdido.', 'Su contraseña no cambia.'],
+          motivo: true,
+          confirmar: 'Sí, reiniciar',
+          tono: 'aviso',
+          icono: 'movil',
+          migas: [...p.migas, { t: 'Reiniciar doble factor' }],
+          volver: p.volver,
+        };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.clave', sub, a),
+      ejecutar: async (sub, motivo, actor) => (this.idp.reiniciarFactor(sub, motivo, actor), { mensaje: 'Listo. Registrará su aplicación autenticadora la próxima vez que ingrese.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),
+    },
+    'editar-persona': {
+      tipoRef: 'borrador',
+      permiso: 'identidades.editar',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorPersona>(id, 'persona');
+        const i = b ? this.idp.identidad(b.sub) : undefined;
+        if (!b || !i) return null;
+        const a = datosDe(i);
+        const d = limpiarPersona(b.persona);
+        const fila = (t: string, x: string, y: string): [string, string][] => (x === y ? [] : [[t, `${x || '—'} → ${y || '—'}`]]);
+        const doc = (p: DatosPersona) => documentoTexto({ tipoDocumento: p.tipoDocumento || undefined, numeroDocumento: p.numeroDocumento });
+        const ref = this.refs.de('identidad', i.sub);
+        return {
+          titulo: `Corregir los datos de ${i.nombre}`,
+          descripcion: 'Revisa lo que cambia. Su usuario, sus accesos y su contraseña no cambian.',
+          objeto: {
+            titulo: nombreCompleto(d),
+            subtitulo: [i.cargo, i.unidad].filter(Boolean).join(' · '),
+            datos: [
+              ...fila('Nombres y apellidos', i.nombre, nombreCompleto(d)),
+              ...fila('Documento', doc(a), doc(d)),
+              ...fila('Sexo', textoSexo(a.sexo), textoSexo(d.sexo)),
+              ...fila('Fecha de nacimiento', a.nacimiento ? fecha(new Date(a.nacimiento + 'T12:00').getTime()) : '', d.nacimiento ? fecha(new Date(d.nacimiento + 'T12:00').getTime()) : ''),
+              ...fila('Celular', celularTexto(a.celular), celularTexto(d.celular)),
+              ...fila('Grado académico', this.catalogos.nombre('grado', a.grado), this.catalogos.nombre('grado', d.grado)),
+              ...fila('Modalidad de trabajo', this.catalogos.nombre('modalidad', i.modalidad), this.catalogos.nombre('modalidad', b.modalidad)),
+              ...fila('Correo', i.correo, b.correo.trim().toLowerCase()),
+            ],
+          },
+          consecuencias: [...(i.correo !== b.correo.trim().toLowerCase() ? ['Se avisa al correo anterior y al nuevo. Desde ahora los enlaces de contraseña llegan al nuevo.'] : []), 'Los aplicativos conectados ven los datos nuevos en su siguiente consulta.', 'Queda en la bitácora con tu nombre y el motivo.'],
+          motivo: true,
+          confirmar: 'Guardar cambios',
+          tono: 'primario',
+          icono: 'usuario',
+          migas: [{ t: 'Administración', url: '/admin' }, this.MIGA_ID, { t: i.nombre, url: `/admin/identidades/${ref}` }, { t: 'Editar datos', url: `/admin/identidades/${ref}/editar` }, { t: 'Confirmar' }],
+          volver: `/admin/identidades/${ref}/editar?b=${id}`,
+        };
+      },
+      autorizado: (id, a) => {
+        const b = this.borradores.leer<BorradorPersona>(id, 'persona');
+        return !!b && this.sobreIdentidad('identidades.editar', b.sub, a);
+      },
+      ejecutar: async (id, motivo, actor) => {
+        const b = this.borradores.leer<BorradorPersona>(id, 'persona')!;
+        const i = this.idp.identidad(b.sub);
+        if (!i || !cambiosPersona(i, b.persona, b.correo.trim().toLowerCase(), b.modalidad).length) throw new Error('No cambiaste ningún dato.');
+        this.revisarCatalogos(b.persona.grado, b.modalidad, { grado: i.grado, modalidad: i.modalidad });
+        const cambios = this.idp.editarPersona(b.sub, b, motivo, actor);
+        this.borradores.borrar(id);
+        return { mensaje: `Se guardaron los cambios: ${cambios.join(', ')}.`, ir: `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
+      },
+    },
     'cerrar-sesiones': {
       tipoRef: 'identidad',
       permiso: 'identidades.sesiones',
@@ -276,9 +435,9 @@ export class Acciones {
         const pol = this.idp.politica(b.tipo);
         return {
           titulo: 'Confirmar el nuevo usuario',
-          descripcion: 'Revisa los datos. Al confirmar, se crea la cuenta y se envía el enlace de activación a su correo.',
-          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Usuario', b.usuario], ['Correo', b.correo], ['Tipo de usuario', nombreTipo(b.tipo)], ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || 'Ninguno por ahora']] },
-          consecuencias: [`Su política: doble factor ${pol.dobleFactor}, sesión de ${pol.sesionMin / 60} h, bloqueo a los ${pol.intentos} intentos.`, 'Crea su contraseña con el enlace (vence en 24 h). Nadie más la conoce.', 'La credencial no llevará sus perfiles: se consultan aparte.'],
+          descripcion: 'Revisa los datos. Al confirmar, se crea la cuenta y se le avisa a su correo cómo ingresar.',
+          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Documento', documentoTexto({ tipoDocumento: b.persona.tipoDocumento || undefined, numeroDocumento: b.persona.numeroDocumento })], ['Usuario', b.usuario], ['Correo', b.correo], ['Tipo de usuario', nombreTipo(b.tipo)], ...(b.modalidad ? [['Modalidad de trabajo', this.catalogos.nombre('modalidad', b.modalidad)] as [string, string]] : []), ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || 'Ninguno por ahora']] },
+          consecuencias: [`Su política: doble factor ${pol.dobleFactor}, sesión de ${pol.sesionMin / 60} h, bloqueo a los ${pol.intentos} intentos.`, pol.metodoIngreso === 'directorio' && !esExternoTipo(b.tipo) ? 'Ingresa con su usuario y contraseña de red.' : pol.primeraClave === 'documento' && b.persona.numeroDocumento ? 'Su primera contraseña es su número de documento: debe cambiarla al ingresar (vence en 72 h).' : 'Crea su contraseña con el enlace (vence en 24 h). Nadie más la conoce.', 'La credencial no llevará sus perfiles: se consultan aparte.'],
           motivo: false,
           confirmar: 'Crear usuario',
           tono: 'primario',
@@ -299,6 +458,7 @@ export class Acciones {
         const pendiente = !!actor.comoOrganizador;
         const choque = this.seg.choqueEntre(b.perfiles);
         if (choque) throw new Error(this.seg.textoCombinacion(choque));
+        this.revisarCatalogos(b.persona.grado, b.modalidad);
         const r = await this.idp.altaIdentidad(b, actor, pendiente);
         if (!r.ok) throw new Error(r.mensaje);
         for (const p of b.perfiles) this.seg.asignar(r.identidad.sub, p, b.ambitos?.[p] ?? ambitoDe(b.unidad), actor);
@@ -306,7 +466,7 @@ export class Acciones {
         if (pendiente) this.avisarAprobadores(1, actor);
         this.borradores.borrar(id);
         const extra = auto ? ` Recibió ${auto} acceso${auto === 1 ? '' : 's'} de grupo automáticamente.` : '';
-        return { mensaje: (pendiente ? `Se pidió el alta de ${r.identidad.nombre}. Queda por aprobar.` : `Se creó la cuenta de ${r.identidad.nombre}. Ya le llegó el correo para crear su contraseña.`) + extra, ir: b.volver?.startsWith('/admin/') ? `${b.volver}${b.volver.includes('?') ? '&' : '?'}nuevo=${this.refs.de('identidad', r.identidad.sub)}` : `/admin/identidades/${this.refs.de('identidad', r.identidad.sub)}` };
+        return { mensaje: (pendiente ? `Se pidió el alta de ${r.identidad.nombre}. Queda por aprobar.` : `Se creó la cuenta de ${r.identidad.nombre}. ${({ red: 'Ingresa con su cuenta de red.', documento: 'Ingresa con su número de documento y lo cambia al entrar.', enlace: 'Ya le llegó el correo para crear su contraseña.' } as const)[this.idp.modoClave(r.identidad)]}`) + extra, ir: b.volver?.startsWith('/admin/') ? `${b.volver}${b.volver.includes('?') ? '&' : '?'}nuevo=${this.refs.de('identidad', r.identidad.sub)}` : `/admin/identidades/${this.refs.de('identidad', r.identidad.sub)}` };
       },
     },
     importar: {
@@ -342,6 +502,7 @@ export class Acciones {
         const pendiente = !!actor.comoOrganizador;
         let n = 0;
         for (const f of filas) {
+          if (!this.catalogos.valido('grado', f.persona.grado || undefined)) f.persona.grado = '';
           const r = await this.idp.altaIdentidad(f, actor, pendiente);
           if (r.ok) {
             n++;
@@ -350,7 +511,9 @@ export class Acciones {
         }
         if (pendiente && n) this.avisarAprobadores(n, actor);
         this.borradores.borrar(id);
-        return { mensaje: pendiente ? `Se pidieron ${n} altas. Quedan por aprobar.` : `Se importaron ${n} identidades.`, ir: '/admin/identidades' };
+        const saltadas = filas.length - n;
+        const nota = saltadas ? ` ${saltadas} ${saltadas === 1 ? 'fila no se importó porque otra persona se registró' : 'filas no se importaron porque otras personas se registraron'} con el mismo usuario, correo o documento mientras tanto.` : '';
+        return { mensaje: (pendiente ? `Se pidieron ${n} altas. Quedan por aprobar.` : `Se importaron ${n} usuarios.`) + nota, ir: '/admin/identidades' };
       },
     },
     'aprobar-alta': {

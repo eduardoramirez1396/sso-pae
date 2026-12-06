@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { OpcionSelector, Selector } from '../../ui/selector';
 import { Icono } from '../../ui/icono';
 import { Cifra, Encabezado } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
@@ -48,17 +49,12 @@ const CAMBIOS: TipoEvento[] = ['alta', 'suspension', 'reactivacion', 'baja', 'ac
 // =====================================================================
 @Component({
   selector: 'app-reportes',
-  imports: [Encabezado, Cifra, Tabla, Icono],
+  imports: [Encabezado, Cifra, Tabla, Icono, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Reportes de auditoría" [sub]="esOrg() ? 'Datos de ' + unidad() + '. Cada exportación queda en la bitácora.' : 'Para la revisión periódica de accesos y para auditoría. Cada exportación queda en la bitácora.'">
       <label class="flex items-center gap-2 text-[13px] text-tenue"><app-icono n="calendario" [tam]="16" />
-        <select class="campo !h-9 !w-auto text-[13px]" aria-label="Periodo" [value]="dias()" (change)="dias.set(+$any($event.target).value)">
-          <option value="7">Últimos 7 días</option>
-          <option value="30">Últimos 30 días</option>
-          <option value="90">Últimos 90 días</option>
-          <option value="3650">Todo el historial</option>
-        </select>
+        <app-selector class="w-48" [compacto]="true" [requerido]="true" [opciones]="PERIODOS" placeholder="Periodo" etiqueta="Periodo del reporte" [valor]="'' + dias()" (valorChange)="$event && dias.set(+$event)" />
       </label>
     </app-encabezado>
 
@@ -111,6 +107,12 @@ export class ReportesPagina implements OnInit {
   private readonly ui = inject(Interfaz);
   private readonly reloj = inject(Reloj);
   protected readonly dias = signal(30);
+  protected readonly PERIODOS: OpcionSelector[] = [
+    { valor: '7', etiqueta: 'Últimos 7 días' },
+    { valor: '30', etiqueta: 'Últimos 30 días' },
+    { valor: '90', etiqueta: 'Últimos 90 días' },
+    { valor: '3650', etiqueta: 'Todo el historial' },
+  ];
   protected readonly sel = signal('vigentes');
   protected readonly esOrg = computed(() => this.vig.contexto().rol === 'organizador');
   protected readonly unidad = computed(() => this.vig.contexto().unidad ?? '');

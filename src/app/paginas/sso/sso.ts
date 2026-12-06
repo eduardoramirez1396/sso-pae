@@ -473,6 +473,83 @@ export class Recuperar {
   }
 }
 
+// =====================================================================
+// Primer ingreso con contraseña temporal: debe crear la suya antes de entrar
+// =====================================================================
+@Component({
+  selector: 'app-nueva-clave',
+  imports: [MarcoAuth, FormsModule, RouterLink, Icono, Cargando],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-marco-auth>
+      @if (!persona()) {
+        <h1 class="text-[22px] font-semibold">Vuelve a ingresar</h1>
+        <p class="mt-1 text-tinta-2">Pasó mucho tiempo o abriste esta página directamente.</p>
+        <a routerLink="/sso/ingreso" class="btn-primario mt-4">Ir a ingresar</a>
+      } @else {
+        <h1 class="text-[24px] font-semibold tracking-tight">Crea tu contraseña</h1>
+        <p class="mt-1 text-tinta-2">Hola, {{ persona()!.nombre }}. Ingresaste con tu contraseña temporal. Para continuar, crea una propia: solo tú la sabrás.</p>
+        <form class="tarjeta tarjeta-cuerpo mt-4 space-y-3" (ngSubmit)="guardar()">
+          <div><label class="etiqueta requerido" for="nc1">Contraseña nueva</label><input id="nc1" name="nc1" type="password" class="campo" autocomplete="new-password" [(ngModel)]="nueva" (ngModelChange)="tecla.set($event)" /></div>
+          <ul class="space-y-1 text-[12.5px]">
+            @for (r of reglas(); track r.texto) {
+              <li class="flex items-center gap-1.5" [class.text-emerald-700]="r.ok" [class.text-tenue]="!r.ok"><app-icono [n]="r.ok ? 'check' : 'x'" [tam]="14" />{{ r.texto }}</li>
+            }
+          </ul>
+          <div><label class="etiqueta requerido" for="nc2">Repítela</label><input id="nc2" name="nc2" type="password" class="campo" autocomplete="new-password" [(ngModel)]="repetir" (ngModelChange)="tecla2.set($event)" />
+            @if (tecla2() && tecla2() !== tecla()) {
+              <p class="error-campo">Las contraseñas no coinciden.</p>
+            }
+          </div>
+          @if (error()) {
+            <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
+          }
+          <button class="btn-primario w-full" type="submit" [disabled]="cargando() || !lista()">
+            @if (cargando()) {
+              <app-cargando>Guardando…</app-cargando>
+            } @else {
+              Guardar y entrar
+            }
+          </button>
+        </form>
+      }
+    </app-marco-auth>
+  `,
+})
+export class NuevaClave {
+  private readonly idp = inject(Idp);
+  private readonly router = inject(Router);
+  private readonly txId = pestana.leer<string | null>('tx', null);
+  protected nueva = '';
+  protected repetir = '';
+  protected readonly tecla = signal('');
+  protected readonly tecla2 = signal('');
+  protected readonly error = signal('');
+  protected readonly cargando = signal(false);
+  protected readonly persona = computed(() => {
+    const tx = this.idp.tx(this.txId);
+    return tx?.cambiarClave ? this.idp.identidad(tx.sub) : undefined;
+  });
+  protected readonly reglas = computed(() => this.idp.reglasClave(this.tecla(), this.persona()));
+  protected readonly lista = computed(() => this.reglas().every((r) => r.ok) && this.tecla() === this.tecla2());
+
+  protected async guardar(): Promise<void> {
+    this.error.set('');
+    // Se revisa otra vez aunque el botón esté apagado.
+    if (this.nueva !== this.repetir) return this.error.set('Las contraseñas no coinciden.');
+    this.cargando.set(true);
+    await esperar(350);
+    const r = await this.idp.cambiarClaveInicial(this.txId ?? '', this.nueva);
+    this.cargando.set(false);
+    if (r.ok) {
+      await this.router.navigateByUrl(r.destino);
+      return;
+    }
+    this.error.set(r.mensaje);
+    if (r.reiniciar) setTimeout(() => void this.router.navigate(['/sso/ingreso'], { queryParams: { motivo: r.mensaje } }), 2200);
+  }
+}
+
 @Component({
   selector: 'app-restablecer',
   imports: [MarcoAuth, FormsModule, RouterLink, Icono, Cargando],

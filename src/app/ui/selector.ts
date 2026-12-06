@@ -20,7 +20,7 @@ let secuencia = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'relative block', '(document:pointerdown)': 'fuera($event)' },
   template: `
-    <div class="selector" [class.abierto]="abierto()" [class.invalido]="invalido()" [class.apagado]="deshabilitado()" (click)="enfocar()">
+    <div class="selector" [class.compacto]="compacto()" [class.abierto]="abierto()" [class.invalido]="invalido()" [class.apagado]="deshabilitado()" (click)="enfocar()">
       @if (multiple()) {
         @for (o of elegidas(); track o.valor) {
           <span class="chip-sel animar-aparecer">
@@ -48,6 +48,7 @@ let secuencia = 0;
         [attr.aria-activedescendant]="abierto() ? uid + '-' + activa() : null"
         [attr.aria-invalid]="invalido() || null"
         [attr.aria-describedby]="descrito() || null"
+        [attr.aria-label]="etiqueta() || null"
         [disabled]="deshabilitado()"
         [placeholder]="multiple() && elegidas().length ? '' : unica() ? '' : placeholder()"
         [value]="texto()"
@@ -56,7 +57,7 @@ let secuencia = 0;
         (keydown)="tecla($event)"
       />
       <span class="absolute inset-y-0 right-2 flex items-center gap-0.5">
-        @if (!multiple() && unica() && !deshabilitado()) {
+        @if (!multiple() && unica() && !deshabilitado() && !requerido()) {
           <button type="button" class="inline-flex size-6 items-center justify-center rounded-md text-tenue hover:bg-slate-100 hover:text-tinta" (click)="limpiar($event)" aria-label="Quitar selección"><app-icono n="x" [tam]="14" /></button>
         }
         <app-icono n="chevron-abajo" [tam]="16" class="pointer-events-none text-tenue transition-transform duration-300" [class.rotate-180]="abierto()" />
@@ -143,10 +144,18 @@ export class Selector {
   readonly crear = input<string | null>(null);
   /** Palabra del botón para agregar lo escrito: Crear, Usar… */
   readonly verboCrear = input('Crear');
+  /** Lo nuevo lo guarda quien usa el selector y fija el valor (no se elige el texto escrito). */
+  readonly creaFuera = input(false);
+  /** Más bajo, para barras de filtros. */
+  readonly compacto = input(false);
+  /** Siempre lleva un valor: sin la x para quitarlo. */
+  readonly requerido = input(false);
   readonly invalido = input(false);
   readonly deshabilitado = input(false);
   readonly idCampo = input<string>('');
   readonly descrito = input<string>('');
+  /** Nombre para lectores de pantalla cuando no hay una etiqueta visible. */
+  readonly etiqueta = input('');
   readonly valor = model<string>('');
   readonly valores = model<string[]>([]);
   readonly creado = output<string>();
@@ -235,7 +244,10 @@ export class Selector {
     const subir = abajo < 220 && arriba > abajo;
     this.haciaArriba.set(subir);
     this.altoMax.set(Math.round(Math.max(150, Math.min(288, subir ? arriba : abajo))));
-    this.pos.set({ left: Math.round(r.left), ancho: Math.round(r.width), arriba: subir ? null : Math.round(r.bottom + 6), abajo: subir ? Math.round(window.innerHeight - r.top + 6) : null });
+    // En campos angostos la lista se ensancha (mín. 260 px) sin salirse de la pantalla.
+    const ancho = Math.min(Math.max(r.width, 260), window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - ancho - 8));
+    this.pos.set({ left: Math.round(left), ancho: Math.round(ancho), arriba: subir ? null : Math.round(r.bottom + 6), abajo: subir ? Math.round(window.innerHeight - r.top + 6) : null });
   }
   cerrar(): void {
     if (this.abierto()) this.escuchar(false);
@@ -304,6 +316,12 @@ export class Selector {
   protected crearNueva(): void {
     const t = this.texto().trim().replace(/\s+/g, ' ');
     if (!t) return;
+    // Si quien usa el selector guarda lo nuevo (por ejemplo, en un catálogo), él decide el valor.
+    if (this.creaFuera()) {
+      this.cerrar();
+      this.creado.emit(t);
+      return;
+    }
     const op: OpcionSelector = { valor: t, etiqueta: t, detalle: 'Nuevo', grupo: 'Creados ahora' };
     this.extras.update((l) => [...l, op]);
     this.creado.emit(t);

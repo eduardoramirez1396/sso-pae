@@ -4,17 +4,22 @@ import { FormsModule } from '@angular/forms';
 import { Icono } from '../../ui/icono';
 import { Avatar, Cargando, Encabezado, LineaTiempo, esperar } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
-import { describirAmr, Idp } from '../../nucleo/idp';
+import { describirAmr, EstadoClave, Idp } from '../../nucleo/idp';
 import { Permiso, SegApi, NOMBRE_PERMISO_DELEGADO } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Bitacora } from '../../nucleo/externos';
-import { Acciones, BorradorAcceso, BorradorDelegacion, BorradorIdentidad, estadoTexto, estadoTono } from '../../nucleo/acciones';
+import { Acciones, BorradorAcceso, BorradorDelegacion, BorradorIdentidad, BorradorPersona, estadoTexto, estadoTono } from '../../nucleo/acciones';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
-import { DIA, fecha, fechaHora, hace, Reloj } from '../../nucleo/reloj';
-import { ambitoDe, nombreTipo, TIPOS_USUARIO } from '../../nucleo/semilla';
+import { DIA, fecha, fechaHora, hace, isoLocal, Reloj } from '../../nucleo/reloj';
+import { ambitoDe, nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { Ayuda, AYUDA } from '../../ui/ayuda';
 import { UnidadRapida } from './unidades';
+import { DatosPersonaCampos } from '../../ui/datos-persona';
+import { Catalogos, sinTildes as sinTildesCat, TipoCatalogo } from '../../nucleo/catalogos';
+import { CampoFecha } from '../../ui/fecha';
+import { celularTexto, DatosPersona, datosDe, documentoTexto, edad, fechaIso, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
+import { cambiosPersona } from '../../nucleo/idp';
 import { Identidad, PermisosDelegados, Sesion, TipoUsuarioId } from '../../nucleo/modelo';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
@@ -37,7 +42,16 @@ function opcionesDe(valores: Iterable<string>): OpcionSelector[] {
 }
 
 /** Acciones de fila disponibles para una identidad según estado y permiso del actor. */
-function accionesDe(i: Identidad, puede: (p: Permiso, i: Identidad) => boolean): ItemMenu[] {
+const ACCIONES_CLAVE = ['reiniciar-clave', 'reenviar-activacion', 'reiniciar-factor'];
+/** La acción de contraseña que corresponde según en qué está su contraseña. */
+function accionClave(i: Identidad, c: EstadoClave): ItemMenu | null {
+  if (i.estado !== 'activa' || c.tipo === 'red') return null;
+  if ((c.tipo === 'pendiente' || c.tipo === 'vencida') && c.origen === 'activar') return { id: 'reenviar-activacion', etiqueta: 'Reenviar activación', icono: 'correo' };
+  if (c.tipo === 'temporal_vencida') return { id: 'reiniciar-clave', etiqueta: 'Renovar contraseña temporal', icono: 'llave' };
+  return { id: 'reiniciar-clave', etiqueta: 'Reiniciar contraseña', icono: 'llave' };
+}
+
+function accionesDe(i: Identidad, puede: (p: Permiso, i: Identidad) => boolean, clave?: EstadoClave): ItemMenu[] {
   const l: ItemMenu[] = [{ id: 'ver', etiqueta: 'Ver detalle', icono: 'ojo' }];
   if (i.estado === 'pendiente') {
     if (puede('identidades.aprobar', i)) l.push({ id: 'aprobar-alta', etiqueta: 'Aprobar alta', icono: 'usuario-check' }, { id: 'rechazar-alta', etiqueta: 'Rechazar alta', icono: 'prohibido', tono: 'peligro' });
@@ -45,6 +59,9 @@ function accionesDe(i: Identidad, puede: (p: Permiso, i: Identidad) => boolean):
   }
   if (i.estado !== 'baja' && puede('accesos.asignar', i)) l.push({ id: 'dar', etiqueta: 'Dar acceso', icono: 'llave' });
   if (i.bloqueada && puede('identidades.desbloquear', i)) l.push({ id: 'desbloquear', etiqueta: 'Desbloquear', icono: 'candado-abierto' });
+  const ac = clave && puede('identidades.clave', i) ? accionClave(i, clave) : null;
+  if (ac) l.push(ac);
+  if (i.estado !== 'baja' && puede('identidades.editar', i)) l.push({ id: 'editar', etiqueta: 'Editar datos', icono: 'usuario' });
   if (i.estado === 'activa' && puede('identidades.suspender', i)) l.push({ id: 'suspender', etiqueta: 'Suspender', icono: 'pausa' });
   if (i.estado === 'suspendida' && puede('identidades.reactivar', i)) l.push({ id: 'reactivar', etiqueta: 'Reactivar', icono: 'play' });
   if (i.estado === 'activa' && puede('identidades.sesiones', i)) l.push({ id: 'cerrar-sesiones', etiqueta: 'Cerrar sus sesiones', icono: 'salir' });
@@ -57,7 +74,7 @@ function accionesDe(i: Identidad, puede: (p: Permiso, i: Identidad) => boolean):
 // =====================================================================
 @Component({
   selector: 'app-identidades',
-  imports: [Encabezado, RouterLink, Icono, Tabla],
+  imports: [Encabezado, RouterLink, Icono, Tabla, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Usuarios" [sub]="ctx().rol === 'organizador' ? 'Las cuentas de ' + ctx().unidad + '. Lo que crees o importes queda por aprobar.' : 'Las cuentas de todas las personas que ingresan al SGI-PAE.'">
@@ -78,21 +95,11 @@ function accionesDe(i: Identidad, puede: (p: Permiso, i: Identidad) => boolean):
     </div>
 
     <div class="mt-3">
-      <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por nombre, usuario o unidad" ordenInicial="creado" [descendente]="true" vacio="No hay usuarios con este filtro." (accion)="alAccion($event)" (abrir)="abrir($event)">
+      <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por nombre, usuario, documento o unidad" ordenInicial="creado" [descendente]="true" vacio="No hay usuarios con este filtro." (accion)="alAccion($event)" (abrir)="abrir($event)">
         <div filtros class="flex flex-wrap items-center gap-2">
-          <select class="campo !h-9 !w-auto text-[13px]" aria-label="Tipo de usuario" [value]="tipo()" (change)="tipo.set($any($event.target).value)">
-            <option value="">Todos los tipos</option>
-            @for (t of TIPOS; track t.id) {
-              <option [value]="t.id">{{ t.nombre }}</option>
-            }
-          </select>
+          <app-selector class="w-full sm:w-52" [compacto]="true" [opciones]="opcionesTipo" placeholder="Todos los tipos" etiqueta="Filtrar por tipo de usuario" [valor]="tipo()" (valorChange)="tipo.set($event)" />
           @if (ctx().rol !== 'organizador') {
-            <select class="campo !h-9 !w-auto max-w-56 text-[13px]" aria-label="Unidad" [value]="unidadFiltro()" (change)="unidadFiltro.set($any($event.target).value)">
-              <option value="">Todas las unidades</option>
-              @for (u of unidadesFiltro(); track u) {
-                <option [value]="u" [selected]="u === unidadFiltro()">{{ u }}</option>
-              }
-            </select>
+            <app-selector class="w-full sm:w-64" [compacto]="true" [opciones]="unidadesFiltro()" placeholder="Todas las unidades" etiqueta="Filtrar por unidad" [valor]="unidadFiltro()" (valorChange)="unidadFiltro.set($event)" />
           }
         </div>
       </app-tabla>
@@ -138,12 +145,13 @@ export class Identidades implements OnInit {
   );
   readonly unidadQ = input<string>(undefined, { alias: 'unidad' });
   protected readonly unidadFiltro = linkedSignal(() => this.unidadQ() ?? '');
-  protected readonly unidadesFiltro = computed(() => this.seg.unidades().map((u) => u.nombre));
+  protected readonly opcionesTipo: OpcionSelector[] = TIPOS_USUARIO.map((t) => ({ valor: t.id, etiqueta: t.nombre }));
+  protected readonly unidadesFiltro = computed<OpcionSelector[]>(() => this.seg.unidades().map((u) => ({ valor: u.nombre, etiqueta: u.nombre, detalle: nombreTipoUnidad(u.tipo) })));
   protected readonly filas = computed(() => this.visibles().filter((i) => this.coincide[this.filtro()](i) && (!this.tipo() || i.tipo === this.tipo()) && (!this.unidadFiltro() || i.unidad === this.unidadFiltro())));
 
   protected readonly idFila = (i: Identidad) => i.sub;
   protected readonly columnas: Columna<Identidad>[] = [
-    { id: 'nombre', titulo: 'Persona', valor: (i) => i.nombre, sub: (i) => i.usuario, movil: true, orden: (i) => i.nombre },
+    { id: 'nombre', titulo: 'Persona', valor: (i) => i.nombre, sub: (i) => [i.usuario, documentoTexto(i)].filter(Boolean).join(' · '), movil: true, orden: (i) => i.nombre },
     { id: 'estado', titulo: 'Estado', valor: (i) => estadoTexto(i), tono: (i) => estadoTono(i), movil: true },
     { id: 'tipo', titulo: 'Tipo', valor: (i) => nombreTipo(i.tipo), movil: true, orden: (i) => nombreTipo(i.tipo) },
     { id: 'unidad', titulo: 'Unidad', valor: (i) => i.unidad, sub: (i) => i.cargo, orden: (i) => i.unidad },
@@ -152,7 +160,7 @@ export class Identidades implements OnInit {
   ];
   protected readonly acciones = (i: Identidad): ItemMenu[] => {
     const a = this.idp.personaActual()!.sub;
-    return accionesDe(i, (p, x) => this.seg.puede(a, p, x));
+    return accionesDe(i, (p, x) => this.seg.puede(a, p, x), this.idp.estadoClave(i));
   };
 
   ngOnInit(): void {
@@ -164,6 +172,7 @@ export class Identidades implements OnInit {
   }
   protected alAccion(e: { id: string; fila: Identidad }): void {
     if (e.id === 'ver') this.abrir(e.fila);
+    else if (e.id === 'editar') void this.router.navigate(['/admin/identidades', this.refs.de('identidad', e.fila.sub), 'editar']);
     else if (e.id === 'dar') void this.router.navigate(['/admin/accesos/dar'], { queryParams: { modo: 'una', persona: this.refs.de('identidad', e.fila.sub) } });
     else void this.router.navigateByUrl(this.acc.url(e.id, e.fila.sub));
   }
@@ -174,14 +183,19 @@ export class Identidades implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-identidad-nueva',
-  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, Avatar, Ayuda, UnidadRapida],
+  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, Avatar, Ayuda, UnidadRapida, DatosPersonaCampos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Nuevo usuario" />
     <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
     <form class="tarjeta tarjeta-cuerpo" (ngSubmit)="continuar()" novalidate>
+      <h2 class="seccion-titulo">Datos de la persona</h2>
+      <p class="mb-4 text-[12.5px] text-tenue">Como figuran en su documento. Sirven también a los demás sistemas que se conecten.</p>
+      <app-datos-persona [(datos)]="persona" />
+
+      <h2 class="seccion-titulo mt-6 border-t border-linea pt-5">Su cuenta</h2>
+      <p class="mb-4 text-[12.5px] text-tenue">Con qué ingresa, de qué tipo es y dónde trabaja.</p>
       <div class="grid gap-4 sm:grid-cols-2">
-        <div class="sm:col-span-2"><label class="etiqueta requerido" for="nombre">Nombre para mostrar</label><input id="nombre" name="nombre" class="campo" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" maxlength="80" /></div>
         <div>
           <label class="etiqueta requerido" for="usuario">Usuario</label>
           <input id="usuario" name="usuario" class="campo mono" [ngModel]="usuarioFinal()" (ngModelChange)="escribirUsuario($event)" maxlength="40" autocomplete="off" [attr.aria-invalid]="!!errUsuario()" />
@@ -206,7 +220,7 @@ export class Identidades implements OnInit {
         </div>
         <div>
           <label class="etiqueta requerido flex items-center gap-1.5" for="tipo">Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo" /></label>
-          <app-selector idCampo="tipo" placeholder="Elige el tipo" [opciones]="opcionesTipo()" [valor]="tipoSig()" (valorChange)="cambiarTipo($event)" />
+          <app-selector idCampo="tipo" [requerido]="true" placeholder="Elige el tipo" [opciones]="opcionesTipo()" [valor]="tipoSig()" (valorChange)="cambiarTipo($event)" />
         </div>
         <div>
           <label class="etiqueta requerido flex items-center gap-1.5" for="unidad">Unidad <app-ayuda titulo="Unidad" [texto]="AYUDA.unidad" lado="izq" /></label>
@@ -215,9 +229,14 @@ export class Identidades implements OnInit {
             <p class="mt-1 text-[12px] text-tenue">¿No está? Escríbela y elige Crear la unidad.</p>
           }
         </div>
-        <div class="sm:col-span-2">
+        <div>
           <label class="etiqueta flex items-center gap-1.5" for="cargo">Cargo <app-ayuda titulo="Cargo" [texto]="AYUDA.cargo" /></label>
-          <app-selector idCampo="cargo" crear="el cargo" placeholder="Busca o escribe un cargo" [opciones]="opcionesCargo()" [valor]="b.cargo" (valorChange)="b.cargo = $event; cargoSig.set($event)" />
+          <app-selector idCampo="cargo" crear="el cargo" verboCrear="Agregar" placeholder="Busca o escribe un cargo" [opciones]="opcionesCargo()" [valor]="b.cargo" (valorChange)="b.cargo = $event; cargoSig.set($event)" />
+        </div>
+        <div>
+          <label class="etiqueta" for="modalidad">Modalidad de trabajo</label>
+          <app-selector idCampo="modalidad" placeholder="Busca o elige" [opciones]="opcionesModalidad()" [valor]="modalidad()" (valorChange)="modalidad.set($event)" [crear]="puedeCatalogo() ? 'la modalidad' : null" verboCrear="Agregar" [creaFuera]="true" (creado)="agregarModalidad($event)" />
+          <p class="mt-1 text-[12px] text-tenue">Las opciones salen de Catálogos generales.</p>
         </div>
       </div>
 
@@ -304,9 +323,13 @@ export class Identidades implements OnInit {
         </div>
       </div>
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+        <dt class="text-tenue">Documento</dt><dd class="mono truncate">{{ documento() || '—' }}</dd>
         <dt class="text-tenue">Usuario</dt><dd class="mono truncate">{{ usuarioFinal() || '—' }}</dd>
         <dt class="text-tenue">Correo</dt><dd class="truncate">{{ correoFinal() || '—' }}</dd>
         <dt class="text-tenue">Tipo</dt><dd>{{ nombreTipoSel() }}</dd>
+        @if (modalidad()) {
+          <dt class="text-tenue">Modalidad</dt><dd>{{ catalogos.nombre('modalidad', modalidad()) }}</dd>
+        }
       </dl>
       <div>
         <p class="text-[12px] font-semibold text-tinta-2">Podrá usar</p>
@@ -352,7 +375,7 @@ export class IdentidadNueva implements OnInit {
   private readonly ctx = this.vig.contexto;
   protected readonly esOrg = computed(() => this.ctx().rol === 'organizador');
   protected readonly tipos = computed(() => (this.esOrg() ? TIPOS_USUARIO.filter((t) => this.ctx().delegacion?.tipos.includes(t.id)) : TIPOS_USUARIO));
-  protected b: BorradorIdentidad = { nombre: '', usuario: '', correo: '', tipo: 'personal_pae', unidad: '', cargo: '', perfiles: [], ambitos: {} };
+  protected b: BorradorIdentidad = { nombre: '', persona: personaVacia(), usuario: '', correo: '', tipo: 'personal_pae', unidad: '', cargo: '', perfiles: [], ambitos: {} };
   protected readonly tipoSig = signal<TipoUsuarioId>('personal_pae');
   protected readonly unidad = signal('');
   protected readonly politicaSel = computed(() => this.idp.politica(this.tipoSig()));
@@ -395,12 +418,30 @@ export class IdentidadNueva implements OnInit {
     return cargos.map((c) => ({ valor: c, etiqueta: c, grupo: 'Cargos registrados' }));
   });
   protected readonly opcionesAmbito = computed(() => opcionesDe(this.seg.ambitos()));
+  protected readonly catalogos = inject(Catalogos);
+  protected readonly modalidad = signal('');
+  protected readonly opcionesModalidad = computed<OpcionSelector[]>(() => this.catalogos.opciones('modalidad'));
+  protected readonly puedeCatalogo = computed(() => this.ctx().permisos.has('catalogos'));
+  protected agregarModalidad(nombre: string): void {
+    try {
+      const it = this.catalogos.agregar('modalidad', nombre, this.vig.actor()!);
+      this.modalidad.set(it.id);
+      this.ui.avisar(`Se agregó ${it.nombre} a las modalidades de trabajo.`, 'ok');
+    } catch (e) {
+      this.ui.avisar((e as Error).message, 'peligro');
+    }
+  }
 
   /** Datos que llegan desde otra pantalla (por ejemplo, Nombrar organizador) y adónde volver al terminar. */
   readonly desde = input<string>();
   protected readonly volver = signal('');
-  // Nombre, usuario y correo se revisan mientras se escribe.
-  protected readonly nombre = signal('');
+  // Datos de la persona, usuario y correo se revisan mientras se escribe.
+  protected readonly persona = signal<DatosPersona>(personaVacia());
+  /** El nombre para mostrar sale de nombres y apellidos. */
+  protected readonly nombre = computed(() => nombreCompleto(this.persona()));
+  protected readonly documento = computed(() => documentoTexto({ tipoDocumento: this.persona().tipoDocumento || undefined, numeroDocumento: this.persona().numeroDocumento }));
+  private readonly reloj = inject(Reloj);
+  private readonly problemaDatos = computed(() => problemaPersona(this.persona(), this.reloj.ahora(), (t, n) => this.idp.porDocumento(t, n)));
   protected readonly usuario = signal('');
   protected readonly usuarioTocado = signal(false);
   protected readonly correo = signal('');
@@ -413,9 +454,12 @@ export class IdentidadNueva implements OnInit {
     for (let n = 2; this.idp.porUsuario(u); n++) u = `${base}${n}`;
     return u;
   }
+  /** Usuario sugerido: primer nombre y apellido paterno. */
   private readonly baseUsuario = computed(() => {
-    const p = this.nombre().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean);
-    return p.length >= 2 ? `${p[0]}.${p[1]}` : '';
+    const limpio = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean)[0] ?? '';
+    const n = limpio(this.persona().nombres);
+    const a = limpio(this.persona().apellidoPaterno);
+    return n && a ? `${n}.${a}` : '';
   });
   protected readonly usuarioFinal = computed(() => (this.usuarioTocado() ? this.usuario() : this.libre(this.baseUsuario())).trim().toLowerCase());
   protected readonly correoFinal = computed(() => (this.correoTocado() ? this.correo() : this.usuarioFinal() ? `${this.usuarioFinal()}@correo.example` : '').trim().toLowerCase());
@@ -438,7 +482,9 @@ export class IdentidadNueva implements OnInit {
   });
   /** Qué falta para poder continuar; vacío si está todo bien (y el botón se enciende). */
   protected readonly pendiente = computed(() => {
-    const falta = [!this.nombre().trim() && 'el nombre', !this.usuarioFinal() && 'el usuario', !this.correoFinal() && 'el correo', !this.unidad() && 'la unidad'].filter((x): x is string => !!x);
+    const datos = this.problemaDatos();
+    if (datos) return `Para continuar: ${datos.charAt(0).toLowerCase()}${datos.slice(1)}`;
+    const falta = [!this.usuarioFinal() && 'el usuario', !this.correoFinal() && 'el correo', !this.unidad() && 'la unidad'].filter((x): x is string => !!x);
     if (falta.length) return `Para continuar, completa ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`;
     if (this.errUsuario() || this.errCorreo() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correoFinal())) return 'Para continuar, corrige lo marcado en rojo.';
     if (this.choque()) return 'Para continuar, quita uno de los perfiles que no pueden ir juntos.';
@@ -452,7 +498,7 @@ export class IdentidadNueva implements OnInit {
     if (this.esOrg()) this.cambiarUnidad(this.ctx().unidad!);
     const previo = this.desde() ? this.borradores.leer<{ nombre?: string; unidad?: string; volver?: string }>(this.desde()!, 'identidad-previa') : null;
     if (previo) {
-      if (previo.nombre) this.nombre.set(previo.nombre);
+      if (previo.nombre) this.persona.update((d) => ({ ...d, ...separarNombre(previo.nombre!) }));
       if (previo.unidad && !this.esOrg()) this.cambiarUnidad(previo.unidad);
       // Solo se vuelve a pantallas de la propia consola.
       if (previo.volver?.startsWith('/admin/')) this.volver.set(previo.volver);
@@ -539,8 +585,9 @@ export class IdentidadNueva implements OnInit {
     const ambitos = Object.fromEntries(this.b.perfiles.map((p) => [p, this.ambitoPara(p)]));
     // Se revisa otra vez aunque el botón esté apagado: alguien pudo quitarle el disabled.
     if (this.pendiente()) return this.error.set(this.pendiente());
-    const b: BorradorIdentidad = { ...this.b, nombre: this.nombre().trim().replace(/\s+/g, ' '), usuario: this.usuarioFinal(), correo: this.correoFinal(), cargo: this.b.cargo.trim(), ambitos, automaticos: this.automaticos().map((r) => `${this.perfilNombre(r.perfil)} en ${this.app(this.appDe(r.perfil))}`), volver: this.volver() || undefined };
-    if (!b.nombre || !b.usuario || !b.correo) return this.error.set('Completa nombre, usuario y correo.');
+    const b: BorradorIdentidad = { ...this.b, nombre: this.nombre(), persona: limpiarPersona(this.persona()), modalidad: this.modalidad() || undefined, usuario: this.usuarioFinal(), correo: this.correoFinal(), cargo: this.b.cargo.trim(), ambitos, automaticos: this.automaticos().map((r) => `${this.perfilNombre(r.perfil)} en ${this.app(this.appDe(r.perfil))}`), volver: this.volver() || undefined };
+    if (this.problemaDatos()) return this.error.set(this.problemaDatos());
+    if (!b.nombre || !b.usuario || !b.correo) return this.error.set('Completa nombres, usuario y correo.');
     if (!/^[a-z0-9._-]{3,}$/.test(b.usuario)) return this.error.set('El usuario solo admite letras, números, punto y guion.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.correo)) return this.error.set('El correo no tiene un formato válido.');
     if (!b.unidad) return this.error.set('Elige o crea la unidad.');
@@ -560,12 +607,13 @@ interface FilaImport {
   error: string;
 }
 
-const EJEMPLO_CSV = `nombre,usuario,correo,tipo,unidad,cargo
-Sofía Núñez,sofia.nunez,sofia.nunez@correo.example,personal_pae,UT Amazonas,Asistente administrativa
-Diego Salas,diego.salas,diego.salas@correo.example,personal_campo,UT Amazonas,Supervisor de campo
-Valeria Ortiz,valeria.ortiz,valeria.ortiz@correo.example,personal_pae,UT Amazonas,Nutricionista
-Lucía Ferrer,lucia.ferrer,lucia.ferrer@correo.example,personal_pae,UT Amazonas,Duplicada
-Tomás Vera,tomas.vera,correo-sin-arroba,personal_pae,UT Amazonas,Técnico`;
+const EJEMPLO_CSV = `nombres,apellido_paterno,apellido_materno,tipo_documento,numero_documento,sexo,usuario,correo,tipo,unidad,cargo,celular
+Diego,Salas,Paredes,DNI,45781230,M,diego.salas,diego.salas@correo.example,personal_campo,UT Amazonas,Supervisor de campo,987654321
+Valeria,Ortiz,Lozano,DNI,46902317,F,valeria.ortiz,valeria.ortiz@correo.example,personal_pae,UT Amazonas,Nutricionista,
+Marco,Quispe,,CE,001234567,M,marco.quispe,marco.quispe@correo.example,personal_pae,UT Amazonas,Asistente técnico,
+Lucía,Ferrer,Salas,DNI,48123456,F,lucia.ferrer,lucia.ferrer@correo.example,personal_pae,UT Amazonas,Duplicada,
+Tomás,Vera,Luna,DNI,4512,M,tomas.vera,tomas.vera@correo.example,personal_pae,UT Amazonas,Técnico,`;
+const COLUMNAS_CSV = ['nombres', 'apellido_paterno', 'apellido_materno', 'tipo_documento', 'numero_documento', 'sexo', 'usuario', 'correo', 'tipo', 'unidad', 'cargo', 'celular'];
 
 @Component({
   selector: 'app-identidades-importar',
@@ -576,7 +624,7 @@ Tomás Vera,tomas.vera,correo-sin-arroba,personal_pae,UT Amazonas,Técnico`;
     <div class="mt-5 grid gap-4 xl:grid-cols-[1fr_1.4fr]">
       <section class="tarjeta tarjeta-cuerpo">
         <p class="seccion-titulo">1. Tu archivo</p>
-        <p class="mt-1 text-[12.5px] text-tenue">Columnas: <code class="mono">nombre, usuario, correo, tipo, unidad, cargo</code>. Sin contraseñas ni documentos.</p>
+        <p class="mt-1 text-[12.5px] text-tenue">Columnas: <code class="mono">nombres, apellido_paterno, apellido_materno, tipo_documento, numero_documento, sexo, usuario, correo, tipo, unidad, cargo</code>. Opcionales: <code class="mono">celular, fecha_nacimiento</code> (dd/mm/aaaa), <code class="mono">grado, modalidad</code>. Sin contraseñas: cada persona crea la suya.</p>
         <textarea class="campo mono mt-3 !h-56 py-2 text-[12px]" [ngModel]="texto()" (ngModelChange)="texto.set($event)" aria-label="Contenido del CSV" placeholder="Pega aquí el CSV"></textarea>
         <p class="mt-1 flex text-[12px] text-tenue"><span class="num ml-auto">{{ filasCsv() }} {{ filasCsv() === 1 ? 'persona' : 'personas' }} · {{ texto().length }} caracteres</span></p>
         <div class="mt-3 flex flex-wrap gap-2">
@@ -604,7 +652,7 @@ Tomás Vera,tomas.vera,correo-sin-arroba,personal_pae,UT Amazonas,Técnico`;
             @for (f of filas(); track f.n) {
               <li class="flex items-start gap-3 px-4 py-2.5">
                 <span class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full" [class]="f.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'"><app-icono [n]="f.error ? 'x' : 'check'" [tam]="12" /></span>
-                <span class="min-w-0 flex-1 text-[13px]"><b class="font-medium">{{ f.datos.nombre || '(sin nombre)' }}</b> <span class="mono text-tenue">{{ f.datos.usuario }}</span><span class="block text-[12px] text-tenue">Fila {{ f.n }} · {{ tipo(f.datos.tipo) }} · {{ f.datos.unidad }}</span>
+                <span class="min-w-0 flex-1 text-[13px]"><b class="font-medium">{{ f.datos.nombre || '(sin nombre)' }}</b> <span class="mono text-tenue">{{ f.datos.usuario }}</span><span class="block text-[12px] text-tenue">Fila {{ f.n }} · {{ doc(f) }} · {{ tipo(f.datos.tipo) }} · {{ f.datos.unidad }}</span>
                   @if (f.error) {
                     <span class="block text-[12px] text-red-700">{{ f.error }}</span>
                   }
@@ -624,6 +672,7 @@ Tomás Vera,tomas.vera,correo-sin-arroba,personal_pae,UT Amazonas,Técnico`;
   `,
 })
 export class IdentidadesImportar implements OnInit {
+  private readonly reloj = inject(Reloj);
   protected readonly filasCsv = computed(() => Math.max(0, this.texto().split('\n').filter((l) => l.trim()).length - 1));
   private readonly idp = inject(Idp);
   private readonly vig = inject(Vigilante);
@@ -645,6 +694,16 @@ export class IdentidadesImportar implements OnInit {
   protected tipo(t: TipoUsuarioId): string {
     return TIPOS_USUARIO.some((x) => x.id === t) ? nombreTipo(t) : String(t || '¿tipo?');
   }
+  private readonly catalogos = inject(Catalogos);
+  /** Acepta el código o el nombre de la opción (sin importar tildes ni mayúsculas). Undefined si no existe. */
+  private deCatalogo(t: TipoCatalogo, v: string): string | undefined {
+    if (!v.trim()) return '';
+    const x = sinTildesCat(v.trim());
+    return this.catalogos.activos(t).find((i) => i.id === x || sinTildesCat(i.nombre) === x)?.id;
+  }
+  protected doc(f: FilaImport): string {
+    return documentoTexto({ tipoDocumento: f.datos.persona.tipoDocumento || undefined, numeroDocumento: f.datos.persona.numeroDocumento }) || 'Sin documento';
+  }
   protected ejemplo(): string {
     return this.esOrg() ? EJEMPLO_CSV.replaceAll('UT Amazonas', this.ctx().unidad!) : EJEMPLO_CSV;
   }
@@ -657,25 +716,47 @@ export class IdentidadesImportar implements OnInit {
     await esperar(500);
     const lineas = this.texto().trim().split(/\r?\n/).filter((l) => l.trim());
     const cab = (lineas[0] ?? '').toLowerCase().split(',').map((x) => x.trim());
-    const tieneCab = cab.includes('nombre') && cab.includes('usuario');
-    const orden = tieneCab ? cab : ['nombre', 'usuario', 'correo', 'tipo', 'unidad', 'cargo'];
+    const tieneCab = cab.includes('nombres') && cab.includes('usuario');
+    const orden = tieneCab ? cab : COLUMNAS_CSV;
     const vistos = new Set<string>();
     const c = this.ctx();
+    const ahora = this.reloj.ahora();
     const filas = lineas.slice(tieneCab ? 1 : 0).map((l, k): FilaImport => {
       const v = l.split(',').map((x) => x.trim());
       const get = (k2: string) => v[orden.indexOf(k2)] ?? '';
-      const d: BorradorIdentidad = { nombre: get('nombre'), usuario: get('usuario').toLowerCase(), correo: get('correo').toLowerCase(), tipo: get('tipo') as TipoUsuarioId, unidad: get('unidad'), cargo: get('cargo'), perfiles: [] };
+      const tdoc = get('tipo_documento').toUpperCase();
+      const sexo = get('sexo').charAt(0).toUpperCase();
+      const persona = limpiarPersona({
+        nombres: get('nombres'),
+        apellidoPaterno: get('apellido_paterno'),
+        apellidoMaterno: get('apellido_materno'),
+        tipoDocumento: (TIPOS_DOCUMENTO.some((t) => t.id === tdoc) ? tdoc : '') as DatosPersona['tipoDocumento'],
+        numeroDocumento: get('numero_documento'),
+        sexo: (sexo === 'F' || sexo === 'M' ? sexo : '') as DatosPersona['sexo'],
+        nacimiento: fechaIso(get('fecha_nacimiento')),
+        celular: get('celular'),
+        grado: this.deCatalogo('grado', get('grado')) ?? '',
+      });
+      const modalidad = this.deCatalogo('modalidad', get('modalidad'));
+      const d: BorradorIdentidad = { nombre: nombreCompleto(persona), persona, modalidad: modalidad || undefined, usuario: get('usuario').trim().toLowerCase(), correo: get('correo').toLowerCase(), tipo: get('tipo') as TipoUsuarioId, unidad: get('unidad'), cargo: get('cargo'), perfiles: [] };
+      const claveDoc = `${persona.tipoDocumento}:${persona.numeroDocumento}`;
       let error = '';
-      if (!d.nombre || !d.usuario || !d.correo) error = 'Faltan datos obligatorios.';
+      if (get('tipo_documento') && !persona.tipoDocumento) error = `Tipo de documento desconocido: ${get('tipo_documento')}. Usa DNI, CE, CPP o PAS.`;
+      else if (get('sexo') && !persona.sexo) error = `Sexo desconocido: ${get('sexo')}. Usa F o M.`;
+      else if (get('grado') && !persona.grado) error = `Grado académico desconocido: ${get('grado')}. Agrégalo primero en Catálogos generales.`;
+      else if (get('modalidad') && !modalidad) error = `Modalidad desconocida: ${get('modalidad')}. Agrégala primero en Catálogos generales.`;
+      else if (problemaPersona(persona, ahora, (t, n) => this.idp.porDocumento(t, n))) error = problemaPersona(persona, ahora, (t, n) => this.idp.porDocumento(t, n));
+      else if (!d.usuario || !d.correo) error = 'Faltan el usuario o el correo.';
       else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo)) error = 'El correo no es válido.';
       else if (!TIPOS_USUARIO.some((t) => t.id === d.tipo)) error = `Tipo desconocido: ${d.tipo}.`;
       else if (this.seg.unidad(d.unidad)?.estado !== 'activa') error = `Unidad desconocida o inactiva: ${d.unidad}. Créala primero en Unidades.`;
       else if (this.idp.porUsuario(d.usuario) || this.idp.porUsuario(d.correo)) error = 'Ya existe un usuario con ese usuario o correo.';
-      else if (vistos.has(d.usuario) || vistos.has(d.correo)) error = 'Repetida dentro del archivo.';
+      else if (vistos.has(d.usuario) || vistos.has(d.correo) || vistos.has(claveDoc)) error = 'Repetida dentro del archivo.';
       else if (c.rol === 'organizador' && d.unidad !== c.unidad) error = `Solo puedes importar en ${c.unidad}.`;
       else if (c.rol === 'organizador' && !c.delegacion?.tipos.includes(d.tipo)) error = 'No administras ese tipo de usuario.';
       vistos.add(d.usuario);
       vistos.add(d.correo);
+      vistos.add(claveDoc);
       return { n: k + (tieneCab ? 2 : 1), datos: d, error };
     });
     this.filas.set(filas);
@@ -684,6 +765,146 @@ export class IdentidadesImportar implements OnInit {
   protected continuar(): void {
     const id = this.borradores.guardar('importacion', this.validas().map((f) => f.datos));
     void this.router.navigateByUrl(this.acc.url('importar', id));
+  }
+}
+
+// =====================================================================
+// Editar los datos de la persona
+// =====================================================================
+@Component({
+  selector: 'app-identidad-editar',
+  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, DatosPersonaCampos],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (persona(); as i) {
+      <app-encabezado [titulo]="'Editar datos de ' + i.nombre" sub="Corrige sus datos de persona y de contacto. Su usuario, sus accesos y su contraseña no cambian." />
+      <form class="tarjeta tarjeta-cuerpo mt-4" (ngSubmit)="continuar()" novalidate>
+        <h2 class="seccion-titulo">Datos de la persona</h2>
+        <p class="mb-4 text-[12.5px] text-tenue">Como figuran en su documento.</p>
+        <app-datos-persona [(datos)]="datos" [excluir]="i.sub" />
+
+        <h2 class="seccion-titulo mt-6 border-t border-linea pt-5">Contacto y trabajo</h2>
+        <p class="mb-4 text-[12.5px] text-tenue">Al correo le llegan los avisos y los enlaces de contraseña.</p>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="etiqueta requerido" for="ed-correo">Correo</label>
+            <input id="ed-correo" name="ed-correo" type="email" class="campo" [value]="correo()" (input)="correo.set($any($event.target).value)" (blur)="correoVisto.set(true)" maxlength="80" autocomplete="off" [attr.aria-invalid]="!!errCorreo()" />
+            @if (errCorreo(); as e) {
+              <p class="error-campo">{{ e }}</p>
+            } @else if (correoCambia()) {
+              <p class="mt-1 text-[12px] text-tenue">Se avisará al correo anterior y al nuevo.</p>
+            }
+          </div>
+          <div>
+            <label class="etiqueta" for="ed-modalidad">Modalidad de trabajo</label>
+            <app-selector idCampo="ed-modalidad" placeholder="Busca o elige" [opciones]="opcionesModalidad()" [valor]="modalidad()" (valorChange)="modalidad.set($event)" [crear]="puedeCatalogo() ? 'la modalidad' : null" verboCrear="Agregar" [creaFuera]="true" (creado)="agregarModalidad($event)" />
+          </div>
+        </div>
+        <p class="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-[12.5px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-px shrink-0 text-tenue" />El usuario <b class="mono font-medium">{{ i.usuario }}</b> no cambia. La unidad, el tipo y el cargo no se cambian aquí porque mueven sus accesos.</p>
+
+        @if (error()) {
+          <p class="aviso-peligro mt-4"><app-icono n="alerta" />{{ error() }}</p>
+        }
+        <div class="mt-5 flex flex-col-reverse gap-2 border-t border-linea pt-4 sm:flex-row sm:items-center sm:justify-end">
+          @if (pendiente()) {
+            <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
+          } @else {
+            <p class="text-[12px] text-tenue sm:mr-auto">Cambia: {{ cambios().join(', ') }}.</p>
+          }
+          <a [routerLink]="['/admin/identidades', ref()]" class="btn">Cancelar</a>
+          <button type="submit" class="btn-primario" [disabled]="!!pendiente()"><app-icono n="check" [tam]="16" /> Revisar cambios</button>
+        </div>
+      </form>
+    }
+  `,
+})
+export class IdentidadEditar implements OnInit {
+  private readonly idp = inject(Idp);
+  private readonly seg = inject(SegApi);
+  private readonly vig = inject(Vigilante);
+  private readonly acc = inject(Acciones);
+  private readonly refs = inject(Refs);
+  private readonly borradores = inject(Borradores);
+  private readonly router = inject(Router);
+  private readonly ui = inject(Interfaz);
+  private readonly reloj = inject(Reloj);
+  private readonly catalogos = inject(Catalogos);
+  readonly ref = input.required<string>();
+  /** Borrador al volver desde la confirmación: se recupera lo que se había escrito. */
+  readonly b = input<string>();
+  private readonly sub = signal<string | null>(null);
+  protected readonly persona = computed(() => (this.sub() ? this.idp.identidad(this.sub()!) : undefined));
+  protected readonly datos = signal<DatosPersona>(personaVacia());
+  protected readonly correo = signal('');
+  protected readonly correoVisto = signal(false);
+  protected readonly modalidad = signal('');
+  protected readonly error = signal('');
+  protected readonly puedeCatalogo = computed(() => this.vig.contexto().permisos.has('catalogos'));
+  protected readonly opcionesModalidad = computed<OpcionSelector[]>(() => this.catalogos.opciones('modalidad', this.persona()?.modalidad));
+  private readonly correoLimpio = computed(() => this.correo().trim().toLowerCase());
+  protected readonly correoCambia = computed(() => !!this.persona() && this.correoLimpio() !== this.persona()!.correo);
+  protected readonly errCorreo = computed(() => {
+    const c = this.correoLimpio();
+    if (!c) return this.correoVisto() ? 'Escribe el correo.' : '';
+    const d = this.idp.porUsuario(c);
+    if (d && d.sub !== this.sub()) return `Ese correo ya lo usa ${d.nombre}.`;
+    return this.correoVisto() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c) ? 'Revisa el correo: debe tener la forma nombre@dominio.pe.' : '';
+  });
+  protected readonly cambios = computed(() => {
+    const i = this.persona();
+    return i ? cambiosPersona(i, this.datos(), this.correoLimpio(), this.modalidad() || undefined) : [];
+  });
+  protected readonly pendiente = computed(() => {
+    const p = problemaPersona(this.datos(), this.reloj.ahora(), (t, n) => {
+      const x = this.idp.porDocumento(t, n);
+      return x && x.sub !== this.sub() ? x : undefined;
+    });
+    if (p) return `Para continuar: ${p.charAt(0).toLowerCase()}${p.slice(1)}`;
+    if (!this.correoLimpio()) return 'Para continuar, escribe el correo.';
+    if (this.errCorreo() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correoLimpio())) return 'Para continuar, revisa el correo.';
+    if (!this.cambios().length) return 'Todavía no cambiaste ningún dato.';
+    return '';
+  });
+
+  ngOnInit(): void {
+    const sub = this.refs.resolver('identidad', this.ref());
+    const i = sub ? this.idp.identidad(sub) : undefined;
+    if (!i) return this.refs.rechazar(this.ref(), this.vig.actor());
+    if (!this.seg.puede(this.vig.actor()?.sub ?? '', 'identidades.editar', i) || i.estado === 'baja') {
+      this.seg.denegar(this.vig.actor()!, 'editar los datos de un usuario fuera de su alcance', i);
+      void this.router.navigate(['/acceso-denegado'], { queryParams: { motivo: 'permiso' } });
+      return;
+    }
+    this.sub.set(sub);
+    const previo = this.b() ? this.borradores.leer<BorradorPersona>(this.b()!, 'persona') : null;
+    if (previo && previo.sub === sub) {
+      this.datos.set(previo.persona);
+      this.correo.set(previo.correo);
+      this.modalidad.set(previo.modalidad ?? '');
+    } else {
+      this.datos.set(datosDe(i));
+      this.correo.set(i.correo);
+      this.modalidad.set(i.modalidad ?? '');
+    }
+    this.ui.fijar('Editar datos', [MIGA_ADMIN, MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.ref()}` }, { t: 'Editar datos' }]);
+  }
+  protected agregarModalidad(nombre: string): void {
+    try {
+      const it = this.catalogos.agregar('modalidad', nombre, this.vig.actor()!);
+      this.modalidad.set(it.id);
+      this.ui.avisar(`Se agregó ${it.nombre} a las modalidades de trabajo.`, 'ok');
+    } catch (e) {
+      this.ui.avisar((e as Error).message, 'peligro');
+    }
+  }
+  protected continuar(): void {
+    this.error.set('');
+    this.correoVisto.set(true);
+    // Se revisa otra vez aunque el botón esté apagado: alguien pudo quitarle el disabled.
+    if (this.pendiente()) return this.error.set(this.pendiente());
+    const b: BorradorPersona = { sub: this.sub()!, persona: limpiarPersona(this.datos()), correo: this.correoLimpio(), modalidad: this.modalidad() || undefined };
+    const id = this.borradores.guardar('persona', b);
+    void this.router.navigateByUrl(this.acc.url('editar-persona', id));
   }
 }
 
@@ -706,19 +927,30 @@ export class IdentidadesImportar implements OnInit {
         <p class="aviso-info mt-4"><app-icono n="info" /><span>Alta pedida por <b>{{ i.creadoPor }}</b> el {{ fh(i.creado) }}. Aún no puede ingresar.</span></p>
       }
       @if (i.bloqueada) {
-        <p class="aviso-peligro mt-4"><app-icono n="candado" /><span>Bloqueada {{ i.bloqueadaEn ? rel(i.bloqueadaEn) : '' }} porque escribió mal su contraseña varias veces. Solo el oficial de seguridad la desbloquea.</span></p>
+        <p class="aviso-peligro mt-4"><app-icono n="candado" /><span>Bloqueada {{ i.bloqueadaEn ? rel(i.bloqueadaEn) : '' }} porque escribió mal su contraseña varias veces. La desbloquea el oficial de seguridad. Si además la olvidó, puede crear una nueva desde el ingreso, o usa Reiniciar contraseña.</span></p>
       }
 
       <!-- Sus datos: una franja que usa todo el ancho -->
       <section class="tarjeta mt-5 flex flex-col gap-4 p-4 md:flex-row md:items-center" aria-label="Datos de la cuenta">
-        <div class="flex items-center gap-3 md:w-60 md:shrink-0">
+        <div class="flex items-center gap-3 md:w-60 md:shrink-0 md:self-start">
           <app-avatar [nombre]="i.nombre" [tam]="48" />
-          <div class="min-w-0"><span [class]="'i-' + tono(i)">{{ estado(i) }}</span><p class="mono mt-1 truncate text-[12.5px] text-tenue">{{ i.usuario }}</p></div>
+          <div class="min-w-0">
+            <span [class]="'i-' + tono(i)">{{ estado(i) }}</span>
+            <p class="mono mt-1 truncate text-[12.5px] text-tenue">{{ i.usuario }}</p>
+            @if (puedeEditar()) {
+              <a [routerLink]="['/admin/identidades', ref(), 'editar']" class="enlace mt-1 inline-flex items-center gap-1 text-[12.5px]"><app-icono n="usuario" [tam]="13" /> Editar datos</a>
+            }
+          </div>
         </div>
-        <dl class="datos-franja grid flex-1 grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4 md:border-l md:border-linea md:pl-5">
-          <div><dt>Correo</dt><dd class="break-all">{{ i.correo }}</dd></div>
+        <dl class="datos-franja grid flex-1 grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 xl:grid-cols-5 md:border-l md:border-linea md:pl-5">
+          <div><dt>Documento</dt><dd class="mono">{{ documento(i) || '—' }}</dd></div>
+          <div class="col-span-2 sm:col-span-1"><dt>Correo</dt><dd class="break-all">{{ i.correo }}</dd></div>
+          <div><dt>Celular</dt><dd class="mono">{{ celular(i.celular) || '—' }}</dd></div>
+          <div><dt>Sexo y edad</dt><dd>{{ sexoEdad(i) || '—' }}</dd></div>
+          <div><dt>Grado académico</dt><dd>{{ catalogos.nombre('grado', i.grado) || '—' }}</dd></div>
           <div><dt class="flex items-center gap-1">Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo" /></dt><dd>{{ tipoNombre(i.tipo) }}</dd></div>
           <div><dt>Unidad</dt><dd>{{ i.unidad }}</dd></div>
+          <div><dt>Modalidad de trabajo</dt><dd>{{ catalogos.nombre('modalidad', i.modalidad) || '—' }}</dd></div>
           <div><dt>Cuenta creada</dt><dd>{{ fecha(i.creado) }}<span class="block text-[12px] font-normal text-tenue">por {{ i.creadoPor }}</span></dd></div>
         </dl>
       </section>
@@ -809,10 +1041,19 @@ export class IdentidadesImportar implements OnInit {
           <section class="tarjeta tarjeta-cuerpo" aria-labelledby="ing-t">
             <h2 id="ing-t" class="seccion-titulo">Cómo ingresa</h2>
             <ul class="mt-3 space-y-3 text-[13px]">
-              <li class="dato-icono"><app-icono n="llave" [tam]="16" /><div><b>{{ comoEntra(i) }}</b><span>{{ codigoTexto(i) }}</span></div></li>
+              @let c = clave();
+              <li class="dato-icono" [class.alerta]="c.alerta"><app-icono n="llave" [tam]="16" /><div><b>{{ c.t }}</b><span>{{ c.d }}</span></div></li>
+              <li class="dato-icono"><app-icono n="escudo" [tam]="16" /><div><b>{{ comoEntra(i) }}</b><span>{{ codigoTexto(i) }}</span></div></li>
               <li class="dato-icono"><app-icono n="reloj" [tam]="16" /><div><b>Último ingreso: {{ rel(i.ultimoIngreso) }}</b><span>Su sesión dura hasta {{ pol().sesionMin / 60 }} h y se cierra sola tras {{ pol().inactividadMin }} min sin usarla.</span></div></li>
               <li class="dato-icono" [class.alerta]="i.fallidos > 0"><app-icono n="candado" [tam]="16" /><div><b>{{ i.fallidos ? 'Escribió mal su contraseña ' + i.fallidos + (i.fallidos === 1 ? ' vez' : ' veces') : 'No ha escrito mal su contraseña' }}</b><span>Se bloquea al fallar {{ pol().intentos }} veces seguidas.</span></div></li>
             </ul>
+            @if (botonesClave().length) {
+              <div class="mt-4 flex flex-wrap gap-2 border-t border-linea pt-3">
+                @for (a of botonesClave(); track a.id) {
+                  <button type="button" class="btn btn-sm" (click)="ir(a.id)"><app-icono [n]="a.icono ?? 'llave'" [tam]="15" /> {{ a.etiqueta }}</button>
+                }
+              </div>
+            }
           </section>
 
           <!-- Dónde tiene sesión abierta -->
@@ -913,8 +1154,49 @@ export class IdentidadDetalle implements OnInit {
   protected readonly eventos = computed(() => this.bitacora.deSujeto(this.sub() ?? ''));
   protected readonly principales = computed(() => {
     const i = this.persona();
-    return i ? accionesDe(i, (p, x) => this.seg.puede(this.actor(), p, x)).filter((a) => !['ver', 'dar', 'cerrar-sesiones'].includes(a.id)).slice(0, 3) : [];
+    return i ? accionesDe(i, (p, x) => this.seg.puede(this.actor(), p, x)).filter((a) => !['ver', 'dar', 'cerrar-sesiones', 'editar', ...ACCIONES_CLAVE].includes(a.id)).slice(0, 3) : [];
   });
+  protected readonly catalogos = inject(Catalogos);
+  protected readonly puedeEditar = computed(() => !!this.persona() && this.persona()!.estado !== 'baja' && this.seg.puede(this.actor(), 'identidades.editar', this.persona()!));
+  /** En qué está su contraseña, en palabras simples. */
+  protected readonly clave = computed(() => {
+    const i = this.persona()!;
+    const c = this.idp.estadoClave(i);
+    const fh = (t?: number) => (t ? fechaHora(t) : '');
+    switch (c.tipo) {
+      case 'red':
+        return { t: 'Usa su contraseña de red', d: 'La gestiona la mesa de ayuda de la UTI. El SGI-PAE no la guarda ni la puede cambiar.', alerta: false };
+      case 'temporal':
+        return { t: 'Tiene su contraseña temporal', d: `Es su número de documento y debe cambiarla al ingresar. Vence el ${fh(c.vence)}.`, alerta: false };
+      case 'temporal_vencida':
+        return { t: 'Su contraseña temporal venció', d: 'No ingresó a tiempo. Renuévala para que pueda entrar.', alerta: true };
+      case 'pendiente':
+        return c.origen === 'activar' ? { t: 'Aún no activa su cuenta', d: `Le llegó un enlace para crear su contraseña. Vence el ${fh(c.vence)}.`, alerta: false } : { t: 'Falta que cree su contraseña nueva', d: `Se reinició. Su enlace vence el ${fh(c.vence)}.`, alerta: false };
+      case 'vencida':
+        return c.origen === 'activar' ? { t: 'No activó su cuenta a tiempo', d: 'El enlace venció. Reenvíalo para que pueda crear su contraseña.', alerta: true } : { t: 'Venció el enlace de su contraseña nueva', d: 'Reinicia la contraseña para enviarle otro.', alerta: true };
+      default:
+        return { t: `Creó su contraseña ${this.rel(c.cambiada)}`, d: 'Solo esa persona la sabe. Si la olvida, la recupera sola con ¿Olvidaste tu contraseña? en el ingreso.', alerta: false };
+    }
+  });
+  protected readonly botonesClave = computed<ItemMenu[]>(() => {
+    const i = this.persona();
+    if (!i || !this.seg.puede(this.actor(), 'identidades.clave', i)) return [];
+    const l: ItemMenu[] = [];
+    const a = accionClave(i, this.idp.estadoClave(i));
+    if (a) l.push(a);
+    if (i.totp && i.estado === 'activa') l.push({ id: 'reiniciar-factor', etiqueta: 'Reiniciar doble factor', icono: 'movil' });
+    return l;
+  });
+  protected documento(i: Identidad): string {
+    return documentoTexto(i);
+  }
+  protected celular(c?: string): string {
+    return celularTexto(c);
+  }
+  protected sexoEdad(i: Identidad): string {
+    const e = edad(i.nacimiento, this.reloj.ahora());
+    return [textoSexo(i.sexo), e !== null ? `${e} años` : ''].filter(Boolean).join(' · ');
+  }
   /** Cerrar sus sesiones va en la tarjeta de sesiones, junto a lo que cierra. */
   protected readonly puedeCerrarTodas = computed(() => {
     const i = this.persona();
@@ -1069,7 +1351,7 @@ export class IdentidadDetalle implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-delegar',
-  imports: [Encabezado, FormsModule, RouterLink, Icono, Avatar],
+  imports: [Encabezado, FormsModule, RouterLink, Icono, Avatar, CampoFecha],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (persona(); as i) {
@@ -1092,7 +1374,7 @@ export class IdentidadDetalle implements OnInit {
               <p class="mt-1 text-[12px] text-tenue">Es la unidad donde trabaja: solo organiza a la gente de ahí.</p>
             }
           </div>
-          <div><label class="etiqueta requerido" for="hasta">Vigente hasta</label><input id="hasta" name="hasta" type="date" class="campo" [(ngModel)]="hasta" /></div>
+          <div><label class="etiqueta requerido" for="hasta">Vigente hasta</label><app-fecha idCampo="hasta" [min]="manana" [(valor)]="hasta" [invalido]="!hasta" /></div>
         </div>
         <fieldset>
           <legend class="etiqueta requerido">Puede</legend>
@@ -1210,6 +1492,7 @@ export class Delegar implements OnInit {
   });
   protected b: BorradorDelegacion = { sub: '', unidad: '', tipos: ['personal_pae'], permisos: { crear: true, suspender: true, baja: false, cerrarSesiones: true, asignarAccesos: true }, apps: ['sgi-web'], hasta: 0 };
   protected hasta = '';
+  protected readonly manana = isoLocal(this.reloj.ahora() + DIA);
 
   ngOnInit(): void {
     const sub = this.refs.resolver('identidad', this.ref());
@@ -1225,7 +1508,7 @@ export class Delegar implements OnInit {
     // Solo puede organizar la unidad donde trabaja: así no hay organizadores de una unidad ajena.
     this.b = d ? { sub: sub!, unidad: i.unidad, tipos: [...d.tipos], permisos: { ...d.permisos }, apps: [...d.apps], perfiles: [...(d.perfiles ?? [])], hasta: d.hasta } : { ...this.b, sub: sub!, unidad: i.unidad, hasta: this.reloj.ahora() + 180 * DIA };
     if (d && d.unidad !== i.unidad) this.antes.set(d.unidad);
-    this.hasta = new Date(this.b.hasta).toISOString().slice(0, 10);
+    this.hasta = isoLocal(this.b.hasta);
     this.ui.fijar('Nombrar organizador', [MIGA_ADMIN, MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.ref()}` }, { t: 'Organizador' }]);
   }
   protected alternarTipo(t: TipoUsuarioId): void {

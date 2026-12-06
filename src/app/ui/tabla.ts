@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { OpcionSelector, Selector } from './selector';
 import { NgTemplateOutlet } from '@angular/common';
 import { Icono } from './icono';
 import { Interfaz, ItemMenu } from '../nucleo/ui-estado';
@@ -22,9 +23,11 @@ export interface Columna<T> {
  * Tabla reutilizable: búsqueda, orden, paginación, primera columna y columna de acciones fijas,
  * en móvil se reduce a 3 columnas con fila desplegable, menú ⋮ y clic derecho sobre la fila.
  */
+let secuenciaTabla = 0;
+
 @Component({
   selector: 'app-tabla',
-  imports: [Icono, NgTemplateOutlet],
+  imports: [Icono, NgTemplateOutlet, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .pag-btn {
@@ -36,14 +39,7 @@ export interface Columna<T> {
     .pag-btn:focus-visible { outline: 2px solid var(--color-marca-600); outline-offset: 2px; }
     .pag-btn:disabled { color: var(--color-slate-300); cursor: not-allowed; }
     .pag-btn[aria-current] { border-color: var(--color-linea); background: #fff; color: var(--color-tinta); font-weight: 600; box-shadow: 0 1px 2px rgb(15 23 42 / .07); }
-    .pag-sel {
-      height: 2rem; padding: 0 1.75rem 0 .625rem; border: 1px solid var(--color-linea); border-radius: .5rem; background-color: #fff;
-      color: var(--color-tinta); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-      background-repeat: no-repeat; background-position: right .5rem center; background-size: 14px;
-    }
-    .pag-sel:hover { border-color: var(--color-slate-300); }
-    .pag-sel:focus-visible { outline: 2px solid var(--color-marca-600); outline-offset: 2px; }
+    .pag-btn[aria-pressed='true'] { background: #fff; color: var(--color-tinta); font-weight: 600; box-shadow: 0 1px 2px rgb(15 23 42 / .07); }
   `,
   template: `
     <div class="tarjeta overflow-hidden">
@@ -58,12 +54,7 @@ export interface Columna<T> {
           }
           <ng-content select="[filtros]" />
           <div class="flex items-center gap-1 md:hidden">
-            <select class="campo min-h-9 w-auto py-1 text-[13px]" aria-label="Ordenar por" (change)="ordenCol.set($any($event.target).value || null)">
-              <option value="" [selected]="!ordenCol()">Ordenar</option>
-              @for (c of columnas(); track c.id) {
-                <option [value]="c.id" [selected]="ordenCol() === c.id">{{ c.titulo }}</option>
-              }
-            </select>
+            <app-selector class="w-40" [compacto]="true" [opciones]="opcionesOrden()" placeholder="Ordenar" etiqueta="Ordenar la lista" [valor]="ordenCol() ?? ''" (valorChange)="ordenCol.set($event || null)" />
             @if (ordenCol()) {
               <button type="button" class="btn-icono size-9" (click)="ordenAsc.set(!ordenAsc())" [attr.aria-label]="ordenAsc() ? 'Orden de menor a mayor. Cambiar' : 'Orden de mayor a menor. Cambiar'">
                 <app-icono [n]="ordenAsc() ? 'chevron-arriba' : 'chevron-abajo'" [tam]="16" />
@@ -160,14 +151,14 @@ export interface Columna<T> {
           </p>
           <div class="flex items-center gap-6 max-sm:w-full max-sm:justify-between">
             @if (filtradas().length > 10) {
-              <label class="flex items-center gap-2 text-tenue max-sm:hidden">
-                Filas por página
-                <select class="pag-sel" [value]="tamPagina()" (change)="cambiarTam(+$any($event.target).value)">
+              <div class="flex items-center gap-2 text-tenue max-sm:hidden">
+                <span id="filas-{{ uid }}">Filas por página</span>
+                <div class="flex gap-0.5 rounded-lg bg-slate-100 p-0.5" role="group" [attr.aria-labelledby]="'filas-' + uid">
                   @for (n of TAMANOS(); track n) {
-                    <option [value]="n" [selected]="tamPagina() === n">{{ n }}</option>
+                    <button type="button" class="pag-btn !h-7 !min-w-8" [attr.aria-pressed]="tamPagina() === n" (click)="cambiarTam(n)">{{ n }}</button>
                   }
-                </select>
-              </label>
+                </div>
+              </div>
             }
             @if (paginas() > 1) {
               <!-- Escritorio: anterior · números · siguiente -->
@@ -232,6 +223,8 @@ export class Tabla<T> {
   protected readonly ordenAsc = signal(true);
 
   protected readonly hayAcciones = computed(() => !!this.acciones());
+  protected readonly uid = `tabla-${++secuenciaTabla}`;
+  protected readonly opcionesOrden = computed<OpcionSelector[]>(() => this.columnas().filter((c) => c.titulo).map((c) => ({ valor: c.id, etiqueta: c.titulo })));
   /** 10 · 25 · 50, más el tamaño propio de la tabla si es otro (p. ej. 15). */
   protected readonly TAMANOS = computed(() => [...new Set([10, 25, 50, this.porPagina()])].sort((a, b) => a - b));
   /** Sin buscador (tablas pequeñas dentro de una ficha) no se ofrece exportar, salvo que se pida con un nombre. */

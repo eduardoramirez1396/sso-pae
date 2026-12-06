@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Icono } from '../../ui/icono';
 import { Cifra, Encabezado, LineaTiempo } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
+import { OpcionSelector, Selector } from '../../ui/selector';
 import { AreaTexto } from '../../ui/area-texto';
 import { cargaInicial, Esqueleto } from '../../ui/carga';
 import { describirAmr, diferencias, Idp, valorPolitica } from '../../nucleo/idp';
@@ -47,7 +48,7 @@ const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
           </div>
           <span class="i-marca num">{{ pasosListos() }} de {{ pasos().length }} listos</span>
         </div>
-        <ol class="ruta mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
+        <ol class="ruta mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
           @for (p of pasos(); track p.n) {
             <li>
               <a [routerLink]="p.url" class="group flex h-full flex-col rounded-xl border p-3 transition-colors hover:border-marca-300 hover:bg-marca-50/40" [class.border-linea]="p.ok" [class.border-amber-200]="!p.ok" [class.bg-amber-50/40]="!p.ok">
@@ -167,8 +168,9 @@ export class Resumen implements OnInit {
       { n: 2, t: 'Aplicativos y perfiles', d: 'Cada sistema que usará el ingreso único y sus perfiles.', quien: 'Oficial o administrador', estado: `${apps} aplicativos · ${perfiles} perfiles`, ok: apps > 0 && perfiles > 0, url: '/admin/aplicativos' },
       { n: 3, t: 'Políticas de ingreso', d: 'Doble factor, duración de sesión y bloqueo por tipo de usuario.', quien: 'Oficial de seguridad', estado: `${politicas} de ${TIPOS_USUARIO.length} tipos`, ok: politicas === TIPOS_USUARIO.length, url: '/admin/politicas' },
       { n: 4, t: 'Organizadores', d: 'Una persona por unidad que administra a su propia gente.', quien: 'Oficial o administrador', estado: `${conOrg} de ${conGente.length} unidades`, ok: conGente.length > 0 && conOrg === conGente.length, url: '/admin/organizadores' },
-      { n: 5, t: 'Personas y accesos', d: 'Registrar cuentas y dar accesos: a una persona, a varias o a un grupo.', quien: 'Organizadores y administradores', estado: `${cuentas} cuentas · ${accesos.length} accesos`, ok: cuentas > 1 && accesos.length > 0, url: '/admin/accesos/dar' },
-      { n: 6, t: 'Revisión periódica', d: 'Cada responsable confirma los accesos de su gente; lo que no se necesita, se quita. Cada 6 meses.', quien: 'Oficial de seguridad', estado: revEstado, ok: revOk, url: abierta ? `/admin/revisiones/${this.refs.de('revision', abierta.id)}` : revOk ? '/admin/revisiones' : '/admin/revisiones/nueva' },
+      { n: 5, t: 'Usuarios', d: 'Registrar a cada persona con sus datos y su cuenta: una por una o desde un archivo.', quien: 'Organizadores y administradores', estado: `${cuentas} cuentas activas`, ok: cuentas > 1, url: '/admin/identidades' },
+      { n: 6, t: 'Asignación de accesos', d: 'Dar a cada persona el perfil que necesita, en su ámbito y con vigencia: a una, a varias o a un grupo.', quien: 'Organizadores y administradores', estado: `${accesos.length} accesos`, ok: accesos.length > 0, url: '/admin/accesos/dar' },
+      { n: 7, t: 'Revisión periódica', d: 'Cada responsable confirma los accesos de su gente; lo que no se necesita, se quita. Cada 6 meses.', quien: 'Oficial de seguridad', estado: revEstado, ok: revOk, url: abierta ? `/admin/revisiones/${this.refs.de('revision', abierta.id)}` : revOk ? '/admin/revisiones' : '/admin/revisiones/nueva' },
     ];
   });
   protected readonly pasosListos = computed(() => this.pasos().filter((p) => p.ok).length);
@@ -196,6 +198,7 @@ export class Resumen implements OnInit {
             <span class="rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Sesión</span>{{ p.sesionMin / 60 }} h · {{ p.inactividadMin }} min</span>
             <span class="rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Bloqueo</span>{{ p.intentos }} intentos</span>
             <span class="rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Sesión y ventana</span>{{ p.sesionUnica ? 'Una sesión' : 'Varias' }} · {{ p.ventanaUnica ? 'una ventana' : 'varias' }}</span>
+            <span class="col-span-2 rounded-lg bg-slate-50 px-2.5 py-2"><span class="block text-[11.5px] text-tenue">Primera contraseña</span>{{ p.metodoIngreso === 'directorio' ? 'Su contraseña de red' : p.primeraClave === 'documento' ? 'Su número de documento, que cambia al ingresar' : 'Enlace al correo' }}</span>
           </div>
           <p class="mt-3 flex items-center gap-1 text-[12.5px] text-tenue">Publicada {{ fecha(p.publicada) }} · {{ p.autor }}<app-icono n="chevron-der" [tam]="14" class="ml-auto transition-transform group-hover:translate-x-0.5" /></p>
         </a>
@@ -220,7 +223,7 @@ export class Politicas implements OnInit {
 
 @Component({
   selector: 'app-politica-editor',
-  imports: [Encabezado, FormsModule, RouterLink, Icono, AreaTexto],
+  imports: [Encabezado, FormsModule, RouterLink, Icono, AreaTexto, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (actual(); as a) {
@@ -250,9 +253,15 @@ export class Politicas implements OnInit {
           </div>
           <fieldset [disabled]="!puedePublicar()" class="space-y-4">
             <div class="grid gap-4 sm:grid-cols-2">
-              <div><label class="etiqueta requerido" for="df">Doble factor</label>
-                <select id="df" name="df" class="campo" [ngModel]="b().dobleFactor" (ngModelChange)="cambiar('dobleFactor', $event)"><option value="obligatorio">Obligatorio</option><option value="opcional">Opcional</option></select>
-              </div>
+              <fieldset><legend class="etiqueta requerido">Doble factor</legend>
+                <div class="grid grid-cols-2 gap-2">
+                  @for (o of [['obligatorio', 'Obligatorio'], ['opcional', 'Opcional']]; track o[0]) {
+                    <label class="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border text-[13px] transition-colors" [class]="b().dobleFactor === o[0] ? 'border-marca-400 bg-marca-50 font-medium text-marca-800' : 'border-linea hover:bg-slate-50'">
+                      <input type="radio" name="df" class="sr-only" [checked]="b().dobleFactor === o[0]" (change)="cambiar('dobleFactor', $any(o[0]))" />{{ o[1] }}
+                    </label>
+                  }
+                </div>
+              </fieldset>
               <div><label class="etiqueta requerido">Métodos</label>
                 <div class="grid grid-cols-2 gap-2">
                   <label class="flex h-10 items-center gap-2 rounded-lg border border-linea px-3 text-[13px]"><input type="checkbox" class="size-4 accent-marca-600" [checked]="b().metodos.includes('correo')" (change)="metodo('correo')" />Correo</label>
@@ -263,6 +272,21 @@ export class Politicas implements OnInit {
                 <div><label class="etiqueta requerido" [for]="n.k">{{ n.t }}</label><input [id]="n.k" [name]="n.k" type="number" class="campo" [min]="n.min" [max]="n.max" [ngModel]="b()[n.k]" (ngModelChange)="cambiar(n.k, +$event)" /></div>
               }
             </div>
+            <fieldset>
+              <legend class="etiqueta requerido">Primera contraseña</legend>
+              <p class="mb-2 text-[12px] text-tenue">Cómo la recibe al crear su cuenta o cuando le reinician la contraseña. No aplica a quien ingresa con su cuenta de red.</p>
+              <div class="grid gap-2 sm:grid-cols-2">
+                @for (o of PRIMERA_CLAVE; track o.id) {
+                  <label class="flex h-full cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-[13.5px] transition-colors" [class]="(b().primeraClave ?? 'enlace') === o.id ? 'border-marca-400 bg-marca-50/60' : 'border-linea hover:bg-slate-50'">
+                    <input type="radio" name="pc" class="mt-0.5 size-4 accent-marca-600" [checked]="(b().primeraClave ?? 'enlace') === o.id" (change)="cambiar('primeraClave', o.id)" />
+                    <span><b class="block font-medium">{{ o.t }}</b><span class="block text-[12px] text-tenue">{{ o.d }}</span></span>
+                  </label>
+                }
+              </div>
+              @if (b().primeraClave === 'documento' && b().dobleFactor !== 'obligatorio') {
+                <p class="aviso-alerta mt-2 text-[12.5px]"><app-icono n="alerta" />Sin doble factor obligatorio, quien conozca su número de documento podría entrar antes que la persona. Te recomendamos doble factor obligatorio para este tipo.</p>
+              }
+            </fieldset>
             <div class="grid gap-2 sm:grid-cols-2">
               <label class="flex h-full items-start gap-2.5 rounded-lg border border-linea p-3 text-[13.5px]"><input type="checkbox" class="mt-0.5 size-4 accent-marca-600" [checked]="b().sesionUnica" (change)="cambiar('sesionUnica', !b().sesionUnica)" /><span>Una sola sesión a la vez<span class="block text-[12px] text-tenue">Un ingreso nuevo cierra la sesión anterior.</span></span></label>
               <label class="flex h-full items-start gap-2.5 rounded-lg border border-linea p-3 text-[13.5px]"><input type="checkbox" class="mt-0.5 size-4 accent-marca-600" [checked]="b().ventanaUnica" (change)="cambiar('ventanaUnica', !b().ventanaUnica)" /><span>Una sola ventana a la vez<span class="block text-[12px] text-tenue">Las otras pestañas quedan en pausa.</span></span></label>
@@ -361,18 +385,10 @@ export class Politicas implements OnInit {
           <h2 id="comp-t" class="seccion-titulo mr-auto">Comparar versiones</h2>
           @if (versiones().length > 1) {
             <label class="flex items-center gap-2 text-[13px] text-tenue">De
-              <select class="campo !h-9 !w-auto text-[13px]" [ngModel]="desde()" (ngModelChange)="desde.set(+$event)" aria-label="Versión anterior">
-                @for (v of versiones(); track v.version) {
-                  <option [value]="v.version">v{{ v.version }}</option>
-                }
-              </select>
+              <app-selector class="w-28" [compacto]="true" [requerido]="true" [opciones]="opcionesVersion()" placeholder="v…" etiqueta="Versión anterior" [valor]="'' + desde()" (valorChange)="$event && desde.set(+$event)" />
             </label>
             <label class="flex items-center gap-2 text-[13px] text-tenue">a
-              <select class="campo !h-9 !w-auto text-[13px]" [ngModel]="hasta()" (ngModelChange)="hasta.set(+$event)" aria-label="Versión posterior">
-                @for (v of versiones(); track v.version) {
-                  <option [value]="v.version">v{{ v.version }}{{ v.version === a.version ? ' (vigente)' : '' }}</option>
-                }
-              </select>
+              <app-selector class="w-36" [compacto]="true" [requerido]="true" [opciones]="opcionesVersion()" placeholder="v…" etiqueta="Versión posterior" [valor]="'' + hasta()" (valorChange)="$event && hasta.set(+$event)" />
             </label>
           }
         </div>
@@ -441,6 +457,10 @@ export class PoliticaEditor implements OnInit {
   private readonly tipoId = computed(() => (this.refs.resolver('politica', this.tipo()) ?? this.tipo()) as TipoUsuarioId);
   protected readonly actual = computed(() => (TIPOS_USUARIO.some((t) => t.id === this.tipoId()) ? this.idp.politica(this.tipoId()) : undefined));
   protected readonly b = signal<Politica>({} as Politica);
+  protected readonly PRIMERA_CLAVE: { id: 'enlace' | 'documento'; t: string; d: string }[] = [
+    { id: 'enlace', t: 'Enlace al correo', d: 'Le llega un enlace de un solo uso para crearla. Vence en 24 h. Es lo más seguro.' },
+    { id: 'documento', t: 'Su número de documento', d: 'Ingresa con su documento como contraseña temporal y debe cambiarla al entrar. Vence en 72 h.' },
+  ];
   protected readonly nombre = computed(() => nombreTipo(this.tipoId()));
   protected readonly puedePublicar = computed(() => this.vig.contexto().permisos.has('politicas.publicar'));
   protected readonly rolNombre = computed(() => this.vig.contexto().rolNombre);
@@ -451,6 +471,7 @@ export class PoliticaEditor implements OnInit {
   protected readonly cambios = computed(() => (this.actual() && this.b().tipo ? diferencias(this.actual()!, this.b()) : []));
   protected readonly impacto = computed(() => this.idp.impacto(this.tipoId(), this.b()));
   protected readonly versiones = computed(() => this.idp.versionesDe(this.tipoId()));
+  protected readonly opcionesVersion = computed<OpcionSelector[]>(() => this.versiones().map((v, i) => ({ valor: String(v.version), etiqueta: `v${v.version}`, detalle: i === 0 ? 'Vigente' : fecha(v.publicada) })));
   protected readonly historial = computed(() => {
     const vs = this.versiones();
     return vs.map((v, i) => ({ v, vigente: i === 0, inicial: !vs[i + 1], cambios: vs[i + 1] ? diferencias(vs[i + 1], v) : [] }));
@@ -475,7 +496,7 @@ export class PoliticaEditor implements OnInit {
       void this.router.navigateByUrl('/admin/politicas');
       return;
     }
-    this.b.set(structuredClone(a));
+    this.b.set({ ...structuredClone(a), primeraClave: a.primeraClave ?? 'enlace' });
     const vs = this.versiones();
     this.hasta.set(a.version);
     this.desde.set(vs[1]?.version ?? a.version);
@@ -505,7 +526,7 @@ export class PoliticaEditor implements OnInit {
     this.ui.avisar(`Cargaste los valores de la v${v.version}. Revisa y publica para que rijan.`, 'info');
   }
   protected descartar(): void {
-    this.b.set(structuredClone(this.actual()!));
+    this.b.set({ ...structuredClone(this.actual()!), primeraClave: this.actual()!.primeraClave ?? 'enlace' });
     this.restaurando.set(null);
     this.sustento = '';
     this.error.set('');
@@ -671,7 +692,7 @@ export class Sesiones implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-bitacora',
-  imports: [Encabezado, Tabla, Icono],
+  imports: [Encabezado, Tabla, Icono, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Bitácora" [sub]="vig.contexto().rol === 'organizador' ? 'Eventos de ' + vig.contexto().unidad + '.' : 'Ingresos, salidas, fallidos, bloqueos y cambios. Solo se agrega: no se edita ni se borra.'">
@@ -680,18 +701,10 @@ export class Sesiones implements OnInit {
     <p class="mt-3 flex items-center gap-2 text-[12.5px]" [class]="sinCodigos() ? 'text-emerald-700' : 'text-red-700'"><app-icono [n]="sinCodigos() ? 'escudo-check' : 'alerta'" [tam]="15" />{{ sinCodigos() ? 'Comprobado: ningún código de doble factor enviado aparece en la bitácora.' : 'Atención: se encontró un código en la bitácora.' }}</p>
     <div class="mt-3">
       <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" buscador="Buscar en el detalle, persona o aplicativo" ordenInicial="t" [descendente]="true" [porPagina]="25" [exportar]="null" vacio="No hay eventos con este filtro.">
-        <select filtros class="campo !h-9 !w-auto text-[13px]" aria-label="Tipo de evento" [value]="tipo()" (change)="tipo.set($any($event.target).value)">
-          <option value="">Todos los eventos</option>
-          @for (t of tipos; track t[0]) {
-            <option [value]="t[0]">{{ t[1] }}</option>
-          }
-        </select>
-        <select filtros class="campo !h-9 !w-auto text-[13px]" aria-label="Resultado" [value]="resultado()" (change)="resultado.set($any($event.target).value)">
-          <option value="">Todo resultado</option>
-          <option value="ok">Correcto</option>
-          <option value="fallido">Fallido</option>
-          <option value="denegado">Denegado</option>
-        </select>
+        <div filtros class="flex w-full flex-wrap gap-2 sm:w-auto">
+          <app-selector class="w-full sm:w-60" [compacto]="true" [opciones]="opcionesTipo" placeholder="Todos los eventos" etiqueta="Filtrar por tipo de evento" [valor]="tipo()" (valorChange)="tipo.set($event)" />
+          <app-selector class="w-full sm:w-44" [compacto]="true" [opciones]="opcionesResultado" placeholder="Todo resultado" etiqueta="Filtrar por resultado" [valor]="resultado()" (valorChange)="resultado.set($event)" />
+        </div>
       </app-tabla>
     </div>
   `,
@@ -703,7 +716,12 @@ export class BitacoraPagina implements OnInit {
   protected readonly vig = inject(Vigilante);
   protected readonly tipo = signal('');
   protected readonly resultado = signal('');
-  protected readonly tipos = Object.entries(ETIQUETA_EVENTO);
+  protected readonly opcionesTipo: OpcionSelector[] = Object.entries(ETIQUETA_EVENTO).map(([valor, etiqueta]) => ({ valor, etiqueta })).sort((a, b) => a.etiqueta.localeCompare(b.etiqueta));
+  protected readonly opcionesResultado: OpcionSelector[] = [
+    { valor: 'ok', etiqueta: 'Correcto' },
+    { valor: 'fallido', etiqueta: 'Fallido' },
+    { valor: 'denegado', etiqueta: 'Denegado' },
+  ];
   private readonly base = computed(() => {
     const c = this.vig.contexto();
     const e = this.bitacora.eventos();

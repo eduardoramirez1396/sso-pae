@@ -1,5 +1,6 @@
-// Datos de demostración. Personas, empresas y RUC son ficticios (RUC enmascarados, sin documentos).
+// Datos de demostración. Personas, empresas, RUC y documentos de identidad son ficticios (RUC enmascarados).
 import { DIA, MIN } from './reloj';
+import { completarDemo } from './persona';
 import {
   TipoUnidadDef,
   Asignacion,
@@ -231,15 +232,15 @@ export function personasSemilla(ahora: number): Identidad[] {
       correlativo++;
     }
   }
-  return lista;
+  return lista.map(completarDemo);
 }
 
 export function politicasSemilla(ahora: number): Politica[] {
   const autor = 'Lucía Ferrer Salas';
-  const comun = { metodoIngreso: 'cuenta_pae' as const, sesionUnica: true, ventanaUnica: true, autor };
+  const comun = { metodoIngreso: 'cuenta_pae' as const, primeraClave: 'enlace' as 'enlace' | 'documento', sesionUnica: true, ventanaUnica: true, autor };
   const pae = { ...comun, tipo: 'personal_pae' as const, dobleFactor: 'obligatorio' as const, metodos: ['app', 'correo'] as MetodoFactor[], sesionMin: 480, inactividadMin: 30, intentos: 5, diasSinIngreso: 90 };
   const cgc = { ...comun, tipo: 'miembro_cgc' as const, dobleFactor: 'opcional' as const, metodos: ['correo'] as MetodoFactor[], sesionMin: 240, inactividadMin: 15, intentos: 5, diasSinIngreso: 60 };
-  const prov = { ...comun, tipo: 'proveedor' as const, dobleFactor: 'obligatorio' as const, metodos: ['correo', 'app'] as MetodoFactor[], sesionMin: 240, inactividadMin: 15, intentos: 5, diasSinIngreso: 180 };
+  const prov = { ...comun, primeraClave: 'documento' as const, tipo: 'proveedor' as const, dobleFactor: 'obligatorio' as const, metodos: ['correo', 'app'] as MetodoFactor[], sesionMin: 240, inactividadMin: 15, intentos: 5, diasSinIngreso: 180 };
   const campo = { ...comun, tipo: 'personal_campo' as const, dobleFactor: 'obligatorio' as const, metodos: ['app'] as MetodoFactor[], sesionMin: 720, inactividadMin: 60, intentos: 5, diasSinIngreso: 90 };
   return [
     // Personal del PAE: tres versiones para mostrar el historial
