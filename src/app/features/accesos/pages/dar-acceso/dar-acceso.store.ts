@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, linkedSignal, signal, Signal } from '@angular/core';
 import { RefsService } from '@core/navegacion/refs.service';
-import { DIA } from '@core/tiempo/fechas.util';
+import { DIA, isoLocal } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { PerfilesService } from '@features/aplicativos/services/perfiles.service';
@@ -100,7 +100,15 @@ export class DarAccesoStore {
   );
   /** Será responsable si marcas al menos una cosa que podrá hacer. */
   readonly respActivo = computed(() => Object.values(this.respPermisos()).some(Boolean));
-  readonly respHasta = computed(() => this.hasta() ?? this.delegacionPrevia()?.hasta ?? this.relojService.ahora() + 180 * DIA);
+  /** Hasta cuándo será responsable (fecha local aaaa-mm-dd); por defecto, 6 meses o lo que ya tenía. */
+  readonly respFin = linkedSignal(() => isoLocal(this.delegacionPrevia()?.hasta ?? this.finEnMeses(6)));
+  readonly respHasta = computed(() => (this.respFin() ? new Date(`${this.respFin()}T23:59:00`).getTime() : 0));
+
+  finEnMeses(meses: number): number {
+    const d = new Date(this.relojService.ahora());
+    d.setMonth(d.getMonth() + meses);
+    return d.getTime();
+  }
   readonly nombraResp = computed(() => this.puedeNombrar() && this.respActivo() && !this.bloqueoResp());
   readonly dables = computed(() => {
     const t = this.personaUna()?.tipo;
@@ -196,6 +204,8 @@ export class DarAccesoStore {
   });
   readonly error = computed(() => {
     const resp = this.nombraResp();
+    if (resp && (!this.respHasta() || this.respHasta() <= this.relojService.ahora()))
+      return 'La fecha de fin como responsable de accesos debe ser futura.';
     if (resp && !this.respTipos().length) return 'Elige al menos un tipo de usuario que podrá atender.';
     if (resp && this.respPermisos().asignarAccesos && !this.respApps().length) return 'Elige los aplicativos cuyos accesos podrá dar.';
     if (!this.sel().length && !resp) return 'Elige el aplicativo y al menos un perfil.';

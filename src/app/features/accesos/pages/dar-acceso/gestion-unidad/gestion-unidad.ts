@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { fecha } from '@core/tiempo/fechas.util';
+import { DIA, fecha, isoLocal } from '@core/tiempo/fechas.util';
+import { RelojService } from '@core/tiempo/reloj.service';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { PerfilesService } from '@features/aplicativos/services/perfiles.service';
 import { NOMBRE_PERMISO_DELEGADO } from '@features/responsables/data/permisos-delegados.data';
 import { PermisosDelegados } from '@features/responsables/models/delegacion.model';
 import { TipoUsuarioId } from '@features/usuarios/models/tipo-usuario.model';
 import { TiposUsuarioService } from '@features/usuarios/services/tipos-usuario.service';
+import { CampoFecha } from '@shared/ui/campo-fecha/campo-fecha';
 import { Icono } from '@shared/ui/icono/icono';
 import { alternado } from '@shared/utils/alternado.util';
 import { DarAccesoStore } from '../dar-acceso.store';
@@ -16,7 +18,7 @@ import { DarAccesoStore } from '../dar-acceso.store';
  */
 @Component({
   selector: 'app-gestion-unidad',
-  imports: [Icono],
+  imports: [Icono, CampoFecha],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gestion-unidad.html',
 })
@@ -29,6 +31,27 @@ export class GestionUnidad {
   protected readonly NOMBRES = NOMBRE_PERMISO_DELEGADO;
   protected readonly PERMISOS = Object.keys(NOMBRE_PERMISO_DELEGADO) as (keyof PermisosDelegados)[];
   protected readonly fecha = fecha;
+  private readonly relojService = inject(RelojService);
+  protected readonly manana = isoLocal(this.relojService.ahora() + DIA);
+  protected readonly PLAZOS = [
+    { meses: 3, t: '3 meses' },
+    { meses: 6, t: '6 meses' },
+    { meses: 12, t: '1 año' },
+  ];
+  /** Unidad de la que se encargaba antes, si ahora trabaja en otra. */
+  protected readonly antes = computed(() => {
+    const d = this.acceso.delegacionPrevia();
+    const p = this.acceso.personaUna();
+    return d && p && d.unidad !== p.unidad ? d.unidad : null;
+  });
+
+  protected plazoSel(): number | null {
+    return this.PLAZOS.find((m) => this.acceso.respFin() === isoLocal(this.acceso.finEnMeses(m.meses)))?.meses ?? null;
+  }
+
+  protected elegirPlazo(meses: number): void {
+    this.acceso.respFin.set(isoLocal(this.acceso.finEnMeses(meses)));
+  }
   protected readonly tipos = computed(() =>
     this.tiposUsuarioService.tipos().filter((t) => !t.inactivo || this.acceso.respTipos().includes(t.id)),
   );
