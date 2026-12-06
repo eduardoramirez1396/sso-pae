@@ -3,7 +3,7 @@ import { Actor, diferencias, Idp } from './idp';
 import { Permiso, SegApi, NOMBRE_PERMISO_DELEGADO } from './seg-api';
 import { Borradores, Miga, Refs, TipoRef } from './ui-estado';
 import { fecha, fechaHora, Reloj } from './reloj';
-import { ClienteOidc, CuentaServicio, DecisionRevision, ModuloApp, Politica, TipoUsuarioId, PermisosDelegados, Unidad } from './modelo';
+import { ClienteOidc, CuentaServicio, DecisionRevision, Identidad, ModuloApp, Politica, TipoUsuarioId, PermisosDelegados, Unidad } from './modelo';
 import { ambitoDe, nombreTipo, nombreTipoUnidad } from './semilla';
 import { ubicacionTexto } from './ubigeo';
 import { Notificaciones } from './externos';
@@ -11,7 +11,7 @@ import { BorradorEstructura, BorradorPerfil, EdicionAplicativo } from './edicion
 import { rutasDe } from './semilla';
 import { celularTexto, DatosPersona, datosDe, documentoTexto, limpiarPersona, nombreCompleto, textoSexo } from './persona';
 import { Catalogos } from './catalogos';
-import { cambiosPersona } from './idp';
+import { cambiosCuenta, cambiosPersona, CuentaPersona } from './idp';
 
 export interface VistaConfirmacion {
   titulo: string;
@@ -61,6 +61,15 @@ export interface BorradorPersona {
   persona: DatosPersona;
   correo: string;
   modalidad?: string;
+  /** Tipo de usuario, unidad y cargo (mueven sus accesos). */
+  cuenta?: CuentaPersona;
+  /** Pantalla a la que se vuelve al terminar (por ejemplo, Dar acceso con la misma persona). */
+  volver?: string;
+}
+
+/** Solo se vuelve a pantallas de la consola: nunca a otra dirección. */
+export function volverSeguro(u: string | undefined | null): string | undefined {
+  return u && u.startsWith('/admin/') && !u.startsWith('//') && !u.includes('://') ? u : undefined;
 }
 
 export interface BorradorAcceso {
@@ -179,6 +188,11 @@ export class Acciones {
       migas: [{ t: 'Administración', url: '/admin' }, this.MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.refs.de('identidad', sub)}` }] as Miga[],
       volver: `/admin/identidades/${this.refs.de('identidad', sub)}`,
     };
+  }
+
+  /** ¿Dejará de entrar con su cuenta de red y no tiene contraseña propia? Entonces necesita crear una. */
+  private pasaACuentaPae(i: Identidad, c: CuentaPersona): boolean {
+    return this.idp.viaIngreso(i) === 'directorio' && this.idp.viaIngreso({ ...i, ...c }) === 'cuenta_pae' && !i.claveHash;
   }
 
   private sobreIdentidad(permiso: Permiso, id: string, actorSub: string): boolean {
@@ -370,9 +384,23 @@ export class Acciones {
         const fila = (t: string, x: string, y: string): [string, string][] => (x === y ? [] : [[t, `${x || '—'} → ${y || '—'}`]]);
         const doc = (p: DatosPersona) => documentoTexto({ tipoDocumento: p.tipoDocumento || undefined, numeroDocumento: p.numeroDocumento });
         const ref = this.refs.de('identidad', i.sub);
+        const cuenta = b.cuenta ? cambiosCuenta(i, b.cuenta) : [];
+        const ef = b.cuenta && cuenta.length ? this.seg.efectoCambioCuenta(i.sub, b.cuenta, this.idp.personaActual()?.sub ?? '') : null;
+        const nombreP = (id: string) => `${this.seg.perfil(id)?.nombre ?? id} de ${this.idp.cliente(this.seg.perfil(id)?.app ?? '')?.nombre ?? 'la consola'}`;
+        const pasaACuenta = !!b.cuenta && this.pasaACuentaPae(i, b.cuenta);
+        const consCuenta = ef
+          ? [
+              ...(ef.problema ? [`No se puede guardar: ${ef.problema}`] : []),
+              ...ef.quitar.map((q) => `Se le quita ${nombreP(q.perfil)} en ${q.ambito}. ${q.motivo}.`),
+              ...ef.llegan.map((q) => `Le llega solo ${nombreP(q.perfil)} en ${q.ambito}, ${q.motivo}.`),
+              ...(b.cuenta!.tipo !== i.tipo ? [`Desde ahora rige la política de ${nombreTipo(b.cuenta!.tipo)}.${ef.sesiones ? ` Se cierran sus ${ef.sesiones === 1 ? 'sesión abierta' : ef.sesiones + ' sesiones abiertas'}.` : ''}`] : []),
+              ...(pasaACuenta ? [this.idp.modoClave({ ...i, ...b.cuenta! }) === 'documento' ? 'Ya no entra con su cuenta de red: su primera contraseña será su número de documento y deberá cambiarla.' : 'Ya no entra con su cuenta de red: le llega un enlace para crear su contraseña.'] : []),
+              ...(!ef.quitar.length && !ef.llegan.length && !ef.problema ? ['Sus accesos no cambian.'] : []),
+            ]
+          : [];
         return {
           titulo: `Corregir los datos de ${i.nombre}`,
-          descripcion: 'Revisa lo que cambia. Su usuario, sus accesos y su contraseña no cambian.',
+          descripcion: cuenta.length ? 'Revisa lo que cambia. Su usuario y su contraseña no cambian; sus accesos se ajustan como ves abajo.' : 'Revisa lo que cambia. Su usuario, sus accesos y su contraseña no cambian.',
           objeto: {
             titulo: nombreCompleto(d),
             subtitulo: [i.cargo, i.unidad].filter(Boolean).join(' · '),
@@ -385,12 +413,13 @@ export class Acciones {
               ...fila('Grado académico', this.catalogos.nombre('grado', a.grado), this.catalogos.nombre('grado', d.grado)),
               ...fila('Modalidad de trabajo', this.catalogos.nombre('modalidad', i.modalidad), this.catalogos.nombre('modalidad', b.modalidad)),
               ...fila('Correo', i.correo, b.correo.trim().toLowerCase()),
+              ...cuenta.map((c): [string, string] => [c.campo.charAt(0).toUpperCase() + c.campo.slice(1), `${c.antes || '—'} → ${c.despues || '—'}`]),
             ],
           },
-          consecuencias: [...(i.correo !== b.correo.trim().toLowerCase() ? ['Se avisa al correo anterior y al nuevo. Desde ahora los enlaces de contraseña llegan al nuevo.'] : []), 'Los aplicativos conectados ven los datos nuevos en su siguiente consulta.', 'Queda en la bitácora con tu nombre y el motivo.'],
+          consecuencias: [...consCuenta, ...(i.correo !== b.correo.trim().toLowerCase() ? ['Se avisa al correo anterior y al nuevo. Desde ahora los enlaces de contraseña llegan al nuevo.'] : []), 'Los aplicativos conectados ven los datos nuevos en su siguiente consulta.', 'Queda en la bitácora con tu nombre y el motivo.'],
           motivo: true,
           confirmar: 'Guardar cambios',
-          tono: 'primario',
+          tono: ef?.quitar.length ? 'aviso' : 'primario',
           icono: 'usuario',
           migas: [{ t: 'Administración', url: '/admin' }, this.MIGA_ID, { t: i.nombre, url: `/admin/identidades/${ref}` }, { t: 'Editar datos', url: `/admin/identidades/${ref}/editar` }, { t: 'Confirmar' }],
           volver: `/admin/identidades/${ref}/editar?b=${id}`,
@@ -403,11 +432,27 @@ export class Acciones {
       ejecutar: async (id, motivo, actor) => {
         const b = this.borradores.leer<BorradorPersona>(id, 'persona')!;
         const i = this.idp.identidad(b.sub);
-        if (!i || !cambiosPersona(i, b.persona, b.correo.trim().toLowerCase(), b.modalidad).length) throw new Error('No cambiaste ningún dato.');
+        if (!i) throw new Error('La cuenta ya no existe.');
+        const persona = cambiosPersona(i, b.persona, b.correo.trim().toLowerCase(), b.modalidad);
+        const cuenta = b.cuenta ? cambiosCuenta(i, b.cuenta) : [];
+        if (!persona.length && !cuenta.length) throw new Error('No cambiaste ningún dato.');
+        // Todo se revisa antes de escribir: así no queda guardada solo una parte.
         this.revisarCatalogos(b.persona.grado, b.modalidad, { grado: i.grado, modalidad: i.modalidad });
-        const cambios = this.idp.editarPersona(b.sub, b, motivo, actor);
+        if (cuenta.length) {
+          const p = this.seg.efectoCambioCuenta(i.sub, b.cuenta!, actor.sub).problema;
+          if (p) throw new Error(p);
+        }
+        const pasaACuenta = !!b.cuenta && this.pasaACuentaPae(i, b.cuenta);
+        const hechos: string[] = persona.length ? this.idp.editarPersona(b.sub, b, motivo, actor) : [];
+        let extra = '';
+        if (cuenta.length) {
+          const r = this.seg.cambiarCuenta(b.sub, b.cuenta!, motivo, actor);
+          hechos.push(...r.cambios.map((c) => c.campo));
+          extra = [r.quitados ? `Se ${r.quitados === 1 ? 'quitó 1 acceso' : `quitaron ${r.quitados} accesos`}` : '', r.dados ? `le ${r.dados === 1 ? 'llegó 1 acceso' : `llegaron ${r.dados} accesos`} por su cargo o grupo` : ''].filter(Boolean).join(' y ');
+          if (pasaACuenta && this.idp.identidad(b.sub)?.estado === 'activa') await this.idp.reiniciarClave(b.sub, `Ya no entra con su cuenta de red. ${motivo}`, actor, false);
+        }
         this.borradores.borrar(id);
-        return { mensaje: `Se guardaron los cambios: ${cambios.join(', ')}.`, ir: `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
+        return { mensaje: `Se guardaron los cambios: ${hechos.join(', ')}.${extra ? ` ${extra.charAt(0).toUpperCase()}${extra.slice(1)}.` : ''}`, ir: volverSeguro(b.volver) ?? `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
       },
     },
     'cerrar-sesiones': {

@@ -2,10 +2,10 @@ import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from './persistencia';
 import { DIA as DIA_MS, Reloj } from './reloj';
 import { Bitacora, Buzon, Notificaciones } from './externos';
-import { Actor, exigeFactor, Idp, IP_LOCAL } from './idp';
+import { Actor, CambioCuenta, cambiosCuenta, CuentaPersona, exigeFactor, Idp, IP_LOCAL } from './idp';
 import { decodificarJwt, Jwk, verificarFirmaJwt } from './cripto';
 import { AccionApp, Asignacion, CanalAviso, DecisionRevision, EventoAviso, OrigenAcceso, Restriccion, Tono, Delegacion, EstadoSeg, ItemRevision, RevisionAccesos, Identidad, ModuloApp, OpcionApp, OpcionPerfil, PerfilCatalogo, PermisosDelegados, ReglaAcceso, SolicitudAcceso, TipoUnidad, TipoUnidadDef, TipoUsuarioId, Unidad } from './modelo';
-import { ambitoDe, asignacionesSemilla, AUDIENCIA_API, conAbreviaturas, conectarTiposUnidad, conProvincias, delegacionesSemilla, EMISOR, ESTRUCTURAS_SEMILLA, nombreTipo, nombreTipoUnidad, PERFILES, rutasDe, siglaUnidad, solicitudesSemilla, tipoUnidadDef, todosTiposUnidad, unidadesSemilla } from './semilla';
+import { ambitoDe, asignacionesSemilla, AUDIENCIA_API, conAbreviaturas, conectarTiposUnidad, conProvincias, delegacionesSemilla, EMISOR, ESTRUCTURAS_SEMILLA, nombreTipo, nombreTipoUnidad, PERFILES, rutasDe, siglaUnidad, solicitudesSemilla, TIPOS_USUARIO, tipoUnidadDef, todosTiposUnidad, unidadesSemilla } from './semilla';
 import { ubicacionTexto } from './ubigeo';
 
 export type Permiso =
@@ -43,6 +43,19 @@ export type Permiso =
   | 'restricciones'
   | 'reemplazos'
   | 'notificaciones';
+
+/** Lo que pasa con sus accesos al cambiar su tipo, su unidad o su cargo. */
+export interface EfectoCambioCuenta {
+  /** Por qué no se puede hacer, o null. */
+  problema: string | null;
+  cambios: CambioCuenta[];
+  /** Accesos que se le quitan y por qué. */
+  quitar: { id: string; perfil: string; ambito: string; motivo: string }[];
+  /** Accesos que le llegarán solos por su cargo o grupo nuevos. */
+  llegan: { perfil: string; ambito: string; motivo: string }[];
+  /** Sesiones abiertas que se cierran (solo si cambia el tipo). */
+  sesiones: number;
+}
 
 export type Rol = 'oficial' | 'admin' | 'organizador';
 
@@ -1059,6 +1072,80 @@ export class SegApi {
     this.almacen.mutar((e) => (e.reglas!.find((x) => x.id === id)!.estado = 'retirada'));
     this.bitacora.registrar({ tipo: 'regla_acceso', actor: actor.nombre, actorSub: actor.sub, aplicativo: this.perfil(r.perfil)?.app, ip: IP_LOCAL, detalle: `Retiró el acceso a un grupo ${id} (${this.perfil(r.perfil)?.nombre ?? r.perfil}). ${quitarAccesos ? `Se quitaron ${quitar.length} accesos.` : 'Quienes ya lo tenían lo conservan; ya no llega a los nuevos.'} Motivo: ${motivo}.`, antes: 'vigente', despues: 'retirada', resultado: 'ok' });
     return quitar.length;
+  }
+
+  // ---------- Cambiar el tipo de usuario, la unidad o el cargo ----------
+  /**
+   * Qué pasa con sus accesos si cambian su tipo, su unidad o su cargo. No cambia nada: sirve para la
+   * vista previa y para revisar otra vez antes de guardar.
+   * - Cambia el tipo: se quitan los perfiles que no son para el tipo nuevo y rige otra política.
+   * - Cambia la unidad: se quitan los accesos de la unidad anterior (lo seguro en un traslado).
+   * - Cambia el cargo o el grupo: se quitan los que le llegaron por el cargo o el grupo anterior.
+   * Después le llegan solos los de su cargo y grupo nuevos.
+   */
+  efectoCambioCuenta(sub: string, d: CuentaPersona, actorSub: string): EfectoCambioCuenta {
+    const vacio: EfectoCambioCuenta = { problema: null, cambios: [], quitar: [], llegan: [], sesiones: 0 };
+    const i = this.idp.identidad(sub);
+    if (!i) return { ...vacio, problema: 'La cuenta ya no existe.' };
+    if (i.estado === 'baja') return { ...vacio, problema: 'La cuenta está dada de baja.' };
+    const nueva: CuentaPersona = { tipo: d.tipo, unidad: d.unidad.trim(), cargo: d.cargo.trim() };
+    const cambios = cambiosCuenta(i, nueva);
+    if (!cambios.length) return vacio;
+    const c = this.contexto(actorSub);
+    if (!c.permisos.has('accesos.asignar')) return { ...vacio, cambios, problema: 'Cambiar el tipo, la unidad o el cargo mueve sus accesos: necesitas permiso para asignar accesos.' };
+    if (!TIPOS_USUARIO.some((t) => t.id === nueva.tipo)) return { ...vacio, cambios, problema: 'Ese tipo de usuario no existe.' };
+    if (!nueva.unidad) return { ...vacio, cambios, problema: 'Elige la unidad.' };
+    if (nueva.unidad !== i.unidad && this.unidad(nueva.unidad)?.estado !== 'activa') return { ...vacio, cambios, problema: 'Esa unidad no existe o está inactiva.' };
+    const del = this.delegacionDe(sub);
+    if (del && nueva.unidad !== i.unidad) return { ...vacio, cambios, problema: `Es organizador de ${del.unidad}: primero quítale la organización y luego cámbiala de unidad.` };
+    const persona: Identidad = { ...i, ...nueva };
+    if (c.rol === 'organizador' && !this.alcanza(actorSub, persona)) return { ...vacio, cambios, problema: `Solo puedes dejarla en ${c.unidad} y con los tipos de usuario que te delegaron.` };
+    const quitar: EfectoCambioCuenta['quitar'] = [];
+    const ambAntes = ambitoDe(i.unidad);
+    const ambNuevo = ambitoDe(nueva.unidad);
+    for (const a of this.asignacionesDe(sub)) {
+      const p = this.perfil(a.perfil);
+      if (!p) continue;
+      const r = a.regla ? this.regla(a.regla) : undefined;
+      let motivo = '';
+      if (!p.tipos.includes(nueva.tipo)) motivo = `El perfil no es para ${nombreTipo(nueva.tipo)}`;
+      else if (r && !this.enGrupo(persona, r.tipos, r.unidades, r.cargos)) motivo = r.cargos?.length ? `Le llegó por ser ${r.cargos.join(', ')}` : `Le llegó por un grupo al que ya no pertenece`;
+      else if (!r && a.origen === 'cargo' && nueva.cargo !== i.cargo) motivo = `Le llegó por su cargo anterior`;
+      else if (ambNuevo !== ambAntes && a.ambito === ambAntes) motivo = `Era de su unidad anterior`;
+      if (motivo) quitar.push({ id: a.id, perfil: a.perfil, ambito: a.ambito, motivo });
+    }
+    const quedan = this.asignacionesDe(sub).filter((a) => !quitar.some((q) => q.id === a.id));
+    const ahora = this.reloj.ahora();
+    const llegan: EfectoCambioCuenta['llegan'] = [];
+    for (const r of this.reglas().filter((x) => x.estado === 'vigente' && x.automatica && (!x.hasta || x.hasta > ahora))) {
+      if (!this.enGrupo(persona, r.tipos, r.unidades, r.cargos) || !this.perfil(r.perfil)?.tipos.includes(nueva.tipo)) continue;
+      const amb = r.ambito === 'propia' ? ambNuevo : r.ambito;
+      if (quedan.some((a) => a.perfil === r.perfil && a.ambito === amb) || llegan.some((x) => x.perfil === r.perfil && x.ambito === amb)) continue;
+      if (this.combinacionProhibida(sub, r.perfil, quedan.map((a) => a.perfil))) continue;
+      llegan.push({ perfil: r.perfil, ambito: amb, motivo: r.cargos?.length ? `por ser ${r.cargos.join(', ')}` : `por su grupo ${r.id}` });
+    }
+    const sesiones = nueva.tipo !== i.tipo ? this.idp.sesionesDe(sub).filter((s) => s.estado === 'activa').length : 0;
+    return { problema: null, cambios, quitar, llegan, sesiones };
+  }
+
+  /** Guarda el cambio de tipo, unidad o cargo y ajusta sus accesos. Revisa todo otra vez aunque la pantalla ya lo haya hecho. */
+  cambiarCuenta(sub: string, d: CuentaPersona, motivo: string, actor: Actor): { cambios: CambioCuenta[]; quitados: number; dados: number; sesiones: number } {
+    const i = this.idp.identidad(sub);
+    if (!i || !this.puede(actor.sub, 'identidades.editar', i)) {
+      if (i) this.denegar(actor, 'cambiar el tipo, la unidad o el cargo de un usuario fuera de su alcance', i);
+      throw new Error('No puedes cambiar los datos de esta persona.');
+    }
+    const ef = this.efectoCambioCuenta(sub, d, actor.sub);
+    if (ef.problema) {
+      this.bitacora.registrar({ tipo: 'datos_persona', actor: actor.nombre, actorSub: actor.sub, sujeto: i.nombre, sujetoSub: sub, unidad: i.unidad, ip: IP_LOCAL, detalle: `Se negó el cambio de tipo, unidad o cargo: ${ef.problema}`, resultado: 'denegado' });
+      throw new Error(ef.problema);
+    }
+    if (!ef.cambios.length) return { cambios: [], quitados: 0, dados: 0, sesiones: 0 };
+    const r = this.idp.moverCuenta(sub, d, motivo, actor);
+    const que = r.cambios.map((c) => `su ${c.campo}`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
+    for (const q of ef.quitar) this.quitar(q.id, actor, `${q.motivo}: cambió ${que}.`);
+    const dados = this.aplicarReglas(sub, actor);
+    return { cambios: r.cambios, quitados: ef.quitar.length, dados, sesiones: r.sesiones };
   }
 
   quitar(asignacionId: string, actor: Actor, motivo?: string): void {

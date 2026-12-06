@@ -8,7 +8,7 @@ import { describirAmr, EstadoClave, Idp } from '../../nucleo/idp';
 import { Permiso, SegApi, NOMBRE_PERMISO_DELEGADO } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Bitacora } from '../../nucleo/externos';
-import { Acciones, BorradorAcceso, BorradorDelegacion, BorradorIdentidad, BorradorPersona, estadoTexto, estadoTono } from '../../nucleo/acciones';
+import { Acciones, BorradorAcceso, BorradorDelegacion, BorradorIdentidad, BorradorPersona, estadoTexto, estadoTono, volverSeguro } from '../../nucleo/acciones';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, fechaHora, hace, isoLocal, Reloj } from '../../nucleo/reloj';
 import { ambitoDe, nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
@@ -19,7 +19,7 @@ import { DatosPersonaCampos } from '../../ui/datos-persona';
 import { Catalogos, sinTildes as sinTildesCat, TipoCatalogo } from '../../nucleo/catalogos';
 import { CampoFecha } from '../../ui/fecha';
 import { celularTexto, DatosPersona, datosDe, documentoTexto, edad, fechaIso, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, sugerirUsuario, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
-import { cambiosPersona } from '../../nucleo/idp';
+import { cambiosCuenta, cambiosPersona, CuentaPersona } from '../../nucleo/idp';
 import { Identidad, PermisosDelegados, Sesion, TipoUsuarioId } from '../../nucleo/modelo';
 
 /** Dominio del correo institucional que se sugiere al personal interno. */
@@ -686,11 +686,11 @@ export class IdentidadesImportar implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-identidad-editar',
-  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, DatosPersonaCampos],
+  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, DatosPersonaCampos, Ayuda],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (persona(); as i) {
-      <app-encabezado [titulo]="'Editar datos de ' + i.nombre" sub="Corrige sus datos de persona y de contacto. Su usuario, sus accesos y su contraseña no cambian." />
+      <app-encabezado [titulo]="'Editar datos de ' + i.nombre" sub="Corrige sus datos de persona, de contacto y de su cuenta. Su usuario y su contraseña no cambian." />
       <form class="tarjeta tarjeta-cuerpo mt-4" (ngSubmit)="continuar()" novalidate>
         <h2 class="seccion-titulo">Datos de la persona</h2>
         <p class="mb-4 text-[12.5px] text-tenue">Como figuran en su documento.</p>
@@ -713,7 +713,59 @@ export class IdentidadesImportar implements OnInit {
             <app-selector idCampo="ed-modalidad" placeholder="Busca o elige" [opciones]="opcionesModalidad()" [valor]="modalidad()" (valorChange)="modalidad.set($event)" [crear]="puedeCatalogo() ? 'la modalidad' : null" verboCrear="Agregar" [creaFuera]="true" (creado)="agregarModalidad($event)" />
           </div>
         </div>
-        <p class="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-[12.5px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-px shrink-0 text-tenue" />El usuario <b class="mono font-medium">{{ i.usuario }}</b> no cambia. La unidad, el tipo y el cargo no se cambian aquí porque mueven sus accesos.</p>
+
+        <h2 id="ed-cuenta" class="seccion-titulo mt-6 scroll-mt-24 border-t border-linea pt-5">Tipo de usuario, unidad y cargo</h2>
+        <p class="mb-4 text-[12.5px] text-tenue">Corrígelos si se registraron mal o si la persona cambió de puesto. Mueven sus accesos: antes de guardar ves cuáles se quitan y cuáles le llegan.</p>
+        @if (puedeCuenta()) {
+          <div class="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label class="etiqueta requerido flex items-center gap-1.5" for="ed-tipo">Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo" /></label>
+              <app-selector idCampo="ed-tipo" [requerido]="true" placeholder="Elige el tipo" [opciones]="opcionesTipo()" [valor]="tipo()" (valorChange)="tipo.set($any($event))" />
+            </div>
+            <div>
+              <label class="etiqueta requerido" for="ed-unidad">Unidad</label>
+              <app-selector idCampo="ed-unidad" placeholder="Busca la unidad" [opciones]="opcionesUnidad()" [valor]="unidad()" (valorChange)="unidad.set($event)" [deshabilitado]="esOrg()" />
+              @if (esOrg()) {
+                <p class="mt-1 text-[12px] text-tenue">Solo puedes dejarla en tu unidad.</p>
+              }
+            </div>
+            <div>
+              <label class="etiqueta flex items-center gap-1.5" for="ed-cargo">Cargo <app-ayuda titulo="Cargo" [texto]="AYUDA.cargo" lado="izq" /></label>
+              <app-selector idCampo="ed-cargo" crear="el cargo" verboCrear="Agregar" placeholder="Busca o escribe un cargo" [opciones]="opcionesCargo()" [valor]="cargo()" (valorChange)="cargo.set($event)" />
+            </div>
+          </div>
+          @if (cambiosC().length) {
+            <div class="animar-aparecer mt-4 rounded-xl border p-3 text-[13px]" [class.border-red-200]="!!efecto().problema" [class.bg-red-50]="!!efecto().problema" [class.border-amber-200]="!efecto().problema" [class.bg-amber-50]="!efecto().problema" aria-live="polite">
+              @if (efecto().problema; as pr) {
+                <p class="flex items-start gap-2 text-red-800"><app-icono n="alerta" [tam]="15" class="mt-0.5 shrink-0" /><span>{{ pr }}</span></p>
+              } @else {
+                <p class="font-medium text-amber-900">Al guardar:</p>
+                <ul class="mt-1.5 space-y-1">
+                  @for (q of efecto().quitar; track q.id) {
+                    <li class="flex items-start gap-2"><app-icono n="x" [tam]="14" class="mt-0.5 shrink-0 text-red-700" /><span>Se le quita <b class="font-medium">{{ perfilNombre(q.perfil) }}</b> de {{ appNombre(q.perfil) }} en {{ q.ambito }}. <span class="text-tenue">{{ q.motivo }}.</span></span></li>
+                  }
+                  @for (q of efecto().llegan; track q.perfil + q.ambito) {
+                    <li class="flex items-start gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-700" /><span>Le llega solo <b class="font-medium">{{ perfilNombre(q.perfil) }}</b> de {{ appNombre(q.perfil) }} en {{ q.ambito }}, <span class="text-tenue">{{ q.motivo }}.</span></span></li>
+                  }
+                  @if (tipo() !== i.tipo) {
+                    <li class="flex items-start gap-2"><app-icono n="escudo" [tam]="14" class="mt-0.5 shrink-0 text-tenue" /><span>Rige la política de {{ nombreTipo(tipo()) }}.@if (efecto().sesiones) { Se cierran sus {{ efecto().sesiones === 1 ? 'sesión abierta' : efecto().sesiones + ' sesiones abiertas' }}.}</span></li>
+                  }
+                  @if (!efecto().quitar.length && !efecto().llegan.length) {
+                    <li class="flex items-start gap-2"><app-icono n="info" [tam]="14" class="mt-0.5 shrink-0 text-tenue" /><span>Sus accesos no cambian.</span></li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        } @else {
+          <dl class="grid gap-4 text-[13.5px] sm:grid-cols-3">
+            <div><dt class="etiqueta">Tipo de usuario</dt><dd>{{ nombreTipo(i.tipo) }}</dd></div>
+            <div><dt class="etiqueta">Unidad</dt><dd>{{ i.unidad }}</dd></div>
+            <div><dt class="etiqueta">Cargo</dt><dd>{{ i.cargo || 'Sin cargo' }}</dd></div>
+          </dl>
+          <p class="mt-3 text-[12px] text-tenue">Para cambiarlos necesitas permiso para asignar accesos, porque mueven sus accesos.</p>
+        }
+        <p class="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-[12.5px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-px shrink-0 text-tenue" />El usuario <b class="mono font-medium">{{ i.usuario }}</b> no cambia.</p>
 
         @if (error()) {
           <p class="aviso-peligro mt-4"><app-icono n="alerta" />{{ error() }}</p>
@@ -722,9 +774,9 @@ export class IdentidadesImportar implements OnInit {
           @if (pendiente()) {
             <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
           } @else {
-            <p class="text-[12px] text-tenue sm:mr-auto">Cambia: {{ cambios().join(', ') }}.</p>
+            <p class="text-[12px] text-tenue sm:mr-auto">Cambia: {{ todos().join(', ') }}.</p>
           }
-          <a [routerLink]="['/admin/identidades', ref()]" class="btn">Cancelar</a>
+          <a [routerLink]="volverA() ?? '/admin/identidades/' + ref()" class="btn">Cancelar</a>
           <button type="submit" class="btn-primario" [disabled]="!!pendiente()"><app-icono n="check" [tam]="16" /> Revisar cambios</button>
         </div>
       </form>
@@ -745,6 +797,9 @@ export class IdentidadEditar implements OnInit {
   readonly ref = input.required<string>();
   /** Borrador al volver desde la confirmación: se recupera lo que se había escrito. */
   readonly b = input<string>();
+  /** Pantalla a la que se vuelve al terminar o al cancelar (por ejemplo, Dar acceso). Solo de la consola. */
+  readonly volver = input<string>();
+  protected readonly volverA = signal<string | undefined>(undefined);
   private readonly sub = signal<string | null>(null);
   protected readonly persona = computed(() => (this.sub() ? this.idp.identidad(this.sub()!) : undefined));
   protected readonly datos = signal<DatosPersona>(personaVacia());
@@ -767,6 +822,38 @@ export class IdentidadEditar implements OnInit {
     const i = this.persona();
     return i ? cambiosPersona(i, this.datos(), this.correoLimpio(), this.modalidad() || undefined) : [];
   });
+  // Tipo de usuario, unidad y cargo: mueven sus accesos.
+  protected readonly AYUDA = AYUDA;
+  protected readonly nombreTipo = nombreTipo;
+  private readonly ctx = this.vig.contexto;
+  protected readonly esOrg = computed(() => this.ctx().rol === 'organizador');
+  protected readonly puedeCuenta = computed(() => this.ctx().permisos.has('accesos.asignar'));
+  protected readonly tipo = signal<TipoUsuarioId>('personal_pae');
+  protected readonly unidad = signal('');
+  protected readonly cargo = signal('');
+  private readonly cuenta = computed<CuentaPersona>(() => ({ tipo: this.tipo(), unidad: this.unidad(), cargo: this.cargo() }));
+  protected readonly opcionesTipo = computed<OpcionSelector[]>(() =>
+    TIPOS_USUARIO.filter((t) => !this.esOrg() || this.ctx().delegacion?.tipos.includes(t.id) || t.id === this.persona()?.tipo).map((t) => ({ valor: t.id, etiqueta: t.nombre, grupo: t.externo ? 'Externos' : 'Internos' })),
+  );
+  protected readonly opcionesUnidad = computed(() => (this.esOrg() ? opcionesDe([this.ctx().unidad!]) : opcionesDe([...this.seg.unidadesActivas().map((u) => u.nombre), this.persona()?.unidad ?? ''])));
+  protected readonly opcionesCargo = computed<OpcionSelector[]>(() => {
+    const cargos = [...new Set(this.idp.identidades().map((i) => i.cargo).filter(Boolean))].sort();
+    return cargos.map((c) => ({ valor: c, etiqueta: c, grupo: 'Cargos registrados' }));
+  });
+  protected readonly cambiosC = computed(() => {
+    const i = this.persona();
+    return i && this.puedeCuenta() ? cambiosCuenta(i, this.cuenta()) : [];
+  });
+  protected readonly efecto = computed(() => this.seg.efectoCambioCuenta(this.sub() ?? '', this.cuenta(), this.vig.actor()?.sub ?? ''));
+  protected readonly todos = computed(() => [...this.cambios(), ...this.cambiosC().map((c) => c.campo)]);
+  protected perfilNombre(id: string): string {
+    return this.seg.perfil(id)?.nombre ?? id;
+  }
+  protected appNombre(id: string): string {
+    const p = this.seg.perfil(id);
+    return (p && this.idp.cliente(p.app)?.nombre) ?? 'la consola';
+  }
+
   protected readonly pendiente = computed(() => {
     const p = problemaPersona(this.datos(), this.reloj.ahora(), (t, n) => {
       const x = this.idp.porDocumento(t, n);
@@ -775,7 +862,8 @@ export class IdentidadEditar implements OnInit {
     if (p) return `Para continuar: ${p.charAt(0).toLowerCase()}${p.slice(1)}`;
     if (!this.correoLimpio()) return 'Para continuar, escribe el correo.';
     if (this.errCorreo() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correoLimpio())) return 'Para continuar, revisa el correo.';
-    if (!this.cambios().length) return 'Todavía no cambiaste ningún dato.';
+    if (this.cambiosC().length && this.efecto().problema) return 'Para continuar, revisa el tipo, la unidad o el cargo.';
+    if (!this.todos().length) return 'Todavía no cambiaste ningún dato.';
     return '';
   });
 
@@ -799,6 +887,11 @@ export class IdentidadEditar implements OnInit {
       this.correo.set(i.correo);
       this.modalidad.set(i.modalidad ?? '');
     }
+    const c = previo && previo.sub === sub && previo.cuenta ? previo.cuenta : i;
+    this.tipo.set(c.tipo);
+    this.unidad.set(c.unidad);
+    this.cargo.set(c.cargo ?? '');
+    this.volverA.set(volverSeguro(this.volver()) ?? (previo && previo.sub === sub ? volverSeguro(previo.volver) : undefined));
     this.ui.fijar('Editar datos', [MIGA_ADMIN, MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.ref()}` }, { t: 'Editar datos' }]);
   }
   protected agregarModalidad(nombre: string): void {
@@ -815,7 +908,14 @@ export class IdentidadEditar implements OnInit {
     this.correoVisto.set(true);
     // Se revisa otra vez aunque el botón esté apagado: alguien pudo quitarle el disabled.
     if (this.pendiente()) return this.error.set(this.pendiente());
-    const b: BorradorPersona = { sub: this.sub()!, persona: limpiarPersona(this.datos()), correo: this.correoLimpio(), modalidad: this.modalidad() || undefined };
+    const b: BorradorPersona = {
+      sub: this.sub()!,
+      persona: limpiarPersona(this.datos()),
+      correo: this.correoLimpio(),
+      modalidad: this.modalidad() || undefined,
+      ...(this.cambiosC().length ? { cuenta: { tipo: this.tipo(), unidad: this.unidad().trim(), cargo: this.cargo().trim() } } : {}),
+      ...(this.volverA() ? { volver: this.volverA() } : {}),
+    };
     const id = this.borradores.guardar('persona', b);
     void this.router.navigateByUrl(this.acc.url('editar-persona', id));
   }

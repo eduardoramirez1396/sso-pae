@@ -249,7 +249,10 @@ const MOTIVOS = [
             <div class="min-w-0 flex-1">
               <p class="text-[12px] text-tenue">Para</p>
               <b class="block truncate text-[15px]">{{ i.nombre }}</b>
-              <small class="block truncate text-tenue">{{ tipoNombre(i.tipo) }} · {{ i.unidad }} · {{ yaTiene() }} {{ yaTiene() === 1 ? 'acceso' : 'accesos' }} hoy</small>
+              <small class="block truncate text-tenue">{{ tipoNombre(i.tipo) }} · {{ i.unidad }}@if (i.cargo) { · {{ i.cargo }}} · {{ yaTiene() }} {{ yaTiene() === 1 ? 'acceso' : 'accesos' }} hoy</small>
+              @if (puedeCorregir()) {
+                <a [routerLink]="['/admin/identidades', refPersona(), 'editar']" [queryParams]="corregirQ()" fragment="ed-cuenta" class="enlace mt-0.5 inline-flex items-center gap-1 text-[12.5px]"><app-icono n="usuario" [tam]="13" /> Corregir tipo, unidad o cargo</a>
+              }
             </div>
             <button type="button" class="btn btn-sm" (click)="soltar.set(true)"><app-icono n="usuarios" [tam]="15" /> Elegir a otra persona</button>
           </section>
@@ -471,7 +474,7 @@ export class DarAcceso implements OnInit {
   readonly personaQ = input<string>(undefined, { alias: 'persona' });
   /** Persona recién registrada desde aquí: vuelve ya elegida. */
   readonly nuevoQ = input<string>(undefined, { alias: 'nuevo' });
-  private readonly refPersona = computed(() => this.personaQ() ?? this.nuevoQ());
+  protected readonly refPersona = computed(() => this.personaQ() ?? this.nuevoQ());
   private readonly refs = inject(Refs);
   protected readonly fecha = fecha;
   protected readonly MOTIVOS = MOTIVOS;
@@ -512,6 +515,15 @@ export class DarAcceso implements OnInit {
   protected readonly soltar = signal(false);
   protected readonly paraUna = computed(() => (this.soltar() ? null : this.fija()));
   protected readonly ficha = computed(() => (this.fija() ? `/admin/identidades/${this.refPersona()}` : null));
+  /** Si se eligió mal el tipo, la unidad o el cargo: se corrige en Editar datos y se vuelve aquí con la misma persona. */
+  protected readonly puedeCorregir = computed(() => {
+    const i = this.fija();
+    return !!i && this.seg.puede(this.yo(), 'identidades.editar', i) && this.ctx().permisos.has('accesos.asignar');
+  });
+  protected readonly corregirQ = computed(() => {
+    const q = new URLSearchParams({ modo: 'una', persona: this.refPersona() ?? '', ...(this.app() ? { app: this.app() } : {}) });
+    return { volver: `/admin/accesos/dar?${q}` };
+  });
 
   protected readonly app = linkedSignal(() => this.appQ() ?? '');
   protected readonly perfil = signal('');

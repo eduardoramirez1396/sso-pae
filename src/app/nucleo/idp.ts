@@ -44,6 +44,7 @@ import {
   eventosSemilla,
   nombreTipo,
   personasSemilla,
+  TIPOS_USUARIO,
   politicasSemilla,
   sesionesSemilla,
 } from './semilla';
@@ -1130,6 +1131,30 @@ export class Idp {
   }
 
   /**
+   * Cambia el tipo de usuario, la unidad o el cargo. Solo lo llama el seg-api, que ya revisó el permiso
+   * y ajusta los accesos. Si cambia el tipo rige otra política: se cierran sus sesiones abiertas.
+   */
+  moverCuenta(sub: string, d: CuentaPersona, motivo: string, actor: Actor): { cambios: CambioCuenta[]; sesiones: number } {
+    const id = this.identidad(sub);
+    if (!id) throw new Error('La cuenta ya no existe.');
+    if (id.estado === 'baja') throw new Error('La cuenta está dada de baja.');
+    if (!TIPOS_USUARIO.some((t) => t.id === d.tipo)) throw new Error('Ese tipo de usuario no existe.');
+    const unidad = d.unidad.trim();
+    if (!unidad) throw new Error('Elige la unidad.');
+    const nueva: CuentaPersona = { tipo: d.tipo, unidad, cargo: d.cargo.trim() };
+    const cambios = cambiosCuenta(id, nueva);
+    if (!cambios.length) return { cambios, sesiones: 0 };
+    this.almacen.mutar((e) => Object.assign(e.identidades.find((i) => i.sub === sub)!, nueva));
+    const n = id.tipo !== nueva.tipo ? this.anularTodas(sub, `Cambió su tipo de usuario a ${nombreTipo(nueva.tipo)}`, actor) : 0;
+    this.registrarAdmin('datos_persona', actor, `Cambió ${cambios.map((c) => `${c.campo} de ${c.antes || 'sin dato'} a ${c.despues || 'sin dato'}`).join(', ')}. Motivo: ${motivo.trim().replace(/\.+$/, '')}.${n ? ` Se anularon ${n} sesiones porque rige otra política.` : ''}`, {
+      ...this.sujeto(this.identidad(sub)!),
+      antes: cambios.map((c) => c.antes || '—').join(' · '),
+      despues: cambios.map((c) => c.despues || '—').join(' · '),
+    });
+    return { cambios, sesiones: n };
+  }
+
+  /**
    * El administrador nunca ve ni escribe la contraseña: la actual deja de servir y a la persona
    * le llega un enlace de un solo uso para crear la suya.
    */
@@ -1396,6 +1421,26 @@ export function valorPolitica(p: Politica): { campo: string; valor: string }[] {
 }
 
 /** Qué datos cambian, en palabras simples. */
+/** Tipo de usuario, unidad y cargo: lo que mueve sus accesos. */
+export interface CuentaPersona {
+  tipo: TipoUsuarioId;
+  unidad: string;
+  cargo: string;
+}
+export interface CambioCuenta {
+  campo: 'tipo de usuario' | 'unidad' | 'cargo';
+  antes: string;
+  despues: string;
+}
+/** Qué cambia del tipo, la unidad y el cargo, con su antes y su después (para leer). */
+export function cambiosCuenta(i: Identidad, d: CuentaPersona): CambioCuenta[] {
+  const l: CambioCuenta[] = [];
+  if (i.tipo !== d.tipo) l.push({ campo: 'tipo de usuario', antes: nombreTipo(i.tipo), despues: nombreTipo(d.tipo) });
+  if (i.unidad !== d.unidad.trim()) l.push({ campo: 'unidad', antes: i.unidad, despues: d.unidad.trim() });
+  if ((i.cargo ?? '') !== d.cargo.trim()) l.push({ campo: 'cargo', antes: i.cargo ?? '', despues: d.cargo.trim() });
+  return l;
+}
+
 export function cambiosPersona(i: Identidad, d0: DatosPersona, correo: string, modalidad?: string): string[] {
   const a = datosDe(i);
   const d = limpiarPersona(d0);
