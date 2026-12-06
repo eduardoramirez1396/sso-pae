@@ -40,9 +40,9 @@ export const ETIQUETA_EVENTO: Record<TipoEvento, string> = {
   unidad: 'Unidad',
   regla_acceso: 'Acceso a un grupo',
   restriccion: 'Combinación prohibida',
-  reemplazo: 'Delegación temporal',
+  reemplazo: 'Reemplazo',
   notificaciones: 'Notificaciones',
-  revision_accesos: 'Revisión de accesos',
+  revision_accesos: 'Revisión periódica',
 };
 
 export const TONO_EVENTO: Record<TipoEvento, Tono> = {

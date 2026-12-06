@@ -60,7 +60,7 @@ export interface Identidad {
   ultimoIngreso?: number;
   creado: number;
   creadoPor: string;
-  solicitadoPor?: string; // sub del organizador que pidió el alta
+  solicitadoPor?: string; // sub del responsable de accesos que pidió el alta
 }
 
 export interface Politica {
@@ -302,7 +302,7 @@ export interface TipoUnidadDef {
   icono: string;
   /** Inicio de sus códigos: UT da UT-21. */
   codigo: string;
-  /** Sus usuarios son de fuera del PAE: no tiene organizador propio, los registra la unidad de la que depende. */
+  /** Sus usuarios son de fuera del PAE: no tiene responsable de accesos propio, los registra la unidad de la que depende. */
   externos: boolean;
   /** Creado desde la consola (los del sistema no se editan). */
   propio?: boolean;
@@ -356,7 +356,7 @@ export interface ItemRevision {
   sub: string;
   perfil: string;
   ambito: string;
-  /** Quién decide: el organizador de la unidad o, si no hay o es privilegiado, un administrador. Nunca la propia persona. */
+  /** Quién decide: el responsable de accesos de la unidad o, si no hay o es privilegiado, un administrador. Nunca la propia persona. */
   revisor: string;
   decision?: DecisionRevision;
   decidido?: number;

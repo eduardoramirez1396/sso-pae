@@ -229,8 +229,8 @@ export class Acciones {
         confirmar: quitar ? 'Quitar a todos' : 'Dejar de dar',
         tono: quitar ? 'peligro' : 'aviso',
         icono: 'credencial',
-        migas: [{ t: 'Administración', url: '/admin' }, { t: 'Perfiles por cargo', url: '/admin/perfiles-cargo' }, { t: r.id }],
-        volver: '/admin/perfiles-cargo',
+        migas: [{ t: 'Administración', url: '/admin' }, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Automáticos', url: '/admin/accesos/automaticos' }, { t: r.id }],
+        volver: '/admin/accesos/automaticos',
       };
     }
     return {
@@ -242,8 +242,8 @@ export class Acciones {
       confirmar: quitar ? 'Retirar y quitar accesos' : 'Retirar grupo',
       tono: quitar ? 'peligro' : 'aviso',
       icono: 'usuarios',
-      migas: [{ t: 'Administración', url: '/admin' }, { t: 'Accesos', url: '/admin/accesos?vista=grupos' }, { t: r.id }],
-      volver: '/admin/accesos?vista=grupos',
+      migas: [{ t: 'Administración', url: '/admin' }, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Automáticos', url: '/admin/accesos/automaticos' }, { t: r.id }],
+      volver: '/admin/accesos/automaticos',
     };
   }
 
@@ -489,7 +489,7 @@ export class Acciones {
         return {
           titulo: 'Confirmar el nuevo usuario',
           descripcion: sigue ? 'Paso 1 de 2. Revisa los datos. Al confirmar se crea la cuenta y pasas a elegir qué podrá usar.' : 'Revisa los datos. Al confirmar, se crea la cuenta y se le avisa a su correo cómo ingresar.',
-          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Documento', documentoTexto({ tipoDocumento: b.persona.tipoDocumento || undefined, numeroDocumento: b.persona.numeroDocumento })], ['Usuario', b.usuario], ['Correo institucional', b.correo], ...(b.correoPersonal ? [['Correo personal', b.correoPersonal] as [string, string]] : []), ...(b.foto ? [['Foto', 'Sí'] as [string, string]] : []), ['Tipo de usuario', nombreTipo(b.tipo)], ...(b.modalidad ? [['Modalidad de trabajo', this.catalogos.nombre('modalidad', b.modalidad)] as [string, string]] : []), ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || (sigue ? 'Los eliges en el paso 2' : 'Se dan después, en Asignación de accesos')]] },
+          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Documento', documentoTexto({ tipoDocumento: b.persona.tipoDocumento || undefined, numeroDocumento: b.persona.numeroDocumento })], ['Usuario', b.usuario], ['Correo institucional', b.correo], ...(b.correoPersonal ? [['Correo personal', b.correoPersonal] as [string, string]] : []), ...(b.foto ? [['Foto', 'Sí'] as [string, string]] : []), ['Tipo de usuario', nombreTipo(b.tipo)], ...(b.modalidad ? [['Modalidad de trabajo', this.catalogos.nombre('modalidad', b.modalidad)] as [string, string]] : []), ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || (sigue ? 'Los eliges en el paso 2' : 'Se dan después, en Accesos')]] },
           consecuencias: [`Su política: doble factor ${pol.dobleFactor}, sesión de ${pol.sesionMin / 60} h, bloqueo a los ${pol.intentos} intentos.`, pol.metodoIngreso === 'directorio' && !esExternoTipo(b.tipo) ? 'Ingresa con su usuario y contraseña de red.' : pol.primeraClave === 'documento' && b.persona.numeroDocumento ? 'Su primera contraseña es su número de documento: debe cambiarla al ingresar (vence en 72 h).' : 'Crea su contraseña con el enlace (vence en 24 h). Nadie más la conoce.', 'La credencial no llevará sus perfiles: se consultan aparte.'],
           motivo: false,
           confirmar: sigue ? 'Crear y elegir accesos' : 'Crear usuario',
@@ -690,15 +690,15 @@ export class Acciones {
         if (!b || !p) return null;
         const puede = (Object.keys(b.permisos) as (keyof PermisosDelegados)[]).filter((k) => b.permisos[k]).map((k) => NOMBRE_PERMISO_DELEGADO[k]);
         return {
-          titulo: `Nombrar organizador a ${p.i.nombre}`,
+          titulo: `Nombrar responsable de accesos a ${p.i.nombre}`,
           descripcion: `Podrá administrar las cuentas de ${b.unidad} hasta el ${fecha(b.hasta)}, con estos límites.`,
           objeto: { ...p.objeto, datos: [['Unidad', b.unidad], ['Tipos que administra', b.tipos.map(nombreTipo).join(', ')], ['Puede', puede.join(', ') || 'Solo ver'], ...b.apps.map((x) => {
             const elegidos = (b.perfiles ?? []).filter((pid) => this.seg.perfil(pid)?.app === x).map((pid) => this.seg.perfil(pid)?.nombre ?? pid);
             return [`Perfiles de ${this.idp.cliente(x)?.nombre ?? x}`, elegidos.length ? elegidos.join(', ') : 'Todos los no privilegiados'] as [string, string];
           }), ...(b.apps.length ? [] : [['Aplicativos que puede dar', 'Ninguno'] as [string, string]])] },
-          consecuencias: ['No podrá desbloquear cuentas, reactivar, cambiar políticas ni nombrar a otros organizadores.', 'No podrá tocar cuentas privilegiadas ni de otras unidades.', 'Todo lo que haga queda en la bitácora como organizador de la unidad.'],
+          consecuencias: ['No podrá desbloquear cuentas, reactivar, cambiar políticas ni nombrar a otros responsables de accesos.', 'No podrá tocar cuentas privilegiadas ni de otras unidades.', 'Todo lo que haga queda en la bitácora como responsable de accesos de la unidad.'],
           motivo: false,
-          confirmar: 'Nombrar organizador',
+          confirmar: 'Nombrar responsable de accesos',
           tono: 'primario',
           icono: 'red',
           migas: [...p.migas, { t: 'Administración delegada' }],
@@ -714,7 +714,7 @@ export class Acciones {
         const b = this.borradores.leer<BorradorDelegacion>(id, 'delegacion')!;
         this.seg.delegar(b, actor);
         this.borradores.borrar(id);
-        return { mensaje: 'Administración delegada guardada.', ir: `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
+        return { mensaje: `Listo: ${this.idp.identidad(b.sub)?.nombre ?? 'la persona'} ya es responsable de accesos de ${b.unidad}.`, ir: `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
       },
     },
     'guardar-unidad': {
@@ -726,7 +726,7 @@ export class Acciones {
         const previa = b.id ? this.seg.unidadPorId(b.id) : undefined;
         return {
           titulo: previa ? `Guardar los cambios de ${previa.nombre}` : `Crear la unidad ${b.nombre}`,
-          descripcion: previa ? 'Revisa los datos antes de guardar.' : 'Desde que la crees, podrás registrar personas en ella, nombrar a su organizador y usarla como ámbito de los accesos.',
+          descripcion: previa ? 'Revisa los datos antes de guardar.' : 'Desde que la crees, podrás registrar personas en ella, nombrar a su responsable de accesos y usarla como ámbito de los accesos.',
           objeto: { titulo: b.nombre, subtitulo: nombreTipoUnidad(b.tipo), datos: [['Tipo', nombreTipoUnidad(b.tipo)], ['Abreviatura', b.abreviatura || '—'], ['Depende de', b.padre || 'De ninguna (independiente)'], ['Código', b.codigo.toUpperCase()], ['Ubicación', ubicacionTexto(b) || '—']] },
           consecuencias: previa ? ['Las personas y accesos de la unidad no cambian.', 'El cambio queda en la bitácora con el antes y el después.'] : ['Aparecerá en las listas de unidades, ámbitos y grupos de todo el sistema.', 'Aún no tendrá personas ni organizador: el siguiente paso es nombrarlo.', 'Queda en la bitácora.'],
           motivo: false,
@@ -743,7 +743,7 @@ export class Acciones {
         if (this.seg.unidades().some((u) => u.id !== b.id && u.nombre.toLowerCase() === b.nombre.trim().toLowerCase())) throw new Error('Ya existe una unidad con ese nombre.');
         const u = this.seg.guardarUnidad(b, actor);
         this.borradores.borrar(id);
-        return { mensaje: b.id ? 'Unidad actualizada.' : `Se creó ${u.nombre}. Ahora puedes nombrar a su organizador.`, ir: '/admin/unidades' };
+        return { mensaje: b.id ? 'Unidad actualizada.' : `Se creó ${u.nombre}. Ahora puedes nombrar a su responsable de accesos.`, ir: '/admin/unidades' };
       },
     },
     'alternar-unidad': {
@@ -756,7 +756,7 @@ export class Acciones {
         const uso = this.seg.usoDe(u.nombre);
         return {
           titulo: `${des ? 'Desactivar' : 'Volver a activar'} ${u.nombre}`,
-          descripcion: des ? 'La unidad deja de aparecer para registrar personas, dar accesos o nombrar organizadores.' : 'La unidad vuelve a aparecer en las listas.',
+          descripcion: des ? 'La unidad deja de aparecer para registrar personas, dar accesos o nombrar responsables de accesos.' : 'La unidad vuelve a aparecer en las listas.',
           objeto: { titulo: u.nombre, subtitulo: nombreTipoUnidad(u.tipo), datos: [['Personas', String(uso.personas)], ['Accesos con este ámbito', String(uso.accesos)], ['Organizadores', String(uso.organizadores.length)], ['Unidades que le pertenecen', String(uso.hijas)]] },
           consecuencias: des ? ['Las personas no pierden su cuenta ni sus accesos: muévelas o dales de baja aparte si corresponde.', 'No se borra nada; se puede volver a activar.', 'Queda en la bitácora con el motivo.'] : ['Se podrá usar de nuevo en todo el sistema.'],
           motivo: true,
@@ -890,7 +890,7 @@ export class Acciones {
       ejecutar: async (id, m, actor) => {
         const cargo = !!this.seg.regla(id)?.cargos?.length;
         this.seg.retirarRegla(id, false, m, actor);
-        return cargo ? { mensaje: 'El perfil ya no llega por el cargo. Quienes lo tenían lo conservan.', ir: '/admin/perfiles-cargo' } : { mensaje: 'El acceso al grupo ya no llega a los nuevos. Quienes lo tenían lo conservan.', ir: '/admin/accesos?vista=grupos' };
+        return cargo ? { mensaje: 'El perfil ya no llega por el cargo. Quienes lo tenían lo conservan.', ir: '/admin/accesos/automaticos' } : { mensaje: 'El acceso al grupo ya no llega a los nuevos. Quienes lo tenían lo conservan.', ir: '/admin/accesos/automaticos' };
       },
     },
     'retirar-regla-quitar': {
@@ -901,7 +901,7 @@ export class Acciones {
       ejecutar: async (id, m, actor) => {
         const cargo = !!this.seg.regla(id)?.cargos?.length;
         const n = this.seg.retirarRegla(id, true, m, actor);
-        return { mensaje: `${cargo ? 'El perfil ya no llega por el cargo' : 'Se retiró el acceso al grupo'} y se quitó a ${n} ${n === 1 ? 'persona' : 'personas'}.`, ir: cargo ? '/admin/perfiles-cargo' : '/admin/accesos?vista=grupos' };
+        return { mensaje: `${cargo ? 'El perfil ya no llega por el cargo' : 'Se retiró el acceso al grupo'} y se quitó a ${n} ${n === 1 ? 'persona' : 'personas'}.`, ir: '/admin/accesos/automaticos' };
       },
     },
     'retirar-restriccion': {
@@ -943,7 +943,7 @@ export class Acciones {
           objeto: { titulo: b.nombre, subtitulo: 'Revisión periódica de accesos', datos: [['Unidades', b.unidades.join(', ') || 'Todas'], ['Aplicativos', appsTxt], ['Accesos por revisar', String(items.length)], ['Responsables', String(responsables)], ['Plazo', fecha(this.reloj.ahora() + b.dias * 86_400_000)], ['Si nadie responde', b.siNoResponde === 'quitar' ? 'Se quita el acceso' : 'Se mantiene (queda como no revisado)']] },
           consecuencias: [
             'Cada responsable recibe un aviso con los accesos de su gente.',
-            'Nadie revisa sus propios accesos: los del organizador los revisa un administrador, y los privilegiados, el oficial de seguridad.',
+            'Nadie revisa sus propios accesos: los del responsable de accesos los revisa un administrador, y los privilegiados, el oficial de seguridad.',
             'Lo que un responsable decide quitar se quita en el acto.',
             `Al cerrar, lo que nadie revisó ${b.siNoResponde === 'quitar' ? 'se quita' : 'se mantiene y queda anotado como no revisado'}.`,
             'Todo queda en la bitácora y el resultado se puede descargar como evidencia.',
@@ -952,7 +952,7 @@ export class Acciones {
           confirmar: 'Abrir revisión',
           tono: 'primario',
           icono: 'escudo-check',
-          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Revisión de accesos', url: '/admin/revisiones' }, { t: 'Nueva', url: '/admin/revisiones/nueva' }, { t: 'Confirmar' }],
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Por aprobar' }, { t: 'Revisión periódica', url: '/admin/revisiones' }, { t: 'Nueva', url: '/admin/revisiones/nueva' }, { t: 'Confirmar' }],
           volver: '/admin/revisiones/nueva',
         };
       },
@@ -995,7 +995,7 @@ export class Acciones {
           confirmar: 'Enviar decisiones',
           tono: quitar ? 'peligro' : 'primario',
           icono: 'escudo-check',
-          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Revisión de accesos', url: '/admin/revisiones' }, { t: r.id, url: `/admin/revisiones/${this.refs.de('revision', r.id)}` }, { t: 'Confirmar' }],
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Por aprobar' }, { t: 'Revisión periódica', url: '/admin/revisiones' }, { t: r.id, url: `/admin/revisiones/${this.refs.de('revision', r.id)}` }, { t: 'Confirmar' }],
           volver: `/admin/revisiones/${this.refs.de('revision', r.id)}`,
         };
       },
@@ -1035,7 +1035,7 @@ export class Acciones {
           confirmar: pend && quitar ? `Cerrar y quitar ${pend}` : 'Cerrar revisión',
           tono: pend && quitar ? 'peligro' : 'aviso',
           icono: 'escudo-check',
-          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Revisión de accesos', url: '/admin/revisiones' }, { t: r.id, url: `/admin/revisiones/${this.refs.de('revision', r.id)}` }, { t: 'Cerrar' }],
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Por aprobar' }, { t: 'Revisión periódica', url: '/admin/revisiones' }, { t: r.id, url: `/admin/revisiones/${this.refs.de('revision', r.id)}` }, { t: 'Cerrar' }],
           volver: `/admin/revisiones/${this.refs.de('revision', r.id)}`,
         };
       },
@@ -1052,7 +1052,7 @@ export class Acciones {
         const d = this.seg.delegacion(id);
         const p = d ? this.persona(d.sub) : null;
         if (!d || !p || d.estado !== 'vigente') return null;
-        return { titulo: `Revocar la administración delegada de ${p.i.nombre}`, descripcion: `Deja de administrar las cuentas de ${d.unidad} en cuanto confirmes.`, objeto: p.objeto, consecuencias: ['Las cuentas que creó siguen activas.', 'Su historial de acciones se conserva en la bitácora.'], motivo: true, confirmar: 'Revocar', tono: 'peligro', icono: 'prohibido', migas: [...p.migas, { t: 'Revocar delegación' }], volver: p.volver };
+        return { titulo: `Quitar a ${p.i.nombre} como responsable de accesos`, descripcion: `Deja de registrar personas y dar accesos en ${d.unidad} en cuanto confirmes.`, objeto: p.objeto, consecuencias: ['Las cuentas que creó siguen activas.', 'Su historial de acciones se conserva en la bitácora.'], motivo: true, confirmar: 'Revocar', tono: 'peligro', icono: 'prohibido', migas: [...p.migas, { t: 'Revocar delegación' }], volver: p.volver };
       },
       autorizado: (id, a) => {
         const d = this.seg.delegacion(id);
@@ -1367,7 +1367,7 @@ export class Acciones {
   }
 
   private avisarAprobadores(n: number, actor: Actor): void {
-    this.seg.avisarEvento('alta_pendiente', this.seg.aprobadores(), n === 1 ? 'Un alta espera tu aprobación' : `${n} altas esperan tu aprobación`, `Las pidió ${actor.nombre}${actor.comoOrganizador ? ` (organizador de ${actor.comoOrganizador})` : ''}.`, 'info', '/admin/identidades');
+    this.seg.avisarEvento('alta_pendiente', this.seg.aprobadores(), n === 1 ? 'Un alta espera tu aprobación' : `${n} altas esperan tu aprobación`, `Las pidió ${actor.nombre}${actor.comoOrganizador ? ` (responsable de accesos de ${actor.comoOrganizador})` : ''}.`, 'info', '/admin/identidades');
   }
 
   def(accion: string): DefAccion | undefined {

@@ -58,8 +58,8 @@ function queFalta(falta: (string | false)[], hayErrores: boolean): string {
     <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <app-cifra etiqueta="Unidades activas" [valor]="cifras().activas" icono="edificio" url="/admin/unidades" [q]="{ ver: 'todas' }" [nota]="cifras().inactivas + ' inactivas'" />
       <app-cifra etiqueta="Unidades territoriales" [valor]="cifras().ut" icono="ubicacion" tono="info" url="/admin/unidades" [q]="{ ver: 'ut' }" [nota]="cifras().cgc + ' comités de compra'" />
-      <app-cifra etiqueta="Con organizador" [valor]="cifras().con" icono="usuario-check" tono="ok" url="/admin/organizadores" nota="Administran a su propia gente" />
-      <app-cifra etiqueta="Sin organizador" [valor]="cifras().sin" icono="alerta" tono="aviso" url="/admin/organizadores" nota="Unidades con personas" />
+      <app-cifra etiqueta="Con responsable de accesos" [valor]="cifras().con" icono="usuario-check" tono="ok" url="/admin/organizadores" nota="Administran a su propia gente" />
+      <app-cifra etiqueta="Sin responsable de accesos" [valor]="cifras().sin" icono="alerta" tono="aviso" url="/admin/organizadores" nota="Unidades con personas" />
     </div>
 
     <div class="mt-5">
@@ -108,12 +108,12 @@ export class UnidadesPagina implements OnInit {
     { id: 'padre', titulo: 'Depende de', valor: (u) => u.padre?.toUpperCase() ?? 'Ninguna' },
     { id: 'region', titulo: 'Ubicación', valor: (u) => u.region ?? '—', sub: (u) => [u.provincia, u.distrito].filter(Boolean).join(' · ') },
     { id: 'personas', titulo: 'Personas', valor: (u) => String(this.usos().get(u.nombre)?.personas ?? 0), orden: (u) => this.usos().get(u.nombre)?.personas ?? 0, movil: true },
-    { id: 'org', titulo: 'Organizador', valor: (u) => this.organizador(u), tono: (u) => (this.seg.esExterna(u) || this.usos().get(u.nombre)?.organizadores.length || !this.usos().get(u.nombre)?.personas ? null : 'aviso') },
+    { id: 'org', titulo: 'Responsable de accesos', valor: (u) => this.organizador(u), tono: (u) => (this.seg.esExterna(u) || this.usos().get(u.nombre)?.organizadores.length || !this.usos().get(u.nombre)?.personas ? null : 'aviso') },
     { id: 'estado', titulo: 'Estado', valor: (u) => (u.estado === 'activa' ? 'Activa' : 'Inactiva'), tono: (u) => (u.estado === 'activa' ? 'ok' : 'neutra'), movil: true },
   ];
   protected readonly acciones = (u: Unidad): ItemMenu[] => [
     { id: 'editar', etiqueta: 'Editar', icono: 'ajustes' },
-    { id: 'organizador', etiqueta: 'Nombrar organizador', icono: 'usuario-mas', deshabilitado: u.estado !== 'activa' || this.seg.esExterna(u), ayuda: this.seg.esExterna(u) ? 'Sus usuarios son de fuera del PAE: los registra el equipo de accesos' : u.estado !== 'activa' ? 'La unidad está inactiva' : undefined },
+    { id: 'organizador', etiqueta: 'Nombrar responsable de accesos', icono: 'usuario-mas', deshabilitado: u.estado !== 'activa' || this.seg.esExterna(u), ayuda: this.seg.esExterna(u) ? 'Sus usuarios son de fuera del PAE: los registra el equipo de accesos' : u.estado !== 'activa' ? 'La unidad está inactiva' : undefined },
     { id: 'personas', etiqueta: 'Ver sus personas', icono: 'usuarios' },
     { id: 'alternar-unidad', etiqueta: u.estado === 'activa' ? 'Desactivar' : 'Volver a activar', icono: u.estado === 'activa' ? 'pausa' : 'play', tono: u.estado === 'activa' ? 'peligro' : 'normal' },
   ];
@@ -141,7 +141,7 @@ export class UnidadesPagina implements OnInit {
   private organizador(u: Unidad): string {
     if (this.seg.esExterna(u)) return u.padre ? `Lo administra ${u.padre.toUpperCase()}` : 'Lo administra el equipo de accesos';
     const l = this.usos().get(u.nombre)?.organizadores ?? [];
-    return l.length ? l.map((s) => this.idp.identidad(s)?.nombre ?? s).join(', ') : 'Sin organizador';
+    return l.length ? l.map((s) => this.idp.identidad(s)?.nombre ?? s).join(', ') : 'Sin responsable de accesos';
   }
   protected editar(u: Unidad): void {
     void this.router.navigate(['/admin/unidades', this.refs.de('unidad', u.id)]);
@@ -218,7 +218,7 @@ const SIN_SIGLA = ['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'para'];
             <legend class="etiqueta">¿Quiénes trabajan ahí?</legend>
             <div class="grid gap-2 sm:grid-cols-2">
               <button type="button" role="radio" [attr.aria-checked]="!externos()" class="opcion-tipo" [class.activa]="!externos()" (click)="externos.set(false)">
-                <b>Personal del PAE</b><span>Puede tener su propio organizador.</span>
+                <b>Personal del PAE</b><span>Puede tener su propio responsable de accesos.</span>
               </button>
               <button type="button" role="radio" [attr.aria-checked]="externos()" class="opcion-tipo" [class.activa]="externos()" (click)="externos.set(true)">
                 <b>Personas de fuera del PAE</b><span>Como proveedores. Los registra el equipo de accesos.</span>
@@ -421,7 +421,7 @@ export class TiposUnidadPagina implements OnInit {
   imports: [Encabezado, Icono, FormsModule, Selector, RouterLink, TipoUnidadVentana, Ubicacion],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado [titulo]="previa() ? 'Editar ' + previa()!.nombre : 'Nueva unidad'" [sub]="previa() ? 'Creada el ' + fecha(previa()!.creada) + ' por ' + previa()!.creadaPor + '.' : 'Elige qué tipo de unidad es y, si corresponde, de cuál depende. Después podrás nombrar a su organizador.'" />
+    <app-encabezado [titulo]="previa() ? 'Editar ' + previa()!.nombre : 'Nueva unidad'" [sub]="previa() ? 'Creada el ' + fecha(previa()!.creada) + ' por ' + previa()!.creadaPor + '.' : 'Elige qué tipo de unidad es y, si corresponde, de cuál depende. Después podrás nombrar a su responsable de accesos.'" />
 
     <form class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]" (ngSubmit)="continuar()" novalidate>
       <div class="columna space-y-4">
@@ -443,7 +443,7 @@ export class TiposUnidadPagina implements OnInit {
             </button>
           </div>
           @if (enUso()) {
-            <p class="mt-2 text-[12.5px] text-tenue">El tipo y el nombre no se cambian porque la unidad ya tiene personas, accesos u organizador.</p>
+            <p class="mt-2 text-[12.5px] text-tenue">El tipo y el nombre no se cambian porque la unidad ya tiene personas, accesos o responsable de accesos.</p>
           }
         </section>
 
@@ -542,9 +542,9 @@ export class TiposUnidadPagina implements OnInit {
           <p class="text-[12.5px] font-semibold">Después de crearla</p>
           <ul class="mt-1.5 space-y-1.5 text-[12.5px] text-tinta-2">
             @if (externa()) {
-              <li class="flex gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Sus usuarios son de fuera del PAE: los registra {{ necesitaPadre() && padre() ? 'el organizador de ' + padre() : 'el equipo de accesos' }}.</li>
+              <li class="flex gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Sus usuarios son de fuera del PAE: los registra {{ necesitaPadre() && padre() ? 'el responsable de accesos de ' + padre() : 'el equipo de accesos' }}.</li>
             } @else {
-              <li class="flex gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Nombra a su organizador para que registre a su propia gente.</li>
+              <li class="flex gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Nombra a su responsable de accesos para que registre a su propia gente.</li>
             }
             <li class="flex gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Úsala como ámbito o como grupo al dar accesos.</li>
             <li class="flex gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-600" />Todo cambio queda en la bitácora.</li>

@@ -61,7 +61,7 @@ const COLOR_APP: Record<string, string> = {
       </section>
 
       @if (porAprobar() > 0) {
-        <a routerLink="/admin/identidades" [queryParams]="{ filtro: 'pendiente' }" class="aviso-info mt-4 hover:bg-sky-100/70"><app-icono n="usuario-check" /><span><b>{{ porAprobar() }} {{ porAprobar() === 1 ? 'alta espera' : 'altas esperan' }} tu aprobación.</b> Las pidieron organizadores de unidad.</span><app-icono n="chevron-der" class="ml-auto" /></a>
+        <a routerLink="/admin/identidades" [queryParams]="{ filtro: 'pendiente' }" class="aviso-info mt-4 hover:bg-sky-100/70"><app-icono n="usuario-check" /><span><b>{{ porAprobar() }} {{ porAprobar() === 1 ? 'alta espera' : 'altas esperan' }} tu aprobación.</b> Las pidieron responsables de accesos.</span><app-icono n="chevron-der" class="ml-auto" /></a>
       }
 
       <section class="mt-6" aria-labelledby="apps-t">
@@ -436,7 +436,7 @@ export class Credencial implements OnInit {
             <dt class="text-tenue">Celular</dt><dd class="num">{{ celular() || '—' }}</dd>
             <dt class="text-tenue">Grado académico</dt><dd>{{ grado() || '—' }}</dd>
           </dl>
-          <p class="mt-auto flex items-start gap-2 pt-4 text-[12.5px] text-tenue"><app-icono n="info" [tam]="14" class="mt-0.5 shrink-0" />¿Algún dato está mal? Pide al administrador o al organizador de tu unidad que lo corrija. Así queda registrado quién lo cambió.</p>
+          <p class="mt-auto flex items-start gap-2 pt-4 text-[12.5px] text-tenue"><app-icono n="info" [tam]="14" class="mt-0.5 shrink-0" />¿Algún dato está mal? Pide al administrador o al responsable de accesos de tu unidad que lo corrija. Así queda registrado quién lo cambió.</p>
         </section>
 
         <section class="tarjeta tarjeta-cuerpo flex flex-col" aria-labelledby="cuenta-t">
@@ -684,7 +684,7 @@ export class DemoPagina {
     'En Inicio abre SGI-PAE Web: entra sin pedir contraseña y muestra los 6 pasos de OIDC con PKCE.',
     'En Mi pase de ingreso abre el detalle técnico: el JWT no lleva permisos. Prueba el pase alterado: 401.',
     'En la consola, Usuarios: ordena, pagina y usa el clic derecho sobre una fila para suspender.',
-    'Sal y entra como Carmen (organizadora): crea o importa usuarios; quedan por aprobar.',
+    'Sal y entra como Carmen (responsable de accesos): crea o importa usuarios; quedan por aprobar.',
     'Vuelve como Lucía: aprueba el alta. Revisa la línea de tiempo y la bitácora (sin códigos 2FA).',
     'Escribe mal la contraseña 5 veces: la cuenta se bloquea y llega un correo. Lucía la desbloquea.',
     'Adelanta el reloj +30 min: aparece el aviso de sesión y luego el cierre. Cierra sesión en todo.',

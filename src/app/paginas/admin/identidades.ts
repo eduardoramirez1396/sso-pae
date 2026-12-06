@@ -402,7 +402,7 @@ export class IdentidadNueva implements OnInit {
     }
   }
 
-  /** Datos que llegan desde otra pantalla (por ejemplo, Nombrar organizador) y adónde volver al terminar. */
+  /** Datos que llegan desde otra pantalla (por ejemplo, Nombrar responsable de accesos) y adónde volver al terminar. */
   readonly desde = input<string>();
   protected readonly volver = signal('');
   // Datos de la persona, usuario y correo se revisan mientras se escribe.
@@ -1175,7 +1175,7 @@ export class IdentidadEditar implements OnInit {
         <div class="columna space-y-4">
           @if (puedeDelegar()) {
             <section class="tarjeta tarjeta-cuerpo" aria-labelledby="del-t">
-              <h2 id="del-t" class="seccion-titulo flex items-center gap-1.5">Organizador de unidad <app-ayuda titulo="Organizador" [texto]="AYUDA.organizador" lado="izq" /></h2>
+              <h2 id="del-t" class="seccion-titulo flex items-center gap-1.5">Responsable de accesos de la unidad <app-ayuda titulo="Responsable de accesos" [texto]="AYUDA.organizador" lado="izq" /></h2>
               @if (delegacion(); as d) {
                 <p class="mt-2 text-[13.5px]">Administra <b>{{ d.unidad }}</b> hasta el {{ fecha(d.hasta) }}.</p>
                 <div class="mt-2 flex flex-wrap gap-1.5">
@@ -1190,7 +1190,7 @@ export class IdentidadEditar implements OnInit {
                 </div>
               } @else {
                 <p class="mt-1 text-[12.5px] text-tenue">Puede administrar a la gente de su unidad, con los límites que tú pongas.</p>
-                <a [routerLink]="['/admin/identidades', ref(), 'delegar']" class="btn-suave btn-sm mt-3"><app-icono n="usuario-mas" [tam]="15" /> Nombrarlo organizador</a>
+                <a [routerLink]="['/admin/identidades', ref(), 'delegar']" class="btn-suave btn-sm mt-3"><app-icono n="usuario-mas" [tam]="15" /> Nombrarlo responsable de accesos</a>
               }
             </section>
           }
@@ -1437,7 +1437,7 @@ export class IdentidadDetalle implements OnInit {
 }
 
 // =====================================================================
-// Nombrar organizador (administración delegada)
+// Nombrar responsable de accesos (administración delegada)
 // =====================================================================
 @Component({
   selector: 'app-delegar',
@@ -1445,9 +1445,10 @@ export class IdentidadDetalle implements OnInit {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (persona(); as i) {
-      <app-encabezado [titulo]="'Organizador: ' + i.nombre" />
+      <app-encabezado [titulo]="'Responsable de accesos: ' + i.nombre" />
+      <p class="mt-1 max-w-3xl text-[13.5px] text-tinta-2">Le das permiso para registrar a sus compañeros y darles accesos, sin esperar a tecnología. Tú decides hasta dónde llega.</p>
       <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <form class="tarjeta tarjeta-cuerpo space-y-5" (ngSubmit)="continuar()">
+      <form class="tarjeta tarjeta-cuerpo space-y-6" (ngSubmit)="continuar()">
         <div class="flex items-center gap-3 rounded-xl bg-marca-50/60 p-3">
           <app-avatar [nombre]="i.nombre" [foto]="i.foto" [tam]="40" />
           <div class="min-w-0"><b class="block truncate">{{ i.nombre }}</b><small class="block truncate text-tinta-2">@if (i.cargo) { {{ i.cargo }} · }{{ i.unidad }}</small></div>
@@ -1455,58 +1456,70 @@ export class IdentidadDetalle implements OnInit {
         @if (bloqueo(); as m) {
           <p class="aviso-peligro"><app-icono n="alerta" />{{ m }}</p>
         }
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div><span class="etiqueta">Unidad que administra</span>
-            <p class="flex min-h-10 items-center gap-2 rounded-lg bg-slate-50 px-3 text-[13.5px] font-medium"><app-icono n="edificio" [tam]="15" class="shrink-0 text-marca-700" />{{ b.unidad }}</p>
-            @if (antes()) {
-              <p class="mt-1 text-[12px] text-amber-800">Antes administraba {{ antes() }}. Como ahora trabaja en {{ b.unidad }}, pasará a administrar esta.</p>
-            } @else {
-              <p class="mt-1 text-[12px] text-tenue">Es la unidad donde trabaja: solo organiza a la gente de ahí.</p>
-            }
-          </div>
-          <div><label class="etiqueta requerido" for="hasta">Vigente hasta</label><app-fecha idCampo="hasta" [min]="manana" [(valor)]="hasta" [invalido]="!hasta" /></div>
+        <div>
+          <span class="etiqueta"><span class="paso-num">1</span>¿De qué unidad se encarga?</span>
+          <p class="flex min-h-10 items-center gap-2 rounded-lg bg-slate-50 px-3 text-[13.5px] font-medium"><app-icono n="edificio" [tam]="15" class="shrink-0 text-marca-700" />{{ b.unidad }}</p>
+          @if (antes()) {
+            <p class="mt-1 text-[12px] text-amber-800">Antes se encargaba de {{ antes() }}. Como ahora trabaja en {{ b.unidad }}, pasará a encargarse de esta.</p>
+          } @else {
+            <p class="mt-1 text-[12px] text-tenue">La unidad donde trabaja. Solo verá y atenderá a la gente de ahí.</p>
+          }
         </div>
         <fieldset>
-          <legend class="etiqueta requerido">Puede</legend>
+          <legend class="etiqueta requerido"><span class="paso-num">2</span>¿Qué podrá hacer?</legend>
           <div class="grid gap-2 sm:grid-cols-2">
             @for (k of PERMISOS; track k) {
-              <label class="flex items-center gap-2.5 rounded-lg border border-linea p-2.5 text-[13.5px]"><input type="checkbox" class="size-4 accent-marca-600" [name]="k" [(ngModel)]="b.permisos[k]" />{{ NOMBRES[k] }}</label>
+              <label class="flex items-center gap-2.5 rounded-lg border p-2.5 text-[13.5px] transition-colors" [class]="b.permisos[k] ? 'border-marca-300 bg-marca-50/50' : 'border-linea'"><input type="checkbox" class="size-4 accent-marca-600" [name]="k" [(ngModel)]="b.permisos[k]" />{{ NOMBRES[k] }}</label>
             }
           </div>
         </fieldset>
         <fieldset>
-          <legend class="etiqueta requerido">Tipos de usuario que administra</legend>
+          <legend class="etiqueta requerido"><span class="paso-num">3</span>¿A quiénes de {{ b.unidad }}?</legend>
           <div class="flex flex-wrap gap-2">
             @for (t of TIPOS; track t.id) {
-              <label class="flex items-center gap-2 rounded-lg border border-linea px-3 py-2 text-[13.5px]"><input type="checkbox" class="size-4 accent-marca-600" [checked]="b.tipos.includes(t.id)" (change)="alternarTipo(t.id)" />{{ t.nombre }}</label>
+              <label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-[13.5px] transition-colors" [class]="b.tipos.includes(t.id) ? 'border-marca-300 bg-marca-50/50' : 'border-linea'"><input type="checkbox" class="size-4 accent-marca-600" [checked]="b.tipos.includes(t.id)" (change)="alternarTipo(t.id)" />{{ t.nombre }}</label>
             }
           </div>
         </fieldset>
-        <fieldset>
-          <legend class="etiqueta requerido">Aplicativos y perfiles que puede dar</legend>
-          <ul class="divide-y divide-linea overflow-hidden rounded-lg border border-linea">
-            @for (c of clientes(); track c.clientId) {
-              @let marcado = b.apps.includes(c.clientId);
-              @let elegidos = elegidosDe(c.clientId);
-              <li class="grid gap-2 p-3 transition-colors md:grid-cols-[220px_minmax(0,1fr)] md:items-start" [class.bg-marca-50/40]="marcado">
-                <label class="flex items-center gap-2.5 text-[13.5px] font-medium md:pt-1"><input type="checkbox" class="size-4 accent-marca-600" [checked]="marcado" (change)="alternarApp(c.clientId)" />{{ c.nombre }}</label>
-                @if (marcado) {
-                  <div>
-                    <div class="flex flex-wrap gap-1.5">
-                      <button type="button" class="permiso-chip" [class.activo]="!elegidos.length" [attr.aria-pressed]="!elegidos.length" (click)="todosDe(c.clientId)">Todos</button>
-                      @for (p of perfilesDe(c.clientId); track p.id) {
-                        <button type="button" class="permiso-chip" [class.activo]="elegidos.includes(p.id)" [attr.aria-pressed]="elegidos.includes(p.id)" (click)="alternarPerfil(p.id)">{{ p.nombre }}</button>
-                      }
+        @if (b.permisos.asignarAccesos) {
+          <fieldset class="animar-aparecer">
+            <legend class="etiqueta requerido"><span class="paso-num">4</span>¿Qué accesos podrá dar?</legend>
+            <p class="-mt-0.5 mb-2 text-[12.5px] text-tenue">Marca los sistemas. En cada uno, deja Todos o elige solo algunos perfiles.</p>
+            <ul class="divide-y divide-linea overflow-hidden rounded-lg border border-linea">
+              @for (c of clientes(); track c.clientId) {
+                @let marcado = b.apps.includes(c.clientId);
+                @let elegidos = elegidosDe(c.clientId);
+                <li class="grid gap-2 p-3 transition-colors md:grid-cols-[220px_minmax(0,1fr)] md:items-start" [class.bg-marca-50/40]="marcado">
+                  <label class="flex items-center gap-2.5 text-[13.5px] font-medium md:pt-1"><input type="checkbox" class="size-4 accent-marca-600" [checked]="marcado" (change)="alternarApp(c.clientId)" />{{ c.nombre }}</label>
+                  @if (marcado) {
+                    <div>
+                      <div class="flex flex-wrap gap-1.5">
+                        <button type="button" class="permiso-chip" [class.activo]="!elegidos.length" [attr.aria-pressed]="!elegidos.length" (click)="todosDe(c.clientId)">Todos</button>
+                        @for (p of perfilesDe(c.clientId); track p.id) {
+                          <button type="button" class="permiso-chip" [class.activo]="elegidos.includes(p.id)" [attr.aria-pressed]="elegidos.includes(p.id)" (click)="alternarPerfil(p.id)">{{ p.nombre }}</button>
+                        }
+                      </div>
+                      <p class="mt-1.5 text-[12px] text-tenue">{{ elegidos.length ? 'Solo podrá dar ' + elegidos.length + ' de ' + perfilesDe(c.clientId).length + ' perfiles.' : 'Podrá dar los ' + perfilesDe(c.clientId).length + ' perfiles de este sistema.' }}</p>
                     </div>
-                    <p class="mt-1.5 text-[12px] text-tenue">{{ elegidos.length ? 'Solo ' + elegidos.length + ' de ' + perfilesDe(c.clientId).length + ' perfiles.' : 'Todos los perfiles (' + perfilesDe(c.clientId).length + '), excepto los de seguridad.' }}</p>
-                  </div>
-                } @else {
-                  <p class="text-[12.5px] text-tenue md:pt-1">No podrá dar perfiles de este aplicativo.</p>
-                }
-              </li>
+                  } @else {
+                    <p class="text-[12.5px] text-tenue md:pt-1">No podrá dar accesos a este sistema.</p>
+                  }
+                </li>
+              }
+            </ul>
+            <p class="mt-2 flex gap-1.5 text-[12.5px] text-tinta-2"><app-icono n="candado" [tam]="14" class="mt-0.5 shrink-0 text-tenue" />Nunca podrá dar perfiles de seguridad ({{ privilegiados() }}). Esos solo los da el oficial de seguridad, uno por uno.</p>
+          </fieldset>
+        }
+        <div>
+          <span class="etiqueta requerido"><span class="paso-num">{{ b.permisos.asignarAccesos ? 5 : 4 }}</span>¿Hasta cuándo?</span>
+          <div class="flex flex-wrap items-center gap-2">
+            @for (m of PLAZOS; track m.meses) {
+              <button type="button" class="chip-filtro" [class.chip-sel]="plazoSel() === m.meses" (click)="elegirPlazo(m.meses)">{{ m.t }}</button>
             }
-          </ul>
-        </fieldset>
+            <app-fecha class="w-full sm:w-44" idCampo="hasta" etiqueta="Fecha de fin" placeholder="u otra fecha" [min]="manana" [(valor)]="hasta" [invalido]="!hasta()" />
+          </div>
+          <p class="mt-1 text-[12px] text-tenue">Ese día deja de ser responsable solo. Puedes renovarlo antes.</p>
+        </div>
         @if (error()) {
           <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
         }
@@ -1516,12 +1529,12 @@ export class IdentidadDetalle implements OnInit {
         </div>
       </form>
 
-      <aside class="tarjeta tarjeta-cuerpo" aria-label="Así quedará el organizador">
+      <aside class="tarjeta tarjeta-cuerpo" aria-label="Así quedará el responsable de accesos">
 <div class="space-y-4 xl:sticky xl:top-20">
         <p class="ey">Así quedará</p>
         <div class="flex items-center gap-3">
           <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"><app-icono n="edificio" [tam]="20" /></span>
-          <div class="min-w-0 leading-tight"><b class="block truncate">Organizador de {{ b.unidad || '…' }}</b><small class="block text-tenue">Hasta el {{ hastaTexto() }}</small></div>
+          <div class="min-w-0 leading-tight"><b class="block truncate">Responsable de accesos de {{ b.unidad || '…' }}</b><small class="block text-tenue">Hasta el {{ hastaTexto() }}</small></div>
         </div>
         <div>
           <p class="text-[12px] font-semibold text-tinta-2">Podrá</p>
@@ -1532,11 +1545,12 @@ export class IdentidadDetalle implements OnInit {
           </ul>
         </div>
         <div>
-          <p class="text-[12px] font-semibold text-tinta-2">Sobre</p>
+          <p class="text-[12px] font-semibold text-tinta-2">A quiénes</p>
           <p class="mt-1 text-[13px]">{{ b.tipos.length ? tiposTexto() : 'Ningún tipo elegido' }} de {{ b.unidad || '…' }}</p>
         </div>
+        @if (b.permisos.asignarAccesos) {
         <div>
-          <p class="text-[12px] font-semibold text-tinta-2">Perfiles que podrá dar <span class="font-normal text-tenue">(siempre con ámbito {{ b.unidad || '…' }})</span></p>
+          <p class="text-[12px] font-semibold text-tinta-2">Accesos que podrá dar <span class="font-normal text-tenue">(siempre con ámbito {{ b.unidad || '…' }})</span></p>
           <ul class="mt-1.5 space-y-1.5 text-[13px]">
             @for (a of b.apps; track a) {
               <li class="rounded-lg bg-slate-50 px-2.5 py-1.5"><b class="block text-[12.5px]">{{ appNombre(a) }}</b><span class="text-tinta-2">{{ elegidosTexto(a) }}</span></li>
@@ -1545,9 +1559,15 @@ export class IdentidadDetalle implements OnInit {
             }
           </ul>
         </div>
+        }
         <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-900">
           <p class="font-semibold">Nunca podrá</p>
-          <p class="mt-0.5">Desbloquear ni reactivar cuentas, cambiar políticas, nombrar otros organizadores, tocar cuentas privilegiadas ni gente de otras unidades. Las altas que pida quedan por aprobar.</p>
+          <ul class="mt-1 list-disc space-y-0.5 pl-4">
+            <li>Dar perfiles de seguridad, como super administrador.</li>
+            <li>Atender a gente de otras unidades ni darse accesos a sí mismo.</li>
+            <li>Nombrar a otros responsables, cambiar políticas, desbloquear ni reactivar cuentas.</li>
+          </ul>
+          <p class="mt-1.5">Las cuentas que registre quedan por aprobar.</p>
         </div>
       </div>
 </aside>
@@ -1575,31 +1595,55 @@ export class Delegar implements OnInit {
   protected readonly error = signal('');
   private readonly sub = signal<string | null>(null);
   protected readonly persona = computed(() => (this.sub() ? this.idp.identidad(this.sub()!) : undefined));
-  /** Si la persona no puede ser organizadora de su unidad, el motivo (y el botón queda apagado). */
+  /** Si la persona no puede ser responsable de accesos de su unidad, el motivo (y el botón queda apagado). */
   protected readonly bloqueo = computed(() => {
     const i = this.persona();
     return i ? this.seg.motivoNoOrganizador(i.sub, i.unidad) : null;
   });
   protected b: BorradorDelegacion = { sub: '', unidad: '', tipos: ['personal_pae'], permisos: { crear: true, suspender: true, baja: false, cerrarSesiones: true, asignarAccesos: true }, apps: ['sgi-web'], hasta: 0 };
-  protected hasta = '';
+  protected readonly hasta = signal('');
   protected readonly manana = isoLocal(this.reloj.ahora() + DIA);
+  protected readonly PLAZOS = [
+    { meses: 3, t: '3 meses' },
+    { meses: 6, t: '6 meses' },
+    { meses: 12, t: '1 año' },
+  ];
+  /** Los perfiles de seguridad que nunca se delegan, por su nombre. */
+  protected readonly privilegiados = computed(() =>
+    this.seg
+      .catalogo()
+      .filter((p) => p.privilegiado)
+      .map((p) => p.nombre)
+      .join(', '),
+  );
+  protected plazoSel(): number | null {
+    return this.PLAZOS.find((m) => this.hasta() === isoLocal(this.finEnMeses(m.meses)))?.meses ?? null;
+  }
+  private finEnMeses(meses: number): number {
+    const d = new Date(this.reloj.ahora());
+    d.setMonth(d.getMonth() + meses);
+    return d.getTime();
+  }
+  protected elegirPlazo(meses: number): void {
+    this.hasta.set(isoLocal(this.finEnMeses(meses)));
+  }
 
   ngOnInit(): void {
     const sub = this.refs.resolver('identidad', this.ref());
     const i = sub ? this.idp.identidad(sub) : undefined;
     if (!i) return this.refs.rechazar(this.ref(), this.vig.actor());
     if (!this.seg.puede(this.idp.personaActual()!.sub, 'delegaciones', i)) {
-      this.seg.denegar(this.vig.actor()!, 'nombrar organizador', i);
+      this.seg.denegar(this.vig.actor()!, 'nombrar responsable de accesos', i);
       void this.router.navigate(['/acceso-denegado'], { queryParams: { motivo: 'permiso' } });
       return;
     }
     this.sub.set(sub);
     const d = this.seg.delegacionDe(sub!);
-    // Solo puede organizar la unidad donde trabaja: así no hay organizadores de una unidad ajena.
-    this.b = d ? { sub: sub!, unidad: i.unidad, tipos: [...d.tipos], permisos: { ...d.permisos }, apps: [...d.apps], perfiles: [...(d.perfiles ?? [])], hasta: d.hasta } : { ...this.b, sub: sub!, unidad: i.unidad, hasta: this.reloj.ahora() + 180 * DIA };
+    // Solo puede organizar la unidad donde trabaja: así no hay responsables de accesos de una unidad ajena.
+    this.b = d ? { sub: sub!, unidad: i.unidad, tipos: [...d.tipos], permisos: { ...d.permisos }, apps: [...d.apps], perfiles: [...(d.perfiles ?? [])], hasta: d.hasta } : { ...this.b, sub: sub!, unidad: i.unidad, hasta: this.finEnMeses(6) };
     if (d && d.unidad !== i.unidad) this.antes.set(d.unidad);
-    this.hasta = isoLocal(this.b.hasta);
-    this.ui.fijar('Nombrar organizador', [MIGA_ADMIN, MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.ref()}` }, { t: 'Organizador' }]);
+    this.hasta.set(isoLocal(this.b.hasta));
+    this.ui.fijar('Nombrar responsable de accesos', [MIGA_ADMIN, MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.ref()}` }, { t: 'Responsable de accesos' }]);
   }
   protected alternarTipo(t: TipoUsuarioId): void {
     this.b.tipos = this.b.tipos.includes(t) ? this.b.tipos.filter((x) => x !== t) : [...this.b.tipos, t];
@@ -1622,7 +1666,7 @@ export class Delegar implements OnInit {
     return this.b.tipos.map((t) => nombreTipo(t)).join(', ');
   }
   protected hastaTexto(): string {
-    const t = new Date(`${this.hasta}T23:59:00`).getTime();
+    const t = new Date(`${this.hasta()}T23:59:00`).getTime();
     return t ? fecha(t) : '…';
   }
   protected elegidosDe(app: string): string[] {
@@ -1637,11 +1681,12 @@ export class Delegar implements OnInit {
   }
   protected continuar(): void {
     this.error.set('');
-    const hasta = new Date(`${this.hasta}T23:59:00`).getTime();
+    const hasta = new Date(`${this.hasta()}T23:59:00`).getTime();
     if (!this.b.apps.length && this.b.permisos.asignarAccesos) return this.error.set('Elige al menos un aplicativo cuyos perfiles pueda dar.');
     if (!this.b.unidad) return this.error.set('Esta persona no tiene unidad. Asígnale una en su ficha.');
     const motivo = this.seg.motivoNoOrganizador(this.b.sub, this.b.unidad);
     if (motivo) return this.error.set(motivo);
+    if (!Object.values(this.b.permisos).some(Boolean)) return this.error.set('Marca al menos una cosa que podrá hacer.');
     if (!this.b.tipos.length) return this.error.set('Elige al menos un tipo de usuario.');
     if (!hasta || hasta <= this.reloj.ahora()) return this.error.set('La fecha de fin debe ser futura.');
     const id = this.borradores.guardar('delegacion', { ...this.b, hasta });
@@ -1650,17 +1695,26 @@ export class Delegar implements OnInit {
 }
 
 // =====================================================================
-// Organizadores de unidad (administración delegada)
+// Responsables de accesos (administración delegada)
 // =====================================================================
 @Component({
   selector: 'app-organizadores',
   imports: [Encabezado, RouterLink, Icono, Avatar, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Organizadores de unidad" sub="Cada organizador administra a la gente de la unidad donde trabaja." />
+    <app-encabezado titulo="Responsables de accesos" />
+    <p class="mt-1 max-w-3xl text-[13.5px] text-tinta-2">Para no esperar a tecnología: una persona de cada unidad registra a sus compañeros y les da accesos. Solo en su unidad y solo con los sistemas y perfiles que tú le permitas.</p>
+    <ol class="escalonar mt-4 grid gap-2.5 md:grid-cols-3">
+      @for (p of COMO; track p.n) {
+        <li class="flex gap-3 rounded-xl border border-linea bg-white p-3">
+          <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-marca-50 text-[13px] font-semibold text-marca-700">{{ p.n }}</span>
+          <span class="min-w-0"><b class="block text-[13.5px]">{{ p.t }}</b><span class="mt-0.5 block text-[12.5px] leading-snug text-tenue">{{ p.d }}</span></span>
+        </li>
+      }
+    </ol>
 
     <section class="tarjeta tarjeta-cuerpo mt-4" aria-labelledby="nombrar-t">
-      <h2 id="nombrar-t" class="seccion-titulo flex items-center gap-2"><app-icono n="usuario-mas" [tam]="18" class="text-marca-600" /> Nombrar organizador</h2>
+      <h2 id="nombrar-t" class="seccion-titulo flex items-center gap-2"><app-icono n="usuario-mas" [tam]="18" class="text-marca-600" /> Nombrar responsable de accesos</h2>
       <form class="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] md:items-start" (submit)="nombrar($event)" novalidate>
         <div>
           <label class="etiqueta requerido" for="o-ofi"><span class="paso-num">1</span>Unidad que administrará</label>
@@ -1725,7 +1779,7 @@ export class Delegar implements OnInit {
       } @empty {
         <div class="tarjeta tarjeta-cuerpo py-10 text-center md:col-span-2 2xl:col-span-3">
           <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"><app-icono n="edificio" [tam]="22" /></span>
-          <p class="mt-2 font-medium">Aún no hay organizadores</p>
+          <p class="mt-2 font-medium">Aún no hay responsables de accesos</p>
         </div>
       }
     </div>
@@ -1740,6 +1794,11 @@ export class Organizadores implements OnInit {
   private readonly ui = inject(Interfaz);
   private readonly reloj = inject(Reloj);
   protected readonly DIA = DIA;
+  protected readonly COMO = [
+    { n: 1, t: 'Eliges a la persona', d: 'Alguien que trabaja en la unidad. Se encarga solo de la gente de ahí.' },
+    { n: 2, t: 'Le marcas los límites', d: 'Qué puede hacer y qué accesos puede dar: qué sistemas y qué perfiles. Nunca perfiles de seguridad.' },
+    { n: 3, t: 'Ella atiende a su gente', d: 'Registra a sus compañeros y les da accesos. Todo queda en la bitácora y puedes cambiarlo o quitarlo.' },
+  ];
   readonly unidadQ = input<string>(undefined, { alias: 'unidad' });
   /** Persona recién registrada desde aquí: vuelve ya elegida. */
   readonly nuevoQ = input<string>(undefined, { alias: 'nuevo' });
@@ -1753,7 +1812,7 @@ export class Organizadores implements OnInit {
   protected readonly vigentes = computed(() => this.seg.delegaciones().filter((d) => d.estado === 'vigente' && d.hasta > this.ahora()));
   /** Personal del PAE activo que trabaja en la unidad elegida. */
   private readonly deLaUnidad = computed(() => this.idp.identidades().filter((i) => i.tipo === 'personal_pae' && i.estado === 'activa' && !!this.oficina() && i.unidad === this.oficina()));
-  /** Solo quienes trabajan en esa unidad, aún no son organizadores y no tienen permisos altos. */
+  /** Solo quienes trabajan en esa unidad, aún no son responsables de accesos y no tienen permisos altos. */
   protected readonly candidatos = computed<OpcionSelector[]>(() => {
     const ya = new Set(this.vigentes().map((d) => d.sub));
     return this.deLaUnidad()
@@ -1767,17 +1826,17 @@ export class Organizadores implements OnInit {
     const n = this.deLaUnidad().length;
     const u = this.oficina();
     if (!n) return `Aún no hay personal del PAE registrado en ${u}.`;
-    return n === 1 ? `La única persona de ${u} ya es organizadora o tiene permisos altos.` : `Las ${n} personas de ${u} ya son organizadoras o tienen permisos altos.`;
+    return n === 1 ? `La única persona de ${u} ya es responsable de accesos o tiene permisos altos.` : `Las ${n} personas de ${u} ya son responsables de accesos o tienen permisos altos.`;
   });
   protected readonly oficinas = computed<OpcionSelector[]>(() =>
     opcionesDe(this.seg.unidadesActivas().filter((u) => !this.seg.esExterna(u)).map((u) => u.nombre)).map((o) => {
       const org = this.seg.usoDe(o.valor).organizadores.map((s) => this.idp.identidad(s)?.nombre ?? s);
-      return { ...o, detalle: org.length ? `Ya la administra ${org.join(', ')}` : 'Sin organizador' };
+      return { ...o, detalle: org.length ? `Ya la administra ${org.join(', ')}` : 'Sin responsable de accesos' };
     }),
   );
 
   ngOnInit(): void {
-    this.ui.fijar('Organizadores', [MIGA_ADMIN, MIGA_ID, { t: 'Organizadores' }]);
+    this.ui.fijar('Responsables de accesos', [MIGA_ADMIN, MIGA_ID, { t: 'Responsables de accesos' }]);
     this.elegirOficina(this.oficina());
     const nuevo = this.refs.resolver('identidad', this.nuevoQ());
     if (nuevo && this.candidatos().some((o) => o.valor === nuevo)) this.persona.set(nuevo);

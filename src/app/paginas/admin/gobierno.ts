@@ -6,6 +6,7 @@ import { Columna, Tabla } from '../../ui/tabla';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { AreaTexto } from '../../ui/area-texto';
 import { CampoFecha } from '../../ui/fecha';
+import { Secciones } from '../../ui/secciones';
 import { Idp } from '../../nucleo/idp';
 import { EVENTOS_AVISO, SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
@@ -70,81 +71,16 @@ abstract class Base {
 }
 
 // =====================================================================
-// Perfiles de acceso: el catálogo completo, de todos los sistemas
-// =====================================================================
-type FilaPerfil = PerfilCatalogo & { personas: number; cargos: string[]; prohibidos: number };
-
-@Component({
-  selector: 'app-perfiles',
-  imports: [Encabezado, Tabla, Icono, RouterLink],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-encabezado titulo="Perfiles de acceso" sub="Todos los perfiles de todos los sistemas: para quién son, cuántas personas los tienen, qué cargos los reciben y con cuáles no se pueden juntar.">
-      <a routerLink="/admin/aplicativos" class="btn"><app-icono n="capas" [tam]="16" /> Ver sistemas</a>
-    </app-encabezado>
-    <p class="mt-3 max-w-3xl text-[13px] text-tenue">Los perfiles se crean dentro de cada sistema, con sus permisos. Aquí los ves todos juntos para decidir rápido.</p>
-    <div class="mt-4">
-      <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por perfil, sistema o cargo" ordenInicial="sistema" vacio="No hay perfiles." (accion)="alAccion($event)" (abrir)="abrir($event)" />
-    </div>
-  `,
-})
-export class PerfilesPagina extends Base implements OnInit {
-  protected readonly filas = computed<FilaPerfil[]>(() => {
-    const accesos = this.seg.accesosConEstado().filter((a) => a.vigencia !== 'vencido');
-    const reglas = this.seg.reglasCargo().filter((r) => r.estado === 'vigente');
-    const prohibidas = this.seg.restriccionesVigentes();
-    return this.seg.catalogo().map((p) => ({
-      ...p,
-      personas: new Set(accesos.filter((a) => a.perfil === p.id).map((a) => a.sub)).size,
-      cargos: [...new Set(reglas.filter((r) => r.perfil === p.id).flatMap((r) => r.cargos ?? []))],
-      prohibidos: prohibidas.filter((r) => r.perfiles.includes(p.id)).length,
-    }));
-  });
-  protected readonly idFila = (f: FilaPerfil) => f.id;
-  protected readonly columnas: Columna<FilaPerfil>[] = [
-    { id: 'perfil', titulo: 'Perfil', valor: (f) => f.nombre, sub: (f) => f.descripcion, movil: true },
-    { id: 'sistema', titulo: 'Sistema', valor: (f) => this.sistema(f.app), movil: true },
-    { id: 'para', titulo: 'Para', valor: (f) => this.tiposTexto(f.tipos) },
-    { id: 'personas', titulo: 'Personas', valor: (f) => String(f.personas), orden: (f) => f.personas, movil: true },
-    { id: 'cargos', titulo: 'Lo reciben por cargo', valor: (f) => f.cargos.join(', ') || '—' },
-    { id: 'prohibidos', titulo: 'No se junta con', valor: (f) => (f.prohibidos ? this.noSeJunta(f.id) : '—'), tono: (f) => (f.prohibidos ? 'peligro' : null), orden: (f) => f.prohibidos },
-    { id: 'nivel', titulo: 'Nivel', valor: (f) => (f.privilegiado ? 'Sistema de seguridad' : 'Normal'), tono: (f) => (f.privilegiado ? 'aviso' : null) },
-  ];
-  protected readonly acciones = (f: FilaPerfil): ItemMenu[] => [
-    ...(f.app !== 'consola' ? [{ id: 'sistema', etiqueta: 'Ver el sistema y sus permisos', icono: 'capas' }] : []),
-    { id: 'cargo', etiqueta: 'Darlo por cargo', icono: 'credencial', deshabilitado: !this.permisos().has('cargos') || !!f.privilegiado, ayuda: f.privilegiado ? 'Los perfiles del sistema de seguridad se dan uno por uno' : undefined },
-    { id: 'prohibir', etiqueta: 'Prohibir combinarlo con otro', icono: 'prohibido', deshabilitado: !this.permisos().has('restricciones'), ayuda: this.permisos().has('restricciones') ? undefined : 'Lo define el oficial de seguridad' },
-  ];
-
-  ngOnInit(): void {
-    this.ui.fijar('Perfiles de acceso', [MIGA_ADMIN, { t: 'Perfiles de acceso' }]);
-  }
-  private noSeJunta(id: string): string {
-    return this.seg
-      .restriccionesVigentes()
-      .filter((r) => r.perfiles.includes(id))
-      .map((r) => this.perfilNombre(r.perfiles.find((x) => x !== id)!))
-      .join(', ');
-  }
-  protected abrir(f: FilaPerfil): void {
-    if (f.app !== 'consola') void this.router.navigate(['/admin/aplicativos', this.refs.de('cliente', f.app)]);
-  }
-  protected alAccion(e: { id: string; fila: FilaPerfil }): void {
-    if (e.id === 'sistema') return this.abrir(e.fila);
-    if (e.id === 'cargo') void this.router.navigate(['/admin/perfiles-cargo'], { queryParams: { perfil: e.fila.id } });
-    if (e.id === 'prohibir') void this.router.navigate(['/admin/restricciones'], { queryParams: { a: e.fila.id } });
-  }
-}
-
-// =====================================================================
-// Perfiles por cargo: quien tiene tal cargo recibe tales perfiles
+// Accesos automáticos por cargo: quien tiene tal cargo recibe tales perfiles
 // =====================================================================
 @Component({
   selector: 'app-perfiles-cargo',
-  imports: [Encabezado, Icono, Selector, AreaTexto, Avatar],
+  imports: [Encabezado, Icono, Selector, AreaTexto, Avatar, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Perfiles por cargo" sub="Define qué perfiles corresponden a cada cargo. Quien llegue con ese cargo los recibe solo, sin pedirlos." />
+    <app-encabezado titulo="Accesos por cargo" sub="Elige un cargo y los perfiles que le tocan. Quien ocupe ese cargo, hoy o después, los recibe solo, sin pedirlos.">
+      <a routerLink="/admin/accesos/automaticos" class="btn"><app-icono n="chevron-izq" [tam]="16" /> Volver a Automáticos</a>
+    </app-encabezado>
 
     <div class="mt-5 grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
       <!-- Cargos -->
@@ -308,7 +244,7 @@ export class PerfilesCargoPagina extends Base implements OnInit {
   });
 
   ngOnInit(): void {
-    this.ui.fijar('Perfiles por cargo', [MIGA_ADMIN, { t: 'Perfiles por cargo' }]);
+    this.ui.fijar('Accesos por cargo', [MIGA_ADMIN, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Automáticos', url: '/admin/accesos/automaticos' }, { t: 'Por cargo' }]);
     const inicial = this.cargoQ() ?? this.cargos().find((c) => c.perfiles)?.cargo ?? this.cargos()[0]?.cargo ?? '';
     this.cargo.set(inicial);
     if (this.perfilQ() && this.seg.perfil(this.perfilQ()!)) this.perfil.set(this.perfilQ()!);
@@ -339,7 +275,7 @@ export class PerfilesCargoPagina extends Base implements OnInit {
   imports: [Encabezado, Icono, Selector, AreaTexto, Avatar, Cifra],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Combinaciones prohibidas" sub="Perfiles que una misma persona no puede tener juntos. Estas reglas mandan sobre cualquier acceso: nadie puede darlos juntos, ni a mano, ni por cargo, grupo, solicitud o delegación." />
+    <app-encabezado titulo="Combinaciones prohibidas" sub="Perfiles que una misma persona no puede tener juntos. Estas reglas mandan sobre cualquier acceso: nadie puede darlos juntos, ni a mano, ni por cargo, grupo, solicitud o reemplazo." />
 
     <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
       <app-cifra etiqueta="Reglas vigentes" [valor]="vigentes().length" icono="prohibido" url="/admin/restricciones" nota="Prevalecen sobre los accesos" />
@@ -493,25 +429,26 @@ export class RestriccionesPagina extends Base implements OnInit {
 }
 
 // =====================================================================
-// Delegaciones temporales: prestar accesos por vacaciones o licencia
+// Reemplazos: prestar accesos por vacaciones o licencia, hasta una fecha
 // =====================================================================
 type FilaReemplazo = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' };
 
 @Component({
   selector: 'app-reemplazos',
-  imports: [Encabezado, Icono, Selector, AreaTexto, Tabla, RouterLink, CampoFecha],
+  imports: [Encabezado, Icono, Selector, AreaTexto, Tabla, RouterLink, CampoFecha, Secciones],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Delegaciones temporales" sub="Cuando alguien sale de vacaciones o con licencia, presta sus accesos a otra persona por un tiempo. Vencen solos en la fecha elegida.">
+    <app-encabezado titulo="Accesos" sub="Quién puede hacer qué, dónde y hasta cuándo. Elige abajo cómo quieres verlo.">
       @if (puedeCrear() && !abierto()) {
-        <button type="button" class="btn-primario" (click)="abierto.set(true)"><app-icono n="mas" [tam]="16" /> Nueva delegación</button>
+        <button type="button" class="btn-primario" (click)="abierto.set(true)"><app-icono n="mas" [tam]="16" /> Nuevo reemplazo</button>
       }
     </app-encabezado>
+    <app-secciones seccion="accesos" activa="reemplazos" />
 
     @if (abierto()) {
       <section class="tarjeta tarjeta-cuerpo animar-aparecer mt-5">
         <div class="flex items-center gap-2">
-          <h2 class="seccion-titulo flex-1">Nueva delegación temporal</h2>
+          <h2 class="seccion-titulo flex-1">Nuevo reemplazo</h2>
           <button type="button" class="btn-icono" aria-label="Cerrar" (click)="cerrar()"><app-icono n="x" [tam]="18" /></button>
         </div>
         <div class="mt-3 grid gap-5 lg:grid-cols-2">
@@ -570,20 +507,20 @@ type FilaReemplazo = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencid
             <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
           }
           <button type="button" class="btn" (click)="cerrar()">Cancelar</button>
-          <button type="button" class="btn-primario" [disabled]="!!pendiente()" (click)="crear()"><app-icono n="check" [tam]="16" /> Delegar</button>
+          <button type="button" class="btn-primario" [disabled]="!!pendiente()" (click)="crear()"><app-icono n="check" [tam]="16" /> Guardar reemplazo</button>
         </div>
       </section>
     }
 
-    <div class="pestanas mt-6" role="tablist" aria-label="Delegaciones">
+    <div class="pestanas mt-6" role="tablist" aria-label="Reemplazos">
       @for (t of pestanas(); track t.id) {
         <button type="button" role="tab" class="pestana" [class.activa]="vista() === t.id" [attr.aria-selected]="vista() === t.id" (click)="vista.set(t.id)"><app-icono [n]="t.icono" [tam]="16" />{{ t.t }}<span class="contador">{{ t.n }}</span></button>
       }
     </div>
     <div class="mt-4">
-      <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por persona, titular o perfil" ordenInicial="vigencia" [vacio]="vista() === 'vigentes' ? 'No hay delegaciones vigentes.' : 'No hay delegaciones vencidas.'" (accion)="alAccion($event)" (abrir)="verPersona($event.sub)" />
+      <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por persona, titular o perfil" ordenInicial="vigencia" [vacio]="vista() === 'vigentes' ? 'No hay reemplazos vigentes.' : 'No hay reemplazos vencidos.'" (accion)="alAccion($event)" (abrir)="verPersona($event.sub)" />
     </div>
-    <p class="mt-4 flex gap-2 text-[13px] text-tenue"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0" /><span>¿Quieres que alguien administre a la gente de una unidad? Eso es un <a routerLink="/admin/organizadores" class="enlace">organizador de unidad</a>.</span></p>
+    <p class="mt-4 flex gap-2 text-[13px] text-tenue"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0" /><span>¿Quieres que alguien administre a la gente de una unidad? Eso es un <a routerLink="/admin/organizadores" class="enlace">responsable de accesos de la unidad</a>.</span></p>
   `,
 })
 export class ReemplazosPagina extends Base implements OnInit {
@@ -601,7 +538,7 @@ export class ReemplazosPagina extends Base implements OnInit {
   private readonly todas = computed(() => this.seg.reemplazos());
   protected readonly pestanas = computed(() => [
     { id: 'vigentes' as const, t: 'Vigentes', icono: 'reloj', n: this.todas().filter((a) => a.vigencia !== 'vencido').length },
-    { id: 'vencidas' as const, t: 'Vencidas', icono: 'historial', n: this.todas().filter((a) => a.vigencia === 'vencido').length },
+    { id: 'vencidas' as const, t: 'Terminados', icono: 'historial', n: this.todas().filter((a) => a.vigencia === 'vencido').length },
   ]);
   protected readonly filas = computed(() => this.todas().filter((a) => (this.vista() === 'vigentes' ? a.vigencia !== 'vencido' : a.vigencia === 'vencido')));
   protected readonly idFila = (a: FilaReemplazo) => a.id;
@@ -643,7 +580,7 @@ export class ReemplazosPagina extends Base implements OnInit {
   protected readonly pendiente = computed(() => this.seg.problemaReemplazo({ titular: this.titular(), suplente: this.suplente(), aids: this.aids(), hasta: this.hasta(), motivo: this.motivo() }) ?? '');
 
   ngOnInit(): void {
-    this.ui.fijar('Delegaciones temporales', [MIGA_ADMIN, { t: 'Delegaciones temporales' }]);
+    this.ui.fijar('Accesos · Reemplazos', [MIGA_ADMIN, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Reemplazos' }]);
   }
   protected estadoDe(aid: string) {
     return this.revision().find((x) => x.aid === aid);

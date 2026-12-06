@@ -132,10 +132,10 @@ const MOTIVOS: Record<string, string[]> = {
   'revocar-delegacion': [
     'Terminó la necesidad de administración delegada en la unidad.',
     'La persona cambió de cargo o de unidad.',
-    'Se nombrará a otro organizador para la unidad.',
+    'Se nombrará a otro responsable de accesos para la unidad.',
     'Uso indebido de las facultades delegadas.',
     'Pedido de la jefatura de la unidad territorial.',
-    'Licencia prolongada del organizador.',
+    'Licencia prolongada del responsable de accesos.',
     'Reorganización de la unidad.',
     'Revisión periódica: la delegación ya no se usa.',
     'Fin del periodo acordado con la sede central.',

@@ -5,6 +5,7 @@ import { filter, map } from 'rxjs';
 import { Icono } from './icono';
 import { Avatar, Cargando, esperar } from './comunes';
 import { CambioPerfil } from './perfiles';
+import { porDecidir, porRevisar } from './secciones';
 import { SegApi } from '../nucleo/seg-api';
 import { Interfaz } from '../nucleo/ui-estado';
 import { Idp } from '../nucleo/idp';
@@ -29,8 +30,14 @@ interface ItemNav {
   icono: string;
   permiso?: Permiso;
   exacto?: boolean;
+  /** Otras palabras con las que se encuentra en el buscador (lo que la gente escribiría). */
+  claves?: string;
+  /** Otras rutas que también pertenecen a esta entrada (sus pestañas). */
+  tambien?: string[];
+  /** Si no tiene el permiso principal pero sí este, entra por esta otra ruta. */
+  alterno?: { url: string; permiso: Permiso };
   /** Muestra un contador de pendientes junto al nombre. */
-  contador?: 'solicitudes' | 'revisiones';
+  contador?: 'aprobar';
   /** Orden de la puesta en marcha (se ve como un número). */
   paso?: number;
 }
@@ -61,7 +68,7 @@ const GRUPOS_ADMIN: GrupoNav[] = [
   },
   {
     t: 'Catálogo de sistemas',
-    items: [{ t: 'Aplicativos y claves', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 2 }],
+    items: [{ t: 'Aplicativos y claves', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 2, claves: 'sistemas perfiles permisos modulos opciones' }],
   },
   {
     t: 'Autenticación',
@@ -73,24 +80,20 @@ const GRUPOS_ADMIN: GrupoNav[] = [
   {
     t: 'Identidades',
     items: [
-      { t: 'Organizadores', url: '/admin/organizadores', icono: 'red', permiso: 'delegaciones', paso: 4 },
+      { t: 'Responsables', url: '/admin/organizadores', icono: 'red', permiso: 'delegaciones', paso: 4, claves: 'responsables de accesos delegar encargado representante organizador registrar usuarios compañeros dar accesos unidad' },
       { t: 'Usuarios', url: '/admin/identidades', icono: 'usuarios', permiso: 'identidades.ver', paso: 5 },
     ],
   },
   {
     t: 'Gobierno de acceso',
     items: [
-      { t: 'Perfiles de acceso', url: '/admin/perfiles', icono: 'rejilla', permiso: 'perfiles', exacto: true },
-      { t: 'Perfiles por cargo', url: '/admin/perfiles-cargo', icono: 'credencial', permiso: 'perfiles' },
-      { t: 'Asignación de accesos', url: '/admin/accesos', icono: 'llave', permiso: 'accesos.asignar', paso: 6 },
-      { t: 'Aprobaciones', url: '/admin/solicitudes', icono: 'usuario-check', permiso: 'solicitudes', contador: 'solicitudes' },
-      { t: 'Delegaciones temporales', url: '/admin/delegaciones', icono: 'reloj', permiso: 'reemplazos' },
-      { t: 'Revisión de accesos', url: '/admin/revisiones', icono: 'escudo-check', permiso: 'revisiones.revisar', contador: 'revisiones', paso: 7 },
+      { t: 'Accesos', url: '/admin/accesos', icono: 'llave', permiso: 'accesos.asignar', claves: 'perfiles dar quitar renovar vencer automaticos grupo cargo reemplazo vacaciones licencia',  tambien: ['/admin/accesos'], alterno: { url: '/admin/accesos/reemplazos', permiso: 'reemplazos' }, paso: 6 },
+      { t: 'Por aprobar', url: '/admin/solicitudes', icono: 'usuario-check', permiso: 'solicitudes', claves: 'aprobaciones solicitudes pedidos altas revision periodica',  tambien: ['/admin/revisiones'], alterno: { url: '/admin/revisiones', permiso: 'revisiones.revisar' }, contador: 'aprobar', paso: 7 },
     ],
   },
   {
     t: 'Controles y seguridad',
-    items: [{ t: 'Combinaciones prohibidas', url: '/admin/restricciones', icono: 'prohibido', permiso: 'restricciones.ver' }],
+    items: [{ t: 'Combinaciones prohibidas', url: '/admin/restricciones', icono: 'prohibido', permiso: 'restricciones.ver', claves: 'separacion de funciones conflicto de intereses reglas perfiles juntos' }],
   },
   {
     t: 'Auditoría y notificaciones',
@@ -102,6 +105,16 @@ const GRUPOS_ADMIN: GrupoNav[] = [
   },
 ];
 const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
+/** La entrada tal como la ve esta persona: con su ruta principal, con la alterna o ninguna. */
+function visible(i: ItemNav, p: Set<Permiso>): ItemNav | null {
+  if (!i.permiso || p.has(i.permiso)) return i;
+  return i.alterno && p.has(i.alterno.permiso) ? { ...i, url: i.alterno.url } : null;
+}
+/** Si la ruta abierta pertenece a esta entrada (o a una de sus pestañas). */
+function coincide(i: ItemNav, ruta: string): boolean {
+  if (i.exacto) return ruta === i.url;
+  return [i.url, ...(i.tambien ?? []), ...(i.alterno ? [i.alterno.url] : [])].some((u) => ruta === u || ruta.startsWith(u + '/'));
+}
 
 /** Marco del portal: barra superior, menú lateral, migas, pie y barra inferior en móvil. */
 @Component({
@@ -127,7 +140,7 @@ const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
             @for (g of grupos(); track g.t) {
               <p class="ey titulo-grupo px-2 pt-5 pb-1.5">{{ g.t }}</p>
               @for (i of g.items; track i.url) {
-                <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" [routerLinkActiveOptions]="{ exact: !!i.exacto }" class="relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" class="shrink-0" /><span class="texto-menu flex-1 truncate">{{ i.t }}</span>@if (contar(i); as n) {<span class="contador-nav" [attr.aria-label]="n + ' pendientes'">{{ n }}</span>}@if (i.paso) {<span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>}</a>
+                <a [routerLink]="i.url" [class]="activa(i)" [attr.aria-current]="activa(i) ? 'page' : null" class="relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" class="shrink-0" /><span class="texto-menu flex-1 truncate">{{ i.t }}</span>@if (contar(i); as n) {<span class="contador-nav" [attr.aria-label]="n + ' pendientes'">{{ n }}</span>}@if (i.paso) {<span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>}</a>
               }
             }
           </nav>
@@ -325,7 +338,7 @@ const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
         @for (g of grupos(); track g.t) {
           <p class="ey px-2 pt-4 pb-1.5">{{ g.t }}</p>
           @for (i of g.items; track i.url) {
-            <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" [routerLinkActiveOptions]="{ exact: !!i.exacto }" class="cajon-item mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-tinta-2 transition-colors hover:bg-slate-50"><app-icono [n]="i.icono" /><span class="flex-1 truncate">{{ i.t }}</span>@if (contar(i); as n) {<span class="contador-nav">{{ n }}</span>}@if (i.paso) {<span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>}</a>
+            <a [routerLink]="i.url" [class]="activa(i)" [attr.aria-current]="activa(i) ? 'page' : null" class="cajon-item mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-tinta-2 transition-colors hover:bg-slate-50"><app-icono [n]="i.icono" /><span class="flex-1 truncate">{{ i.t }}</span>@if (contar(i); as n) {<span class="contador-nav">{{ n }}</span>}@if (i.paso) {<span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>}</a>
           }
         }
       </nav>
@@ -441,34 +454,33 @@ export class Marco {
       ...(permisos.has('identidades.importar') ? [{ t: 'Importar usuarios (CSV)', url: '/admin/identidades/importar', icono: 'descargar', grupo: 'Acciones rápidas' }] : []),
       ...(permisos.has('accesos.asignar') ? [{ t: 'Dar acceso a un grupo o a varias personas', url: '/admin/accesos/dar', icono: 'llave', grupo: 'Acciones rápidas' }] : []),
       ...(permisos.has('unidades') ? [{ t: 'Nueva unidad', url: '/admin/unidades/nueva', icono: 'edificio', grupo: 'Acciones rápidas' }] : []),
-      ...(permisos.has('delegaciones') ? [{ t: 'Nombrar organizador de unidad', url: '/admin/organizadores', icono: 'red', grupo: 'Acciones rápidas' }] : []),
-      ...(permisos.has('revisiones') ? [{ t: 'Nueva revisión de accesos', url: '/admin/revisiones/nueva', icono: 'escudo-check', grupo: 'Acciones rápidas' }] : []),
-      ...(permisos.has('reemplazos') ? [{ t: 'Delegar accesos por vacaciones o licencia', url: '/admin/delegaciones', icono: 'reloj', grupo: 'Acciones rápidas' }] : []),
+      ...(permisos.has('delegaciones') ? [{ t: 'Nombrar responsable de accesos de la unidad', url: '/admin/organizadores', icono: 'red', grupo: 'Acciones rápidas', claves: 'delegar encargado representante permiso registrar usuarios compañeros dar accesos' }] : []),
+      ...(permisos.has('revisiones') ? [{ t: 'Nueva revisión periódica de accesos', url: '/admin/revisiones/nueva', icono: 'escudo-check', grupo: 'Acciones rápidas' }] : []),
+      ...(permisos.has('reemplazos') ? [{ t: 'Reemplazo por vacaciones o licencia', url: '/admin/accesos/reemplazos', icono: 'reloj', grupo: 'Acciones rápidas' }] : []),
       ...(permisos.has('restricciones') ? [{ t: 'Prohibir una combinación de perfiles', url: '/admin/restricciones', icono: 'prohibido', grupo: 'Acciones rápidas' }] : []),
     ];
-    return [...MI_ESPACIO.map((i) => ({ ...i, grupo: 'Mi espacio' })), ...this.grupos().flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.t }))), ...rapidas].filter((i) => !q || norm(i.t).includes(q));
+    return [...MI_ESPACIO.map((i) => ({ ...i, grupo: 'Mi espacio' })), ...this.grupos().flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.t }))), ...rapidas].filter((i) => !q || q.split(/\s+/).every((w) => norm(`${i.t} ${i.claves ?? ''}`).includes(w)));
   });
   protected readonly abiertos = computed(() => (this.idp.sesionActual()?.clientes ?? []).map((c) => this.idp.cliente(c)?.nombre ?? c));
 
   private readonly url = toSignal(this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => this.router.url)), { initialValue: this.router.url });
-  protected readonly admin = computed(() => ADMIN.filter((i) => !i.permiso || this.vig.contexto().permisos.has(i.permiso)));
+  protected readonly admin = computed(() => ADMIN.filter((i) => visible(i, this.vig.contexto().permisos)));
   protected readonly grupos = computed(() => {
     const p = this.vig.contexto().permisos;
-    return GRUPOS_ADMIN.map((g) => ({ t: g.t, items: g.items.filter((i) => !i.permiso || p.has(i.permiso)) })).filter((g) => g.items.length);
+    return GRUPOS_ADMIN.map((g) => ({ t: g.t, items: g.items.map((i) => visible(i, p)).filter((i): i is ItemNav => !!i) })).filter((g) => g.items.length);
   });
-  /** Pendientes que esta persona puede resolver: accesos pedidos y altas por aprobar. */
-  protected readonly pendientes = computed(() => {
+  /** Lo que espera a esta persona en Por aprobar: pedidos que puede decidir y accesos que le toca revisar. */
+  protected readonly porAprobar = computed(() => {
     const yo = this.idp.personaActual()?.sub ?? '';
-    const c = this.vig.contexto();
-    if (!c.permisos.has('solicitudes')) return 0;
-    const accesos = this.seg.solicitudesVisibles(yo).filter((s) => s.estado === 'pendiente' && this.seg.puedeDecidir(yo, s)).length;
-    const altas = c.permisos.has('identidades.aprobar') ? this.seg.visiblesPara(yo).filter((i) => i.estado === 'pendiente').length : 0;
-    return accesos + altas;
+    return porDecidir(this.seg, yo, this.vig.contexto().permisos) + porRevisar(this.seg, yo);
   });
-  /** Accesos que esta persona tiene por revisar en revisiones abiertas. */
-  protected readonly porRevisar = computed(() => this.seg.porRevisarDe(this.idp.personaActual()?.sub ?? '').reduce((n, x) => n + x.items.length, 0));
   protected contar(i: ItemNav): number {
-    return i.contador === 'solicitudes' ? this.pendientes() : i.contador === 'revisiones' ? this.porRevisar() : 0;
+    return i.contador === 'aprobar' ? this.porAprobar() : 0;
+  }
+  private readonly ruta = computed(() => this.url().split(/[?#]/)[0]);
+  /** Clases de la entrada abierta: también cuenta cuando estás en una de sus pestañas. */
+  protected activa(i: ItemNav): string {
+    return coincide(i, this.ruta()) ? '!bg-marca-50 !text-marca-700 font-semibold' : '';
   }
   protected readonly abajo = computed<ItemNav[]>(() => [
     { t: 'Inicio', url: '/inicio', icono: 'inicio' },
@@ -519,9 +531,9 @@ export class Marco {
     if (!op) return;
     this.ui.avisar(`Ahora trabajas como ${op.nombre}`, 'ok');
     const url = this.router.url.split('?')[0];
-    const item = [...ADMIN].reverse().find((i) => url === i.url || url.startsWith(i.url + '/'));
+    const item = [...ADMIN].reverse().find((i) => coincide(i, url));
     const permisos = this.vig.contexto().permisos;
-    if (url.startsWith('/admin') && (!item || (item.permiso && !permisos.has(item.permiso)))) void this.router.navigateByUrl(permisos.has('consola') ? '/admin' : '/inicio');
+    if (url.startsWith('/admin') && (!item || !visible(item, permisos))) void this.router.navigateByUrl(permisos.has('consola') ? '/admin' : '/inicio');
   }
   protected abrirBusqueda(e: Event): void {
     e.preventDefault();

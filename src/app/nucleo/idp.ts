@@ -966,7 +966,7 @@ export class Idp {
   // API de administración (solo la llama el seg-api, que ya comprobó el permiso)
   // =====================================================================
   private registrarAdmin(tipo: Parameters<Bitacora['registrar']>[0]['tipo'], actor: Actor, detalle: string, extra: Partial<Parameters<Bitacora['registrar']>[0]> = {}): void {
-    const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
+    const como = actor.comoOrganizador ? ` (como responsable de accesos de ${actor.comoOrganizador})` : '';
     this.bitacora.registrar({ tipo, actor: actor.nombre + como, actorSub: actor.sub, ip: IP_LOCAL, detalle, resultado: 'ok', ...extra });
   }
 

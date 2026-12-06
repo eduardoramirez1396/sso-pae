@@ -8,6 +8,7 @@ import { OpcionSelector, Selector } from '../../ui/selector';
 import { AreaTexto } from '../../ui/area-texto';
 import { CampoFecha } from '../../ui/fecha';
 import { Ayuda, AYUDA } from '../../ui/ayuda';
+import { Secciones } from '../../ui/secciones';
 import { Idp } from '../../nucleo/idp';
 import { SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
@@ -16,33 +17,33 @@ import { PasosAlta } from '../../ui/pasos-alta';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, isoLocal, Reloj } from '../../nucleo/reloj';
 import { nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
-import { Asignacion, TipoUsuarioId } from '../../nucleo/modelo';
+import { Asignacion, ReglaAcceso, TipoUsuarioId } from '../../nucleo/modelo';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
-const MIGA_ACC = { t: 'Asignación de accesos', url: '/admin/accesos' };
-type Vista = 'todos' | 'por_vencer' | 'vencidos' | 'grupos';
+const MIGA_ACC = { t: 'Accesos', url: '/admin/accesos' };
+type Vista = 'todos' | 'por_vencer' | 'vencidos';
 type FilaAcceso = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' };
 
 // =====================================================================
-// Accesos: quién tiene qué, dónde y hasta cuándo
+// Accesos por persona: quién tiene qué, dónde y hasta cuándo
 // =====================================================================
 @Component({
   selector: 'app-accesos',
-  imports: [Encabezado, Cifra, Tabla, Icono, RouterLink],
+  imports: [Encabezado, Cifra, Tabla, Icono, RouterLink, Secciones],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Asignación de accesos" [sub]="esOrg() ? 'Los accesos de ' + unidad() + ': quién puede hacer qué, dónde y hasta cuándo.' : 'Quién puede hacer qué, dónde y hasta cuándo: persona, cargo, perfil, sistema, ámbito, vigencia y cómo llegó cada acceso.'">
+    <app-encabezado titulo="Accesos" [sub]="esOrg() ? 'Los accesos de ' + unidad() + ': quién puede hacer qué, dónde y hasta cuándo.' : 'Quién puede hacer qué, dónde y hasta cuándo. Elige abajo cómo quieres verlo.'">
       <a routerLink="/admin/accesos/dar" class="btn-primario"><app-icono n="llave" [tam]="16" /> Dar acceso</a>
     </app-encabezado>
+    <app-secciones seccion="accesos" activa="persona" />
 
-    <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
       <app-cifra etiqueta="Accesos vigentes" [valor]="cifras().vigentes" icono="llave" url="/admin/accesos" [q]="{ vista: 'todos' }" [nota]="cifras().personas + ' personas con algún acceso'" />
       <app-cifra etiqueta="Por vencer" [valor]="cifras().porVencer" icono="reloj" tono="aviso" url="/admin/accesos" [q]="{ vista: 'por_vencer' }" nota="En los próximos 15 días" />
       <app-cifra etiqueta="Vencidos" [valor]="cifras().vencidos" icono="alerta" tono="peligro" url="/admin/accesos" [q]="{ vista: 'vencidos' }" nota="Ya no valen: renueva o quita" />
-      <app-cifra etiqueta="Accesos a grupos" [valor]="cifras().grupos" icono="usuarios" tono="info" url="/admin/accesos" [q]="{ vista: 'grupos' }" [nota]="cifras().automaticos + ' llegan solos a los nuevos'" />
     </div>
 
-    <div class="pestanas mt-6" role="tablist" aria-label="Accesos">
+    <div class="pestanas mt-6" role="tablist" aria-label="Vigencia">
       @for (t of pestanas(); track t.id) {
         <button type="button" role="tab" class="pestana" [class.activa]="vista() === t.id" [attr.aria-selected]="vista() === t.id" (click)="vista.set(t.id)">
           <app-icono [n]="t.icono" [tam]="16" />{{ t.t }}<span class="contador">{{ t.n }}</span>
@@ -51,48 +52,7 @@ type FilaAcceso = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' 
     </div>
 
     <div class="mt-4">
-      @if (vista() === 'grupos') {
-        <div class="escalonar grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-          @for (r of reglas(); track r.id) {
-            <article class="tarjeta tarjeta-cuerpo flex flex-col" [class.opacity-70]="r.estado !== 'vigente'">
-              <div class="flex items-start gap-3">
-                <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"><app-icono n="usuarios" [tam]="20" /></span>
-                <div class="min-w-0 flex-1">
-                  <b class="block truncate">{{ perfilNombre(r.perfil) }}</b>
-                  <small class="block truncate text-tenue">{{ appDe(r.perfil) }} · {{ r.id }}</small>
-                </div>
-                <span [class]="r.estado === 'vigente' ? 'i-ok' : 'i-neutra'">{{ r.estado === 'vigente' ? 'Vigente' : 'Retirado' }}</span>
-              </div>
-              <div class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[13px]">
-                <span class="text-tenue">Para</span> <b>{{ tiposTexto(r.tipos) }}</b> <span class="text-tenue">de</span> <b>{{ r.unidades.join(', ') || 'todas las unidades' }}</b>
-              </div>
-              <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
-                <dt class="text-tenue">Personas</dt><dd class="num">{{ accesosDe(r.id) }} con este acceso</dd>
-                <dt class="text-tenue">Ámbito</dt><dd>{{ r.ambito === 'propia' ? 'La unidad de cada persona' : r.ambito }}</dd>
-                <dt class="text-tenue">Vence</dt><dd>{{ r.hasta ? fecha(r.hasta) : 'Sin fecha de fin' }}</dd>
-                <dt class="text-tenue">Nuevos</dt><dd>{{ r.automatica ? 'Les llega solo al registrarse' : 'No (solo a quienes estaban)' }}</dd>
-                <dt class="text-tenue">Motivo</dt><dd class="line-clamp-2">{{ r.motivo }}</dd>
-                <dt class="text-tenue">Creado</dt><dd>{{ fecha(r.creada) }} · {{ r.creadaPor }}</dd>
-              </dl>
-              @if (r.estado === 'vigente') {
-                <div class="mt-auto flex flex-wrap gap-2 pt-4">
-                  <button type="button" class="btn btn-sm flex-1" (click)="ir('retirar-regla', r.id)"><app-icono n="pausa" [tam]="15" /> Dejar de dar</button>
-                  <button type="button" class="btn-peligro-suave btn-sm flex-1" (click)="ir('retirar-regla-quitar', r.id)"><app-icono n="prohibido" [tam]="15" /> Quitar a todos</button>
-                </div>
-              }
-            </article>
-          } @empty {
-            <div class="tarjeta tarjeta-cuerpo py-10 text-center lg:col-span-2 2xl:col-span-3">
-              <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"><app-icono n="usuarios" [tam]="22" /></span>
-              <p class="mt-2 font-medium">Aún no hay accesos a grupos</p>
-              <p class="mx-auto mt-1 max-w-md text-[13px] text-tenue">Con un grupo das un perfil a muchas personas de una vez (por ejemplo, a todo el personal de las UT) y, si quieres, también a quienes lleguen después.</p>
-              <a routerLink="/admin/accesos/dar" [queryParams]="{ modo: 'grupo' }" class="btn-primario btn-sm mt-3"><app-icono n="llave" [tam]="15" /> Dar acceso a un grupo</a>
-            </div>
-          }
-        </div>
-      } @else {
-        <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por persona, cargo, perfil, sistema, ámbito u origen" [ordenInicial]="vista() === 'todos' ? 'desde' : 'vence'" [descendente]="vista() === 'todos'" [vacio]="vacio()" (accion)="alAccion($event)" (abrir)="verPersona($event.sub)" />
-      }
+      <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por persona, cargo, perfil, sistema, ámbito u origen" [ordenInicial]="vista() === 'todos' ? 'desde' : 'vence'" [descendente]="vista() === 'todos'" [vacio]="vacio()" (accion)="alAccion($event)" (abrir)="verPersona($event.sub)" />
     </div>
   `,
 })
@@ -107,28 +67,23 @@ export class AccesosPagina implements OnInit {
   private readonly ui = inject(Interfaz);
   private readonly reloj = inject(Reloj);
   readonly vistaQ = input<string>(undefined, { alias: 'vista' });
-  protected readonly vista = linkedSignal<Vista>(() => (['todos', 'por_vencer', 'vencidos', 'grupos'].includes(this.vistaQ() ?? '') ? (this.vistaQ() as Vista) : 'todos'));
+  protected readonly vista = linkedSignal<Vista>(() => (['todos', 'por_vencer', 'vencidos'].includes(this.vistaQ() ?? '') ? (this.vistaQ() as Vista) : 'todos'));
   protected readonly fecha = fecha;
   protected readonly esOrg = computed(() => this.vig.contexto().rol === 'organizador');
   protected readonly unidad = computed(() => this.vig.contexto().unidad ?? '');
   private readonly yo = computed(() => this.idp.personaActual()?.sub ?? '');
 
-  /** Los accesos que este administrador puede ver (el organizador, solo los de su unidad). */
+  /** Los accesos que este administrador puede ver (el responsable de accesos, solo los de su unidad). */
   private readonly todos = computed<FilaAcceso[]>(() => {
     const l = this.seg.accesosConEstado();
     if (!this.esOrg()) return l;
     const visibles = new Set(this.seg.visiblesPara(this.yo()).map((i) => i.sub));
     return l.filter((a) => visibles.has(a.sub));
   });
-  protected readonly reglas = computed(() => {
-    const l = this.seg.reglas().filter((r) => !r.cargos?.length);
-    return this.esOrg() ? l.filter((r) => r.unidades.length === 1 && r.unidades[0] === this.unidad()) : l;
-  });
   protected readonly cifras = computed(() => {
     const l = this.todos();
     const vig = l.filter((a) => a.vigencia !== 'vencido');
-    const r = this.reglas().filter((x) => x.estado === 'vigente');
-    return { vigentes: vig.length, personas: new Set(vig.map((a) => a.sub)).size, porVencer: l.filter((a) => a.vigencia === 'por_vencer').length, vencidos: l.filter((a) => a.vigencia === 'vencido').length, grupos: r.length, automaticos: r.filter((x) => x.automatica).length };
+    return { vigentes: vig.length, personas: new Set(vig.map((a) => a.sub)).size, porVencer: l.filter((a) => a.vigencia === 'por_vencer').length, vencidos: l.filter((a) => a.vigencia === 'vencido').length };
   });
   protected readonly pestanas = computed(() => {
     const c = this.cifras();
@@ -136,7 +91,6 @@ export class AccesosPagina implements OnInit {
       { id: 'todos' as const, t: 'Vigentes', icono: 'llave', n: c.vigentes },
       { id: 'por_vencer' as const, t: 'Por vencer', icono: 'reloj', n: c.porVencer },
       { id: 'vencidos' as const, t: 'Vencidos', icono: 'alerta', n: c.vencidos },
-      { id: 'grupos' as const, t: 'Accesos a grupos', icono: 'usuarios', n: this.reglas().length },
     ];
   });
   protected readonly filas = computed(() => {
@@ -146,7 +100,7 @@ export class AccesosPagina implements OnInit {
     if (v === 'vencidos') return l.filter((a) => a.vigencia === 'vencido');
     return l.filter((a) => a.vigencia !== 'vencido');
   });
-  protected readonly vacio = computed(() => ({ todos: 'No hay accesos.', por_vencer: 'Ningún acceso vence en los próximos 15 días.', vencidos: 'No hay accesos vencidos.', grupos: '' })[this.vista()]);
+  protected readonly vacio = computed(() => ({ todos: 'No hay accesos.', por_vencer: 'Ningún acceso vence en los próximos 15 días.', vencidos: 'No hay accesos vencidos.' })[this.vista()]);
 
   protected readonly idFila = (a: FilaAcceso) => a.id;
   protected readonly columnas: Columna<FilaAcceso>[] = [
@@ -173,7 +127,9 @@ export class AccesosPagina implements OnInit {
   };
 
   ngOnInit(): void {
-    this.ui.fijar('Asignación de accesos', [MIGA_ADMIN, { t: 'Asignación de accesos' }]);
+    // Los accesos a grupos ahora viven en Automáticos.
+    if (this.vistaQ() === 'grupos') void this.router.navigateByUrl('/admin/accesos/automaticos', { replaceUrl: true });
+    this.ui.fijar('Accesos · Por persona', [MIGA_ADMIN, { t: 'Accesos' }]);
   }
   protected perfilNombre(id: string): string {
     return this.seg.perfil(id)?.nombre ?? id;
@@ -181,12 +137,6 @@ export class AccesosPagina implements OnInit {
   protected appDe(id: string): string {
     const p = this.seg.perfil(id);
     return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO') : '';
-  }
-  protected tiposTexto(t: TipoUsuarioId[]): string {
-    return t.length ? t.map((x) => nombreTipo(x)).join(', ') : 'Todos los tipos';
-  }
-  protected accesosDe(id: string): number {
-    return this.seg.accesosDeRegla(id).length;
   }
   private venceTexto(a: FilaAcceso): string {
     if (!a.hasta) return 'Indefinida';
@@ -210,6 +160,147 @@ export class AccesosPagina implements OnInit {
       return this.ir('renovar-acceso', this.borradores.guardar('renovacion', b));
     }
     this.ir(e.id, e.fila.id);
+  }
+}
+
+// =====================================================================
+// Accesos automáticos: llegan solos a un grupo o a quien ocupe un cargo
+// =====================================================================
+type FiltroAuto = 'todos' | 'grupo' | 'cargo' | 'retirados';
+
+@Component({
+  selector: 'app-accesos-automaticos',
+  imports: [Encabezado, Icono, RouterLink, Secciones],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-encabezado titulo="Accesos" sub="Quién puede hacer qué, dónde y hasta cuándo. Elige abajo cómo quieres verlo.">
+      @if (veCargos()) {
+        <a routerLink="/admin/accesos/cargo" class="btn"><app-icono n="credencial" [tam]="16" /> Por cargo</a>
+      }
+      <a routerLink="/admin/accesos/dar" [queryParams]="{ modo: 'grupo' }" class="btn-primario"><app-icono n="usuarios" [tam]="16" /> Para un grupo</a>
+    </app-encabezado>
+    <app-secciones seccion="accesos" activa="automaticos" />
+
+    <p class="mt-4 flex max-w-3xl gap-2 text-[13px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0 text-tenue" /><span>Es la misma idea con dos formas de elegir a quién: <b>un grupo</b> (por ejemplo, todo el personal de las UT) o <b>un cargo</b> (por ejemplo, quien sea Supervisor de plantas). Quien entre después a ese grupo o cargo también lo recibe, sin pedirlo.</span></p>
+
+    <div class="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Filtrar automáticos">
+      @for (f of filtros(); track f.id) {
+        <button type="button" role="tab" class="chip-filtro" [class.chip-sel]="filtro() === f.id" [attr.aria-selected]="filtro() === f.id" (click)="filtro.set(f.id)">{{ f.t }} <span class="text-tenue">{{ f.n }}</span></button>
+      }
+    </div>
+
+    <div class="escalonar mt-4 grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+      @for (r of lista(); track r.id) {
+        <article class="tarjeta tarjeta-cuerpo flex flex-col" [class.opacity-70]="r.estado !== 'vigente'">
+          <div class="flex items-start gap-3">
+            <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"><app-icono [n]="r.cargos?.length ? 'credencial' : 'usuarios'" [tam]="20" /></span>
+            <div class="min-w-0 flex-1">
+              <b class="block truncate">{{ perfilNombre(r.perfil) }}</b>
+              <small class="block truncate text-tenue">{{ appDe(r.perfil) }} · {{ r.id }}</small>
+            </div>
+            <span [class]="r.estado === 'vigente' ? 'i-ok' : 'i-neutra'">{{ r.estado === 'vigente' ? 'Vigente' : 'Retirado' }}</span>
+          </div>
+          <div class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[13px]">
+            @if (r.cargos?.length) {
+              <span class="text-tenue">Para quien sea </span><b>{{ r.cargos!.join(', ') }}</b>
+            } @else {
+              <span class="text-tenue">Para </span><b>{{ tiposTexto(r.tipos) }}</b><span class="text-tenue"> de </span><b>{{ r.unidades.join(', ') || 'todas las unidades' }}</b>
+            }
+          </div>
+          <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
+            <dt class="text-tenue">Personas</dt><dd class="num">{{ accesosDe(r.id) }} con este acceso</dd>
+            <dt class="text-tenue">Ámbito</dt><dd>{{ r.ambito === 'propia' ? 'La unidad de cada persona' : r.ambito }}</dd>
+            <dt class="text-tenue">Vence</dt><dd>{{ r.hasta ? fecha(r.hasta) : 'Sin fecha de fin' }}</dd>
+            <dt class="text-tenue">Nuevos</dt><dd>{{ r.automatica ? 'Les llega solo al entrar' : 'No (solo a quienes estaban)' }}</dd>
+            <dt class="text-tenue">Motivo</dt><dd class="line-clamp-2">{{ r.motivo }}</dd>
+            <dt class="text-tenue">Creado</dt><dd>{{ fecha(r.creada) }} · {{ r.creadaPor }}</dd>
+          </dl>
+          @if (r.estado === 'vigente') {
+            <div class="mt-auto flex flex-wrap gap-2 pt-4">
+              @if (r.cargos?.length && veCargos()) {
+                <a routerLink="/admin/accesos/cargo" [queryParams]="{ cargo: r.cargos![0] }" class="btn btn-sm flex-1"><app-icono n="credencial" [tam]="15" /> Ver el cargo</a>
+              }
+              @if (puedeCambiar(r)) {
+                <button type="button" class="btn btn-sm flex-1" (click)="ir('retirar-regla', r.id)"><app-icono n="pausa" [tam]="15" /> Dejar de dar</button>
+                <button type="button" class="btn-peligro-suave btn-sm flex-1" (click)="ir('retirar-regla-quitar', r.id)"><app-icono n="prohibido" [tam]="15" /> Quitar a todos</button>
+              }
+            </div>
+          }
+        </article>
+      } @empty {
+        <div class="tarjeta tarjeta-cuerpo py-10 text-center lg:col-span-2 2xl:col-span-3">
+          <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"><app-icono n="usuarios" [tam]="22" /></span>
+          <p class="mt-2 font-medium">{{ filtro() === 'retirados' ? 'No hay automáticos retirados' : 'Aún no hay accesos automáticos' }}</p>
+          @if (filtro() !== 'retirados') {
+            <p class="mx-auto mt-1 max-w-md text-[13px] text-tenue">Con un automático das un perfil a muchas personas de una vez y también a quienes lleguen después.</p>
+            <div class="mt-3 flex flex-wrap justify-center gap-2">
+              <a routerLink="/admin/accesos/dar" [queryParams]="{ modo: 'grupo' }" class="btn-primario btn-sm"><app-icono n="usuarios" [tam]="15" /> Para un grupo</a>
+              @if (veCargos()) {
+                <a routerLink="/admin/accesos/cargo" class="btn btn-sm"><app-icono n="credencial" [tam]="15" /> Por cargo</a>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  `,
+})
+export class AutomaticosPagina implements OnInit {
+  private readonly seg = inject(SegApi);
+  private readonly idp = inject(Idp);
+  private readonly vig = inject(Vigilante);
+  private readonly acc = inject(Acciones);
+  private readonly router = inject(Router);
+  private readonly ui = inject(Interfaz);
+  readonly tipoQ = input<string>(undefined, { alias: 'tipo' });
+  protected readonly filtro = linkedSignal<FiltroAuto>(() => (['grupo', 'cargo', 'retirados'].includes(this.tipoQ() ?? '') ? (this.tipoQ() as FiltroAuto) : 'todos'));
+  protected readonly fecha = fecha;
+  private readonly esOrg = computed(() => this.vig.contexto().rol === 'organizador');
+  protected readonly veCargos = computed(() => this.vig.contexto().permisos.has('perfiles'));
+  /** Las reglas que ve: todas, o solo las de su unidad si es responsable de accesos. */
+  private readonly todas = computed(() => {
+    const l = this.seg.reglas();
+    const u = this.vig.contexto().unidad;
+    return this.esOrg() ? l.filter((r) => !r.cargos?.length && r.unidades.length === 1 && r.unidades[0] === u) : l;
+  });
+  protected readonly filtros = computed(() => {
+    const v = this.todas().filter((r) => r.estado === 'vigente');
+    return [
+      { id: 'todos' as const, t: 'Vigentes', n: v.length },
+      { id: 'grupo' as const, t: 'Para un grupo', n: v.filter((r) => !r.cargos?.length).length },
+      ...(this.esOrg() ? [] : [{ id: 'cargo' as const, t: 'Por cargo', n: v.filter((r) => r.cargos?.length).length }]),
+      { id: 'retirados' as const, t: 'Retirados', n: this.todas().length - v.length },
+    ];
+  });
+  protected readonly lista = computed(() => {
+    const f = this.filtro();
+    const l = this.todas();
+    if (f === 'retirados') return l.filter((r) => r.estado !== 'vigente');
+    const v = l.filter((r) => r.estado === 'vigente');
+    return f === 'grupo' ? v.filter((r) => !r.cargos?.length) : f === 'cargo' ? v.filter((r) => r.cargos?.length) : v;
+  });
+
+  ngOnInit(): void {
+    this.ui.fijar('Accesos · Automáticos', [MIGA_ADMIN, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Automáticos' }]);
+  }
+  protected puedeCambiar(r: ReglaAcceso): boolean {
+    return this.vig.contexto().permisos.has(r.cargos?.length ? 'cargos' : 'accesos.asignar');
+  }
+  protected perfilNombre(id: string): string {
+    return this.seg.perfil(id)?.nombre ?? id;
+  }
+  protected appDe(id: string): string {
+    const p = this.seg.perfil(id);
+    return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO') : '';
+  }
+  protected tiposTexto(t: TipoUsuarioId[]): string {
+    return t.length ? t.map((x) => nombreTipo(x)).join(', ') : 'Todos los tipos';
+  }
+  protected accesosDe(id: string): number {
+    return this.seg.accesosDeRegla(id).length;
+  }
+  protected ir(accion: string, id: string): void {
+    void this.router.navigateByUrl(this.acc.url(accion, id));
   }
 }
 
@@ -245,6 +336,9 @@ const MOTIVOS = [
       }
     } @else {
       <app-encabezado titulo="Dar acceso" sub="Tres preguntas: qué acceso, a quién y hasta cuándo. A la derecha ves a quiénes les llegará antes de confirmar." />
+    }
+    @if (limites(); as l) {
+      <p class="mt-3 flex gap-2 rounded-xl border border-marca-200 bg-marca-50/60 px-3 py-2.5 text-[13px] text-tinta-2"><app-icono n="candado" [tam]="15" class="mt-0.5 shrink-0 text-marca-700" /><span>Como responsable de accesos de <b>{{ l.unidad }}</b> puedes dar: {{ l.texto }}. Para otro perfil, pídelo a un administrador.</span></p>
     }
 
     <form class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]" (ngSubmit)="continuar()" novalidate>
@@ -612,6 +706,14 @@ export class DarAcceso implements OnInit {
   private readonly dables = computed(() => {
     const t = this.personaUna()?.tipo;
     return this.seg.catalogo().filter((p) => !p.privilegiado && (!t || p.tipos.includes(t)) && (!this.esOrg() || this.seg.delegable(this.ctx().delegacion, p.id)));
+  });
+  /** Lo que un responsable de accesos tiene permitido dar, dicho en una línea. */
+  protected readonly limites = computed(() => {
+    if (!this.esOrg()) return null;
+    const porApp = new Map<string, string[]>();
+    for (const p of this.seg.perfilesDelegables(this.ctx().delegacion)) porApp.set(p.app, [...(porApp.get(p.app) ?? []), p.nombre]);
+    const texto = [...porApp].map(([app, l]) => `${l.join(', ')} (${this.idp.cliente(app)?.nombre ?? app})`).join('; ');
+    return { unidad: this.ctx().unidad ?? '', texto: texto || 'ningún perfil todavía' };
   });
   /** La persona elegida cuando es una persona (sirve para mostrar solo lo que le sirve). */
   protected readonly personaUna = computed(() => (this.modo() === 'una' && this.una() ? (this.idp.identidad(this.una()) ?? null) : null));

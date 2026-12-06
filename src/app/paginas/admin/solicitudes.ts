@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Icono } from '../../ui/icono';
 import { Cifra, Encabezado } from '../../ui/comunes';
+import { Secciones } from '../../ui/secciones';
 import { Columna, Tabla } from '../../ui/tabla';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { AreaTexto } from '../../ui/area-texto';
@@ -30,14 +31,15 @@ type Pestana = 'accesos' | 'altas' | 'historial';
 // =====================================================================
 @Component({
   selector: 'app-solicitudes',
-  imports: [Encabezado, Cifra, Tabla, Icono],
+  imports: [Encabezado, Cifra, Tabla, Icono, Secciones],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Bandeja de aprobaciones" [sub]="esOrg() ? 'Pedidos de ' + unidad() + '. Quien pide o recibe el acceso no puede aprobarlo.' : 'Pedidos de acceso y altas por aprobar. Quien pide o recibe el acceso no puede aprobarlo.'" />
+    <app-encabezado titulo="Por aprobar" [sub]="esOrg() ? 'Lo que espera tu decisión en ' + unidad() + '. Quien pide o recibe un acceso nunca puede aprobarlo.' : 'Todo lo que espera una decisión, en un solo lugar. Quien pide o recibe un acceso nunca puede aprobarlo.'" />
+    <app-secciones seccion="aprobar" activa="pedidos" />
 
     <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <app-cifra etiqueta="Accesos por decidir" [valor]="cifras().porDecidir" icono="llave" tono="info" url="/admin/solicitudes" [q]="{ vista: 'accesos' }" [nota]="cifras().pendientes + ' pendientes en total'" />
-      <app-cifra etiqueta="Altas por aprobar" [valor]="cifras().altas" icono="usuario-check" tono="aviso" url="/admin/solicitudes" [q]="{ vista: 'altas' }" nota="Cuentas pedidas por organizadores" />
+      <app-cifra etiqueta="Altas por aprobar" [valor]="cifras().altas" icono="usuario-check" tono="aviso" url="/admin/solicitudes" [q]="{ vista: 'altas' }" nota="Cuentas pedidas por responsables de accesos" />
       <app-cifra etiqueta="Aprobadas" [valor]="cifras().aprobadas" icono="check" tono="ok" url="/admin/solicitudes" [q]="{ vista: 'historial' }" nota="Últimos 30 días" />
       <app-cifra etiqueta="Rechazadas" [valor]="cifras().rechazadas" icono="prohibido" tono="peligro" url="/admin/solicitudes" [q]="{ vista: 'historial' }" nota="Últimos 30 días" />
     </div>
@@ -120,6 +122,8 @@ export class SolicitudesPagina implements OnInit {
   /** Por qué no puede decidir (o Puedes decidir). */
   protected motivo(s: SolicitudAcceso): string {
     const yo = this.yo();
+    const choque = s.estado === 'pendiente' ? this.seg.combinacionProhibida(s.sub, s.perfil) : null;
+    if (choque && this.seg.puedeDecidir(yo, s)) return `No se puede aprobar: ${this.seg.textoCombinacion(choque)} Solo queda rechazarla.`;
     if (this.seg.puedeDecidir(yo, s)) return 'Puedes decidir';
     if (s.sub === yo) return 'Es para ti: la decide otro administrador';
     if (s.solicitante === yo) return 'La pediste tú: la decide otra persona';
@@ -130,6 +134,7 @@ export class SolicitudesPagina implements OnInit {
   /** Versión corta, para la columna Tu decisión. */
   protected decision(s: SolicitudAcceso): string {
     const yo = this.yo();
+    if (s.estado === 'pendiente' && this.seg.puedeDecidir(yo, s) && this.seg.combinacionProhibida(s.sub, s.perfil)) return 'Combinación prohibida';
     if (this.seg.puedeDecidir(yo, s)) return 'Puedes decidir';
     if (s.sub === yo) return 'Es para ti';
     if (s.solicitante === yo) return 'La pediste tú';
@@ -139,7 +144,7 @@ export class SolicitudesPagina implements OnInit {
 
   protected readonly colAccesos: Columna<SolicitudAcceso>[] = [
     { id: 'persona', titulo: 'Para', valor: (s) => this.nombre(s.sub), sub: (s) => { const i = this.idp.identidad(s.sub); return i ? `${nombreTipo(i.tipo)} · ${i.unidad}` : ''; }, movil: true, orden: (s) => this.nombre(s.sub) },
-    { id: 'decision', titulo: 'Tu decisión', valor: (s) => this.decision(s), tono: (s) => (this.seg.puedeDecidir(this.yo(), s) ? 'ok' : 'neutra'), movil: true },
+    { id: 'decision', titulo: 'Tu decisión', valor: (s) => this.decision(s), tono: (s) => (this.decision(s) === 'Combinación prohibida' ? 'peligro' : this.seg.puedeDecidir(this.yo(), s) ? 'ok' : 'neutra'), movil: true },
     { id: 'perfil', titulo: 'Perfil pedido', valor: (s) => this.perfilNombre(s.perfil), sub: (s) => this.appDe(s.perfil), movil: true },
     { id: 'ambito', titulo: 'Ámbito', valor: (s) => s.ambito },
     { id: 'just', titulo: 'Justificación', valor: (s) => (s.justificacion.length > 64 ? s.justificacion.slice(0, 62) + '…' : s.justificacion) },
@@ -148,8 +153,9 @@ export class SolicitudesPagina implements OnInit {
   protected readonly accAccesos = (s: SolicitudAcceso): ItemMenu[] => {
     const puede = this.seg.puedeDecidir(this.yo(), s);
     const ayuda = puede ? undefined : this.motivo(s);
+    const choque = puede && s.estado === 'pendiente' && !!this.seg.combinacionProhibida(s.sub, s.perfil);
     return [
-      { id: 'aprobar-solicitud', etiqueta: 'Aprobar y dar acceso', icono: 'check', deshabilitado: !puede, ayuda },
+      { id: 'aprobar-solicitud', etiqueta: 'Aprobar y dar acceso', icono: 'check', deshabilitado: !puede || choque, ayuda: choque ? this.motivo(s) : ayuda },
       { id: 'rechazar-solicitud', etiqueta: 'Rechazar', icono: 'prohibido', tono: 'peligro', deshabilitado: !puede, ayuda },
       { id: 'persona', etiqueta: 'Ver persona', icono: 'usuario' },
     ];
@@ -183,7 +189,7 @@ export class SolicitudesPagina implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.ui.fijar('Bandeja de aprobaciones', [MIGA_ADMIN, { t: 'Bandeja de aprobaciones' }]);
+    this.ui.fijar('Por aprobar · Pedidos', [MIGA_ADMIN, { t: 'Por aprobar' }, { t: 'Pedidos' }]);
   }
   protected verPersona(sub: string): void {
     void this.router.navigate(['/admin/identidades', this.refs.de('identidad', sub)]);
@@ -206,7 +212,7 @@ export class SolicitudesPagina implements OnInit {
   imports: [Encabezado, FormsModule, Selector, Icono, RouterLink, AreaTexto],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Solicitar acceso" sub="Pide un perfil en un aplicativo. Lo decide un administrador de accesos o el organizador de tu unidad; te llega un aviso con la respuesta." />
+    <app-encabezado titulo="Solicitar acceso" sub="Pide un perfil en un aplicativo. Lo decide un administrador de accesos o el responsable de accesos de tu unidad; te llega un aviso con la respuesta." />
     <div class="mt-5 grid gap-4 xl:grid-cols-2">
       <div class="columna space-y-4">
         <form class="tarjeta tarjeta-cuerpo space-y-4" (ngSubmit)="enviar()" novalidate>

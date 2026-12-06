@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { Secciones } from '../../ui/secciones';
 import { Icono } from '../../ui/icono';
 import { Avatar, Cifra, Encabezado } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
@@ -16,7 +17,7 @@ import { nombreTipoUnidad } from '../../nucleo/semilla';
 import { DecisionRevision, ItemRevision, RevisionAccesos } from '../../nucleo/modelo';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
-const MIGA_REV = { t: 'Revisión de accesos', url: '/admin/revisiones' };
+const MIGA_REV = { t: 'Revisión periódica', url: '/admin/revisiones' };
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 /** Las marcas de quien revisa se conservan mientras navega (por ejemplo, si vuelve desde la confirmación). */
@@ -38,14 +39,15 @@ function plazoTexto(r: RevisionAccesos, ahora: number): { t: string; tono: 'ok' 
 // =====================================================================
 @Component({
   selector: 'app-revisiones',
-  imports: [Encabezado, Icono, RouterLink],
+  imports: [Encabezado, Icono, RouterLink, Secciones],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Revisión de accesos" sub="Cada cierto tiempo, cada responsable confirma si su gente todavía necesita sus accesos. Lo que ya no se necesita, se quita.">
+    <app-encabezado titulo="Por aprobar" sub="Todo lo que espera una decisión, en un solo lugar. Lo que nadie confirma en la revisión, se quita.">
       @if (puedeCrear()) {
         <a routerLink="/admin/revisiones/nueva" class="btn-primario"><app-icono n="mas" [tam]="16" /> Nueva revisión</a>
       }
     </app-encabezado>
+    <app-secciones seccion="aprobar" activa="revision" />
 
     @for (m of mias(); track m.revision.id) {
       <a [routerLink]="['/admin/revisiones', ref(m.revision.id)]" class="tarjeta mt-5 flex flex-wrap items-center gap-4 border-marca-200 bg-marca-50/50 p-4 transition-colors hover:bg-marca-50">
@@ -137,7 +139,7 @@ export class RevisionesPagina implements OnInit {
   protected readonly lista = computed(() => (this.puedeCrear() ? this.seg.revisiones() : this.seg.revisiones().filter((r) => r.items.some((it) => it.revisor === this.yo()))));
 
   ngOnInit(): void {
-    this.ui.fijar('Revisión de accesos', [MIGA_ADMIN, { t: 'Revisión de accesos' }]);
+    this.ui.fijar('Por aprobar · Revisión periódica', [MIGA_ADMIN, { t: 'Por aprobar' }, { t: 'Revisión periódica' }]);
   }
   protected ref(id: string): string {
     return this.refs.de('revision', id);
@@ -169,7 +171,7 @@ export class RevisionesPagina implements OnInit {
   imports: [Encabezado, Icono, FormsModule, Selector, Avatar, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Nueva revisión de accesos" sub="Elige qué se revisa y hasta cuándo. A la derecha ves cuántos accesos entran y a quién le toca revisar cada grupo." />
+    <app-encabezado titulo="Nueva revisión periódica" sub="Elige qué se revisa y hasta cuándo. A la derecha ves cuántos accesos entran y a quién le toca revisar cada grupo." />
 
     <form class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]" (ngSubmit)="continuar()" novalidate>
       <div class="columna space-y-4">
@@ -246,7 +248,7 @@ export class RevisionesPagina implements OnInit {
         } @else {
           <p class="rounded-xl border border-dashed border-linea px-3 py-6 text-center text-[13px] text-tenue">No hay accesos vigentes con estos filtros.</p>
         }
-        <p class="flex gap-2 border-t border-linea pt-3 text-[12px] text-tenue"><app-icono n="escudo" [tam]="15" class="shrink-0" /> El acceso de cada organizador lo revisa un administrador, y los privilegiados, el oficial de seguridad. Nadie se revisa a sí mismo.</p>
+        <p class="flex gap-2 border-t border-linea pt-3 text-[12px] text-tenue"><app-icono n="escudo" [tam]="15" class="shrink-0" /> El acceso de cada responsable de accesos lo revisa un administrador, y los privilegiados, el oficial de seguridad. Nadie se revisa a sí mismo.</p>
       </div>
 </aside>
 
@@ -272,7 +274,7 @@ export class RevisionNueva implements OnInit {
   private readonly reloj = inject(Reloj);
   protected readonly fecha = fecha;
   private readonly hoy = new Date(this.reloj.ahora());
-  protected readonly nombre = signal(`Revisión de accesos · ${MESES[this.hoy.getMonth()]} ${this.hoy.getFullYear()}`);
+  protected readonly nombre = signal(`Revisión periódica · ${MESES[this.hoy.getMonth()]} ${this.hoy.getFullYear()}`);
   protected readonly unidades = signal<string[]>([]);
   protected readonly apps = signal<string[]>([]);
   protected readonly dias = signal(15);
@@ -308,7 +310,7 @@ export class RevisionNueva implements OnInit {
   protected readonly error = computed(() => (!this.nombre().trim() ? 'Ponle un nombre a la revisión.' : !this.plan().length ? 'Con estos filtros no hay accesos que revisar.' : ''));
 
   ngOnInit(): void {
-    this.ui.fijar('Nueva revisión de accesos', [MIGA_ADMIN, MIGA_REV, { t: 'Nueva' }]);
+    this.ui.fijar('Nueva revisión periódica', [MIGA_ADMIN, { t: 'Por aprobar' }, MIGA_REV, { t: 'Nueva' }]);
   }
   private grupo(id: string): string[] {
     const u = this.seg.unidadesActivas();
@@ -463,7 +465,7 @@ type Fila = ItemRevision & { estado: EstadoItem };
       </div>
     } @else {
       <app-encabezado titulo="Revisión no encontrada" sub="La referencia no es válida en esta pestaña. Vuelve a la lista." />
-      <a routerLink="/admin/revisiones" class="btn mt-4">Ir a Revisión de accesos</a>
+      <a routerLink="/admin/revisiones" class="btn mt-4">Ir a Revisión periódica</a>
     }
   `,
 })
@@ -556,7 +558,7 @@ export class RevisionDetalle implements OnInit {
 
   ngOnInit(): void {
     const r = this.rev();
-    this.ui.fijar(r ? `${r.id} · ${r.nombre}` : 'Revisión', [MIGA_ADMIN, MIGA_REV, { t: r?.id ?? 'Revisión' }]);
+    this.ui.fijar(r ? `${r.id} · ${r.nombre}` : 'Revisión', [MIGA_ADMIN, { t: 'Por aprobar' }, MIGA_REV, { t: r?.id ?? 'Revisión' }]);
     if (r) {
       const pend = new Set(this.misPendientes().map((f) => f.aid));
       const guardadas = Object.entries(MARCAS.get(r.id) ?? {}).filter(([aid]) => pend.has(aid));

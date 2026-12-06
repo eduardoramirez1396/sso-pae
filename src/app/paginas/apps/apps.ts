@@ -82,7 +82,7 @@ const TEMA: Record<string, { barra: string; acento: string; suave: string }> = {
               <div class="tarjeta tarjeta-cuerpo mx-auto mt-6 max-w-md text-center">
                 <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700"><app-icono n="candado" [tam]="22" /></span>
                 <h1 class="mt-3 text-[18px] font-semibold">Sin perfil en este aplicativo</h1>
-                <p class="mt-1 text-[13.5px] text-tinta-2">Pide el perfil que necesitas desde el SGI-PAE. Lo decide un administrador de accesos o el organizador de tu unidad, y te llega un aviso.</p>
+                <p class="mt-1 text-[13.5px] text-tinta-2">Pide el perfil que necesitas desde el SGI-PAE. Lo decide un administrador de accesos o el responsable de accesos de tu unidad, y te llega un aviso.</p>
                 <div class="mt-4 flex flex-wrap justify-center gap-2">
                   <button type="button" class="btn btn-sm" (click)="salirLocal()"><app-icono n="salir" [tam]="15" /> Salir de aquí</button>
                   <a routerLink="/solicitudes" [queryParams]="{ app: clientId() }" class="btn-primario btn-sm"><app-icono n="enviar" [tam]="15" /> Solicitar acceso</a>
