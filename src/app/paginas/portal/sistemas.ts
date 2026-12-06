@@ -4,6 +4,7 @@ import { Icono } from '../../ui/icono';
 import { esperar } from '../../ui/comunes';
 import { SelectorPerfil } from '../../ui/perfiles';
 import { AvisosSesion, Campana, MenuCuenta, RelojSesion } from '../../ui/cabecera';
+import { Comedor } from '../../ui/comedor';
 import { Idp, RUTA_SISTEMAS } from '../../nucleo/idp';
 import { SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
@@ -71,7 +72,7 @@ export class MisSistemas {
 /** Marco sin menú lateral para lo que va antes de entrar a un sistema. */
 @Component({
   selector: 'app-marco-sistemas',
-  imports: [RouterLink, Campana, MenuCuenta, RelojSesion, AvisosSesion],
+  imports: [RouterLink, Campana, MenuCuenta, RelojSesion, AvisosSesion, Comedor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex min-h-dvh flex-col bg-fondo">
@@ -87,8 +88,9 @@ export class MisSistemas {
         <app-menu-cuenta [rol]="tipo()" />
       </header>
       <app-avisos-sesion />
-      <main class="vt-contenido mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-8 sm:px-6 sm:py-12"><ng-content /></main>
-      <footer class="shrink-0 px-4 py-4 text-center text-[12px] text-tenue">Sistema de Gestión Integral del PAE · Prototipo con datos ficticios</footer>
+      <main class="vt-contenido mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-8 sm:px-6"><ng-content /></main>
+      <app-comedor />
+      <footer class="shrink-0 bg-marca-200 px-4 pt-1 pb-3 text-center text-[12px] text-marca-800">Sistema de Gestión Integral del PAE · Prototipo con datos ficticios</footer>
     </div>
   `,
 })
@@ -110,13 +112,10 @@ export class MarcoSistemas {
   template: `
     <app-marco-sistemas>
       @if (idp.personaActual(); as p) {
-        <h1 class="animar-aparecer text-[26px] leading-tight font-semibold tracking-tight sm:text-[30px]">Hola, {{ p.nombre }}</h1>
-        <p class="mt-1 text-[15px] text-tinta-2">Elige el sistema al que quieres entrar.</p>
-        @if (anterior(); as a) {
-          <p class="mt-3 flex items-start gap-1.5 text-[12.5px] text-tenue"><app-icono n="reloj" [tam]="14" class="mt-px shrink-0" />{{ a }}</p>
-        }
+        <h1 class="animar-aparecer text-center text-[26px] leading-tight font-semibold tracking-tight sm:text-[32px]">Hola, {{ p.nombres || p.nombre }}</h1>
+        <p class="mt-1 text-center text-[15px] text-tinta-2">Elige el sistema al que quieres entrar.</p>
 
-        <ul class="escalonar mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" role="list" aria-label="Tus sistemas">
+        <ul class="sistemas escalonar" [style.--columnas]="columnas()" role="list" aria-label="Tus sistemas">
           @for (s of mis.lista(); track s.id) {
             <li>
               @if (s.cerrado) {
@@ -138,7 +137,7 @@ export class MarcoSistemas {
               }
             </li>
           } @empty {
-            <li class="tarjeta tarjeta-cuerpo col-span-full text-center">
+            <li class="tarjeta tarjeta-cuerpo !w-full max-w-md text-center">
               <p class="font-medium">Todavía no tienes sistemas</p>
               <p class="mt-1 text-[13.5px] text-tinta-2">Pide el acceso que necesitas. Cuando lo aprueben, el sistema aparecerá aquí.</p>
               <a routerLink="/solicitudes" class="btn-primario mt-4"><app-icono n="enviar" [tam]="16" /> Solicitar acceso</a>
@@ -147,7 +146,10 @@ export class MarcoSistemas {
         </ul>
 
         @if (mis.lista().length) {
-          <p class="mt-7 text-[13.5px] text-tinta-2">¿Te falta un sistema o un perfil? <a routerLink="/solicitudes" class="enlace font-medium">Solicita el acceso</a></p>
+          <p class="mt-6 text-center text-[13.5px] text-tinta-2">¿Te falta un sistema o un perfil? <a routerLink="/solicitudes" class="enlace font-medium">Solicita el acceso</a></p>
+        }
+        @if (anterior(); as a) {
+          <p class="mt-2 text-center text-[12px] text-tenue">{{ a }}</p>
         }
       }
     </app-marco-sistemas>
@@ -157,6 +159,12 @@ export class Sistemas {
   protected readonly idp = inject(Idp);
   protected readonly mis = inject(MisSistemas);
   private readonly router = inject(Router);
+
+  /** Hasta 4 van en una fila; desde ahí se reparten en filas parejas y lo que sobra queda al centro. */
+  protected readonly columnas = computed(() => {
+    const n = this.mis.lista().length;
+    return n <= 4 ? Math.max(1, n) : n <= 6 || n === 9 ? 3 : 4;
+  });
 
   /** Para que note si alguien más usó su cuenta. */
   protected readonly anterior = computed(() => {

@@ -237,10 +237,22 @@
 
 /* Tarjeta de un sistema en Tus sistemas */
 .tarjeta-sistema { display: flex; height: 100%; min-height: 15.5rem; flex-direction: column; border-radius: 1.125rem; border: 1px solid var(--color-linea); background: #fff; padding: 1.25rem; transition: border-color 220ms var(--suave), transform 220ms var(--suave); }
+.sistemas { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.125rem; margin: 1.75rem auto 0; width: 100%; max-width: calc(var(--columnas) * 17.5rem + (var(--columnas) - 1) * 1.125rem); }
+.sistemas > li { width: 17.5rem; max-width: 100%; }
+@media (max-width: 639px) { .sistemas > li { width: 100%; } .tarjeta-sistema { min-height: 0; } }
 a.tarjeta-sistema:hover { border-color: var(--color-marca-400); transform: translateY(-3px); }
 .tarjeta-sistema.cerrado { background: transparent; border-style: dashed; }
 .tarjeta-sistema.cerrado > :not(.pie) { opacity: .6; }
 .tarjeta-sistema .pie { display: flex; align-items: center; gap: .375rem; margin-top: auto; padding-top: 1rem; font-size: 13.5px; font-weight: 600; }
+
+/* Dibujo del comedor escolar, al pie de las pantallas previas a entrar a un sistema */
+.comedor { display: block; flex-shrink: 0; height: clamp(8.5rem, 27vh, 17rem); overflow: hidden; pointer-events: none; }
+.comedor svg { display: block; width: 100%; height: 100%; }
+.comedor .vapor { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: 0; animation: vapor 3.2s ease-in-out infinite; }
+.comedor .cuchara { transform-origin: 36px -6px; animation: cuchara 4.2s ease-in-out infinite; }
+@keyframes vapor { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .85; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes cuchara { 0%, 45%, 100% { transform: rotate(0); } 70%, 80% { transform: rotate(-34deg); } }
+@media (prefers-reduced-motion: reduce) { .comedor .vapor, .comedor .cuchara { animation: none; } .comedor .vapor { opacity: .7; } }
 
 /* Cards lado a lado: siempre a la misma altura, sin desnivel. Una columna con varias tarjetas
    se vuelve flexible y su última tarjeta crece hasta igualar a la vecina. */
