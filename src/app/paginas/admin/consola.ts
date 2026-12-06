@@ -144,8 +144,8 @@ export class Resumen implements OnInit {
     const inactivas = this.visibles().filter((i) => i.estado === 'activa' && i.ultimoIngreso && this.reloj.ahora() - i.ultimoIngreso > this.idp.politica(i.tipo).diasSinIngreso * DIA).length;
     if (inactivas) l.push({ t: `${inactivas} sin ingresar hace más de 90 días`, url: '/admin/identidades', q: { filtro: 'activa' }, icono: 'reloj', clase: 'bg-amber-50 text-amber-700' });
     if (c.permisos.has('cuentas')) {
-      const vencidas = this.idp.cuentas().filter((x) => x.estado === 'activa' && this.reloj.ahora() - x.ultimaRotacion > x.rotarDias * DIA).length;
-      if (vencidas) l.push({ t: `${vencidas} ${vencidas === 1 ? 'cuenta de servicio debe' : 'cuentas de servicio deben'} rotar su secreto`, url: '/admin/aplicativos', icono: 'llave', clase: 'bg-amber-50 text-amber-700' });
+      const fallan = this.idp.cuentas().filter((x) => this.idp.estadoConexion(x).id === 'falla').length;
+      if (fallan) l.push({ t: `${fallan} ${fallan === 1 ? 'conexión entre sistemas falla' : 'conexiones entre sistemas fallan'}`, url: '/admin/aplicativos', q: { ver: 'cuentas' }, icono: 'servidor', clase: 'bg-red-50 text-red-700' });
     }
     if (c.permisos.has('sesiones')) {
       const pend = this.idp.sesiones().filter((s) => s.anulacionPendiente).length;

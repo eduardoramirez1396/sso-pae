@@ -393,7 +393,7 @@ export class IdentidadNueva implements OnInit {
     const t = this.tipoSig();
     const u = this.unidad();
     const c = this.cargoSig().trim();
-    return this.seg.reglas().filter((r) => r.estado === 'vigente' && r.automatica && (!r.hasta || r.hasta > ahora) && (!r.tipos.length || r.tipos.includes(t)) && (!r.unidades.length || r.unidades.includes(u) || r.unidades.includes(ambitoDe(u))) && (!r.cargos?.length || r.cargos.includes(c)) && !!this.seg.perfil(r.perfil)?.tipos.includes(t));
+    return this.seg.reglas().filter((r) => r.estado === 'vigente' && r.automatica && (!r.hasta || r.hasta > ahora) && (!r.tipos.length || r.tipos.includes(t)) && (!r.unidades.length || r.unidades.includes(u) || r.unidades.includes(ambitoDe(u))) && (!r.cargos?.length || r.cargos.includes(c)) && !!this.seg.perfil(r.perfil)?.tipos.includes(t) && !this.seg.deBaja(this.seg.perfil(r.perfil)!.app));
   });
   /** Perfiles que le llegarán solos y que nadie puede tener juntos. */
   protected readonly choque = computed(() => {
@@ -1409,7 +1409,7 @@ export class IdentidadDetalle implements OnInit {
     if (!i) return [];
     const c = this.vig.contexto();
     const ya = new Set(this.asignaciones().map((a) => a.perfil));
-    return this.seg.catalogo().filter((p) => p.tipos.includes(i.tipo) && !ya.has(p.id) && (c.rol === 'organizador' ? this.seg.delegable(c.delegacion, p.id) : !p.privilegiado || c.rol === 'oficial'));
+    return this.seg.catalogo().filter((p) => p.tipos.includes(i.tipo) && !this.seg.deBaja(p.app) && !ya.has(p.id) && (c.rol === 'organizador' ? this.seg.delegable(c.delegacion, p.id) : !p.privilegiado || c.rol === 'oficial'));
   });
 
   ngOnInit(): void {

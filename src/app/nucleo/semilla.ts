@@ -133,7 +133,7 @@ export interface PerfilRapido {
 }
 export const PERFILES_RAPIDOS: PerfilRapido[] = [
   { usuario: 'lucia.ferrer', rol: 'Oficial de seguridad', resumen: 'Ve toda la consola. Publica políticas y desbloquea cuentas.' },
-  { usuario: 'martin.rojas', rol: 'Administrador de accesos', resumen: 'Gestiona usuarios, aplicativos y cuentas de servicio.' },
+  { usuario: 'martin.rojas', rol: 'Administrador de accesos', resumen: 'Gestiona usuarios, aplicativos y conexiones entre sistemas.' },
   { usuario: 'carmen.aliaga', rol: 'Responsable de accesos · UT Amazonas', resumen: 'Crea y gestiona usuarios solo de su unidad.' },
   { usuario: 'jorge.paredes', rol: 'Miembro de CGC', resumen: 'Su política deja el doble factor como opcional.' },
   { usuario: 'elena.campos', rol: 'Proveedora · Empresa A', resumen: 'Externa. Código al correo en cada ingreso.' },
@@ -181,7 +181,7 @@ const GENERADOS: { tipo: TipoUsuarioId; unidad: string; cargo: string; factor: M
   { tipo: 'personal_campo', unidad: 'UT Amazonas', cargo: 'Supervisor de plantas', factor: 'app', dominio: 'pae.example', n: 2 },
 ];
 
-const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export function personasSemilla(ahora: number): Identidad[] {
   const base = (d: DefPersona): Identidad => ({
@@ -266,6 +266,19 @@ export function clientesSemilla(ahora: number): ClienteOidc[] {
   ];
 }
 
+/** Lo que se sabe de cada conexión de prueba: a qué sistema va y qué datos usa. */
+export const CONEXIONES_SEMILLA: Record<string, Pick<CuentaServicio, 'destino' | 'datos' | 'envia'>> = {
+  'CS-01': { destino: 'SEACE', datos: ['Convocatorias', 'Contratos'] },
+  'CS-02': { destino: 'SIAF', datos: ['Estado de los pagos'] },
+  'CS-03': { destino: 'Plataforma de firma digital', datos: ['Documentos por firmar'], envia: true },
+  'CS-04': { destino: 'Padrón de matrícula', datos: ['Matrícula escolar'] },
+};
+
+/** Consulta de datos por DNI. Empieza desactivada: todavía no hay convenio con la PIDE. */
+export function conexionReniec(ahora: number): Omit<CuentaServicio, 'huella'> {
+  return { id: 'CS-05', nombre: 'Consulta de RENIEC', aplicativo: 'consola', uso: 'Trae los datos de la persona al registrarla con su DNI.', alcance: ['reniec.personas:leer'], rotarDias: 180, ultimaRotacion: ahora, versionSecreto: 1, estado: 'suspendida', creado: ahora, destino: 'RENIEC (por la PIDE)', datos: ['Nombres y apellidos', 'Fecha de nacimiento', 'Sexo'], url: 'https://pide.ejemplo.gob.pe/reniec/consulta', consulta: 'personas' };
+}
+
 export function cuentasSemilla(ahora: number): Omit<CuentaServicio, 'huella'>[] {
   return [
     { id: 'CS-01', nombre: 'Lectura del SEACE', aplicativo: 'sgi-web', uso: 'Lee convocatorias y contratos publicados.', alcance: ['seace.convocatorias:leer', 'seace.contratos:leer'], rotarDias: 90, ultimaRotacion: ahora - 120 * DIA, versionSecreto: 3, estado: 'activa', creado: ahora - 400 * DIA },
@@ -340,7 +353,7 @@ export const PERFILES: PerfilCatalogo[] = [
   { id: 'p-cgc-pres', app: 'cgc-web', nombre: 'Presidencia del comité', descripcion: 'Conduce las sesiones del comité.', tipos: ['miembro_cgc'], permisos: R('cgc-web') },
   { id: 'p-campo', app: 'app-campo', nombre: 'Inspección en campo', descripcion: 'Registra inspecciones y actas de entrega.', tipos: ['personal_campo'], permisos: R('app-campo') },
   { id: 'p-seg-oficial', app: 'consola', nombre: 'Oficial de seguridad', descripcion: 'Toda la consola del SSO.', tipos: ['personal_pae'], privilegiado: true },
-  { id: 'p-seg-admin', app: 'consola', nombre: 'Administración de accesos', descripcion: 'Usuarios, aplicativos y cuentas de servicio.', tipos: ['personal_pae'], privilegiado: true },
+  { id: 'p-seg-admin', app: 'consola', nombre: 'Administración de accesos', descripcion: 'Usuarios, aplicativos y conexiones entre sistemas.', tipos: ['personal_pae'], privilegiado: true },
 ];
 
 export function asignacionesSemilla(ahora: number, identidades: Identidad[]): Asignacion[] {

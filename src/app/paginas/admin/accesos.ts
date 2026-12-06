@@ -698,7 +698,7 @@ export class DarAcceso implements OnInit {
   });
 
   /** Aplicativos elegidos: se pueden dar perfiles de varios a la vez. */
-  protected readonly appsSel = linkedSignal<string[]>(() => (this.appQ() ?? '').split(',').filter(Boolean));
+  protected readonly appsSel = linkedSignal<string[]>(() => (this.appQ() ?? '').split(',').filter((a) => a && !this.seg.deBaja(a)));
   /** Perfiles elegidos: pueden ser de varios aplicativos. */
   protected readonly sel = signal<string[]>([]);
   protected readonly modo = linkedSignal<Modo>(() => (this.fija() ? 'una' : ['grupo', 'varias', 'una'].includes(this.modoQ() ?? '') ? (this.modoQ() as Modo) : 'grupo'));
@@ -717,7 +717,7 @@ export class DarAcceso implements OnInit {
   /** Perfiles que este administrador puede dar en lote (nunca los privilegiados). */
   private readonly dables = computed(() => {
     const t = this.personaUna()?.tipo;
-    return this.seg.catalogo().filter((p) => !p.privilegiado && (!t || p.tipos.includes(t)) && (!this.esOrg() || this.seg.delegable(this.ctx().delegacion, p.id)));
+    return this.seg.catalogo().filter((p) => !p.privilegiado && !this.seg.deBaja(p.app) && (!t || p.tipos.includes(t)) && (!this.esOrg() || this.seg.delegable(this.ctx().delegacion, p.id)));
   });
   /** Lo que un responsable de accesos tiene permitido dar, dicho en una línea. */
   protected readonly limites = computed(() => {

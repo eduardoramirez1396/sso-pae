@@ -119,6 +119,8 @@ export interface ClienteOidc {
   ejecutable: boolean;
   creado: number;
   responsable?: string;
+  /** Desde cuándo está de baja. */
+  baja?: number;
 }
 
 export interface CuentaServicio {
@@ -133,6 +135,20 @@ export interface CuentaServicio {
   huella: string; // el idp guarda solo la huella; el valor vive en el almacén de secretos
   estado: 'activa' | 'suspendida';
   creado: number;
+  /** Sistema al que se conecta. */
+  destino?: string;
+  /** Datos que usa, en palabras sencillas. */
+  datos?: string[];
+  /** También envía datos (si no, solo los lee). */
+  envia?: boolean;
+  /** Dirección de la API del otro sistema. */
+  url?: string;
+  /** La clave la dio el otro sistema (si no, la crea el SSO). */
+  claveDada?: boolean;
+  /** Para qué la usa la propia consola: traer los datos de una persona con su DNI. */
+  consulta?: 'personas';
+  /** Resultado de la última prueba. */
+  prueba?: { t: number; ok: boolean; detalle: string };
 }
 
 export interface ClaveFirma {

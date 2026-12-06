@@ -117,7 +117,7 @@ hasta cuándo. Los números (1 a 7) marcan el orden de puesta en marcha y van en
 |---|---|---|---|
 | Consola | Resumen (la pantalla inicial de la consola) | ¿En qué paso vamos y qué requiere atención? | Oficial, administrador y organizador |
 | Organización | Unidades (1), Catálogos generales | ¿Cómo está organizada la institución? | Oficial y administrador |
-| Catálogo de sistemas | Aplicativos y claves (2) | ¿Qué sistemas hay y qué se puede hacer en cada uno? | Oficial y administrador |
+| Catálogo de sistemas | Aplicativos (2), con sus conexiones | ¿Qué sistemas hay y qué se puede hacer en cada uno? | Oficial y administrador |
 | Autenticación | Políticas de ingreso (3), Sesiones activas | ¿Cómo se comprueba la identidad? Doble factor y sesiones | Oficial (publica) y administrador |
 | Identidades | Organizadores (4), Usuarios (5) | ¿Quién es quién y en qué unidad trabaja? | Oficial y administrador; el organizador ve los usuarios de su unidad |
 | Gobierno de acceso | Perfiles de acceso, Perfiles por cargo, Asignación de accesos (6), Aprobaciones, Delegaciones temporales, Revisión de accesos (7) | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el organizador, lo de su unidad (asignación, bandeja y revisión) |
@@ -202,10 +202,13 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   accesos, un aviso ofrece entrar como Oficial). **Historial de versiones** con lo que cambió en cada una, ver cómo quedó,
   **comparar dos versiones** campo por campo y **restaurar** valores anteriores (se publica como versión nueva).
 - **Sesiones activas**: quién está en línea, inactivo o sin señal; anular una sesión o todas las de una persona.
-- **Aplicativos y claves**: registrar un **aplicativo nuevo con un asistente de 3 pasos** en una sola confirmación:
+- **Aplicativos**: registrar un **aplicativo nuevo con un asistente de 3 pasos** en una sola confirmación:
   datos y direcciones, estructura (módulos, opciones y acciones; se puede copiar de otro aplicativo) y perfiles con
   sus permisos. Detalle por aplicativo con pestañas: resumen, estructura en árbol, perfiles y permisos (matriz),
-  personas y probar permiso. Editar datos, activar/desactivar, claves de firma (JWKS) y cuentas de servicio.
+  personas y probar permiso. Editar datos y dar de baja: el aplicativo
+  de baja sale en rojo y ya no recibe módulos, perfiles ni accesos, pero sus datos se siguen editando.
+  **Conexiones entre sistemas**: crear, editar, probar, cambiar la clave (API key) y desactivar. Si una falla, sale en
+  rojo con el motivo y en el Resumen. La llave con la que se firman los ingresos es interna y no tiene pantalla.
   Los selectores buscan mientras escribes y dejan **crear** lo que no está en la lista. Campos obligatorios con `*` rojo.
   **Validación en vivo**: los duplicados (nombre, código, abreviatura, usuario, correo) se avisan mientras se escribe,
   con una alternativa libre. Mientras falte algo el botón queda apagado y dice qué falta. Toda acción se vuelve a revisar
@@ -248,7 +251,7 @@ queda en la bitácora.
 | **RQ-AUT-05** Bloqueo por intentos fallidos | Intentos de la política, correo de aviso, desbloqueo solo del oficial |
 | **RQ-AUT-06** Políticas parametrizables con versión y sustento | Editor de políticas con diferencias, impacto e historial |
 | **RQ-AUT-07** Inactividad y suspensión | Cierre por inactividad, aviso previo, suspensión manual y por días sin ingreso |
-| **RQ-AUT-08** Cuentas de servicio con rotación | Rotación de secreto (solo huella), `client_credentials` de prueba |
+| **RQ-AUT-08** Cuentas de servicio con rotación | Aplicativos, pestaña Conexiones: cambio de clave (solo se guarda la huella) y prueba |
 | **RQ-AUT-09** Credencial sin señal, anulable | Sesión de Raúl en campo: anulación pendiente hasta reconectar |
 | **RQ-AUT-10** Credencial sin perfiles ni documento | Mi credencial: solo sub, tipo_usuario, amr, name, exp; permisos en `/autorizacion/mi-contexto` |
 | **RQ-AUT-11** Directorio institucional (LDAPS) | Opcional, solo personal interno, **por confirmar con la UTI (P-42)**; simulación de caída en `/demo` (ruta oculta, fuera del menú) |

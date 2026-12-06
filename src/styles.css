@@ -120,6 +120,10 @@
   /* Superficies */
   .tarjeta { @apply rounded-xl border border-linea bg-white; }
   .tarjeta-cuerpo { @apply p-3.5 sm:p-4; }
+  /* De baja, con falla o apagada: se nota a simple vista en la lista. */
+  .tarjeta-baja { @apply border-red-300 bg-red-50; }
+  .tarjeta-falla { @apply border-red-300; }
+  .tarjeta-apagada { @apply border-dashed border-slate-300 bg-slate-50; }
   .seccion-titulo { @apply text-[15px] font-semibold text-tinta; }
   .ey { @apply text-[11.5px] font-semibold uppercase tracking-wide text-tenue; }
 
@@ -131,6 +135,7 @@
   .i-ok { @apply border-emerald-200 bg-emerald-50 text-emerald-800; }
   .i-aviso { @apply border-amber-200 bg-amber-50 text-amber-800; }
   .i-peligro { @apply border-red-200 bg-red-50 text-red-700; }
+  .i-baja { @apply inline-flex items-center gap-1 rounded-full border border-red-600 bg-red-600 px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-white; }
   .i-info { @apply border-sky-200 bg-sky-50 text-sky-800; }
   .i-marca { @apply border-marca-200 bg-marca-50 text-marca-700; }
 

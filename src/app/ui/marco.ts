@@ -64,7 +64,7 @@ const GRUPOS_ADMIN: GrupoNav[] = [
   },
   {
     t: 'Catálogo de sistemas',
-    items: [{ t: 'Aplicativos y claves', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 2, claves: 'sistemas perfiles permisos modulos opciones' }],
+    items: [{ t: 'Aplicativos', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 2, claves: 'sistemas perfiles permisos modulos opciones conexiones api' }],
   },
   {
     t: 'Autenticación',

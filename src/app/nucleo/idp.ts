@@ -37,7 +37,9 @@ import { camposPersona, completarDemo, DatosPersona, VERSION_DATOS_PERSONA, dato
 import {
   AUDIENCIA_API,
   CLAVE_DEMO,
+  CONEXIONES_SEMILLA,
   clientesSemilla,
+  conexionReniec,
   cuentasSemilla,
   EMISOR,
   esExterno,
@@ -47,7 +49,36 @@ import {
   TIPOS_USUARIO,
   politicasSemilla,
   sesionesSemilla,
+  sinTildes,
 } from './semilla';
+
+/** Cada cuántos días se puede pedir cambiar la clave de una conexión. */
+export const PLAZOS_CLAVE = [30, 60, 90, 180];
+
+/** Lo que se llena al crear o editar una conexión entre sistemas. */
+export interface DatosConexion {
+  id?: string;
+  nombre: string;
+  aplicativo: string;
+  destino: string;
+  datos: string[];
+  envia: boolean;
+  uso: string;
+  rotarDias: number;
+  url: string;
+  /** Se escribió una clave: viaja aparte y solo en memoria (clavesPorGuardar). */
+  conClave?: boolean;
+}
+
+/** De la consola o de un aplicativo registrado. */
+export const APP_CONSOLA = { clientId: 'consola', nombre: 'Consola de seguridad' };
+
+export interface EstadoConexion {
+  id: 'ok' | 'falla' | 'por_vencer' | 'sin_probar' | 'desactivada';
+  t: string;
+  detalle: string;
+  arreglo?: 'clave';
+}
 
 /** Parámetros fijos del ingreso (en producción, configuración del idp). */
 export const PARAMETROS = {
@@ -228,6 +259,7 @@ export class Idp {
           e.identidades = e.identidades.map(completarDemo);
           e.datosPersona = VERSION_DATOS_PERSONA;
         });
+      await this.completarConexiones();
       this.aplicarReglaDocumento();
       this.reanimarSesiones();
       this.listo.set(true);
@@ -275,8 +307,27 @@ export class Idp {
       directorioCaido: false,
       datosPersona: VERSION_DATOS_PERSONA,
     });
+    await this.completarConexiones();
     this.bitacora.cargar(eventosSemilla(ahora));
     this.listo.set(true);
+  }
+
+  /** Las conexiones de prueba guardadas antes de tener destino, datos y resultado de la prueba los reciben una sola vez. */
+  private async completarConexiones(): Promise<void> {
+    const ahora = this.reloj.ahora();
+    if (this.estado().cuentas.some((c) => !c.destino && CONEXIONES_SEMILLA[c.id]))
+      this.almacen.mutar((e) => {
+        for (const c of e.cuentas) if (!c.destino && CONEXIONES_SEMILLA[c.id]) Object.assign(c, CONEXIONES_SEMILLA[c.id], { prueba: { t: ahora - 3 * 3_600_000, ok: true, detalle: 'Respondió bien.' } });
+      });
+    if (this.estado().cuentas.some((c) => c.consulta === 'personas')) return;
+    const c = conexionReniec(ahora);
+    let n = 5;
+    while (this.conexion(`CS-${String(n).padStart(2, '0')}`)) n++;
+    const id = `CS-${String(n).padStart(2, '0')}`;
+    const clave = tokenAleatorio(32);
+    const huella = await this.huella(clave);
+    this.boveda.mutar((b) => (b[id] = clave));
+    this.almacen.mutar((e) => e.cuentas.push({ ...c, id, huella }));
   }
 
   // =====================================================================
@@ -816,18 +867,52 @@ export class Idp {
     return { id_token, access_token, exp, kid: clave.kid };
   }
 
-  /** Cuentas de servicio: credencial de cliente (client_credentials), sin persona. */
-  async credencialServicio(cuentaId: string, actor: Actor): Promise<{ ok: true; token: string } | { ok: false; mensaje: string }> {
-    const cs = this.estado().cuentas.find((c) => c.id === cuentaId);
-    if (!cs) return { ok: false, mensaje: 'La cuenta de servicio no existe.' };
-    if (cs.estado !== 'activa') return { ok: false, mensaje: 'La cuenta de servicio está suspendida: no obtiene credencial.' };
-    const secreto = this.boveda.valor()[cs.id];
-    if (!secreto || (await this.huella(secreto)) !== cs.huella) return { ok: false, mensaje: 'El secreto del almacén no coincide con la huella registrada.' };
-    const clave = this.claveActiva();
-    const iat = Math.floor(this.reloj.ahora() / 1000);
-    const token = await firmarJwt({ iss: EMISOR, sub: cs.id, aud: [AUDIENCIA_API], client_id: cs.id, scope: cs.alcance.join(' '), token_use: 'servicio', iat, exp: iat + 3600, jti: uuid() }, clave.kid, clave.privada!);
-    this.bitacora.registrar({ tipo: 'cuenta_servicio', actor: actor.nombre, actorSub: actor.sub, sujeto: `${cs.id} · ${cs.nombre}`, detalle: 'Obtuvo una credencial por client_credentials (1 h). El secreto se leyó del almacén y no se registra.', resultado: 'ok' });
-    return { ok: true, token };
+  // =====================================================================
+  // Conexiones entre sistemas (credencial de cliente, sin persona)
+  // =====================================================================
+  conexion(id: string): CuentaServicio | undefined {
+    return this.estado().cuentas.find((c) => c.id === id);
+  }
+
+  /** Nombre del aplicativo que usa la conexión (la propia consola también puede usar una). */
+  nombreApp(clientId: string): string {
+    return clientId === APP_CONSOLA.clientId ? APP_CONSOLA.nombre : (this.cliente(clientId)?.nombre ?? clientId);
+  }
+
+  /** Cómo está la conexión ahora y, si falla, por qué y qué la arregla. */
+  estadoConexion(c: CuentaServicio): EstadoConexion {
+    const app = this.cliente(c.aplicativo);
+    const destino = c.destino ?? c.nombre;
+    if (c.estado !== 'activa') return { id: 'desactivada', t: 'Desactivada', detalle: `${this.nombreApp(c.aplicativo)} no se conecta a ${destino} hasta que la actives.` };
+    if (app?.estado === 'inactivo') return { id: 'falla', t: 'Falla', detalle: `${app.nombre} está de baja. Actívalo para que la conexión funcione.` };
+    const dias = Math.floor((this.reloj.ahora() - c.ultimaRotacion) / DIA) - c.rotarDias;
+    if (dias >= 0) return { id: 'falla', t: 'Falla', detalle: `${destino} ya no acepta la clave: venció ${dias === 0 ? 'hoy' : dias === 1 ? 'hace 1 día' : `hace ${dias} días`}.`, arreglo: 'clave' };
+    if (c.prueba && !c.prueba.ok) return { id: 'falla', t: 'Falla', detalle: c.prueba.detalle, arreglo: 'clave' };
+    if (!c.prueba) return { id: 'sin_probar', t: 'Sin probar', detalle: 'Pruébala para saber si responde.' };
+    if (dias >= -15) return { id: 'por_vencer', t: 'Por vencer', detalle: `La clave vence ${dias === -1 ? 'mañana' : `en ${-dias} días`}.`, arreglo: 'clave' };
+    return { id: 'ok', t: 'Funciona', detalle: '' };
+  }
+
+  /** Pide una credencial como lo haría el sistema y guarda el resultado. */
+  async probarConexion(id: string, actor: Actor): Promise<{ ok: boolean; detalle: string }> {
+    const c = this.conexion(id);
+    if (!c) return { ok: false, detalle: 'La conexión ya no existe.' };
+    const e = this.estadoConexion({ ...c, prueba: undefined });
+    let r: { ok: boolean; detalle: string };
+    if (e.id === 'desactivada' || e.id === 'falla') r = { ok: false, detalle: e.detalle };
+    else {
+      const secreto = this.boveda.valor()[c.id];
+      if (!secreto || (await this.huella(secreto)) !== c.huella) r = { ok: false, detalle: 'La clave guardada no es la que se registró. Cámbiala.' };
+      else {
+        const clave = this.claveActiva();
+        const iat = Math.floor(this.reloj.ahora() / 1000);
+        await firmarJwt({ iss: EMISOR, sub: c.id, aud: [AUDIENCIA_API], client_id: c.id, scope: c.alcance.join(' '), token_use: 'servicio', iat, exp: iat + 3600, jti: uuid() }, clave.kid, clave.privada!);
+        r = { ok: true, detalle: 'Respondió bien.' };
+      }
+    }
+    if (c.estado === 'activa') this.almacen.mutar((x) => (x.cuentas.find((y) => y.id === id)!.prueba = { t: this.reloj.ahora(), ...r }));
+    this.bitacora.registrar({ tipo: 'cuenta_servicio', actor: actor.nombre, actorSub: actor.sub, sujeto: `${c.id} · ${c.nombre}`, aplicativo: c.aplicativo, detalle: r.ok ? `Probó la conexión con ${c.destino ?? c.nombre}: respondió bien.` : `Probó la conexión con ${c.destino ?? c.nombre} y falló. ${r.detalle}`, resultado: r.ok ? 'ok' : 'fallido' });
+    return r;
   }
 
   // =====================================================================
@@ -1308,7 +1393,7 @@ export class Idp {
     return { ok: true, mensaje: `Se publicó la versión ${nueva.version} de ${nombreTipo(nueva.tipo)}.` };
   }
 
-  /** Cambia el orden de los aplicativos: así se listan en Tus aplicativos y en los selectores. Solo lo llama el seg-api. */
+  /** Cambia el orden de los aplicativos: así se listan en Tus sistemas y en los selectores. Solo lo llama el seg-api. */
   ordenarClientes(ids: string[], actor: Actor): void {
     const actuales = this.estado().clientes.map((c) => c.clientId);
     if (ids.length !== actuales.length || new Set(ids).size !== ids.length || ids.some((id) => !actuales.includes(id))) throw new Error('La lista de aplicativos cambió mientras ordenabas. Vuelve a intentarlo.');
@@ -1322,7 +1407,8 @@ export class Idp {
     const antes = this.cliente(c.clientId);
     this.almacen.mutar((e) => {
       const i = e.clientes.findIndex((x) => x.clientId === c.clientId);
-      if (i >= 0) e.clientes[i] = c;
+      // Editar los datos no activa ni da de baja: eso tiene su propia acción.
+      if (i >= 0) e.clientes[i] = { ...c, estado: e.clientes[i].estado, baja: e.clientes[i].baja };
       else e.clientes.push(c);
     });
     this.registrarAdmin('aplicativo', actor, existe ? `Actualizó el aplicativo ${c.nombre} (${c.clientId}).` : `Registró el aplicativo ${c.nombre} (${c.clientId}) con PKCE obligatorio y sin pantalla de consentimiento.`, {
@@ -1336,67 +1422,98 @@ export class Idp {
   alternarCliente(clientId: string, actor: Actor): void {
     const c = this.cliente(clientId)!;
     const estado = c.estado === 'activo' ? 'inactivo' : 'activo';
-    this.almacen.mutar((e) => (e.clientes.find((x) => x.clientId === clientId)!.estado = estado));
-    this.registrarAdmin('aplicativo', actor, `${estado === 'activo' ? 'Activó' : 'Desactivó'} el aplicativo ${c.nombre}. ${estado === 'inactivo' ? 'Ya no recibe códigos de autorización.' : ''}`, { sujeto: c.nombre, antes: c.estado, despues: estado });
+    this.almacen.mutar((e) => {
+      const x = e.clientes.find((y) => y.clientId === clientId)!;
+      x.estado = estado;
+      x.baja = estado === 'inactivo' ? this.reloj.ahora() : undefined;
+    });
+    this.registrarAdmin('aplicativo', actor, estado === 'activo' ? `Volvió a activar el aplicativo ${c.nombre}.` : `Dio de baja el aplicativo ${c.nombre}. Nadie puede entrar hasta que se active.`, { sujeto: c.nombre, aplicativo: clientId, antes: c.estado === 'activo' ? 'activo' : 'de baja', despues: estado === 'activo' ? 'activo' : 'de baja' });
   }
 
-  async crearCuenta(d: Pick<CuentaServicio, 'nombre' | 'aplicativo' | 'uso' | 'alcance' | 'rotarDias'>, actor: Actor): Promise<CuentaServicio> {
+  /** Qué impide guardar la conexión. La pantalla lo muestra al escribir y guardarConexion() lo vuelve a revisar. */
+  problemaConexion(d: DatosConexion): { campo: 'nombre' | 'aplicativo' | 'destino' | 'datos' | 'uso' | 'rotarDias' | 'url'; texto: string; otra?: CuentaServicio } | null {
+    const igual = (a: string, b: string) => sinTildes(a.trim()) === sinTildes(b.trim());
+    const otras = this.estado().cuentas.filter((c) => c.id !== d.id);
+    const nombre = d.nombre.trim();
+    if (nombre.length < 3) return { campo: 'nombre', texto: 'Escribe el nombre.' };
+    const repetida = otras.find((c) => igual(c.nombre, nombre));
+    if (repetida) return { campo: 'nombre', texto: `Ya existe una conexión llamada ${repetida.nombre}.`, otra: repetida };
+    const app = this.cliente(d.aplicativo);
+    if (!app && d.aplicativo !== APP_CONSOLA.clientId) return { campo: 'aplicativo', texto: 'Elige el aplicativo.' };
+    if (app && app.estado !== 'activo' && this.conexion(d.id ?? '')?.aplicativo !== d.aplicativo) return { campo: 'aplicativo', texto: `${app.nombre} está de baja.` };
+    if (d.destino.trim().length < 2) return { campo: 'destino', texto: 'Elige el sistema al que se conecta.' };
+    if (d.url.trim() && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(d.url.trim())) return { campo: 'url', texto: 'Debe empezar con https:// y no llevar espacios.' };
+    if (!d.datos.length) return { campo: 'datos', texto: 'Elige al menos un dato.' };
+    const misma = otras.find((c) => c.aplicativo === d.aplicativo && igual(c.destino ?? '', d.destino) && !!c.envia === d.envia && d.datos.some((x) => (c.datos ?? []).some((y) => igual(x, y))));
+    if (misma) return { campo: 'datos', texto: `${misma.nombre} ya usa ${(misma.datos ?? []).filter((y) => d.datos.some((x) => igual(x, y))).join(', ')} de ${misma.destino}.`, otra: misma };
+    if (d.uso.trim().length < 10) return { campo: 'uso', texto: 'Escribe para qué sirve (al menos 10 letras).' };
+    if (!PLAZOS_CLAVE.includes(d.rotarDias)) return { campo: 'rotarDias', texto: 'Elige cada cuánto se cambia la clave.' };
+    return null;
+  }
+
+  /** Claves escritas en el formulario que esperan la confirmación. Nunca se guardan en el navegador. */
+  readonly clavesPorGuardar = new Map<string, string>();
+
+  async guardarConexion(d: DatosConexion, actor: Actor, dada?: string): Promise<CuentaServicio> {
+    const problema = this.problemaConexion(d);
+    if (problema) throw new Error(problema.texto);
+    if (d.conClave && !dada) throw new Error('Vuelve atrás y escribe otra vez la clave: no se guarda al recargar la página.');
+    const cod = (t: string) => sinTildes(t.trim()).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const campos = { nombre: d.nombre.trim(), aplicativo: d.aplicativo, destino: d.destino.trim(), datos: d.datos.map((x) => x.trim()), envia: d.envia, uso: d.uso.trim(), rotarDias: d.rotarDias, url: d.url.trim() || undefined, alcance: d.datos.map((x) => `${cod(d.destino)}.${cod(x)}:${d.envia ? 'escribir' : 'leer'}`) };
+    const texto = (c: Pick<CuentaServicio, 'destino' | 'datos' | 'envia' | 'rotarDias'>) => `${c.destino} · ${(c.datos ?? []).join(', ')} · ${c.envia ? 'lee y envía' : 'solo lee'} · clave cada ${c.rotarDias} días`;
+    const antes = d.id ? this.conexion(d.id) : undefined;
+    if (d.id && !antes) throw new Error('La conexión ya no existe.');
+    if (antes) {
+      const cambiaConexion = !!dada || (antes.url ?? '') !== (campos.url ?? '') || antes.aplicativo !== campos.aplicativo || antes.destino !== campos.destino || (antes.datos ?? []).join('|') !== campos.datos.join('|') || !!antes.envia !== campos.envia;
+      const nueva = dada ? { huella: await this.huella(dada), claveDada: true, versionSecreto: antes.versionSecreto + 1, ultimaRotacion: this.reloj.ahora() } : {};
+      if (dada) this.boveda.mutar((b) => (b[antes.id] = dada));
+      const cambiaPermiso = antes.destino !== campos.destino || (antes.datos ?? []).join('|') !== campos.datos.join('|') || !!antes.envia !== campos.envia;
+      this.almacen.mutar((e) => {
+        const x = e.cuentas.find((y) => y.id === antes.id)!;
+        // Los permisos de las conexiones de prueba se respetan si no cambió a qué se conecta.
+        Object.assign(x, campos, nueva, cambiaConexion ? { prueba: undefined } : {}, cambiaPermiso ? {} : { alcance: x.alcance });
+      });
+      this.registrarAdmin('cuenta_servicio', actor, `Editó la conexión ${campos.nombre}.${dada ? ' Cambió la clave (no se muestra).' : ''}${cambiaConexion ? ' Hay que volver a probarla.' : ''}`, { sujeto: `${antes.id} · ${campos.nombre}`, aplicativo: campos.aplicativo, antes: texto(antes), despues: texto(campos) });
+      return this.conexion(antes.id)!;
+    }
     const ahora = this.reloj.ahora();
     const n = Math.max(0, ...this.estado().cuentas.map((c) => Number(c.id.slice(3)) || 0)) + 1;
     const id = `CS-${String(n).padStart(2, '0')}`;
-    const secreto = tokenAleatorio(32);
+    const secreto = dada || tokenAleatorio(32);
     this.boveda.mutar((b) => (b[id] = secreto));
-    const cuenta: CuentaServicio = { ...d, id, ultimaRotacion: ahora, versionSecreto: 1, huella: await this.huella(secreto), estado: 'activa', creado: ahora };
+    const cuenta: CuentaServicio = { ...campos, ...(dada ? { claveDada: true } : {}), id, ultimaRotacion: ahora, versionSecreto: 1, huella: await this.huella(secreto), estado: 'activa', creado: ahora };
     this.almacen.mutar((e) => e.cuentas.push(cuenta));
-    this.registrarAdmin('cuenta_servicio', actor, `Registró la cuenta ${id} con alcance ${d.alcance.join(', ')} y rotación cada ${d.rotarDias} días. El secreto se depositó en el almacén de secretos y no se mostró.`, { sujeto: `${id} · ${d.nombre}` });
+    this.registrarAdmin('cuenta_servicio', actor, `Creó la conexión ${campos.nombre} con ${campos.destino}. La clave se guardó y no se muestra.`, { sujeto: `${id} · ${campos.nombre}`, aplicativo: campos.aplicativo, antes: '—', despues: texto(campos) });
     return cuenta;
   }
 
   async rotarSecreto(id: string, actor: Actor): Promise<void> {
+    const c = this.conexion(id);
+    if (!c) throw new Error('La conexión ya no existe.');
+    if (c.claveDada) throw new Error(`La clave de ${c.nombre} la da ${c.destino}. Escríbela en Editar.`);
     const secreto = tokenAleatorio(32);
     const huella = await this.huella(secreto);
-    const c = this.estado().cuentas.find((x) => x.id === id)!;
     this.boveda.mutar((b) => (b[id] = secreto));
     this.almacen.mutar((e) => {
       const x = e.cuentas.find((y) => y.id === id)!;
       x.versionSecreto += 1;
       x.ultimaRotacion = this.reloj.ahora();
       x.huella = huella;
+      x.prueba = undefined;
     });
-    this.registrarAdmin('cuenta_servicio', actor, `Rotó el secreto de ${id}: versión ${c.versionSecreto} → ${c.versionSecreto + 1}. El valor fue directo al almacén de secretos: no se mostró ni se registró.`, { sujeto: `${id} · ${c.nombre}`, antes: `huella ${c.huella}`, despues: `huella ${huella}` });
+    this.registrarAdmin('cuenta_servicio', actor, `Cambió la clave de ${c.nombre}. La nueva se guardó y no se muestra.`, { sujeto: `${id} · ${c.nombre}`, aplicativo: c.aplicativo, antes: `versión ${c.versionSecreto}`, despues: `versión ${c.versionSecreto + 1}` });
   }
 
   alternarCuenta(id: string, actor: Actor): void {
-    const c = this.estado().cuentas.find((x) => x.id === id)!;
+    const c = this.conexion(id);
+    if (!c) throw new Error('La conexión ya no existe.');
     const estado = c.estado === 'activa' ? 'suspendida' : 'activa';
-    this.almacen.mutar((e) => (e.cuentas.find((x) => x.id === id)!.estado = estado));
-    this.registrarAdmin('cuenta_servicio', actor, `${estado === 'activa' ? 'Reactivó' : 'Suspendió'} la cuenta de servicio ${id}.`, { sujeto: `${id} · ${c.nombre}`, antes: c.estado, despues: estado });
-  }
-
-  async rotarClaveFirma(actor: Actor): Promise<string> {
-    const par = await generarParClaves();
-    const ahora = this.reloj.ahora();
-    const sufijo = 'abcdefghijklmnopqrstuvwxyz'[this.estado().claves.length % 26];
-    const kid = `sgi-${new Date(ahora).toISOString().slice(0, 10)}-${sufijo}`;
-    const anterior = this.claveActiva();
     this.almacen.mutar((e) => {
-      e.claves.forEach((c) => {
-        if (c.estado === 'activa') c.estado = 'publicada';
-      });
-      e.claves.push({ kid, alg: 'ES256', creada: ahora, estado: 'activa', publica: par.publica, privada: par.privada });
+      const x = e.cuentas.find((y) => y.id === id)!;
+      x.estado = estado;
+      if (estado === 'activa') x.prueba = undefined;
     });
-    this.registrarAdmin('clave_firma', actor, `Rotó la clave de firma. La nueva ${kid} firma desde ahora; ${anterior.kid} sigue publicada en el JWKS para validar las credenciales que ya circulan.`, { antes: `firma: ${anterior.kid}`, despues: `firma: ${kid}` });
-    return kid;
-  }
-
-  retirarClave(kid: string, actor: Actor): void {
-    this.almacen.mutar((e) => {
-      const c = e.claves.find((x) => x.kid === kid)!;
-      c.estado = 'retirada';
-      c.retirada = this.reloj.ahora();
-      delete c.privada;
-    });
-    this.registrarAdmin('clave_firma', actor, `Retiró la clave ${kid} del JWKS. Las credenciales firmadas con ella dejan de validarse.`, { antes: 'publicada', despues: 'retirada' });
+    this.registrarAdmin('cuenta_servicio', actor, `${estado === 'activa' ? 'Activó' : 'Desactivó'} la conexión ${c.nombre}.`, { sujeto: `${id} · ${c.nombre}`, aplicativo: c.aplicativo, antes: c.estado === 'activa' ? 'activa' : 'desactivada', despues: estado === 'activa' ? 'activa' : 'desactivada' });
   }
 
   private async huella(secreto: string): Promise<string> {

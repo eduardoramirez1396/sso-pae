@@ -1,9 +1,9 @@
 import { inject, Injectable } from '@angular/core';
-import { Actor, diferencias, Idp } from './idp';
+import { Actor, DatosConexion, diferencias, Idp } from './idp';
 import { Permiso, SegApi, NOMBRE_PERMISO_DELEGADO } from './seg-api';
 import { Borradores, Miga, Refs, TipoRef } from './ui-estado';
-import { fecha, fechaHora, Reloj } from './reloj';
-import { ClienteOidc, CuentaServicio, DecisionRevision, Identidad, ModuloApp, Politica, TipoUsuarioId, PermisosDelegados, Unidad } from './modelo';
+import { DIA, fecha, fechaHora, Reloj } from './reloj';
+import { ClienteOidc, DecisionRevision, Identidad, ModuloApp, Politica, TipoUsuarioId, PermisosDelegados, Unidad } from './modelo';
 import { ambitoDe, nombreTipo, nombreTipoUnidad } from './semilla';
 import { ubicacionTexto } from './ubigeo';
 import { Notificaciones } from './externos';
@@ -70,6 +70,8 @@ export interface BorradorPersona {
   /** Pantalla a la que se vuelve al terminar (por ejemplo, Dar acceso con la misma persona). */
   volver?: string;
 }
+
+const CONEXIONES = '/admin/aplicativos?ver=cuentas';
 
 /** Solo se vuelve a pantallas de la consola: nunca a otra dirección. */
 export function volverSeguro(u: string | undefined | null): string | undefined {
@@ -1260,63 +1262,162 @@ export class Acciones {
       vista: (id) => {
         const c = this.idp.cliente(id);
         if (!c) return null;
-        const desactivar = c.estado === 'activo';
-        return { titulo: `${desactivar ? 'Desactivar' : 'Activar'} ${c.nombre}`, descripcion: desactivar ? 'El ingreso único dejará de emitir códigos para este aplicativo.' : 'El aplicativo vuelve a recibir códigos de autorización.', objeto: { titulo: c.nombre, subtitulo: c.clientId, datos: [['Retorno', c.uris.join(' · ')]] }, consecuencias: desactivar ? ['Quien intente entrar verá Aplicativo desactivado, sin redirección.', 'Las credenciales ya emitidas vencen solas.'] : ['Vuelve a aparecer en los lanzadores de quienes tienen perfiles.'], motivo: false, confirmar: desactivar ? 'Desactivar' : 'Activar', tono: desactivar ? 'peligro' : 'primario', icono: 'capas', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: c.nombre, url: `/admin/aplicativos/${this.refs.de('cliente', c.clientId)}` }], volver: `/admin/aplicativos/${this.refs.de('cliente', c.clientId)}` };
+        const baja = c.estado === 'activo';
+        const personas = new Set(this.seg.personasCon(id).map((a) => a.sub)).size;
+        const conexiones = this.idp.cuentas().filter((x) => x.aplicativo === id && x.estado === 'activa');
+        const pedidos = this.seg.solicitudes().filter((s) => s.estado === 'pendiente' && this.seg.perfil(s.perfil)?.app === id).length;
+        const url = `/admin/aplicativos/${this.refs.de('cliente', id)}`;
+        return {
+          titulo: baja ? `Dar de baja ${c.nombre}` : `Activar ${c.nombre}`,
+          descripcion: '',
+          objeto: {
+            titulo: c.nombre,
+            subtitulo: c.clientId,
+            datos: [
+              ['Personas con acceso', String(personas)],
+              ['Perfiles', String(this.seg.catalogo().filter((p) => p.app === id).length)],
+              ...(conexiones.length ? [['Conexiones', conexiones.map((x) => x.nombre).join(', ')] as [string, string]] : []),
+              ...(pedidos ? [['Solicitudes por decidir', String(pedidos)] as [string, string]] : []),
+              ...(!baja && c.baja ? [['De baja desde', fecha(c.baja)] as [string, string]] : []),
+            ],
+          },
+          consecuencias: baja
+            ? [
+                personas ? `${personas === 1 ? '1 persona deja' : `${personas} personas dejan`} de poder entrar. Sus accesos no se borran.` : 'Nadie podrá entrar.',
+                'No se podrán agregar módulos, perfiles ni accesos. Sí se podrá cambiar su nombre y sus datos.',
+                ...(conexiones.length ? ['Sus conexiones con otros sistemas dejan de funcionar.'] : []),
+                'Puedes volver a activarlo cuando quieras.',
+              ]
+            : [personas ? `${personas === 1 ? '1 persona vuelve' : `${personas} personas vuelven`} a entrar con los accesos que tenían.` : 'Ya se podrá entrar.', 'Se pueden agregar módulos, perfiles y accesos otra vez.'],
+          motivo: false,
+          confirmar: baja ? 'Dar de baja' : 'Activar',
+          tono: baja ? 'peligro' : 'primario',
+          icono: 'capas',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: c.nombre, url }, { t: baja ? 'Dar de baja' : 'Activar' }],
+          volver: url,
+        };
       },
       autorizado: (_id, a) => this.seg.puede(a, 'aplicativos'),
-      ejecutar: async (id, _m, actor) => (this.idp.alternarCliente(id, actor), { mensaje: 'Estado del aplicativo actualizado.', ir: `/admin/aplicativos/${this.refs.de('cliente', id)}` }),
+      ejecutar: async (id, _m, actor) => {
+        const c = this.idp.cliente(id)!;
+        const desde = c.baja;
+        const baja = c.estado === 'activo';
+        this.idp.alternarCliente(id, actor);
+        if (baja) {
+          this.edicion.descartarEstructura(id);
+          this.edicion.fijarPerfil(id, null);
+        } else if (desde) {
+          // Quienes se registraron mientras estaba de baja reciben ahora lo que les toca por su grupo o cargo.
+          for (const i of this.idp.identidades()) if (i.estado === 'activa' && i.creado >= desde) this.seg.aplicarReglas(i.sub, actor, id);
+        }
+        return { mensaje: baja ? `${c.nombre} quedó de baja.` : `${c.nombre} está activo otra vez.`, ir: `/admin/aplicativos/${this.refs.de('cliente', id)}` };
+      },
     },
-    'crear-cuenta': {
+    'guardar-conexion': {
       tipoRef: 'borrador',
       permiso: 'cuentas',
       vista: (id) => {
-        const c = this.borradores.leer<Pick<CuentaServicio, 'nombre' | 'aplicativo' | 'uso' | 'alcance' | 'rotarDias'>>(id, 'cuenta');
+        const c = this.borradores.leer<DatosConexion>(id, 'conexion');
         if (!c) return null;
-        const escritura = c.alcance.filter((a) => /:(escribir|registrar|actualizar|eliminar|solicitar)$/.test(a));
+        const antes = c.id ? this.idp.conexion(c.id) : undefined;
+        const url = antes ? `/admin/aplicativos/conexiones/${this.refs.de('cuenta', antes.id)}` : '/admin/aplicativos/conexiones/nueva';
+        const app = this.idp.nombreApp(c.aplicativo);
         return {
-          titulo: `Registrar la cuenta de servicio ${c.nombre}`,
-          descripcion: 'La integración obtendrá su credencial con client_credentials. El secreto va directo al almacén de secretos: no se muestra ni se descarga.',
-          objeto: { titulo: c.nombre, subtitulo: c.uso, datos: [['Aplicativo', this.idp.cliente(c.aplicativo)?.nombre ?? c.aplicativo], ['Alcance', c.alcance.join(', ')], ['Rotación', `cada ${c.rotarDias} días`]] },
-          consecuencias: escritura.length ? [`El alcance incluye escritura (${escritura.join(', ')}). Confirma que la integración de verdad la necesita.`] : ['Alcance de solo lectura.'],
+          titulo: antes ? `Guardar ${c.nombre}` : `Crear la conexión ${c.nombre}`,
+          descripcion: '',
+          objeto: {
+            titulo: c.nombre,
+            subtitulo: c.uso,
+            datos: [
+              ['Aplicativo', app],
+              ['Se conecta a', c.destino],
+              ['Datos', c.datos.join(', ')],
+              ['Permiso', c.envia ? 'Lee y envía' : 'Solo lee'],
+              ...(c.url ? [['Dirección', c.url] as [string, string]] : []),
+              ['Clave', `${c.conClave ? 'La que escribiste' : antes ? 'La misma' : 'La crea el SSO'} · se cambia cada ${c.rotarDias} días`],
+            ],
+          },
+          consecuencias: [
+            `${app} podrá ${c.envia ? 'leer y enviar' : 'leer'} ${c.datos.join(', ').toLowerCase()} ${c.envia ? 'en' : 'de'} ${c.destino}. Nada más.`,
+            antes ? 'Si cambiaste a qué se conecta, vuelve a probarla.' : 'La clave se guarda y nadie la ve.',
+            ...(antes ? [] : ['Queda activa. Después pruébala desde su tarjeta.']),
+          ],
           motivo: false,
-          confirmar: 'Registrar cuenta',
-          tono: escritura.length ? 'aviso' : 'primario',
-          casilla: escritura.length ? 'Confirmo que la integración necesita escribir.' : undefined,
+          confirmar: antes ? 'Guardar' : 'Crear conexión',
+          tono: 'primario',
           icono: 'servidor',
-          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Cuentas de servicio', url: '/admin/cuentas-servicio' }, { t: 'Nueva' }, { t: 'Confirmar' }],
-          volver: '/admin/cuentas-servicio/nueva',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: 'Conexiones', url: CONEXIONES }, { t: antes ? antes.nombre : 'Nueva', url }, { t: 'Confirmar' }],
+          volver: `${url}?b=${id}`,
         };
       },
       autorizado: (_id, a) => this.seg.puede(a, 'cuentas'),
       ejecutar: async (id, _m, actor) => {
-        const c = this.borradores.leer<Pick<CuentaServicio, 'nombre' | 'aplicativo' | 'uso' | 'alcance' | 'rotarDias'>>(id, 'cuenta')!;
-        const cuenta = await this.idp.crearCuenta(c, actor);
+        const d = this.borradores.leer<DatosConexion>(id, 'conexion')!;
+        const c = await this.idp.guardarConexion(d, actor, this.idp.clavesPorGuardar.get(id));
+        this.idp.clavesPorGuardar.delete(id);
         this.borradores.borrar(id);
-        return { mensaje: `Cuenta ${cuenta.id} registrada.`, ir: `/admin/cuentas-servicio/${this.refs.de('cuenta', cuenta.id)}` };
+        return { mensaje: d.id ? `Se guardó ${c.nombre}.` : `Se creó ${c.nombre}. Pruébala para saber si responde.`, ir: CONEXIONES };
       },
     },
     'rotar-secreto': {
       tipoRef: 'cuenta',
       permiso: 'cuentas',
       vista: (id) => {
-        const c = this.idp.cuentas().find((x) => x.id === id);
-        if (!c) return null;
-        return { titulo: `Rotar el secreto de ${c.id}`, descripcion: 'Se genera un secreto nuevo y se deposita en el almacén de secretos. Nadie lo ve: ni tú, ni la bitácora.', objeto: { titulo: `${c.id} · ${c.nombre}`, subtitulo: c.uso, datos: [['Versión actual', `v${c.versionSecreto}`], ['Huella actual', c.huella], ['Última rotación', fecha(c.ultimaRotacion)]] }, consecuencias: ['El secreto anterior deja de servir de inmediato.', 'La integración lee el nuevo del almacén en su siguiente pedido.'], motivo: false, confirmar: 'Rotar secreto', tono: 'aviso', icono: 'refrescar', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Cuentas de servicio', url: '/admin/cuentas-servicio' }, { t: c.id, url: `/admin/cuentas-servicio/${this.refs.de('cuenta', c.id)}` }, { t: 'Rotar' }], volver: `/admin/cuentas-servicio/${this.refs.de('cuenta', c.id)}` };
+        const c = this.idp.conexion(id);
+        if (!c || c.claveDada) return null;
+        return {
+          titulo: `Cambiar la clave de ${c.nombre}`,
+          descripcion: '',
+          objeto: { titulo: c.nombre, subtitulo: `Se conecta a ${c.destino ?? c.nombre}`, datos: [['Último cambio', fecha(c.ultimaRotacion)], ['Se cambia', `cada ${c.rotarDias} días`]] },
+          consecuencias: ['La clave actual deja de servir.', 'La nueva se crea sola y nadie la ve.', `Vence el ${fecha(this.reloj.ahora() + c.rotarDias * DIA)}.`],
+          motivo: false,
+          confirmar: 'Cambiar clave',
+          tono: 'primario',
+          icono: 'refrescar',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: 'Conexiones', url: CONEXIONES }, { t: 'Cambiar clave' }],
+          volver: CONEXIONES,
+        };
       },
       autorizado: (_id, a) => this.seg.puede(a, 'cuentas'),
-      ejecutar: async (id, _m, actor) => (await this.idp.rotarSecreto(id, actor), { mensaje: 'Secreto rotado y guardado en el almacén.', ir: `/admin/cuentas-servicio/${this.refs.de('cuenta', id)}` }),
+      ejecutar: async (id, _m, actor) => {
+        await this.idp.rotarSecreto(id, actor);
+        // Con el secreto nuevo se prueba de una vez, para no dejarla sin saber si responde.
+        const r = this.idp.conexion(id)!.estado === 'activa' ? await this.idp.probarConexion(id, actor) : null;
+        return { mensaje: !r ? 'Clave cambiada.' : r.ok ? 'Clave cambiada. La conexión responde bien.' : `Clave cambiada, pero la conexión falla. ${r.detalle}`, ir: CONEXIONES };
+      },
     },
     'alternar-cuenta': {
       tipoRef: 'cuenta',
       permiso: 'cuentas',
       vista: (id) => {
-        const c = this.idp.cuentas().find((x) => x.id === id);
+        const c = this.idp.conexion(id);
         if (!c) return null;
-        const suspender = c.estado === 'activa';
-        return { titulo: `${suspender ? 'Suspender' : 'Reactivar'} ${c.id}`, descripcion: suspender ? 'La integración deja de obtener credenciales.' : 'La integración vuelve a obtener credenciales.', objeto: { titulo: `${c.id} · ${c.nombre}`, subtitulo: c.uso, datos: [['Alcance', c.alcance.join(', ')]] }, consecuencias: suspender ? ['Las credenciales ya emitidas vencen en máximo 1 hora.'] : ['Revisa que el secreto no esté vencido.'], motivo: false, confirmar: suspender ? 'Suspender' : 'Reactivar', tono: suspender ? 'peligro' : 'primario', icono: 'servidor', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Cuentas de servicio', url: '/admin/cuentas-servicio' }, { t: c.id }], volver: '/admin/cuentas-servicio' };
+        const quitar = c.estado === 'activa';
+        const app = this.idp.nombreApp(c.aplicativo);
+        const destino = c.destino ?? c.nombre;
+        return {
+          titulo: `${quitar ? 'Desactivar' : 'Activar'} ${c.nombre}`,
+          descripcion: '',
+          objeto: { titulo: c.nombre, subtitulo: c.uso, datos: [['Aplicativo', app], ['Se conecta a', destino], ['Datos', (c.datos ?? []).join(', ') || '—']] },
+          consecuencias: quitar
+            ? [`${app} deja de ${c.envia ? 'enviar datos a' : 'recibir datos de'} ${destino}. Lo que ya recibió no se borra.`, `Las personas siguen entrando a ${app} como siempre.`, 'Puedes volver a activarla cuando quieras.']
+            : [`${app} vuelve a ${c.envia ? 'enviar datos a' : 'recibir datos de'} ${destino}.`, 'Se prueba al activarla, para saber si responde.'],
+          motivo: false,
+          confirmar: quitar ? 'Desactivar' : 'Activar',
+          tono: quitar ? 'peligro' : 'primario',
+          icono: 'servidor',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: 'Conexiones', url: CONEXIONES }, { t: quitar ? 'Desactivar' : 'Activar' }],
+          volver: CONEXIONES,
+        };
       },
       autorizado: (_id, a) => this.seg.puede(a, 'cuentas'),
-      ejecutar: async (id, _m, actor) => (this.idp.alternarCuenta(id, actor), { mensaje: 'Estado de la cuenta actualizado.', ir: '/admin/cuentas-servicio' }),
+      ejecutar: async (id, _m, actor) => {
+        this.idp.alternarCuenta(id, actor);
+        const c = this.idp.conexion(id)!;
+        if (c.estado !== 'activa') return { mensaje: `${c.nombre} quedó desactivada.`, ir: CONEXIONES };
+        const r = await this.idp.probarConexion(id, actor);
+        return { mensaje: r.ok ? `${c.nombre} está activa y responde bien.` : `${c.nombre} está activa, pero falla. ${r.detalle}`, ir: CONEXIONES };
+      },
     },
     'anular-sesion': {
       tipoRef: 'sesion',
@@ -1341,30 +1442,6 @@ export class Acciones {
       },
       autorizado: (_id, a) => this.seg.puede(a, 'sesiones'),
       ejecutar: async (sid, _m, actor) => (this.idp.simularReconexion(sid, actor), { mensaje: 'La anulación se aplicó al reconectar.', ir: '/admin/sesiones' }),
-    },
-    'rotar-clave': {
-      tipoRef: 'clave',
-      permiso: 'claves.rotar',
-      vista: () => {
-        const a = this.idp.claveActiva();
-        return { titulo: 'Rotar la clave de firma', descripcion: 'Se genera un par de claves ES256 nuevo. La nueva firma desde ahora; la actual sigue publicada en el JWKS para validar lo que ya circula.', objeto: { titulo: 'Clave activa', subtitulo: a.kid, datos: [['Creada', fecha(a.creada)], ['Algoritmo', 'ES256 (ECDSA P-256)']] }, consecuencias: ['Ninguna sesión se corta.', 'Los aplicativos piden el JWKS una vez cuando ven la clave nueva.', 'En producción, la clave privada va al almacén de secretos (P-11).'], motivo: false, confirmar: 'Rotar clave', tono: 'primario', icono: 'llave', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Claves de firma', url: '/admin/claves' }, { t: 'Rotar' }], volver: '/admin/claves' };
-      },
-      autorizado: (_id, a) => this.seg.puede(a, 'claves.rotar'),
-      ejecutar: async (_id, _m, actor) => {
-        const kid = await this.idp.rotarClaveFirma(actor);
-        return { mensaje: `Clave rotada. Ahora firma ${kid}.`, ir: '/admin/claves' };
-      },
-    },
-    'retirar-clave': {
-      tipoRef: 'clave',
-      permiso: 'claves.rotar',
-      vista: (kid) => {
-        const c = this.idp.claves().find((x) => x.kid === kid);
-        if (!c || c.estado !== 'publicada') return null;
-        return { titulo: `Retirar la clave ${kid}`, descripcion: 'La clave sale del JWKS. Las credenciales firmadas con ella dejarán de validarse.', objeto: { titulo: kid, subtitulo: 'Publicada · solo valida', datos: [['Creada', fecha(c.creada)]] }, consecuencias: ['Los aplicativos con credenciales firmadas por esta clave pedirán una nueva al SSO (sin contraseña si la sesión sigue abierta).', 'Hazlo cuando ya no circulen credenciales firmadas con ella.'], motivo: false, confirmar: 'Retirar clave', tono: 'peligro', casilla: 'Entiendo que las credenciales firmadas con esta clave dejarán de servir.', icono: 'papelera', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Claves de firma', url: '/admin/claves' }, { t: 'Retirar' }], volver: '/admin/claves' };
-      },
-      autorizado: (_id, a) => this.seg.puede(a, 'claves.rotar'),
-      ejecutar: async (kid, _m, actor) => (this.idp.retirarClave(kid, actor), { mensaje: 'Clave retirada del JWKS.', ir: '/admin/claves' }),
     },
     'cerrar-mi-sesion': {
       tipoRef: 'sesion',

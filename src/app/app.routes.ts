@@ -9,6 +9,7 @@ import { Confirmar } from './paginas/admin/confirmar';
 import { Delegar, IdentidadDetalle, IdentidadEditar, IdentidadNueva, Identidades, IdentidadesImportar, Organizadores } from './paginas/admin/identidades';
 import { BitacoraPagina, PoliticaEditor, Politicas, Resumen, Sesiones } from './paginas/admin/consola';
 import { AplicativoDetalle, AplicativoFormulario, AplicativosPagina } from './paginas/admin/aplicativos';
+import { ConexionFormulario } from './paginas/admin/conexiones';
 import { MisSolicitudes, SolicitudesPagina } from './paginas/admin/solicitudes';
 import { ReportesPagina } from './paginas/admin/reportes';
 import { TiposUnidadPagina, UnidadesPagina, UnidadFormulario } from './paginas/admin/unidades';
@@ -62,6 +63,8 @@ export const routes: Routes = [
       { path: 'admin/sesiones', component: Sesiones, canActivate: [conPermiso('sesiones')] },
       { path: 'admin/aplicativos', component: AplicativosPagina, canActivate: [conPermiso('aplicativos')] },
       { path: 'admin/aplicativos/nuevo', component: AplicativoFormulario, canActivate: [conPermiso('aplicativos')] },
+      { path: 'admin/aplicativos/conexiones/nueva', component: ConexionFormulario, canActivate: [conPermiso('cuentas')] },
+      { path: 'admin/aplicativos/conexiones/:ref', component: ConexionFormulario, canActivate: [conPermiso('cuentas')] },
       { path: 'admin/aplicativos/:ref', component: AplicativoDetalle, canActivate: [conPermiso('aplicativos')] },
       { path: 'admin/aplicativos/:ref/editar', component: AplicativoFormulario, canActivate: [conPermiso('aplicativos')] },
       { path: 'admin/solicitudes', component: SolicitudesPagina, canActivate: [conPermiso('solicitudes')] },

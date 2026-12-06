@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, OnInit, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { JsonPipe } from '@angular/common';
 import { Icono } from '../../ui/icono';
 import { Encabezado, LineaTiempo, esperar } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
@@ -14,11 +13,12 @@ import { Bitacora } from '../../nucleo/externos';
 import { Acciones, BorradorAplicativo } from '../../nucleo/acciones';
 import { Borradores, Interfaz, Refs } from '../../nucleo/ui-estado';
 import { BorradorPerfil, EdicionAplicativo } from '../../nucleo/edicion-app';
-import { DIA, fecha, fechaHora, hace, Reloj } from '../../nucleo/reloj';
+import { fecha, fechaHora, Reloj } from '../../nucleo/reloj';
 import { ACCIONES_BASE, rutasDe, TIPOS_USUARIO } from '../../nucleo/semilla';
-import { ClienteOidc, CuentaServicio, EstadoRecurso, ModuloApp, TipoUsuarioId } from '../../nucleo/modelo';
+import { ClienteOidc, EstadoRecurso, ModuloApp, TipoUsuarioId } from '../../nucleo/modelo';
 import { Arrastre, reordenar } from '../../ui/ordenar';
 import { Origenes } from '../../nucleo/origen';
+import { Conexiones } from './conexiones';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 const TONO_APP: Record<ClienteOidc['color'], string> = {
@@ -29,60 +29,39 @@ const TONO_APP: Record<ClienteOidc['color'], string> = {
   rosa: 'bg-rose-50 text-rose-700',
 };
 
-/** Plazo recomendado para cambiar la llave de firma. */
-const ROTAR_LLAVE_DIAS = 90;
-const PASOS_FIRMA = [
-  { n: 1, icono: 'usuario', t: 'La persona ingresa', d: 'Escribe su usuario y contraseña, y confirma su doble factor.' },
-  { n: 2, icono: 'llave', t: 'El SSO sella la credencial', d: 'Entrega al aplicativo un pase con quién es y qué perfiles tiene, sellado con la llave privada. Solo el SSO la tiene.' },
-  { n: 3, icono: 'escudo-check', t: 'El aplicativo comprueba el sello', d: 'Usa la llave pública: cualquiera puede leerla, pero no sirve para sellar. Si el sello coincide, deja entrar.' },
-];
-const ESTADO_LLAVE: Record<'activa' | 'publicada' | 'retirada', { t: string; d: string; clase: string }> = {
-  activa: { t: 'Sella ahora', d: 'Firma todas las credenciales nuevas', clase: 'i-ok' },
-  publicada: { t: 'Solo comprueba credenciales anteriores', d: 'Se deja para que las credenciales ya entregadas sigan valiendo', clase: 'i-info' },
-  retirada: { t: 'Retirada', d: 'Ya no sella ni comprueba', clase: 'i-neutra' },
-};
-const HECHOS_CONEXION = [
-  { icono: 'reloj', t: 'Ejemplo', d: 'Cada noche el SGI-PAE consulta al SIAF el estado de los pagos a proveedores, sin que nadie ingrese.' },
-  { icono: 'llave', t: 'Tiene un secreto', d: 'Es como la contraseña del sistema. Se cambia cada cierto tiempo y nunca se muestra completo.' },
-  { icono: 'escudo-check', t: 'Solo lo permitido', d: 'Cada conexión solo puede hacer lo que se le autorizó. Cada uso queda en la bitácora.' },
-];
-/** Sistema al que se conecta cada cuenta de la demo. */
-const DESTINO_CONEXION: Record<string, string> = {
-  'CS-01': 'SEACE · contrataciones del Estado',
-  'CS-02': 'SIAF · pagos del Estado',
-  'CS-03': 'Plataforma de firma digital',
-  'CS-04': 'Padrón de matrícula escolar',
-};
-/** Lo que permite cada alcance, en palabras sencillas. */
-const TEXTO_ALCANCE: Record<string, string> = {
-  'seace.convocatorias:leer': 'Leer convocatorias publicadas',
-  'seace.contratos:leer': 'Leer contratos publicados',
-  'siaf.pagos:leer': 'Leer el estado de los pagos',
-  'firma:solicitar': 'Pedir la firma digital de documentos',
-  'matricula:leer': 'Leer la matrícula escolar',
-};
-
 function cifras(mods: ModuloApp[]): { modulos: number; opciones: number; acciones: number } {
   return { modulos: mods.length, opciones: mods.reduce((n, m) => n + m.opciones.length, 0), acciones: rutasDe(mods).length };
 }
 
 // =====================================================================
-// Lista de aplicativos, llave de firma y conexiones entre sistemas
+// Lista de aplicativos y conexiones entre sistemas
 // =====================================================================
 @Component({
   selector: 'app-aplicativos',
-  imports: [Encabezado, Icono, JsonPipe, RouterLink, Esqueleto],
+  imports: [Encabezado, Icono, RouterLink, Esqueleto, Conexiones],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Aplicativos">
-      <a routerLink="/admin/aplicativos/nuevo" class="btn-primario"><app-icono n="mas" [tam]="16" /> Nuevo aplicativo</a>
+      @switch (vista()) {
+        @case ('apps') {
+          <a routerLink="/admin/aplicativos/nuevo" class="btn-primario"><app-icono n="mas" [tam]="16" /> Nuevo aplicativo</a>
+        }
+        @case ('cuentas') {
+          <a routerLink="/admin/aplicativos/conexiones/nueva" class="btn-primario"><app-icono n="mas" [tam]="16" /> Nueva conexión</a>
+        }
+      }
     </app-encabezado>
 
     <nav class="pestanas mt-3" aria-label="Secciones de aplicativos">
       <a routerLink="." [queryParams]="{ ver: null }" class="pestana" [class.activa]="vista() === 'apps'"><app-icono n="capas" [tam]="16" /> Aplicativos <span class="contador">{{ idp.clientes().length }}</span></a>
-      <a routerLink="." [queryParams]="{ ver: 'claves' }" class="pestana" [class.activa]="vista() === 'claves'"><app-icono n="llave" [tam]="16" /> Llave de firma</a>
-      @if (puede('cuentas')) {
-        <a routerLink="." [queryParams]="{ ver: 'cuentas' }" class="pestana" [class.activa]="vista() === 'cuentas'"><app-icono n="servidor" [tam]="16" /> Conexiones entre sistemas <span class="contador">{{ idp.cuentas().length }}</span></a>
+      @if (puedeConexiones()) {
+        <a routerLink="." [queryParams]="{ ver: 'cuentas' }" class="pestana" [class.activa]="vista() === 'cuentas'"><app-icono n="servidor" [tam]="16" /> Conexiones entre sistemas
+          @if (fallan()) {
+            <span class="contador !bg-red-100 !text-red-700" title="Con falla">{{ fallan() }}</span>
+          } @else {
+            <span class="contador">{{ idp.cuentas().length }}</span>
+          }
+        </a>
       }
     </nav>
 
@@ -124,7 +103,7 @@ function cifras(mods: ModuloApp[]): { modulos: number; opciones: number; accione
                       <span class="num w-5 shrink-0 text-center text-[13px] font-semibold text-tenue">{{ i + 1 }}</span>
                       <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg" [class]="tono(c)"><app-icono [n]="c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="18" /></span>
                       <span class="min-w-0 flex-1"><b class="block truncate text-[14px]">{{ c.nombre }}</b><span class="mono block truncate text-[12px] text-tenue">{{ c.clientId }}</span></span>
-                      <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-neutra'">{{ c.estado === 'activo' ? 'Activo' : 'Inactivo' }}</span>
+                      <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-peligro'">{{ c.estado === 'activo' ? 'Activo' : 'De baja' }}</span>
                       <span class="inline-flex overflow-hidden rounded-lg border border-linea">
                         <button type="button" class="inline-flex size-8 items-center justify-center hover:bg-slate-50 disabled:opacity-30" [disabled]="i === 0" (click)="moverApp(i, -1)" [attr.aria-label]="'Subir ' + c.nombre"><app-icono n="flecha-arriba" [tam]="15" /></button>
                         <button type="button" class="inline-flex size-8 items-center justify-center border-l border-linea hover:bg-slate-50 disabled:opacity-30" [disabled]="ultimo" (click)="moverApp(i, 1)" [attr.aria-label]="'Bajar ' + c.nombre"><app-icono n="flecha-abajo" [tam]="15" /></button>
@@ -136,20 +115,29 @@ function cifras(mods: ModuloApp[]): { modulos: number; opciones: number; accione
             } @else {
             <div class="escalonar grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               @for (c of lista(); track c.clientId) {
-                <article class="tarjeta flex flex-col p-4 hover:border-marca-200">
+                @let baja = c.estado === 'inactivo';
+                <article class="tarjeta flex flex-col p-4 transition-colors" [class]="baja ? 'tarjeta-baja' : 'hover:border-marca-200'">
                   <div class="flex items-start gap-3">
-                    <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl" [class]="tono(c)"><app-icono [n]="c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="22" /></span>
-                    <div class="min-w-0 flex-1"><b class="block truncate text-[15px]">{{ c.nombre }}</b><p class="mono truncate text-tenue">{{ c.clientId }}</p></div>
-                    <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-neutra'">{{ c.estado === 'activo' ? 'Activo' : 'Inactivo' }}</span>
+                    <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl" [class]="baja ? 'bg-white text-red-600' : tono(c)"><app-icono [n]="baja ? 'prohibido' : c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="22" /></span>
+                    <div class="min-w-0 flex-1"><b class="block truncate text-[15px]">{{ c.nombre }}</b>
+                      @if (baja) {
+                        <p class="text-[12.5px] text-red-800">{{ c.baja ? 'Desde el ' + f(c.baja) + '. ' : '' }}Nadie puede entrar.</p>
+                      } @else {
+                        <p class="mono truncate text-tenue">{{ c.clientId }}</p>
+                      }
+                    </div>
+                    <span [class]="baja ? 'i-baja' : 'i-ok'">{{ baja ? 'De baja' : 'Activo' }}</span>
                   </div>
-                  <dl class="mt-4 grid grid-cols-5 gap-1 rounded-xl bg-slate-50 px-1 py-2 text-center">
+                  <dl class="mt-4 grid grid-cols-5 gap-1 rounded-xl px-1 py-2 text-center" [class]="baja ? 'bg-white/70' : 'bg-slate-50'">
                     @for (d of datos(c.clientId); track d[0]) {
                       <div><dd class="text-[16px] leading-tight font-semibold num">{{ d[1] }}</dd><dt class="text-[11px] text-tenue">{{ d[0] }}</dt></div>
                     }
                   </dl>
                   <div class="mt-4 flex gap-2">
-                    <a [routerLink]="['/admin/aplicativos', ref(c.clientId)]" class="btn-primario btn-sm flex-1"><app-icono n="ajustes" [tam]="15" /> Administrar</a>
-                    @if (c.ejecutable) {
+                    <a [routerLink]="['/admin/aplicativos', ref(c.clientId)]" class="btn btn-sm flex-1"><app-icono [n]="baja ? 'ojo' : 'ajustes'" [tam]="15" /> {{ baja ? 'Ver' : 'Administrar' }}</a>
+                    @if (baja) {
+                      <button type="button" class="btn btn-sm" (click)="ir('alternar-aplicativo', c.clientId)"><app-icono n="play" [tam]="15" /> Activar</button>
+                    } @else if (c.ejecutable) {
                       <a [routerLink]="['/app', c.clientId]" class="btn btn-sm"><app-icono n="externo" [tam]="15" /> Abrir</a>
                     }
                   </div>
@@ -161,141 +149,8 @@ function cifras(mods: ModuloApp[]): { modulos: number; opciones: number; accione
             }
           </div>
         }
-        @case ('claves') {
-          @let k = idp.claveActiva();
-          <section class="animar-aparecer mt-4 space-y-4" aria-label="Llave de firma">
-            <div class="tarjeta tarjeta-cuerpo">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="max-w-2xl">
-                  <h2 class="seccion-titulo flex items-center gap-2"><app-icono n="llave" [tam]="18" class="text-marca-600" /> ¿Qué es la llave de firma?</h2>
-                  <p class="mt-1 text-[13.5px] text-tinta-2">Es el sello con el que el SSO garantiza que una credencial es auténtica. Sin ese sello, cualquiera podría fabricar un pase falso para entrar a un aplicativo.</p>
-                </div>
-                @if (puede('claves.rotar')) {
-                  <button type="button" class="btn-primario btn-sm" (click)="ir('rotar-clave', k.kid)"><app-icono n="refrescar" [tam]="15" /> Cambiar llave (rotar)</button>
-                }
-              </div>
-              <ol class="mt-4 grid gap-3 md:grid-cols-3">
-                @for (p of PASOS_FIRMA; track p.n) {
-                  <li class="flex gap-3 rounded-xl border border-linea bg-slate-50/60 p-3">
-                    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-marca-700 shadow-sm"><app-icono [n]="p.icono" [tam]="18" /></span>
-                    <span class="min-w-0"><b class="block text-[13.5px]">{{ p.n }}. {{ p.t }}</b><span class="block text-[12.5px] leading-snug text-tenue">{{ p.d }}</span></span>
-                  </li>
-                }
-              </ol>
-              <p class="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900"><app-icono n="escudo" [tam]="15" class="mt-0.5 shrink-0" /> Si alguien altera o falsifica la credencial, el sello no coincide y el aplicativo la rechaza.</p>
-            </div>
-
-            <div class="tarjeta tarjeta-cuerpo">
-              <div class="flex flex-wrap items-end justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="text-[12.5px] text-tenue">Llave que sella ahora</p>
-                  <b class="mono block truncate text-[14px]">{{ k.kid }}</b>
-                  <span class="text-[12px] text-tenue">Creada {{ fh(k.creada) }}</span>
-                </div>
-                <p class="text-right"><b class="text-[24px] leading-none num">{{ edadLlave() }}</b> <span class="text-[13px] text-tenue">{{ edadLlave() === 1 ? 'día de uso' : 'días de uso' }}</span></p>
-              </div>
-              <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Tiempo de uso de la llave" [attr.aria-valuenow]="edadLlave()" aria-valuemin="0" [attr.aria-valuemax]="ROTAR_LLAVE_DIAS">
-                <div class="h-full rounded-full transition-all" [class]="colorBarra(edadLlave(), ROTAR_LLAVE_DIAS)" [style.width.%]="pct(edadLlave(), ROTAR_LLAVE_DIAS)"></div>
-              </div>
-              <p class="mt-1.5 text-[12.5px]" [class]="edadLlave() >= ROTAR_LLAVE_DIAS ? 'text-amber-800' : 'text-tinta-2'">
-                Se recomienda cambiarla cada {{ ROTAR_LLAVE_DIAS }} días.
-                @if (edadLlave() < ROTAR_LLAVE_DIAS) {
-                  Faltan <b class="num">{{ ROTAR_LLAVE_DIAS - edadLlave() }}</b> días.
-                } @else {
-                  <b>Ya pasó el plazo: conviene cambiarla.</b>
-                }
-              </p>
-              <p class="mt-2 text-[12.5px] text-tenue">Al cambiarla, la llave nueva empieza a sellar y la anterior queda solo para comprobar las credenciales ya entregadas, hasta que se retire. Nadie tiene que volver a ingresar.</p>
-            </div>
-
-            <div>
-              <h3 class="seccion-titulo mb-2">Historial de llaves</h3>
-              <div class="tarjeta divide-y divide-linea">
-                @for (x of idp.claves(); track x.kid) {
-                  <div class="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl" [class]="x.estado === 'activa' ? 'bg-marca-50 text-marca-700' : x.estado === 'publicada' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-500'"><app-icono n="llave" [tam]="17" /></span>
-                    <span class="min-w-0 flex-1">
-                      <b class="mono block truncate text-[13px]">{{ x.kid }}</b>
-                      <span class="block text-[12px] text-tenue">{{ ESTADO_LLAVE[x.estado].d }} · creada {{ fh(x.creada) }}{{ x.retirada ? ' · retirada ' + fh(x.retirada) : '' }}</span>
-                    </span>
-                    <span [class]="ESTADO_LLAVE[x.estado].clase">{{ ESTADO_LLAVE[x.estado].t }}</span>
-                    @if (x.estado === 'publicada' && puede('claves.rotar')) {
-                      <button type="button" class="btn-fantasma btn-sm text-red-700" (click)="ir('retirar-clave', x.kid)">Retirar</button>
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-            <details class="tarjeta">
-              <summary class="cursor-pointer px-4 py-3 text-[13px] font-medium">Parte pública de la llave (la leen los aplicativos) · <span class="mono text-tenue">/.well-known/jwks.json</span></summary>
-              <pre class="mono max-h-60 overflow-auto border-t border-linea p-4 text-[11.5px]">{{ idp.jwks() | json }}</pre>
-            </details>
-          </section>
-        }
         @case ('cuentas') {
-          <section class="animar-aparecer mt-4 space-y-4" aria-label="Conexiones entre sistemas">
-            <div class="tarjeta tarjeta-cuerpo">
-              <h2 class="seccion-titulo flex items-center gap-2"><app-icono n="servidor" [tam]="18" class="text-marca-600" /> ¿Qué es una conexión entre sistemas?</h2>
-              <p class="mt-1 max-w-3xl text-[13.5px] text-tinta-2">Son cuentas para sistemas, no para personas. Sirven cuando un sistema consulta a otro de forma automática, sin que nadie ingrese.</p>
-              <ul class="mt-4 grid gap-3 md:grid-cols-3">
-                @for (h of HECHOS_CONEXION; track h.t) {
-                  <li class="flex gap-3 rounded-xl border border-linea bg-slate-50/60 p-3">
-                    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-marca-700 shadow-sm"><app-icono [n]="h.icono" [tam]="18" /></span>
-                    <span class="min-w-0"><b class="block text-[13.5px]">{{ h.t }}</b><span class="block text-[12.5px] leading-snug text-tenue">{{ h.d }}</span></span>
-                  </li>
-                }
-              </ul>
-            </div>
-            <div class="escalonar grid gap-3 lg:grid-cols-2">
-              @for (c of idp.cuentas(); track c.id) {
-                @let dias = diasDesde(c.ultimaRotacion);
-                <article class="tarjeta tarjeta-cuerpo flex flex-col">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0"><b class="block truncate text-[15px]">{{ c.nombre }}</b><p class="mono text-[12px] text-tenue">{{ c.id }}</p></div>
-                    <span [class]="c.estado === 'activa' ? (vencida(c) ? 'i-aviso' : 'i-ok') : 'i-neutra'">{{ c.estado === 'suspendida' ? 'Suspendida' : vencida(c) ? 'Debe cambiarse' : 'Activa' }}</span>
-                  </div>
-                  <div class="mt-3 flex items-center gap-2 rounded-xl bg-slate-50 p-2.5" [attr.aria-label]="'SGI-PAE consulta a ' + destino(c)">
-                    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[12.5px] font-semibold shadow-sm"><app-icono n="capas" [tam]="14" class="text-marca-600" /> SGI-PAE</span>
-                    <span class="flex min-w-6 flex-1 items-center text-slate-400" aria-hidden="true"><span class="flex-1 border-t border-dashed border-slate-300"></span><app-icono n="flecha-der" [tam]="14" /></span>
-                    <span class="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[12.5px] font-semibold shadow-sm"><app-icono n="servidor" [tam]="14" class="shrink-0 text-sky-600" /><span class="truncate">{{ destino(c) }}</span></span>
-                  </div>
-                  <dl class="mt-3 space-y-2 text-[13px]">
-                    <div><dt class="text-[12px] text-tenue">Qué hace</dt><dd class="text-tinta-2">{{ c.uso }}</dd></div>
-                    <div>
-                      <dt class="text-[12px] text-tenue">Puede</dt>
-                      <dd>
-                        <ul class="mt-0.5 space-y-0.5">
-                          @for (a of c.alcance; track a) {
-                            <li class="flex items-center gap-1.5"><app-icono n="check" [tam]="14" class="shrink-0 text-emerald-600" />{{ textoAlcance(a) }}</li>
-                          }
-                          @if (soloLectura(c)) {
-                            <li class="flex items-center gap-1.5 text-tenue"><app-icono n="prohibido" [tam]="14" class="shrink-0 text-slate-400" />No puede crear, cambiar ni borrar datos</li>
-                          }
-                        </ul>
-                      </dd>
-                    </div>
-                  </dl>
-                  <div class="mt-3">
-                    <p class="text-[12.5px] text-tinta-2">Secreto versión <b class="num">{{ c.versionSecreto }}</b> · cambiado {{ rel(c.ultimaRotacion) }} · se cambia cada <span class="num">{{ c.rotarDias }}</span> días</p>
-                    <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Tiempo desde el último cambio del secreto" [attr.aria-valuenow]="dias" aria-valuemin="0" [attr.aria-valuemax]="c.rotarDias">
-                      <div class="h-full rounded-full" [class]="colorBarra(dias, c.rotarDias)" [style.width.%]="pct(dias, c.rotarDias)"></div>
-                    </div>
-                    <p class="mt-1 text-[12px]" [class]="vencida(c) ? 'font-medium text-amber-800' : 'text-tenue'">
-                      {{ vencida(c) ? 'Debe cambiarse: pasó el plazo hace ' + (dias - c.rotarDias) + ' días.' : 'Faltan ' + (c.rotarDias - dias) + ' días para cambiarlo.' }}
-                    </p>
-                  </div>
-                  <div class="mt-auto flex flex-wrap gap-2 pt-4">
-                    <button type="button" class="btn btn-sm" (click)="ir('rotar-secreto', c.id)"><app-icono n="refrescar" [tam]="15" /> Rotar secreto</button>
-                    <button type="button" class="btn btn-sm" (click)="probar(c.id)" [class.btn-cargando]="probando() === c.id" [disabled]="c.estado !== 'activa'"><app-icono n="play" [tam]="15" /> Probar conexión</button>
-                    <button type="button" class="btn-fantasma btn-sm" (click)="ir('alternar-cuenta', c.id)">{{ c.estado === 'activa' ? 'Suspender' : 'Reactivar' }}</button>
-                  </div>
-                  @if (prueba()?.id === c.id) {
-                    <p class="animar-aparecer mt-2 text-[12.5px]" [class]="prueba()!.ok ? 'text-emerald-700' : 'text-red-700'">{{ prueba()!.texto }}</p>
-                  }
-                </article>
-              }
-            </div>
-          </section>
+          <app-conexiones class="animar-aparecer mt-4 block" />
         }
       }
     }
@@ -317,17 +172,12 @@ export class AplicativosPagina implements OnInit {
   protected readonly FILTROS = [
     { id: 'todos' as const, t: 'Todos' },
     { id: 'activo' as const, t: 'Activos' },
-    { id: 'inactivo' as const, t: 'Inactivos' },
+    { id: 'inactivo' as const, t: 'De baja' },
   ];
-  protected readonly probando = signal<string | null>(null);
-  protected readonly prueba = signal<{ id: string; ok: boolean; texto: string } | null>(null);
-  protected readonly ROTAR_LLAVE_DIAS = ROTAR_LLAVE_DIAS;
-  protected readonly PASOS_FIRMA = PASOS_FIRMA;
-  protected readonly HECHOS_CONEXION = HECHOS_CONEXION;
-  protected readonly ESTADO_LLAVE = ESTADO_LLAVE;
-  /** Días que lleva sellando la llave activa. */
-  protected readonly edadLlave = computed(() => Math.floor((this.reloj.ahoraSig() - this.idp.claveActiva().creada) / DIA));
-  protected readonly vista = computed(() => (this.ver() === 'claves' ? 'claves' : this.ver() === 'cuentas' && this.puede('cuentas') ? 'cuentas' : 'apps'));
+  protected readonly f = fecha;
+  /** Conexiones que no están funcionando: se ven desde la pestaña. */
+  protected readonly fallan = computed(() => (this.reloj.ahoraSig(), this.idp.cuentas().filter((c) => this.idp.estadoConexion(c).id === 'falla').length));
+  protected readonly vista = computed(() => (this.ver() === 'cuentas' && this.puedeConexiones() ? 'cuentas' : 'apps'));
   // Ordenar los aplicativos arrastrando: el orden se usa en Tus sistemas y en los selectores.
   protected readonly arr = new Arrastre();
   protected readonly ordenando = signal(false);
@@ -381,45 +231,11 @@ export class AplicativosPagina implements OnInit {
   protected ref(id: string): string {
     return this.refs.de('cliente', id);
   }
-  protected puede(p: 'claves.rotar' | 'cuentas'): boolean {
-    return this.vig.contexto().permisos.has(p);
-  }
-  protected fh(t: number): string {
-    return fechaHora(t);
-  }
-  protected rel(t: number): string {
-    return hace(t, this.reloj.ahoraSig());
-  }
-  protected vencida(c: CuentaServicio): boolean {
-    return this.reloj.ahora() - c.ultimaRotacion > c.rotarDias * DIA;
-  }
-  protected diasDesde(t: number): number {
-    return Math.max(0, Math.floor((this.reloj.ahora() - t) / DIA));
-  }
-  protected pct(dias: number, plazo: number): number {
-    return Math.min(100, Math.max(3, (dias / plazo) * 100));
-  }
-  protected colorBarra(dias: number, plazo: number): string {
-    return dias >= plazo ? 'bg-amber-500' : dias >= plazo * 0.8 ? 'bg-amber-400' : 'bg-marca-600';
-  }
-  protected destino(c: CuentaServicio): string {
-    return DESTINO_CONEXION[c.id] ?? c.nombre;
-  }
-  protected textoAlcance(a: string): string {
-    return TEXTO_ALCANCE[a] ?? a;
-  }
-  protected soloLectura(c: CuentaServicio): boolean {
-    return c.alcance.length > 0 && c.alcance.every((a) => a.endsWith(':leer'));
+  protected puedeConexiones(): boolean {
+    return this.vig.contexto().permisos.has('cuentas');
   }
   protected ir(accion: string, id: string): void {
     void this.router.navigateByUrl(this.acc.url(accion, id));
-  }
-  protected async probar(id: string): Promise<void> {
-    this.probando.set(id);
-    await esperar(550);
-    const r = await this.idp.credencialServicio(id, this.vig.actor()!);
-    this.prueba.set({ id, ok: r.ok, texto: r.ok ? `Conexión correcta: el SSO le entregó un pase de 15 min (client_credentials → 200 · sub = ${id}).` : r.mensaje });
-    this.probando.set(null);
   }
 }
 
@@ -531,7 +347,9 @@ const TONO_NIVEL: Record<Nivel, string> = {
           </label>
           <button type="button" class="btn btn-sm min-h-9" (click)="todo(colapsados().size > 0)">{{ colapsados().size ? 'Expandir' : 'Contraer' }}</button>
         </div>
-        <p class="border-b border-linea px-3 py-1.5 text-[11.5px] text-tenue">{{ filtro() ? 'Borra la búsqueda para ordenar arrastrando.' : 'Arrastra para cambiar el orden dentro del mismo nivel.' }}</p>
+        @if (!soloVer()) {
+          <p class="border-b border-linea px-3 py-1.5 text-[11.5px] text-tenue">{{ filtro() ? 'Borra la búsqueda para ordenar arrastrando.' : 'Arrastra para cambiar el orden dentro del mismo nivel.' }}</p>
+        }
         <ul class="max-h-[62vh] overflow-y-auto p-1.5" role="tree" aria-label="Módulos, opciones y acciones">
           <li role="treeitem" [attr.aria-selected]="sel() === ''">
             <button type="button" class="nodo" [class.sel]="sel() === ''" (click)="elegir('')">
@@ -541,7 +359,7 @@ const TONO_NIVEL: Record<Nivel, string> = {
           </li>
           @for (n of nodos(); track n.ruta) {
             <li role="treeitem" [attr.aria-selected]="sel() === n.ruta" [attr.aria-expanded]="n.hijos ? !colapsados().has(n.ruta) : null" class="animar-aparecer">
-              <div class="nodo group" [class]="arr.marca(n.ruta)" [class.sel]="sel() === n.ruta" [style.padding-left.px]="6 + n.profundidad * 18" [attr.draggable]="!filtro()" (dragstart)="arr.inicio($event, n.ruta)" (dragover)="arr.sobre($event, n.ruta, hermanos(n.ruta))" (drop)="soltar($event)" (dragend)="arr.fin()">
+              <div class="nodo group" [class]="arr.marca(n.ruta)" [class.sel]="sel() === n.ruta" [style.padding-left.px]="6 + n.profundidad * 18" [attr.draggable]="!filtro() && !soloVer()" (dragstart)="arr.inicio($event, n.ruta)" (dragover)="arr.sobre($event, n.ruta, hermanos(n.ruta))" (drop)="soltar($event)" (dragend)="arr.fin()">
                 @if (n.hijos) {
                   <button type="button" class="flecha" (click)="alternar(n.ruta)" [attr.aria-label]="(colapsados().has(n.ruta) ? 'Expandir ' : 'Contraer ') + n.nombre"><app-icono n="chevron-der" [tam]="14" class="transition-transform duration-300" [class.rotate-90]="!colapsados().has(n.ruta) || !!filtro()" /></button>
                 } @else {
@@ -555,7 +373,7 @@ const TONO_NIVEL: Record<Nivel, string> = {
                 @if (n.hijos) {
                   <span class="text-[11.5px] text-tenue num">{{ n.hijos }}</span>
                 }
-                @if (!filtro()) {
+                @if (!filtro() && !soloVer()) {
                   <app-icono n="agarre" [tam]="15" class="agarre shrink-0 text-tenue opacity-0 transition-opacity group-hover:opacity-100" title="Arrastra para cambiar el orden" />
                 }
               </div>
@@ -608,7 +426,7 @@ const TONO_NIVEL: Record<Nivel, string> = {
                       <button type="button" class="btn-peligro btn-sm" (click)="eliminar()"><app-icono n="papelera" [tam]="15" /> Sí, eliminar</button>
                     </div>
                   </div>
-                } @else {
+                } @else if (!soloVer()) {
                   <div class="mt-4 flex flex-wrap gap-2">
                     @if (i.nivel !== 'app') {
                       <button type="button" class="btn btn-sm" (click)="editar()"><app-icono n="ajustes" [tam]="15" /> Editar</button>
@@ -646,6 +464,8 @@ const TONO_NIVEL: Record<Nivel, string> = {
                         </tbody>
                       </table>
                     </div>
+                  } @else if (soloVer()) {
+                    <p class="text-[13px] text-tenue">No tiene ninguno.</p>
                   } @else {
                     <button type="button" class="flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-linea py-5 text-tenue hover:border-marca-300 hover:text-marca-700" (click)="agregar()"><app-icono n="mas" [tam]="20" /> Agregar {{ hijo(i.nivel) }}</button>
                   }
@@ -739,6 +559,8 @@ export class PestanaEstructura {
   protected readonly fSugerida = signal('');
   protected readonly intento = signal(false);
 
+  /** De baja: la estructura se mira, pero no se cambia. */
+  protected readonly soloVer = computed(() => this.seg.deBaja(this.app()));
   protected readonly mods = computed(() => this.ed.estructura(this.app()));
   protected readonly cambios = computed(() => this.ed.cambios(this.app()));
   protected readonly arr = new Arrastre();
@@ -1128,7 +950,9 @@ interface Falta {
         <div class="lg:sticky lg:top-20">
           <div class="flex items-center justify-between gap-2 border-b border-linea px-3 py-2.5">
             <h2 id="perf-t" class="seccion-titulo">Perfiles <span class="text-tenue num">({{ perfiles().length }})</span></h2>
-            <button type="button" class="btn-primario btn-sm" [disabled]="seleccion() === 'nuevo'" (click)="pedir('nuevo')"><app-icono n="mas" [tam]="15" /> Nuevo</button>
+            @if (!soloVer()) {
+              <button type="button" class="btn-primario btn-sm" [disabled]="seleccion() === 'nuevo'" (click)="pedir('nuevo')"><app-icono n="mas" [tam]="15" /> Nuevo</button>
+            }
           </div>
           <ul class="escalonar max-h-[60vh] space-y-1 overflow-y-auto p-1.5">
             @if (seleccion() === 'nuevo') {
@@ -1170,7 +994,7 @@ interface Falta {
               @if (b.id) {
                 <p class="mt-0.5 text-[12.5px] text-tenue">
                   @if (personas(b.id); as n) {
-                    {{ n }} {{ n === 1 ? 'persona lo tiene' : 'personas lo tienen' }}. Lo que cambies les llega al guardar.
+                    {{ n }} {{ n === 1 ? 'persona lo tiene' : 'personas lo tienen' }}. {{ soloVer() ? '' : 'Lo que cambies les llega al guardar.' }}
                   } @else {
                     Nadie lo tiene todavía.
                   }
@@ -1190,12 +1014,12 @@ interface Falta {
                 <p class="mt-0.5 text-[12.5px] text-tenue">Un perfil junta lo que alguien puede hacer en este aplicativo. Después se lo das a las personas.</p>
               }
             </div>
-            @if (b.id && !sucio() && puedeDar()) {
+            @if (b.id && !sucio() && puedeDar() && !soloVer()) {
               <a routerLink="/admin/accesos/dar" [queryParams]="{ app: app(), perfil: refPerfil(b.id), origen: origenes.aqui() }" class="btn btn-sm"><app-icono n="llave" [tam]="14" /> Dar este perfil</a>
             }
           </div>
 
-          <div class="space-y-6 p-4">
+          <fieldset class="m-0 min-w-0 space-y-6 border-0 p-4" [disabled]="soloVer()">
             @if (mostrarInicio()) {
               <div class="animar-aparecer">
                 <p class="etiqueta mb-2">Empieza más rápido</p>
@@ -1294,14 +1118,14 @@ interface Falta {
                 </span>
                 <h3 id="s3-t" class="text-[14px] font-semibold">Qué podrá hacer</h3>
                 <span class="i-marca num">{{ b.permisos.length }} de {{ todas().length }}</span>
-                <span class="ml-auto flex flex-wrap items-center gap-1.5">
+                <span class="ml-auto flex flex-wrap items-center gap-1.5" [class.hidden]="soloVer()">
                   <span class="text-[12px] text-tenue">Marcar:</span>
                   <button type="button" class="btn btn-sm" (click)="soloConsulta()"><app-icono n="ojo" [tam]="14" /> Solo consultar</button>
                   <button type="button" class="btn btn-sm" (click)="fijarTodas(true)">Todo</button>
                   <button type="button" class="btn btn-sm" [disabled]="!b.permisos.length" (click)="fijarTodas(false)">Quitar todo</button>
                 </span>
               </div>
-              <p class="mb-2.5 pl-[34px] text-[12.5px] text-tenue">Marca las acciones de cada opción. Toca el nombre de una columna para marcarla en todas las opciones. Un punto quiere decir que esa opción no tiene esa acción.</p>
+              <p class="mb-2.5 pl-[34px] text-[12.5px] text-tenue" [class.hidden]="soloVer()">Marca las acciones de cada opción. Toca el nombre de una columna para marcarla en todas las opciones. Un punto quiere decir que esa opción no tiene esa acción.</p>
               <div class="overflow-x-auto rounded-xl border border-linea">
                 <table class="w-full min-w-[620px] border-separate border-spacing-0 text-[13px]">
                   <thead>
@@ -1353,7 +1177,7 @@ interface Falta {
             </section>
 
             <!-- Resumen y guardar: siempre a la vista -->
-            <div class="sticky bottom-0 z-20 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-linea bg-white/95 px-4 py-3 backdrop-blur">
+            <div [class.!hidden]="soloVer()" class="sticky bottom-0 z-20 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-linea bg-white/95 px-4 py-3 backdrop-blur">
               <div class="min-w-0 flex-1 text-[13px]" aria-live="polite">
                 @if (faltan().length) {
                   <span class="text-tenue">Para guardar falta:</span>
@@ -1369,13 +1193,15 @@ interface Falta {
               }
               <button type="button" class="btn-primario" [disabled]="!sucio() || faltan().length > 0" (click)="revisar()"><app-icono n="check" [tam]="16" /> {{ b.id ? 'Revisar y guardar' : 'Revisar y crear' }}</button>
             </div>
-          </div>
+          </fieldset>
         </section>
       } @else {
         <section class="tarjeta tarjeta-cuerpo flex flex-col items-center gap-2 py-10 text-tenue">
           <app-icono n="credencial" [tam]="28" />
           <p class="text-[13px]">Un perfil junta lo que alguien puede hacer en este aplicativo.</p>
-          <button type="button" class="btn-primario btn-sm mt-1" (click)="pedir('nuevo')"><app-icono n="mas" [tam]="15" /> Crear el primer perfil</button>
+          @if (!soloVer()) {
+            <button type="button" class="btn-primario btn-sm mt-1" (click)="pedir('nuevo')"><app-icono n="mas" [tam]="15" /> Crear el primer perfil</button>
+          }
         </section>
       }
     </div>
@@ -1400,6 +1226,8 @@ export class PestanaPerfiles implements OnInit {
   protected readonly empezado = signal(false);
   protected readonly copiadoDe = signal('');
 
+  /** De baja: los perfiles se miran, pero no se crean ni se cambian. */
+  protected readonly soloVer = computed(() => this.seg.deBaja(this.app()));
   protected readonly perfiles = computed(() => this.seg.catalogo().filter((p) => p.app === this.app()));
   protected readonly mods = computed(() => this.seg.estructura(this.app()));
   protected readonly todas = computed(() => rutasDe(this.mods()));
@@ -1780,20 +1608,29 @@ const PESTANAS = [
   template: `
     @if (cliente(); as c) {
       <app-encabezado [titulo]="c.nombre">
-        @if (c.ejecutable) {
-          <a [routerLink]="['/app', c.clientId]" class="btn"><app-icono n="externo" [tam]="16" /> Abrir</a>
-        }
-        <button type="button" class="btn" (click)="alternar(c.clientId)"><app-icono [n]="c.estado === 'activo' ? 'pausa' : 'play'" [tam]="16" /> {{ c.estado === 'activo' ? 'Desactivar' : 'Activar' }}</button>
-        <a [routerLink]="['/admin/aplicativos', ref(), 'editar']" class="btn"><app-icono n="ajustes" [tam]="16" /> Editar</a>
         @if (c.estado === 'activo') {
+          @if (c.ejecutable) {
+            <a [routerLink]="['/app', c.clientId]" class="btn"><app-icono n="externo" [tam]="16" /> Abrir</a>
+          }
+          <button type="button" class="btn" (click)="alternar(c.clientId)"><app-icono n="pausa" [tam]="16" /> Dar de baja</button>
+          <a [routerLink]="['/admin/aplicativos', ref(), 'editar']" class="btn"><app-icono n="ajustes" [tam]="16" /> Editar</a>
           <a routerLink="/admin/accesos/dar" [queryParams]="{ app: c.clientId, origen: origenes.aqui() }" class="btn-primario"><app-icono n="llave" [tam]="16" /> Dar acceso</a>
+        } @else {
+          <a [routerLink]="['/admin/aplicativos', ref(), 'editar']" class="btn"><app-icono n="ajustes" [tam]="16" /> Editar</a>
+          <button type="button" class="btn-primario" (click)="alternar(c.clientId)"><app-icono n="play" [tam]="16" /> Activar</button>
         }
       </app-encabezado>
       <div class="mt-1.5 flex flex-wrap items-center gap-2">
         <span class="inline-flex size-6 items-center justify-center rounded-md" [class]="tono(c)"><app-icono [n]="c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="14" /></span>
         <span class="mono text-tenue">{{ c.clientId }}</span>
-        <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-neutra'">{{ c.estado === 'activo' ? 'Activo' : 'Inactivo' }}</span>
+        <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-baja'">{{ c.estado === 'activo' ? 'Activo' : 'De baja' }}</span>
       </div>
+      @if (c.estado === 'inactivo') {
+        <p class="tarjeta-baja animar-aparecer mt-3 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] text-red-900" role="status">
+          <app-icono n="prohibido" [tam]="18" class="mt-0.5 shrink-0" />
+          <span><b>{{ c.baja ? 'De baja desde el ' + f(c.baja) + '.' : 'De baja.' }}</b> Nadie puede entrar ni se puede agregar estructura, perfiles o accesos. Su nombre, color y datos sí se pueden editar.</span>
+        </p>
+      }
 
       <nav class="pestanas mt-3" aria-label="Secciones del aplicativo">
         @for (t of PESTANAS; track t.id) {
@@ -1839,6 +1676,7 @@ export class AplicativoDetalle implements OnInit {
   readonly pestana = input<string>();
   readonly perfil = input<string>();
   protected readonly PESTANAS = PESTANAS;
+  protected readonly f = fecha;
   protected readonly listo = cargaInicial();
   protected readonly cliente = computed(() => {
     const id = this.refs.resolver('cliente', this.ref());

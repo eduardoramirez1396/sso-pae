@@ -30,7 +30,6 @@ export type Permiso =
   | 'cuentas'
   | 'sesiones'
   | 'claves.ver'
-  | 'claves.rotar'
   | 'bitacora'
   | 'solicitudes'
   | 'reportes'
@@ -83,7 +82,7 @@ export interface ContextoConsola {
   permisos: Set<Permiso>;
 }
 
-const TODOS: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.reactivar', 'identidades.baja', 'identidades.desbloquear', 'identidades.editar', 'identidades.clave', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'politicas.publicar', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'claves.rotar', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones', 'revisiones.revisar', 'perfiles', 'cargos', 'restricciones.ver', 'restricciones', 'reemplazos', 'notificaciones', 'catalogos'];
+const TODOS: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.reactivar', 'identidades.baja', 'identidades.desbloquear', 'identidades.editar', 'identidades.clave', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'politicas.publicar', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones', 'revisiones.revisar', 'perfiles', 'cargos', 'restricciones.ver', 'restricciones', 'reemplazos', 'notificaciones', 'catalogos'];
 const DEL_ADMIN: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.reactivar', 'identidades.baja', 'identidades.editar', 'identidades.clave', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones.revisar', 'perfiles', 'cargos', 'restricciones.ver', 'reemplazos', 'notificaciones', 'catalogos'];
 
 export const NOMBRE_PERMISO_DELEGADO: Record<keyof PermisosDelegados, string> = {
@@ -429,7 +428,16 @@ export class SegApi {
     return this.estado().asignaciones.filter((a) => this.perfil(a.perfil)?.app === app);
   }
 
+  /** Un aplicativo de baja solo deja cambiar sus datos: no se le agrega estructura, perfiles ni accesos. */
+  deBaja(app: string): boolean {
+    return this.idp.cliente(app)?.estado === 'inactivo';
+  }
+  private exigirActivo(app: string): void {
+    if (this.deBaja(app)) throw new Error(`${this.idp.cliente(app)!.nombre} está de baja. Actívalo primero.`);
+  }
+
   guardarEstructura(app: string, mods: ModuloApp[], cambios: string[], actor: Actor): void {
+    this.exigirActivo(app);
     const validas = new Set(rutasDe(mods));
     const afectados: string[] = [];
     const perfiles = this.catalogo().filter((p) => p.app === app);
@@ -448,6 +456,7 @@ export class SegApi {
 
   /** Crea o edita un perfil con sus permisos. Devuelve el id del perfil. */
   guardarPerfil(d: { id?: string; app: string; nombre: string; descripcion: string; tipos: TipoUsuarioId[]; privilegiado?: boolean; permisos: string[] }, actor: Actor): string {
+    this.exigirActivo(d.app);
     const app = this.idp.cliente(d.app)?.nombre ?? d.app;
     if (!d.id) {
       const id = `p-${d.app}-${Math.random().toString(36).slice(2, 7)}`;
@@ -638,6 +647,7 @@ export class SegApi {
   // ---------- Administración del seg-api ----------
   /** Crea los perfiles de un aplicativo recién registrado. */
   agregarPerfiles(app: string, nombres: string[], tipos: TipoUsuarioId[]): PerfilCatalogo[] {
+    this.exigirActivo(app);
     const nuevos = nombres.map((n, k) => ({ id: `p-${app}-${k + 1}-${Math.random().toString(36).slice(2, 5)}`, app, nombre: n, descripcion: `Perfil de ${n.toLowerCase()} en el aplicativo.`, tipos: [...tipos] }));
     this.almacen.mutar((e) => (e.perfilesExtra = [...(e.perfilesExtra ?? []), ...nuevos]));
     return nuevos;
@@ -646,6 +656,7 @@ export class SegApi {
   asignar(sub: string, perfil: string, ambito: string, actor: Actor, extra: { regla?: string; hasta?: number; origen?: OrigenAcceso; solicitud?: string; reemplazo?: Asignacion['reemplazo'] } = {}): string {
     const id = this.idp.identidad(sub)!;
     const p = this.perfil(perfil)!;
+    this.exigirActivo(p.app);
     // Las combinaciones prohibidas prevalecen sobre cualquier acceso, venga de donde venga.
     const choque = this.combinacionProhibida(sub, perfil);
     if (choque) {
@@ -765,6 +776,7 @@ export class SegApi {
     const p = this.perfil(d.perfil);
     if (!p) return 'Elige el perfil.';
     if (p.privilegiado) return 'Los perfiles del sistema de seguridad se dan uno por uno, no por cargo.';
+    if (this.deBaja(p.app)) return `${this.idp.cliente(p.app)!.nombre} está de baja.`;
     if (!d.ambito) return 'Elige el ámbito.';
     if (d.ambito !== 'propia' && !this.ambitos().includes(d.ambito)) return 'Ese ámbito no existe.';
     const delCargo = this.reglasCargo().filter((r) => r.estado === 'vigente' && r.cargos!.includes(cargo));
@@ -815,6 +827,7 @@ export class SegApi {
       const a = this.asignacion(aid);
       const p = a ? this.perfil(a.perfil) : undefined;
       if (!a || !p || a.sub !== titular) return { aid, estado: 'no' as const, motivo: 'No es un acceso del titular' };
+      if (this.deBaja(p.app)) return { aid, estado: 'no' as const, motivo: 'Aplicativo de baja' };
       if (!i) return { aid, estado: 'no' as const, motivo: 'Elige quién lo reemplaza' };
       if (!p.tipos.includes(i.tipo)) return { aid, estado: 'no' as const, motivo: `El perfil no es para ${nombreTipo(i.tipo).toLowerCase()}` };
       if (this.asignacionesDe(suplente).some((x) => x.perfil === a.perfil && x.ambito === a.ambito)) return { aid, estado: 'ya' as const, motivo: 'Ya lo tiene' };
@@ -1051,6 +1064,7 @@ export class SegApi {
       const i = this.idp.identidad(sub);
       const amb = ambito === 'propia' ? (i ? ambitoDe(i.unidad) : '') : ambito;
       if (!i || !p) return { sub, ambito: amb, estado: 'no' as const, motivo: 'No existe' };
+      if (this.deBaja(p.app)) return { sub, ambito: amb, estado: 'no' as const, motivo: 'Aplicativo de baja' };
       if (i.estado === 'baja') return { sub, ambito: amb, estado: 'no' as const, motivo: 'Dada de baja' };
       if (i.estado === 'suspendida') return { sub, ambito: amb, estado: 'no' as const, motivo: 'Cuenta suspendida' };
       if (!p.tipos.includes(i.tipo)) return { sub, ambito: amb, estado: 'no' as const, motivo: `El perfil no es para ${nombreTipo(i.tipo)}` };
@@ -1117,13 +1131,15 @@ export class SegApi {
   }
 
   /** Al crear o aprobar una cuenta: le da los accesos de los grupos automáticos a los que pertenece. */
-  aplicarReglas(sub: string, actor: Actor): number {
+  aplicarReglas(sub: string, actor: Actor, app?: string): number {
     const i = this.idp.identidad(sub);
     if (!i) return 0;
     const ahora = this.reloj.ahora();
     let n = 0;
     for (const r of this.reglas().filter((x) => x.estado === 'vigente' && x.automatica && (!x.hasta || x.hasta > ahora))) {
       if (!this.enGrupo(i, r.tipos, r.unidades, r.cargos) || !this.perfil(r.perfil)?.tipos.includes(i.tipo)) continue;
+      const suApp = this.perfil(r.perfil)!.app;
+      if (this.deBaja(suApp) || (app && app !== suApp)) continue;
       const amb = r.ambito === 'propia' ? ambitoDe(i.unidad) : r.ambito;
       if (this.asignacionesDe(sub).some((a) => a.perfil === r.perfil && a.ambito === amb)) continue;
       if (this.combinacionProhibida(sub, r.perfil)) continue;
@@ -1294,6 +1310,7 @@ export class SegApi {
     const l: { perfil: string; ambito: string }[] = [];
     for (const r of this.reglas().filter((x) => x.estado === 'vigente' && x.automatica && (!x.hasta || x.hasta > ahora))) {
       if (!this.enGrupo(i, r.tipos, r.unidades, r.cargos) || !this.perfil(r.perfil)?.tipos.includes(i.tipo)) continue;
+      if (this.deBaja(this.perfil(r.perfil)!.app)) continue;
       const amb = r.ambito === 'propia' ? ambitoDe(i.unidad) : r.ambito;
       if (tiene.some((a) => a.perfil === r.perfil && a.ambito === amb) || l.some((x) => x.perfil === r.perfil && x.ambito === amb)) continue;
       if (this.combinacionProhibida(sub, r.perfil, l.map((x) => x.perfil))) continue;
@@ -1542,6 +1559,7 @@ export class SegApi {
   solicitar(d: { sub: string; perfil: string; ambito: string; justificacion: string }, actor: Actor): SolicitudAcceso {
     const i = this.idp.identidad(d.sub)!;
     const p = this.perfil(d.perfil)!;
+    this.exigirActivo(p.app);
     const choque = this.combinacionProhibida(d.sub, d.perfil);
     if (choque) throw new Error(this.textoCombinacion(choque));
     const n = (this.estado().solicitudes?.length ?? 0) + 1;
