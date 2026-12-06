@@ -3,17 +3,13 @@ import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Icono } from '../../ui/icono';
 import { Avatar, Cargando, esperar } from '../../ui/comunes';
-import { enmascararCorreo, exigeFactor, Idp, PARAMETROS } from '../../nucleo/idp';
+import { enmascararCorreo, exigeFactor, Idp, PARAMETROS, RUTA_SISTEMAS } from '../../nucleo/idp';
 import { Autenticador, Buzon } from '../../nucleo/externos';
 import { Demo } from '../../nucleo/demo';
 import { duracion, Reloj } from '../../nucleo/reloj';
 import { pestana } from '../../nucleo/persistencia';
 import { CLAVE_DEMO, PERFILES_RAPIDOS } from '../../nucleo/semilla';
 import { pasoTotp, PASO_TOTP } from '../../nucleo/cripto';
-import { SegApi } from '../../nucleo/seg-api';
-import { Vigilante } from '../../nucleo/vigilante';
-import { Interfaz } from '../../nucleo/ui-estado';
-import { SelectorPerfil } from '../../ui/perfiles';
 
 /** Marco de las pantallas de ingreso: panel de marca a la izquierda y contenido a la derecha. */
 @Component({
@@ -199,7 +195,7 @@ export class Ingreso implements OnInit {
 
   ngOnInit(): void {
     if (this.motivo() || this.idp.motivoUltimoCierre()) this.idp.olvidarCookie();
-    if (this.idp.sesionActual() && !this.continuar()) void this.router.navigateByUrl('/inicio');
+    if (this.idp.sesionActual() && !this.continuar()) void this.router.navigateByUrl(RUTA_SISTEMAS);
   }
 
   protected async rapido(usuario: string): Promise<void> {
@@ -650,7 +646,7 @@ export class Restablecer implements OnInit {
           <h1 class="mt-3 text-[20px] font-semibold">{{ e.titulo }}</h1>
           <p class="mt-1 text-tinta-2">{{ e.mensaje }}</p>
           <p class="mt-2 text-[12px] text-tenue">Código de error: <code class="mono">{{ e.codigo }}</code></p>
-          <a routerLink="/inicio" class="btn mt-4">Ir al inicio</a>
+          <a routerLink="/sistemas" class="btn mt-4">Volver a los sistemas</a>
         </div>
       } @else {
         <div class="tarjeta tarjeta-cuerpo">
@@ -733,69 +729,5 @@ export class Salir implements OnInit {
     const c = q.client_id ? this.idp.cliente(q.client_id) : undefined;
     const uri = q.post_logout_redirect_uri;
     void this.router.navigateByUrl(c && uri && c.urisSalida.includes(uri) ? uri : '/sso/ingreso', { replaceUrl: true });
-  }
-}
-
-// =====================================================================
-// Elegir con qué perfil trabajar (cuando la persona tiene varios)
-// =====================================================================
-@Component({
-  selector: 'app-elegir-perfil',
-  imports: [MarcoAuth, SelectorPerfil, Avatar, Icono],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-marco-auth [ancho]="true">
-      @if (persona(); as p) {
-        <div class="animar-aparecer">
-          <div class="flex items-center gap-3">
-            <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="44" />
-            <div class="min-w-0"><p class="text-[13px] text-tenue">Hola,</p><p class="truncate text-[16px] font-semibold">{{ p.nombre }}</p></div>
-          </div>
-          <h1 class="mt-5 text-[24px] leading-tight font-semibold tracking-tight">¿Con qué perfil vas a trabajar?</h1>
-          <app-selector-perfil class="mt-5 block" [opciones]="opciones()" [actual]="actual()" [ocupado]="ocupado()" (elegido)="elegir($event)" />
-          <button type="button" class="btn-fantasma btn-sm mt-5 text-tenue" [disabled]="!!ocupado()" (click)="otraCuenta()"><app-icono n="salir" [tam]="15" /> Usar otra cuenta</button>
-        </div>
-      }
-    </app-marco-auth>
-  `,
-})
-export class ElegirPerfil implements OnInit {
-  private readonly idp = inject(Idp);
-  private readonly seg = inject(SegApi);
-  private readonly vig = inject(Vigilante);
-  private readonly ui = inject(Interfaz);
-  private readonly router = inject(Router);
-  readonly continuar = input<string>();
-  protected readonly persona = this.idp.personaActual;
-  protected readonly ocupado = signal<string | null>(null);
-  protected readonly opciones = computed(() => {
-    const p = this.persona();
-    return p ? this.seg.opciones(p.sub, 'consola') : [];
-  });
-  protected readonly actual = computed(() => {
-    const p = this.persona();
-    return p ? this.seg.eleccion(p.sub, 'consola') : undefined;
-  });
-
-  ngOnInit(): void {
-    if (this.opciones().length < 2) void this.router.navigateByUrl(this.destino(), { replaceUrl: true });
-  }
-
-  private destino(): string {
-    const c = this.continuar();
-    return c && c.startsWith('/') && !c.startsWith('//') && !c.startsWith('/perfil') ? c : '/inicio';
-  }
-
-  protected async elegir(clave: string): Promise<void> {
-    this.ocupado.set(clave);
-    await esperar(650);
-    const op = this.vig.elegirPerfil('consola', clave);
-    await this.router.navigateByUrl(this.destino(), { replaceUrl: true });
-    this.ocupado.set(null);
-    if (op) this.ui.avisar(`Trabajas como ${op.nombre}`, 'ok');
-  }
-
-  protected async otraCuenta(): Promise<void> {
-    await this.vig.cerrarTodo();
   }
 }

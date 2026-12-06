@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { Icono } from './icono';
 import { Cargando } from './comunes';
 import { OpcionPerfil } from '../nucleo/modelo';
@@ -84,86 +84,5 @@ export class SelectorPerfil {
   }
   protected icono(o: OpcionPerfil): string {
     return iconoDe(o);
-  }
-}
-
-/** Botón de la barra superior para cambiar de perfil sin cerrar sesión. */
-@Component({
-  selector: 'app-cambio-perfil',
-  imports: [Icono, Cargando],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'relative min-w-0' },
-  template: `
-    <button
-      type="button"
-      class="flex h-[38px] max-w-[38vw] min-w-0 items-center gap-2 rounded-full py-1 pr-2.5 pl-1 text-left transition-colors sm:max-w-72"
-      [class]="claro() ? 'bg-white/15 text-white hover:bg-white/25' : 'border border-linea bg-white hover:bg-slate-50'"
-      (click)="abierto.set(!abierto())"
-      [attr.aria-expanded]="abierto()"
-      aria-haspopup="true"
-      [attr.aria-label]="'Perfil actual: ' + (activa()?.nombre ?? '') + '. Cambiar de perfil'"
-    >
-      <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full" [class]="claro() ? 'bg-white/20' : tono()">
-        @if (ocupado()) {
-          <app-cargando [tam]="14" />
-        } @else {
-          <app-icono n="cambiar" [tam]="15" />
-        }
-      </span>
-      <span class="min-w-0 leading-tight">
-        <b class="block truncate text-[12.5px]" [attr.title]="activa()?.nombre">{{ activa()?.nombre }}</b>
-        <small class="block truncate text-[11px]" [class]="claro() ? 'text-white/80' : 'text-tenue'">{{ activa()?.ambito }}</small>
-      </span>
-      <app-icono n="chevron-abajo" [tam]="14" class="shrink-0 transition-transform duration-300 max-sm:hidden" [class.rotate-180]="abierto()" />
-    </button>
-    @if (abierto()) {
-      <div class="fixed inset-0 z-30" (click)="abierto.set(false)"></div>
-      <div class="animar-aparecer absolute z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-linea bg-white p-2 text-tinta" [class]="derecha() ? 'right-0' : 'left-0'" role="menu">
-        <p class="px-2 pt-1 pb-2 text-[12px] font-semibold text-tenue">Cambiar de perfil</p>
-        <ul class="space-y-1">
-          @for (o of opciones(); track o.clave) {
-            <li>
-              <button type="button" role="menuitemradio" [attr.aria-checked]="o.clave === actual()" class="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-slate-50 disabled:opacity-60" [class.bg-marca-50]="o.clave === actual()" [disabled]="!!ocupado()" (click)="cambiar(o.clave)">
-                <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg ring-1" [class]="tonoDe(o)"><app-icono [n]="iconoDe(o)" [tam]="16" /></span>
-                <span class="min-w-0 flex-1"><b class="block text-[13px] leading-snug">{{ o.nombre }}</b><small class="block text-[11.5px] leading-snug text-tenue">{{ o.ambito }}</small></span>
-                @if (o.clave === ocupado()) {
-                  <app-cargando [tam]="15" class="text-marca-600" />
-                } @else if (o.clave === actual()) {
-                  <app-icono n="check" [tam]="16" class="text-marca-700" />
-                }
-              </button>
-            </li>
-          }
-        </ul>
-      </div>
-    }
-  `,
-})
-export class CambioPerfil {
-  readonly opciones = input.required<OpcionPerfil[]>();
-  readonly actual = input<string | undefined>();
-  readonly ocupado = input<string | null>(null);
-  readonly claro = input(false);
-  readonly derecha = input(true);
-  readonly cambio = output<string>();
-  protected readonly abierto = signal(false);
-  protected readonly activa = computed(() => this.opciones().find((o) => o.clave === this.actual()));
-  protected readonly tono = computed(() => {
-    const a = this.activa();
-    return a ? tonoDe(a).replace(/ring-\S+/, '') : 'bg-marca-50 text-marca-700';
-  });
-  protected tonoDe(o: OpcionPerfil): string {
-    return tonoDe(o);
-  }
-  protected iconoDe(o: OpcionPerfil): string {
-    return iconoDe(o);
-  }
-  protected cambiar(clave: string): void {
-    if (clave === this.actual()) {
-      this.abierto.set(false);
-      return;
-    }
-    this.cambio.emit(clave);
-    setTimeout(() => this.abierto.set(false), 650);
   }
 }

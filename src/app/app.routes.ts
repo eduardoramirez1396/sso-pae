@@ -1,8 +1,9 @@
 import { Routes } from '@angular/router';
 import { Marco } from './ui/marco';
-import { conPerfil, conPermiso, conSesion } from './nucleo/vigilante';
-import { Autorizar, ElegirPerfil, Ingreso, NuevaClave, Recuperar, Restablecer, Salir, Verificacion } from './paginas/sso/sso';
-import { AccesoDenegado, Credencial, Cuenta, DemoPagina, Inicio, SalirPortal } from './paginas/portal/portal';
+import { conPermiso, conSesion } from './nucleo/vigilante';
+import { Autorizar, Ingreso, NuevaClave, Recuperar, Restablecer, Salir, Verificacion } from './paginas/sso/sso';
+import { AccesoDenegado, Cuenta, DemoPagina, SalirPortal } from './paginas/portal/portal';
+import { ElegirPerfil, Sistemas } from './paginas/portal/sistemas';
 import { Aplicativo, AplicativoCallback } from './paginas/apps/apps';
 import { Confirmar } from './paginas/admin/confirmar';
 import { Delegar, IdentidadDetalle, IdentidadEditar, IdentidadNueva, Identidades, IdentidadesImportar, Organizadores } from './paginas/admin/identidades';
@@ -17,7 +18,7 @@ import { CatalogosPagina } from './paginas/admin/catalogos';
 import { AvisosPagina, PerfilesCargoPagina, ReemplazosPagina, RestriccionesPagina } from './paginas/admin/gobierno';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'inicio' },
+  { path: '', pathMatch: 'full', redirectTo: 'sistemas' },
 
   // Ingreso único (idp)
   { path: 'sso/ingreso', component: Ingreso, title: 'Ingresar · SGI-PAE' },
@@ -28,6 +29,9 @@ export const routes: Routes = [
   { path: 'sso/authorize', component: Autorizar, title: 'Conectando · SGI-PAE' },
   { path: 'sso/salir', component: Salir, title: 'Cerrar sesión · SGI-PAE' },
   { path: 'demo', component: DemoPagina, title: 'Herramientas de la demo · SGI-PAE' },
+
+  // Después de ingresar: primero el sistema y, si tiene varios perfiles en él, con cuál entrar
+  { path: 'sistemas', component: Sistemas, canActivate: [conSesion], title: 'Tus sistemas · SGI-PAE' },
   { path: 'perfil', component: ElegirPerfil, canActivate: [conSesion], title: 'Elige tu perfil · SGI-PAE' },
 
   // Aplicativos cliente de ejemplo (otro dominio)
@@ -38,10 +42,8 @@ export const routes: Routes = [
   {
     path: '',
     component: Marco,
-    canActivate: [conSesion, conPerfil],
+    canActivate: [conSesion],
     children: [
-      { path: 'inicio', component: Inicio },
-      { path: 'credencial', component: Credencial },
       { path: 'cuenta', component: Cuenta },
       { path: 'solicitudes', component: MisSolicitudes },
       { path: 'cuenta/confirmar/:accion/:ref', component: Confirmar },
@@ -87,5 +89,5 @@ export const routes: Routes = [
       { path: 'admin/confirmar/:accion/:ref', component: Confirmar, canActivate: [conPermiso('consola')] },
     ],
   },
-  { path: '**', redirectTo: 'inicio' },
+  { path: '**', redirectTo: 'sistemas' },
 ];

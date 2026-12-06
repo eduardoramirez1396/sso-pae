@@ -85,11 +85,11 @@ factor obligatorio, firmada por Sistema.
   usan los aplicativos.
 
 ### Portal
-- **Inicio**: lanzador con los aplicativos según los perfiles (leídos del seg-api), datos de la sesión y actividad.
-- **Mi pase de ingreso** (`/credencial`): en palabras simples, el pase que reciben los aplicativos (quién eres, cómo
-  entraste, hasta cuándo vale, firmado por el SGI-PAE) y lo que el sistema comprobó. El detalle técnico va plegado:
-  el JWT ES256 campo por campo, firma comprobada con el JWKS, consulta a `/autorizacion/mi-contexto` y prueba de un
-  pase alterado (firma inválida y 401 del seg-api).
+- **Tus sistemas** (`/sistemas`): la primera pantalla después de ingresar. Muestra los sistemas de la persona con sus
+  perfiles en cada uno; la consola de seguridad es uno más. También dice cuándo y desde dónde fue su ingreso anterior.
+  Un sistema desactivado, o que solo se usa en el celular, se ve pero no se abre.
+- **Elegir perfil** (`/perfil?sistema=…`): el perfil va con el sistema. Se pide recién al entrar a uno y solo si la
+  persona tiene varios en él. Para cambiar de perfil o de sistema se vuelve a Sistemas, desde la barra superior.
 - **Solicitar acceso** (`/solicitudes`): quien ya tiene cuenta pide un perfil (aplicativo, perfil, ámbito y para qué)
   y ve el estado de sus pedidos; puede cancelar los pendientes. Desde Sin perfil en un aplicativo se llega aquí.
 - **Mi cuenta**: dos tarjetas a la misma altura, **Tus datos personales** (nombre, documento, sexo, edad, nacimiento,
@@ -99,15 +99,13 @@ factor obligatorio, firmada por Sistema.
 - **Avisos de sesión**: franja tu sesión está por cerrarse con Seguir conectado, y cierre por inactividad o por duración.
 - **Una sola sesión / una sola ventana**: un ingreso nuevo anula la sesión anterior y avisa; si abres otra pestaña,
   la anterior queda en pausa (BroadcastChannel).
-- **Varios perfiles**: si la persona tiene más de un perfil, al entrar elige con cuál trabajar (`/perfil`) y puede
-  cambiarlo desde la cabecera sin cerrar sesión. La cabecera tiene buscador rápido de páginas (⌘K / Ctrl K).
+- **Buscador rápido** de páginas en la cabecera (⌘K / Ctrl K).
 
 ### Aplicativos cliente de ejemplo (`/app/...`)
 SGI-PAE · Operación, Portal de proveedores, Comités de compra y los que registres. Cada uno guarda su estado aparte
-(como otro dominio). Si la persona tiene varios perfiles en el aplicativo, primero elige uno y luego puede cambiarlo
-desde la barra de color sin volver a ingresar.
+(como otro dominio). Quien llega directo, sin pasar por Sistemas, elige su perfil en el mismo aplicativo.
 - **Mi trabajo**: los módulos, opciones y acciones del aplicativo (leídos del seg-api). Cada acción llama a
-  `/autorizacion/decidir` y muestra Permitido o Denegado con los pasos; si otro perfil suyo la permite, ofrece cambiar.
+  `/autorizacion/decidir` y muestra Permitido o Denegado con los pasos; si otro perfil suyo la permite, ofrece entrar con ese.
 - **Cómo entraste**: los 6 pasos de OIDC con PKCE (PKCE y state, redirección, código, canje con `code_verifier`,
   validación con el JWKS en caché, permisos) y el `id_token`. Hay salida local y salida global.
 
@@ -117,8 +115,7 @@ hasta cuándo. Los números (1 a 7) marcan el orden de puesta en marcha y van en
 
 | Grupo del menú (dominio) | Pantallas | Pregunta que responde | Quién lo ve |
 |---|---|---|---|
-| Mi espacio | Inicio, Mi pase de ingreso, Solicitar acceso, Mi cuenta | ¿Qué puedo usar y qué pedí? | Todo usuario |
-| Consola | Resumen | ¿En qué paso vamos y qué requiere atención? | Oficial, administrador y organizador |
+| Consola | Resumen (la pantalla inicial de la consola) | ¿En qué paso vamos y qué requiere atención? | Oficial, administrador y organizador |
 | Organización | Unidades (1), Catálogos generales | ¿Cómo está organizada la institución? | Oficial y administrador |
 | Catálogo de sistemas | Aplicativos y claves (2) | ¿Qué sistemas hay y qué se puede hacer en cada uno? | Oficial y administrador |
 | Autenticación | Políticas de ingreso (3), Sesiones activas | ¿Cómo se comprueba la identidad? Doble factor y sesiones | Oficial (publica) y administrador |
@@ -126,9 +123,10 @@ hasta cuándo. Los números (1 a 7) marcan el orden de puesta en marcha y van en
 | Gobierno de acceso | Perfiles de acceso, Perfiles por cargo, Asignación de accesos (6), Aprobaciones, Delegaciones temporales, Revisión de accesos (7) | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el organizador, lo de su unidad (asignación, bandeja y revisión) |
 | Controles y seguridad | Combinaciones prohibidas | ¿Qué combinaciones de perfiles están prohibidas? | Oficial (las define) y administrador (las ve) |
 | Auditoría y notificaciones | Bitácora, Reportes de auditoría, Notificaciones | ¿Qué pasó, quién lo hizo y a quién se avisa? | Oficial y administrador; el organizador, bitácora y reportes de su unidad |
+| Mi espacio | Solicitar acceso, Mi cuenta | ¿Qué pedí y cómo está mi cuenta? | Todo usuario |
 
-En el celular el menú lateral se abre con el botón de hamburguesa y abajo queda una barra con Inicio, Mi pase, Admin
-y Cuenta. En tableta y escritorio el menú queda fijo a la izquierda.
+En el celular el menú lateral se abre con el botón de hamburguesa y abajo queda una barra con Resumen, Sistemas,
+Pedir acceso y Cuenta. En tableta y escritorio el menú queda fijo a la izquierda.
 
 Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Unidades**: catálogo de unidades (sede, oficinas de la sede, UT, comités CGC y empresas), con de qué unidad depende cada una (las UT y
@@ -201,7 +199,7 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   (Mantener o Quitar, con sugerencias). Quitar es inmediato; al cerrar, lo no revisado se mantiene o se quita según se
   eligió. Resultado descargable.
 - **Políticas**: una por tipo de usuario. Solo el Oficial de seguridad publica (si entras como Administración de
-  accesos, un aviso ofrece cambiar de perfil). **Historial de versiones** con lo que cambió en cada una, ver cómo quedó,
+  accesos, un aviso ofrece entrar como Oficial). **Historial de versiones** con lo que cambió en cada una, ver cómo quedó,
   **comparar dos versiones** campo por campo y **restaurar** valores anteriores (se publica como versión nueva).
 - **Sesiones activas**: quién está en línea, inactivo o sin señal; anular una sesión o todas las de una persona.
 - **Aplicativos y claves**: registrar un **aplicativo nuevo con un asistente de 3 pasos** en una sola confirmación:

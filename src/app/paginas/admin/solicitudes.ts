@@ -343,7 +343,7 @@ export class MisSolicitudes implements OnInit {
 
   ngOnInit(): void {
     this.ambito = ambitoDe(this.persona()?.unidad ?? '');
-    this.ui.fijar('Solicitar acceso', [{ t: 'Mi espacio', url: '/inicio' }, { t: 'Solicitar acceso' }]);
+    this.ui.fijar('Solicitar acceso', [{ t: 'Sistemas', url: '/sistemas' }, { t: 'Solicitar acceso' }]);
   }
   protected perfilSel() {
     return this.perfil ? this.seg.perfil(this.perfil) : undefined;

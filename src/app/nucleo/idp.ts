@@ -79,6 +79,8 @@ export type ResIngreso =
   | { tipo: 'listo'; destino: string };
 
 export const RUTA_NUEVA_CLAVE = '/sso/nueva-clave';
+/** Primera pantalla después de ingresar. */
+export const RUTA_SISTEMAS = '/sistemas';
 
 export interface EstadoClave {
   tipo: 'red' | 'creada' | 'temporal' | 'temporal_vencida' | 'pendiente' | 'vencida';
@@ -188,7 +190,6 @@ export class Idp {
     return mapa;
   });
 
-  private readonly cacheTokenPortal = new Map<string, { token: string; exp: number }>();
 
   constructor() {
     let nav = leer<string | null>('navegador', null);
@@ -597,7 +598,7 @@ export class Idp {
     });
     pestana.borrar('tx');
     const r = this.completar(this.identidad(id.sub)!, ['pwd', 'otp'], tx.via, tx.continuar);
-    return { ok: true, destino: r.tipo === 'listo' ? r.destino : '/inicio' };
+    return { ok: true, destino: r.tipo === 'listo' ? r.destino : RUTA_SISTEMAS };
   }
 
   private completar(id: Identidad, amr: string[], via: MetodoIngreso, continuar?: string): ResIngreso {
@@ -613,7 +614,7 @@ export class Idp {
       return { tipo: 'listo', destino: RUTA_NUEVA_CLAVE };
     }
     this.crearSesion(id, amr, via);
-    const destino = this.destinoSeguro(continuar) ?? '/inicio';
+    const destino = this.destinoSeguro(continuar) ?? RUTA_SISTEMAS;
     if (destino.startsWith('/sso/authorize')) pestana.guardar('recien-ingreso', true);
     return { tipo: 'listo', destino };
   }
@@ -707,7 +708,6 @@ export class Idp {
       x.motivoFin = motivo;
       e.codigos = e.codigos.filter((c) => c.sid !== sid);
     });
-    this.cacheTokenPortal.delete(sid);
     const base = { actor: actor.nombre, actorSub: actor.sub || undefined, sujeto: id?.nombre, sujetoSub: s.sub, unidad: id?.unidad, dispositivo: s.dispositivo, ip: s.ip };
     const apps = s.clientes.length ? ` Se avisó a ${s.clientes.length} ${s.clientes.length === 1 ? 'aplicativo' : 'aplicativos'} para que cierren su sesión local.` : '';
     if (estado === 'anulada') this.bitacora.registrar({ ...base, tipo: 'anulacion', detalle: `Sesión anulada. Motivo: ${motivo}.${apps}`, resultado: 'ok' });
@@ -814,19 +814,6 @@ export class Idp {
     const id_token = await firmarJwt({ ...comun, aud: clientId, azp: clientId, name: id.nombre, ...(nonce ? { nonce } : {}) }, clave.kid, clave.privada!);
     const access_token = await firmarJwt({ ...comun, aud: [AUDIENCIA_API], client_id: clientId, scope: 'openid profile', jti: uuid() }, clave.kid, clave.privada!);
     return { id_token, access_token, exp, kid: clave.kid };
-  }
-
-  /** Credencial del propio portal del SSO (lanzador, consola), emitida para la sesión de este navegador. */
-  async tokenPortal(): Promise<{ id_token: string; access_token: string } | null> {
-    const s = this.sesionActual();
-    const id = this.personaActual();
-    if (!s || !id) return null;
-    const enCache = this.cacheTokenPortal.get(s.sid + this.claveActiva().kid);
-    if (enCache && enCache.exp * 1000 > this.reloj.ahora()) return JSON.parse(enCache.token) as { id_token: string; access_token: string };
-    const t = await this.emitirTokens(id, s, 'sso-portal');
-    const par = { id_token: t.id_token, access_token: t.access_token };
-    this.cacheTokenPortal.set(s.sid + t.kid, { token: JSON.stringify(par), exp: t.exp });
-    return par;
   }
 
   /** Cuentas de servicio: credencial de cliente (client_credentials), sin persona. */
@@ -967,7 +954,7 @@ export class Idp {
     this.bitacora.registrar({ tipo: 'cambio_clave', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, dispositivo: dispositivoActual().nombre, detalle: 'Cambió su contraseña temporal en su primer ingreso, como pide la política.', resultado: 'ok' });
     this.buzon.enviar({ para: id.correo, asunto: 'Creaste tu contraseña del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nTu contraseña temporal ya no sirve: desde ahora ingresas con la que acabas de crear. Si no fuiste tú, avisa al oficial de seguridad.` });
     const r = this.completar(this.identidad(id.sub)!, tx.amr ?? ['pwd'], tx.via, tx.continuar);
-    return { ok: true, destino: r.tipo === 'listo' ? r.destino : '/inicio' };
+    return { ok: true, destino: r.tipo === 'listo' ? r.destino : RUTA_SISTEMAS };
   }
 
   // =====================================================================

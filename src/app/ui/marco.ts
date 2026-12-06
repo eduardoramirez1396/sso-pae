@@ -3,16 +3,14 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { Icono } from './icono';
-import { Avatar, Cargando, esperar } from './comunes';
-import { CambioPerfil } from './perfiles';
+import { Avatar } from './comunes';
+import { AvisosSesion, Campana, MenuCuenta, RelojSesion } from './cabecera';
 import { porDecidir, porRevisar } from './secciones';
 import { SegApi } from '../nucleo/seg-api';
 import { Interfaz } from '../nucleo/ui-estado';
 import { Idp } from '../nucleo/idp';
 import { Vigilante } from '../nucleo/vigilante';
-import { Notificaciones } from '../nucleo/externos';
 import { Permiso } from '../nucleo/seg-api';
-import { duracion, hace, Reloj } from '../nucleo/reloj';
 import { nombreTipo } from '../nucleo/semilla';
 
 const CLAVE_MENU = 'sgi-sso:menu-oculto';
@@ -48,8 +46,6 @@ interface GrupoNav {
 }
 
 const MI_ESPACIO: ItemNav[] = [
-  { t: 'Inicio', url: '/inicio', icono: 'inicio' },
-  { t: 'Mi pase de ingreso', url: '/credencial', icono: 'credencial' },
   { t: 'Solicitar acceso', url: '/solicitudes', icono: 'enviar' },
   { t: 'Mi cuenta', url: '/cuenta', icono: 'usuario' },
 ];
@@ -119,7 +115,7 @@ function coincide(i: ItemNav, ruta: string): boolean {
 /** Marco del portal: barra superior, menú lateral, migas, pie y barra inferior en móvil. */
 @Component({
   selector: 'app-marco',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icono, Avatar, Cargando, CambioPerfil],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icono, Avatar, Campana, MenuCuenta, RelojSesion, AvisosSesion],
   host: { '(document:keydown.escape)': 'menu.set(false)', '(document:keydown.meta.k)': 'abrirBusqueda($event)', '(document:keydown.control.k)': 'abrirBusqueda($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -128,20 +124,20 @@ function coincide(i: ItemNav, ruta: string): boolean {
       <!-- Menú lateral: se puede ocultar; oculto, se abre con suavidad al pasar el mouse o con el teclado -->
       <aside class="sticky top-0 z-40 hidden h-dvh lg:block" aria-label="Menú principal" (mouseenter)="entrarMenu()" (mouseleave)="salirMenu()" (focusin)="entrarMenu(true)" (focusout)="salirFoco($event)">
         <div class="panel-menu flex h-full flex-col border-r border-linea bg-white" [class.plegado]="plegado()" [class.flotando]="menuOculto() && menuAbierto()">
-          <a routerLink="/inicio" class="logo-menu flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-linea px-4">
+          <a [routerLink]="portada()" class="logo-menu flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-linea px-4">
             <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-9 w-auto shrink-0" />
             <span class="texto-menu border-l border-linea pl-2.5 leading-tight whitespace-nowrap"><b class="block text-[14.5px]">SGI-PAE</b><small class="block text-[11.5px] text-tenue">Ingreso único</small></span>
           </a>
           <nav class="flex-1 overflow-x-hidden overflow-y-auto px-3 pt-2 pb-4">
-            <p class="ey titulo-grupo px-2 pt-2 pb-1.5">Mi espacio</p>
-            @for (i of MI_ESPACIO; track i.url) {
-              <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" class="relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" class="shrink-0" /><span class="texto-menu">{{ i.t }}</span></a>
-            }
             @for (g of grupos(); track g.t) {
-              <p class="ey titulo-grupo px-2 pt-5 pb-1.5">{{ g.t }}</p>
+              <p class="ey titulo-grupo px-2 pt-5 pb-1.5 first:pt-2">{{ g.t }}</p>
               @for (i of g.items; track i.url) {
                 <a [routerLink]="i.url" [class]="activa(i)" [attr.aria-current]="activa(i) ? 'page' : null" class="relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" class="shrink-0" /><span class="texto-menu flex-1 truncate">{{ i.t }}</span>@if (contar(i); as n) {<span class="contador-nav" [attr.aria-label]="n + ' pendientes'">{{ n }}</span>}@if (i.paso) {<span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>}</a>
               }
+            }
+            <p class="ey titulo-grupo px-2 pt-5 pb-1.5 first:pt-2">Mi espacio</p>
+            @for (i of MI_ESPACIO; track i.url) {
+              <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" class="relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" class="shrink-0" /><span class="texto-menu">{{ i.t }}</span></a>
             }
           </nav>
           <div class="shrink-0 border-t border-linea p-2">
@@ -157,7 +153,7 @@ function coincide(i: ItemNav, ruta: string): boolean {
         <!-- Barra superior -->
         <header class="cabecera sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-linea bg-white/90 px-3 backdrop-blur-md sm:gap-2.5 sm:px-5">
           <button type="button" class="btn-icono -ml-1 lg:hidden" aria-label="Abrir el menú" [attr.aria-expanded]="menu()" aria-controls="menu-movil" (click)="menu.set(true)"><app-icono n="menu" [tam]="22" /></button>
-          <a routerLink="/inicio" class="flex shrink-0 items-center gap-2 lg:hidden">
+          <a [routerLink]="portada()" class="flex shrink-0 items-center gap-2 lg:hidden">
             <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-7 w-auto" />
             <b class="hidden border-l border-linea pl-2 text-[14px] min-[420px]:block">SGI-PAE</b>
           </a>
@@ -194,103 +190,13 @@ function coincide(i: ItemNav, ruta: string): boolean {
           </div>
 
           <span class="ml-auto"></span>
-          @if (perfiles().length > 1) {
-            <app-cambio-perfil [opciones]="perfiles()" [actual]="perfilActual()?.clave" [ocupado]="cambiando()" (cambio)="cambiarPerfil($event)" />
-          }
-          @if (vig.restante(); as r) {
-            <span class="reloj-sesion hidden sm:inline-flex" [class.por-vencer]="r.ms < 5 * 60000" [title]="r.motivo === 'inactividad' ? 'Se cierra si no hay actividad' : 'Duración máxima de la sesión'">
-              <span class="punto-vivo"></span>
-              <b class="num">{{ dur(r.ms) }}</b>
-            </span>
-          }
-          <div class="relative shrink-0">
-            <button type="button" class="boton-cabecera relative" aria-label="Notificaciones" [class.activo]="panel() === 'avisos'" [attr.aria-expanded]="panel() === 'avisos'" (click)="alternar('avisos')">
-              <app-icono n="campana" [tam]="19" [class.campana-viva]="sinLeer() > 0" />
-              @if (sinLeer() > 0) {
-                <span class="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-peru px-1 text-[10px] leading-[18px] font-bold text-white ring-2 ring-white num">{{ sinLeer() }}</span>
-              }
-            </button>
-            @if (panel() === 'avisos') {
-              <div class="animar-aparecer absolute right-0 z-40 mt-2 w-[min(92vw,360px)] overflow-hidden rounded-2xl border border-linea bg-white">
-                <div class="flex items-center justify-between border-b border-linea px-4 py-3"><b class="text-[13.5px]">Notificaciones</b><button type="button" class="enlace text-[12.5px]" (click)="leerTodo()">Marcar como leídas</button></div>
-                <ul class="max-h-80 overflow-y-auto">
-                  @for (n of mias(); track n.id) {
-                    <li class="flex gap-3 border-b border-linea px-4 py-3 last:border-0" [class.bg-marca-50]="!n.leida">
-                      <span class="mt-1.5 size-2 shrink-0 rounded-full" [class]="n.leida ? 'bg-slate-200' : 'bg-marca-500'"></span>
-                      <div class="min-w-0">
-                        <p class="text-[13.5px] font-medium">{{ n.titulo }}</p>
-                        <p class="text-[12.5px] text-tinta-2">{{ n.texto }}</p>
-                        <p class="mt-0.5 text-[11.5px] text-tenue">{{ rel(n.t) }}</p>
-                      </div>
-                    </li>
-                  } @empty {
-                    <li class="px-4 py-10 text-center text-tenue"><app-icono n="campana" [tam]="22" class="mx-auto mb-1.5 text-slate-300" />No tienes notificaciones.</li>
-                  }
-                </ul>
-              </div>
-            }
-          </div>
-          @if (idp.personaActual(); as p) {
-            <span class="hidden h-7 w-px bg-linea md:block" aria-hidden="true"></span>
-            <div class="relative shrink-0">
-              <button type="button" class="flex items-center gap-2.5 rounded-full p-1 transition-colors hover:bg-slate-50 md:pr-3" [class.bg-slate-50]="panel() === 'cuenta'" [attr.aria-expanded]="panel() === 'cuenta'" aria-label="Menú de tu cuenta" (click)="alternar('cuenta')">
-                <span class="relative inline-flex rounded-full ring-2 ring-marca-100">
-                  <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="34" />
-                  <span class="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden="true"></span>
-                </span>
-                <span class="hidden max-w-44 text-left leading-tight md:block"><b class="block truncate text-[13px]">{{ p.nombre }}</b><small class="block truncate text-[11.5px] text-tenue">{{ rol() }}</small></span>
-                <app-icono n="chevron-abajo" [tam]="15" class="text-tenue transition-transform duration-300 max-md:hidden" [class.rotate-180]="panel() === 'cuenta'" />
-              </button>
-              @if (panel() === 'cuenta') {
-                <div class="animar-aparecer absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-linea bg-white">
-                  @if (!confirmando()) {
-                    <div class="flex items-center gap-3 border-b border-linea bg-linear-to-br from-marca-50 to-acento-50 px-4 py-3.5">
-                      <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="40" />
-                      <div class="min-w-0"><b class="block truncate text-[13.5px]">{{ p.nombre }}</b><small class="block truncate text-tinta-2">{{ rol() }}</small><small class="block truncate text-[11.5px] text-tenue">{{ p.unidad }}</small></div>
-                    </div>
-                    <div class="p-1.5">
-                      <a routerLink="/cuenta" (click)="panel.set(null)" class="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-slate-100"><app-icono n="usuario" [tam]="16" /> Mi cuenta y sesiones</a>
-                      <a routerLink="/credencial" (click)="panel.set(null)" class="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-slate-100"><app-icono n="credencial" [tam]="16" /> Ver mi pase</a>
-                      <button type="button" (click)="confirmando.set(true)" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-red-700 hover:bg-red-50"><app-icono n="salir" [tam]="16" /> Cerrar sesión en todo</button>
-                    </div>
-                  } @else {
-                    <div class="animar-aparecer p-4" role="group" aria-labelledby="salir-t">
-                      <span class="inline-flex size-10 items-center justify-center rounded-xl bg-red-50 text-red-700"><app-icono n="salir" [tam]="20" /></span>
-                      <p id="salir-t" class="mt-2.5 font-semibold">¿Cerrar sesión en todo?</p>
-                      @if (abiertos().length) {
-                        <p class="mt-1 text-[12.5px] text-tinta-2">También en: {{ abiertos().join(', ') }}</p>
-                      }
-                      <div class="mt-3 grid grid-cols-2 gap-2">
-                        <button type="button" class="btn btn-sm" (click)="confirmando.set(false)" [disabled]="cerrando()">Cancelar</button>
-                        <button type="button" class="btn-peligro btn-sm" (click)="salir()" [disabled]="cerrando()">
-                          @if (cerrando()) {
-                            <app-cargando [tam]="14">Cerrando…</app-cargando>
-                          } @else {
-                            Sí, cerrar
-                          }
-                        </button>
-                      </div>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          }
+          <a routerLink="/sistemas" class="btn btn-sm shrink-0 !rounded-full" aria-label="Volver a los sistemas" title="Vuelve a los sistemas para cambiar de sistema o de perfil"><app-icono n="rejilla" [tam]="16" /><span class="max-sm:hidden">Sistemas</span></a>
+          <app-reloj-sesion />
+          <app-campana />
+          <span class="hidden h-7 w-px bg-linea md:block" aria-hidden="true"></span>
+          <app-menu-cuenta [rol]="rol()" />
         </header>
-        @if (panel()) {
-          <div class="fixed inset-0 z-20" (click)="cerrarPanel()"></div>
-        }
-
-        <!-- Aviso de sesión por vencer: una franja, no una ventana emergente -->
-        @if (vig.aviso(); as a) {
-          <div class="animar-aparecer flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[13.5px] text-amber-900" role="alert" data-sin-actividad>
-            <app-icono n="reloj" />
-            <span class="flex-1">{{ a.motivo === 'inactividad' ? 'Por inactividad, tu sesión se cerrará en' : 'Tu sesión llega a su duración máxima en' }} <b class="num">{{ dur(a.ms) }}</b>.{{ a.motivo === 'maximo' ? ' Guarda tu trabajo: tendrás que volver a ingresar.' : '' }}</span>
-            @if (a.motivo === 'inactividad') {
-              <button type="button" class="btn btn-sm" (click)="seguir()">Seguir conectado</button>
-            }
-          </div>
-        }
+        <app-avisos-sesion />
 
         <main id="contenido" class="vt-contenido w-full min-w-0 flex-1 px-3 pt-3 pb-28 sm:px-4 sm:pt-4 lg:px-5 lg:pb-6">
           <router-outlet />
@@ -318,7 +224,7 @@ function coincide(i: ItemNav, ruta: string): boolean {
     <div class="fixed inset-0 z-[60] bg-tinta/30 backdrop-blur-[2px] transition-opacity duration-300 lg:hidden" [class.opacity-0]="!menu()" [class.pointer-events-none]="!menu()" (click)="menu.set(false)" aria-hidden="true"></div>
     <aside id="menu-movil" class="cajon fixed inset-y-0 left-0 z-[61] flex w-[min(84vw,320px)] flex-col bg-white lg:hidden" [class.abierto]="menu()" [attr.inert]="menu() ? null : ''" aria-label="Menú">
       <div class="flex items-center justify-between border-b border-linea px-4 py-3">
-        <a routerLink="/inicio" class="flex items-center gap-2.5">
+        <a [routerLink]="portada()" class="flex items-center gap-2.5">
           <img src="/marca/pae.png" alt="PAE" width="83" height="48" class="h-8 w-auto" />
           <span class="border-l border-linea pl-2.5 leading-tight"><b class="block text-[14px]">SGI-PAE</b><small class="block text-[11px] text-tenue">Ingreso único</small></span>
         </a>
@@ -331,33 +237,21 @@ function coincide(i: ItemNav, ruta: string): boolean {
         </div>
       }
       <nav class="flex-1 overflow-y-auto px-3 pt-3 pb-4">
-        <p class="ey px-2 pb-1.5">Mi espacio</p>
-        @for (i of MI_ESPACIO; track i.url) {
-          <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" class="cajon-item mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-tinta-2 transition-colors hover:bg-slate-50"><app-icono [n]="i.icono" />{{ i.t }}</a>
-        }
         @for (g of grupos(); track g.t) {
-          <p class="ey px-2 pt-4 pb-1.5">{{ g.t }}</p>
+          <p class="ey px-2 pt-4 pb-1.5 first:pt-0">{{ g.t }}</p>
           @for (i of g.items; track i.url) {
             <a [routerLink]="i.url" [class]="activa(i)" [attr.aria-current]="activa(i) ? 'page' : null" class="cajon-item mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-tinta-2 transition-colors hover:bg-slate-50"><app-icono [n]="i.icono" /><span class="flex-1 truncate">{{ i.t }}</span>@if (contar(i); as n) {<span class="contador-nav">{{ n }}</span>}@if (i.paso) {<span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>}</a>
           }
+        }
+        <p class="ey px-2 pt-4 pb-1.5 first:pt-0">Mi espacio</p>
+        @for (i of MI_ESPACIO; track i.url) {
+          <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" class="cajon-item mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-tinta-2 transition-colors hover:bg-slate-50"><app-icono [n]="i.icono" />{{ i.t }}</a>
         }
       </nav>
       <div class="zona-segura-inferior border-t border-linea p-3">
         <button type="button" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-red-700 hover:bg-red-50" (click)="salirDesdeMenu()"><app-icono n="salir" /> Cerrar sesión</button>
       </div>
     </aside>
-
-    <!-- Una sola ventana a la vez -->
-    @if (vig.otraVentana()) {
-      <div class="fixed inset-0 z-[90] flex items-center justify-center bg-fondo/95 p-6 backdrop-blur-sm" role="alertdialog" aria-labelledby="otra-ventana-t">
-        <div class="tarjeta max-w-md p-6 text-center">
-          <span class="mx-auto mb-3 inline-flex size-12 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"><app-icono n="monitor" [tam]="24" /></span>
-          <h2 id="otra-ventana-t" class="text-[18px] font-semibold">El SGI-PAE está abierto en otra ventana</h2>
-          <p class="mt-1 text-tinta-2">Por seguridad, tu política permite usar una sola ventana a la vez. Puedes seguir aquí; la otra quedará en pausa.</p>
-          <button type="button" class="btn-primario mt-4" (click)="vig.tomar()">Usar en esta ventana</button>
-        </div>
-      </div>
-    }
   `,
   styles: `
     /* El menú lateral fijo ocupa 264 px; oculto queda en una franja de íconos de 72 px. */
@@ -386,13 +280,8 @@ function coincide(i: ItemNav, ruta: string): boolean {
 export class Marco {
   protected readonly idp = inject(Idp);
   protected readonly vig = inject(Vigilante);
-  private readonly notif = inject(Notificaciones);
-  private readonly reloj = inject(Reloj);
   private readonly router = inject(Router);
   protected readonly MI_ESPACIO = MI_ESPACIO;
-  protected readonly panel = signal<'avisos' | 'cuenta' | null>(null);
-  protected readonly confirmando = signal(false);
-  protected readonly cerrando = signal(false);
   private readonly ui = inject(Interfaz);
   private readonly seg = inject(SegApi);
   protected readonly menu = signal(false);
@@ -427,17 +316,8 @@ export class Marco {
     const dentro = e.relatedTarget instanceof Node && (e.currentTarget as HTMLElement).contains(e.relatedTarget);
     if (!dentro) this.salirMenu();
   }
-  protected readonly cambiando = signal<string | null>(null);
-  protected readonly perfiles = computed(() => {
-    const p = this.idp.personaActual();
-    return p ? this.seg.opciones(p.sub, 'consola') : [];
-  });
-  protected readonly perfilActual = computed(() => {
-    const p = this.idp.personaActual();
-    if (!p) return undefined;
-    const ops = this.perfiles();
-    return ops.find((o) => o.clave === this.seg.eleccion(p.sub, 'consola')) ?? ops[0];
-  });
+  /** Lo primero que ve quien entra a la consola es el Resumen; los demás vuelven a sus sistemas. */
+  protected readonly portada = computed(() => (this.vig.contexto().permisos.has('consola') ? '/admin' : '/sistemas'));
   // Buscador rápido de la cabecera
   protected readonly mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   private readonly buscador = viewChild<ElementRef<HTMLInputElement>>('buscador');
@@ -459,10 +339,9 @@ export class Marco {
       ...(permisos.has('reemplazos') ? [{ t: 'Reemplazo por vacaciones o licencia', url: '/admin/accesos/reemplazos', icono: 'reloj', grupo: 'Acciones rápidas' }] : []),
       ...(permisos.has('restricciones') ? [{ t: 'Prohibir una combinación de perfiles', url: '/admin/restricciones', icono: 'prohibido', grupo: 'Acciones rápidas' }] : []),
     ];
-    return [...MI_ESPACIO.map((i) => ({ ...i, grupo: 'Mi espacio' })), ...this.grupos().flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.t }))), ...rapidas].filter((i) => !q || q.split(/\s+/).every((w) => norm(`${i.t} ${i.claves ?? ''}`).includes(w)));
+    const espacio: ItemNav[] = [...MI_ESPACIO, { t: 'Cambiar de sistema o de perfil', url: '/sistemas', icono: 'rejilla' }];
+    return [...this.grupos().flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.t }))), ...espacio.map((i) => ({ ...i, grupo: 'Mi espacio' })), ...rapidas].filter((i) => !q || q.split(/\s+/).every((w) => norm(`${i.t} ${i.claves ?? ''}`).includes(w)));
   });
-  protected readonly abiertos = computed(() => (this.idp.sesionActual()?.clientes ?? []).map((c) => this.idp.cliente(c)?.nombre ?? c));
-
   private readonly url = toSignal(this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => this.router.url)), { initialValue: this.router.url });
   protected readonly admin = computed(() => ADMIN.filter((i) => visible(i, this.vig.contexto().permisos)));
   protected readonly grupos = computed(() => {
@@ -483,16 +362,11 @@ export class Marco {
     return coincide(i, this.ruta()) ? '!bg-marca-50 !text-marca-700 font-semibold' : '';
   }
   protected readonly abajo = computed<ItemNav[]>(() => [
-    { t: 'Inicio', url: '/inicio', icono: 'inicio' },
-    { t: 'Mi pase', url: '/credencial', icono: 'credencial' },
-    ...(this.admin().length ? [{ t: 'Admin', url: '/admin', icono: 'escudo' }] : [{ t: 'Pedir acceso', url: '/solicitudes', icono: 'enviar' }]),
+    ...(this.admin().length ? [{ t: 'Resumen', url: '/admin', icono: 'apps' }] : []),
+    { t: 'Sistemas', url: '/sistemas', icono: 'rejilla' },
+    { t: 'Pedir acceso', url: '/solicitudes', icono: 'enviar' },
     { t: 'Cuenta', url: '/cuenta', icono: 'usuario' },
   ]);
-  protected readonly mias = computed(() => {
-    const p = this.idp.personaActual();
-    return p ? this.notif.de(p.sub) : [];
-  });
-  protected readonly sinLeer = computed(() => this.mias().filter((n) => !n.leida).length);
   protected readonly rol = computed(() => {
     const c = this.vig.contexto();
     return c.rol ? c.rolNombre : this.tipo();
@@ -510,31 +384,8 @@ export class Marco {
     effect(() => {
       document.documentElement.style.overflow = this.menu() ? 'hidden' : '';
     });
-    let visto = this.ui.pedirSalida();
-    effect(() => {
-      const n = this.ui.pedirSalida();
-      if (n !== visto) {
-        visto = n;
-        untracked(() => {
-          this.panel.set('cuenta');
-          this.confirmando.set(true);
-        });
-      }
-    });
   }
 
-  protected async cambiarPerfil(clave: string): Promise<void> {
-    this.cambiando.set(clave);
-    await esperar(600);
-    const op = this.vig.elegirPerfil('consola', clave);
-    this.cambiando.set(null);
-    if (!op) return;
-    this.ui.avisar(`Ahora trabajas como ${op.nombre}`, 'ok');
-    const url = this.router.url.split('?')[0];
-    const item = [...ADMIN].reverse().find((i) => coincide(i, url));
-    const permisos = this.vig.contexto().permisos;
-    if (url.startsWith('/admin') && (!item || !visible(item, permisos))) void this.router.navigateByUrl(permisos.has('consola') ? '/admin' : '/inicio');
-  }
   protected abrirBusqueda(e: Event): void {
     e.preventDefault();
     this.buscador()?.nativeElement.focus();
@@ -565,35 +416,5 @@ export class Marco {
   protected salirDesdeMenu(): void {
     this.menu.set(false);
     this.ui.confirmarSalida();
-  }
-  protected alternar(p: 'avisos' | 'cuenta'): void {
-    this.confirmando.set(false);
-    this.panel.set(this.panel() === p ? null : p);
-  }
-  protected cerrarPanel(): void {
-    if (this.cerrando()) return;
-    this.confirmando.set(false);
-    this.panel.set(null);
-  }
-  protected async salir(): Promise<void> {
-    this.cerrando.set(true);
-    await new Promise((r) => setTimeout(r, 600));
-    await this.vig.cerrarTodo();
-    this.cerrando.set(false);
-    this.confirmando.set(false);
-    this.panel.set(null);
-  }
-  protected leerTodo(): void {
-    const p = this.idp.personaActual();
-    if (p) this.notif.marcarLeidas(p.sub);
-  }
-  protected seguir(): void {
-    this.idp.tocarActividad();
-  }
-  protected dur(ms: number): string {
-    return duracion(ms);
-  }
-  protected rel(t: number): string {
-    return hace(t, this.reloj.ahoraSig());
   }
 }

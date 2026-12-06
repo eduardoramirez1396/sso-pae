@@ -403,7 +403,7 @@ export class SegApi {
       unidad: id?.unidad,
       aplicativo: app === 'consola' ? undefined : app,
       ip: IP_LOCAL,
-      detalle: antes && antes.clave !== op.clave ? `Cambió de perfil en ${donde} sin cerrar sesión: de ${txt(antes)} a ${txt(op)}.` : `Eligió trabajar en ${donde} como ${txt(op)}.`,
+      detalle: antes && antes.clave !== op.clave ? `Cambió de perfil en ${donde}: de ${txt(antes)} a ${txt(op)}.` : `Eligió trabajar en ${donde} como ${txt(op)}.`,
       antes: antes && antes.clave !== op.clave ? txt(antes) : '—',
       despues: txt(op),
       resultado: 'ok',
@@ -618,7 +618,7 @@ export class SegApi {
     pasos.push({ n: 5, texto: r.activo ? `${r.texto} está activa.` : `${r.texto} no existe o está inactiva.`, ok: r.activo });
     const incluye = r.activo && !!this.perfil(op.perfil)?.permisos?.includes(ruta);
     const otro = !incluye && r.activo ? this.opciones(sub, app).find((o) => o.clave !== op.clave && this.perfil(o.perfil)?.permisos?.includes(ruta)) : undefined;
-    if (r.activo) pasos.push({ n: 6, texto: incluye ? `Su perfil ${op.nombre} la incluye.` : `Su perfil ${op.nombre} no la incluye.${otro ? ` Sí la tiene como ${otro.nombre} · ${otro.ambito}: puede cambiar de perfil.` : ''}`, ok: incluye });
+    if (r.activo) pasos.push({ n: 6, texto: incluye ? `Su perfil ${op.nombre} la incluye.` : `Su perfil ${op.nombre} no la incluye.${otro ? ` Sí la tiene como ${otro.nombre} · ${otro.ambito}: puede volver a entrar con ese perfil.` : ''}`, ok: incluye });
     this.bitacora.registrar({ tipo: 'autorizacion', actor: id.nombre, actorSub: sub, sujeto: id.nombre, sujetoSub: sub, unidad: id.unidad, aplicativo: app, ip: IP_LOCAL, detalle: `Intentó ${r.texto} como ${op.nombre} · ${op.ambito}: ${incluye ? 'PERMITIDO' : 'DENEGADO'}.`, resultado: incluye ? 'ok' : 'denegado' });
     return { permitido: incluye, pasos, status: incluye ? 200 : 403 };
   }
@@ -857,8 +857,8 @@ export class SegApi {
     const f = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta);
     const lista = dar.map((x) => this.perfil(this.asignacion(x.aid)!.perfil)?.nombre).join(', ');
     this.bitacora.registrar({ tipo: 'reemplazo', actor: actor.nombre, actorSub: actor.sub, sujeto: s.nombre, sujetoSub: s.sub, unidad: s.unidad, ip: IP_LOCAL, detalle: `${s.nombre} reemplaza a ${t.nombre} hasta el ${f}. Recibe prestado: ${lista}. Motivo: ${d.motivo.trim()}`, antes: '—', despues: `hasta ${f}`, resultado: 'ok' });
-    this.avisarEvento('reemplazo', [d.suplente], `Reemplazas a ${t.nombre} hasta el ${f}`, `Tienes prestado: ${lista}. Vence solo en esa fecha.`, 'info', '/inicio');
-    this.avisarEvento('reemplazo', [d.titular], `${s.nombre} te reemplaza hasta el ${f}`, `Le prestamos: ${lista}. Tú conservas tus accesos.`, 'info', '/inicio');
+    this.avisarEvento('reemplazo', [d.suplente], `Reemplazas a ${t.nombre} hasta el ${f}`, `Tienes prestado: ${lista}. Vence solo en esa fecha.`, 'info', '/sistemas');
+    this.avisarEvento('reemplazo', [d.titular], `${s.nombre} te reemplaza hasta el ${f}`, `Le prestamos: ${lista}. Tú conservas tus accesos.`, 'info', '/sistemas');
     return dar.length;
   }
 

@@ -112,7 +112,7 @@ function cifras(mods: ModuloApp[]): { modulos: number; opciones: number; accione
                 <div class="flex flex-wrap items-center gap-3 border-b border-linea px-4 py-3">
                   <div class="min-w-0 flex-1">
                     <h2 id="orden-t" class="seccion-titulo">Orden de los aplicativos</h2>
-                    <p class="text-[12.5px] text-tenue">Arrástralos o usa las flechas. En este orden los ve cada persona en Tus aplicativos y salen en los selectores.</p>
+                    <p class="text-[12.5px] text-tenue">Arrástralos o usa las flechas. En este orden los ve cada persona en Tus sistemas y salen en los selectores.</p>
                   </div>
                   <button type="button" class="btn btn-sm" (click)="ordenando.set(false)">Cancelar</button>
                   <button type="button" class="btn-primario btn-sm" [disabled]="!cambioOrden()" (click)="guardarOrden()"><app-icono n="check" [tam]="15" /> Guardar orden</button>
@@ -328,7 +328,7 @@ export class AplicativosPagina implements OnInit {
   /** Días que lleva sellando la llave activa. */
   protected readonly edadLlave = computed(() => Math.floor((this.reloj.ahoraSig() - this.idp.claveActiva().creada) / DIA));
   protected readonly vista = computed(() => (this.ver() === 'claves' ? 'claves' : this.ver() === 'cuentas' && this.puede('cuentas') ? 'cuentas' : 'apps'));
-  // Ordenar los aplicativos arrastrando: el orden se usa en Tus aplicativos y en los selectores.
+  // Ordenar los aplicativos arrastrando: el orden se usa en Tus sistemas y en los selectores.
   protected readonly arr = new Arrastre();
   protected readonly ordenando = signal(false);
   private readonly orden = signal<string[]>([]);
@@ -352,7 +352,7 @@ export class AplicativosPagina implements OnInit {
     try {
       this.seg.ordenarAplicativos(this.orden(), this.vig.actor()!);
       this.ordenando.set(false);
-      this.ui.avisar('Se guardó el orden. Así los verá cada persona en Tus aplicativos.', 'ok');
+      this.ui.avisar('Se guardó el orden. Así los verá cada persona en Tus sistemas.', 'ok');
     } catch (e) {
       this.ui.avisar((e as Error).message, 'peligro');
     }

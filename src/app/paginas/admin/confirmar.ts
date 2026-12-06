@@ -211,7 +211,7 @@ const MOTIVOS_GENERALES = ['Pedido de la jefatura mediante memorando.', 'Revisi�
       <div class="tarjeta tarjeta-cuerpo max-w-md">
         <p class="font-medium">Esta acción ya no está disponible</p>
         <p class="mt-1 text-tinta-2">Puede que ya se haya aplicado o que el dato haya cambiado.</p>
-        <a routerLink="/inicio" class="btn mt-3">Ir al inicio</a>
+        <a [routerLink]="router.url.startsWith('/cuenta') ? '/cuenta' : '/admin'" class="btn mt-3">{{ router.url.startsWith('/cuenta') ? 'Volver a Mi cuenta' : 'Ir al Resumen' }}</a>
       </div>
     }
   `,
@@ -222,7 +222,7 @@ export class Confirmar implements OnInit {
   private readonly ui = inject(Interfaz);
   private readonly vig = inject(Vigilante);
   private readonly seg = inject(SegApi);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   readonly accion = input.required<string>();
   readonly ref = input.required<string>();
   /** A dónde volver si se llegó desde otra pantalla (por ejemplo, la ficha abierta desde un aplicativo). */

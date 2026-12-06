@@ -6,7 +6,7 @@ import { Permiso, SegApi } from './seg-api';
 import { MIN, Reloj } from './reloj';
 import { uuid } from './cripto';
 
-const RUTAS_PROTEGIDAS = ['/inicio', '/admin', '/cuenta', '/credencial', '/notificaciones', '/menu'];
+const RUTAS_PROTEGIDAS = ['/sistemas', '/perfil', '/admin', '/cuenta', '/solicitudes'];
 
 /**
  * Vigila la sesión de este navegador: vencimiento por inactividad o por duración máxima,
@@ -40,7 +40,11 @@ export class Vigilante {
     return s ? this.idp.restante(s) : null;
   });
 
-  readonly contexto = computed(() => this.seg.contexto(this.idp.personaActual()?.sub));
+  /** Lo que puede hacer en la consola. Mientras no elija con qué perfil entra, nada. */
+  readonly contexto = computed(() => {
+    const p = this.idp.personaActual();
+    return this.seg.contexto(p && !this.seg.debeElegir(p.sub, 'consola') ? p.sub : undefined);
+  });
 
   constructor() {
     let anterior: string | null = null;
@@ -126,16 +130,6 @@ export const conSesion: CanActivateFn = (_r: ActivatedRouteSnapshot, estado: Rou
   return router.createUrlTree(['/sso/ingreso'], { queryParams: { continuar: estado.url } });
 };
 
-/** Con varios perfiles en la consola, primero se elige con cuál trabajar. */
-export const conPerfil: CanActivateFn = (_r: ActivatedRouteSnapshot, estado: RouterStateSnapshot) => {
-  const idp = inject(Idp);
-  const seg = inject(SegApi);
-  const router = inject(Router);
-  const p = idp.personaActual();
-  if (p && seg.debeElegir(p.sub, 'consola')) return router.createUrlTree(['/perfil'], { queryParams: { continuar: estado.url } });
-  return true;
-};
-
 export function conPermiso(permiso: Permiso): CanActivateFn {
   return (r, estado) => {
     const base = conSesion(r, estado);
@@ -144,6 +138,8 @@ export function conPermiso(permiso: Permiso): CanActivateFn {
     const seg = inject(SegApi);
     const router = inject(Router);
     const p = idp.personaActual()!;
+    // Con varios perfiles en la consola, primero se elige con cuál entrar.
+    if (seg.debeElegir(p.sub, 'consola')) return router.createUrlTree(['/perfil'], { queryParams: { sistema: 'consola', continuar: estado.url } });
     if (seg.contexto(p.sub).permisos.has(permiso)) return true;
     seg.denegar({ nombre: p.nombre, sub: p.sub }, `entrar a ${estado.url.split('?')[0]}`);
     return router.createUrlTree(['/acceso-denegado'], { queryParams: { motivo: 'permiso' } });

@@ -11,7 +11,7 @@ import { duracion, Reloj } from '../../nucleo/reloj';
 import { nombreTipo } from '../../nucleo/semilla';
 import { ModuloApp, OpcionPerfil, TipoUsuarioId } from '../../nucleo/modelo';
 import { Interfaz } from '../../nucleo/ui-estado';
-import { CambioPerfil, SelectorPerfil } from '../../ui/perfiles';
+import { SelectorPerfil } from '../../ui/perfiles';
 
 const TEMA: Record<string, { barra: string; acento: string; suave: string }> = {
   violeta: { barra: 'bg-marca-600', acento: 'text-marca-700', suave: 'bg-marca-50' },
@@ -24,7 +24,7 @@ const TEMA: Record<string, { barra: string; acento: string; suave: string }> = {
 /** Un aplicativo cliente de ejemplo (otro dominio): usa OIDC con PKCE contra el ingreso único. */
 @Component({
   selector: 'app-aplicativo',
-  imports: [RouterLink, Icono, Cargando, SelectorPerfil, CambioPerfil],
+  imports: [RouterLink, Icono, Cargando, SelectorPerfil],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (cliente(); as c) {
@@ -34,12 +34,10 @@ const TEMA: Record<string, { barra: string; acento: string; suave: string }> = {
             <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20"><app-icono n="capas" [tam]="18" /></span>
             <b class="truncate">{{ c.nombre }}</b>
             <span class="ml-auto"></span>
-            @if (sesion() && opciones().length > 1 && activa()) {
-              <app-cambio-perfil [opciones]="opciones()" [actual]="activa()?.clave" [ocupado]="cambiando()" [claro]="true" (cambio)="elegir($event)" />
-            } @else if (sesion(); as s) {
-              <span class="hidden truncate text-[13px] sm:inline">{{ s.nombre }}</span>
+            @if (sesion(); as s) {
+              <span class="hidden min-w-0 text-right leading-tight sm:block"><b class="block truncate text-[13px]">{{ s.nombre }}</b>@if (activa(); as a) {<small class="block truncate text-[11.5px] text-white/85">{{ a.nombre }} · {{ a.ambito }}</small>}</span>
             }
-            <a routerLink="/inicio" class="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[13px] text-white/90 hover:bg-white/15" aria-label="Volver al SGI-PAE"><app-icono n="chevron-izq" [tam]="16" /><span class="hidden sm:inline">SGI-PAE</span></a>
+            <a routerLink="/sistemas" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 text-[13px] font-medium hover:bg-white/25" aria-label="Volver a los sistemas" title="Vuelve a los sistemas para cambiar de sistema o de perfil"><app-icono n="rejilla" [tam]="16" /><span class="max-sm:hidden">Sistemas</span></a>
           </div>
         </header>
 
@@ -72,7 +70,7 @@ const TEMA: Record<string, { barra: string; acento: string; suave: string }> = {
                     <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold" [class]="tema().suave + ' ' + tema().acento">{{ iniciales(s.nombre) }}</span>
                     <div class="min-w-0">
                       <h1 class="text-[18px] font-semibold">Hola, {{ s.nombre }}</h1>
-                      <p class="text-[13.5px] text-tinta-2">¿Con qué perfil vas a trabajar en {{ c.nombre }}?</p>
+                      <p class="text-[13.5px] text-tinta-2">¿Con qué perfil quieres entrar a {{ c.nombre }}?</p>
                     </div>
                   </div>
                   <app-selector-perfil [opciones]="opciones()" [ocupado]="cambiando()" (elegido)="elegir($event)" />
@@ -165,7 +163,7 @@ const TEMA: Record<string, { barra: string; acento: string; suave: string }> = {
                         </ol>
                         @if (alternativa(); as alt) {
                           <div class="border-t border-linea px-4 py-3">
-                            <button type="button" class="btn-primario btn-sm w-full" [class.btn-cargando]="cambiando() === alt.clave" [disabled]="!!cambiando()" (click)="elegir(alt.clave, d.ruta)"><app-icono n="cambiar" [tam]="15" /> Cambiar a {{ alt.nombre }}</button>
+                            <a routerLink="/perfil" [queryParams]="{ sistema: clientId() }" class="btn btn-sm w-full"><app-icono n="cambiar" [tam]="15" /> Entrar como {{ alt.nombre }}</a>
                           </div>
                         }
                       </section>
@@ -214,7 +212,7 @@ const TEMA: Record<string, { barra: string; acento: string; suave: string }> = {
       <div class="mx-auto mt-16 max-w-md text-center">
         <h1 class="text-[20px] font-semibold">Aplicativo no disponible</h1>
         <p class="mt-1 text-tinta-2">No existe o solo funciona desde el teléfono.</p>
-        <a routerLink="/inicio" class="btn-primario mt-4">Volver al SGI-PAE</a>
+        <a routerLink="/sistemas" class="btn-primario mt-4">Volver a los sistemas</a>
       </div>
     }
   `,
@@ -263,7 +261,7 @@ export class Aplicativo implements OnInit {
       .filter((m) => m.estado === 'activo')
       .map((m) => ({ ...m, opciones: m.opciones.filter((o) => o.estado === 'activo').map((o) => ({ ...o, acciones: o.acciones.filter((a) => a.estado === 'activo') })) })),
   );
-  /** Si la acción fue denegada pero otro perfil suyo la tiene, se ofrece cambiar. */
+  /** Si la acción fue denegada pero otro perfil suyo la tiene, se ofrece entrar con ese. */
   protected readonly alternativa = computed(() => {
     const d = this.decision();
     if (!d || d.permitido) return undefined;
@@ -278,7 +276,11 @@ export class Aplicativo implements OnInit {
   async ngOnInit(): Promise<void> {
     document.title = `${this.cliente()?.nombre ?? 'Aplicativo'} · ejemplo`;
     if (this.entrar_() && !this.sesion() && this.cliente()) await this.entrar();
-    else if (this.entrar_()) void this.router.navigate(['/app', this.clientId()], { replaceUrl: true });
+    else if (this.entrar_()) {
+      // Ya tenía sesión aquí: vuelve a pedir su contexto, porque pudo entrar con otro perfil.
+      await this.oidc.refrescarContexto(this.clientId());
+      void this.router.navigate(['/app', this.clientId()], { replaceUrl: true });
+    }
   }
 
   protected tipo(t: string): string {
@@ -309,8 +311,8 @@ export class Aplicativo implements OnInit {
     this.decision.set(null);
   }
 
-  /** Cambia el perfil activo sin volver a iniciar sesión; si venía de una acción denegada, la vuelve a probar. */
-  protected async elegir(clave: string, reintentar?: string): Promise<void> {
+  /** Quien llega directo al aplicativo, sin pasar por sus sistemas, elige aquí su perfil. */
+  protected async elegir(clave: string): Promise<void> {
     const s = this.sesion();
     if (!s) return;
     this.cambiando.set(clave);
@@ -318,13 +320,7 @@ export class Aplicativo implements OnInit {
     const ok = await this.seg.elegirConToken(s.access_token, this.clientId(), clave);
     await this.oidc.refrescarContexto(this.clientId());
     this.cambiando.set(null);
-    if (!ok) {
-      this.ui.avisar('No se pudo cambiar de perfil', 'peligro');
-      return;
-    }
-    this.ui.avisar(`Ahora trabajas como ${this.activa()?.nombre ?? 'otro perfil'}`, 'ok');
-    this.decision.set(null);
-    if (reintentar) await this.probar(reintentar);
+    if (!ok) this.ui.avisar('Ya no tienes ese perfil. Elige otro.', 'peligro');
   }
 
   protected async probar(ruta: string): Promise<void> {

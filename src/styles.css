@@ -224,23 +224,18 @@
 .esqueleto-centro.chico { --t-pin: clamp(56px, 15vw, 72px); }
 .esqueleto-pin { position: sticky; top: calc(50dvh - var(--t-pin) / 2); bottom: calc(50dvh - var(--t-pin) / 2); display: grid; place-items: center; }
 .esqueleto-pin::before { content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--t-pin) * 2.6); aspect-ratio: 1; translate: -50% -50%; border-radius: 9999px; background: radial-gradient(closest-side, rgb(255 255 255 / .97) 45%, rgb(255 255 255 / .6) 70%, rgb(255 255 255 / 0)); animation: giro-aparecer .4s var(--suave) both; }
-/* Carga de una página sin esqueleto: al centro del espacio visible */
-.carga-centro { display: flex; min-height: calc(100dvh - 15rem); flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; }
 @media (prefers-reduced-motion: reduce) {
   .giro-plano { animation: none; }
   .giro-orbita.o1, .giro-orbita.o2, .giro-orbita.o3 { animation-duration: 14s, .7s; }
   .giro-logo { animation: none; }
 }
 
-/* Pase de ingreso (Mi pase): un carnet con la franja de los colores del logo */
-.pase { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 1.125rem; border: 1px solid var(--color-linea); background: linear-gradient(160deg, #fff 55%, color-mix(in srgb, var(--color-marca-50) 70%, #fff)); box-shadow: 0 1px 2px rgb(30 35 51 / .04), 0 12px 32px -18px rgb(30 35 51 / .22); }
-.pase::before { content: ''; display: block; height: 4px; background: linear-gradient(90deg, var(--color-peru) 0 33.3%, var(--color-marca-500) 33.3% 66.6%, var(--color-acento-500) 66.6%); opacity: .85; }
-.pase-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; padding: 1rem 1.25rem 1.1rem; }
-.pase-datos dt { font-size: 11.5px; color: var(--color-tenue); }
-.pase-datos dd { margin-top: 1px; font-size: 13.5px; font-weight: 500; color: var(--color-tinta); }
-@media (max-width: 380px) { .pase-datos { grid-template-columns: minmax(0, 1fr); } }
-.pase-barra { margin-top: 6px; height: 6px; overflow: hidden; border-radius: 9999px; background: #eef1f4; }
-.pase-barra > span { display: block; height: 100%; border-radius: 9999px; background: linear-gradient(90deg, var(--color-marca-400), var(--color-marca-600)); transition: width .6s var(--suave); }
+/* Tarjeta de un sistema en Tus sistemas */
+.tarjeta-sistema { display: flex; height: 100%; min-height: 15.5rem; flex-direction: column; border-radius: 1.125rem; border: 1px solid var(--color-linea); background: #fff; padding: 1.25rem; transition: border-color 220ms var(--suave), transform 220ms var(--suave); }
+a.tarjeta-sistema:hover { border-color: var(--color-marca-400); transform: translateY(-3px); }
+.tarjeta-sistema.cerrado { background: transparent; border-style: dashed; }
+.tarjeta-sistema.cerrado > :not(.pie) { opacity: .6; }
+.tarjeta-sistema .pie { display: flex; align-items: center; gap: .375rem; margin-top: auto; padding-top: 1rem; font-size: 13.5px; font-weight: 600; }
 
 /* Cards lado a lado: siempre a la misma altura, sin desnivel. Una columna con varias tarjetas
    se vuelve flexible y su última tarjeta crece hasta igualar a la vecina. */

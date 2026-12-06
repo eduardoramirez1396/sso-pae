@@ -239,8 +239,8 @@ export class Politicas implements OnInit {
         <div class="aviso-info mt-4 items-center">
           <app-icono n="candado" [tam]="18" class="shrink-0" />
           <p class="flex-1">Estás como <b>{{ rolNombre() }}</b>: puedes ver la política y su historial, pero <b>solo el Oficial de seguridad publica cambios</b>.</p>
-          @if (opcionOficial(); as o) {
-            <button type="button" class="btn shrink-0 !bg-white" (click)="volverseOficial(o.clave)" [disabled]="cambiandoPerfil()"><app-icono n="cambiar" [tam]="16" />{{ cambiandoPerfil() ? 'Cambiando…' : 'Cambiar a Oficial de seguridad' }}</button>
+          @if (puedeSerOficial()) {
+            <a routerLink="/perfil" [queryParams]="{ sistema: 'consola', continuar: '/admin/politicas/' + tipo() }" class="btn shrink-0 !bg-white"><app-icono n="cambiar" [tam]="16" />Entrar como Oficial de seguridad</a>
           } @else {
             <span class="shrink-0 text-[12.5px]">Pídeselo al oficial de seguridad.</span>
           }
@@ -457,7 +457,6 @@ export class PoliticaEditor implements OnInit {
   protected readonly restaurando = signal<number | null>(null);
   /** Se pasó el doble factor a obligatorio al elegir el documento como primera contraseña. */
   protected readonly subioFactor = signal(false);
-  protected readonly cambiandoPerfil = signal(false);
   protected readonly desde = signal(0);
   protected readonly hasta = signal(0);
   protected readonly numeros: { k: 'sesionMin' | 'inactividadMin' | 'intentos' | 'diasSinIngreso'; t: string; min: number; max: number }[] = [
@@ -477,10 +476,7 @@ export class PoliticaEditor implements OnInit {
   protected readonly nombre = computed(() => nombreTipo(this.tipoId()));
   protected readonly puedePublicar = computed(() => this.vig.contexto().permisos.has('politicas.publicar'));
   protected readonly rolNombre = computed(() => this.vig.contexto().rolNombre);
-  protected readonly opcionOficial = computed(() => {
-    const p = this.idp.personaActual();
-    return p ? this.seg.opciones(p.sub, 'consola').find((o) => o.perfil === 'p-seg-oficial') : undefined;
-  });
+  protected readonly puedeSerOficial = computed(() => this.seg.opciones(this.idp.personaActual()?.sub ?? '', 'consola').some((o) => o.perfil === 'p-seg-oficial'));
   protected readonly cambios = computed(() => (this.actual() && this.b().tipo ? diferencias(this.actual()!, this.b()) : []));
   protected readonly impacto = computed(() => this.idp.impacto(this.tipoId(), this.b()));
   protected readonly versiones = computed(() => this.idp.versionesDe(this.tipoId()));
@@ -546,13 +542,6 @@ export class PoliticaEditor implements OnInit {
     this.subioFactor.set(false);
     this.sustento = '';
     this.error.set('');
-  }
-  protected async volverseOficial(clave: string): Promise<void> {
-    this.cambiandoPerfil.set(true);
-    await new Promise((r) => setTimeout(r, 500));
-    const op = this.vig.elegirPerfil('consola', clave);
-    this.cambiandoPerfil.set(false);
-    if (op) this.ui.avisar(`Ahora trabajas como ${op.nombre}. Ya puedes editar la política.`, 'ok');
   }
   protected cambiar<K extends keyof Politica>(k: K, v: Politica[K]): void {
     const subio = k === 'primeraClave' && v === 'documento' && this.b().dobleFactor !== 'obligatorio';

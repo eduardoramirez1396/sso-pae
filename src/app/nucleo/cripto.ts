@@ -249,10 +249,3 @@ export async function verificarFirmaJwt(token: string, claves: Jwk[]): Promise<R
     return { ok: false, motivo: 'La firma no se pudo comprobar.', kid };
   }
 }
-
-/** Reemplaza la carga de un JWT sin volver a firmarlo (para la demostración de manipulación). */
-export function manipularJwt(token: string, cambios: Record<string, unknown>): string {
-  const [c, p, f] = token.split('.');
-  const carga = { ...(JSON.parse(textoDesdeB64url(p)) as Record<string, unknown>), ...cambios };
-  return `${c}.${b64url(JSON.stringify(carga))}.${f}`;
-}
