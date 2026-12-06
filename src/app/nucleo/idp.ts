@@ -1,0 +1,1146 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { Almacen, leer, guardar, pestana } from './persistencia';
+import { DIA, MIN, Reloj, fechaHora } from './reloj';
+import { Autenticador, Bitacora, Buzon, Notificaciones } from './externos';
+import {
+  b64url,
+  codigoNumerico,
+  firmarJwt,
+  generarParClaves,
+  HASH_RELLENO,
+  hashClave,
+  hex,
+  Jwk,
+  pasoTotp,
+  secretoTotp,
+  sha256,
+  tokenAleatorio,
+  totp,
+  uuid,
+  verificarClave,
+} from './cripto';
+import {
+  ClaveFirma,
+  ClienteOidc,
+  CuentaServicio,
+  EstadoIdp,
+  Identidad,
+  MetodoFactor,
+  MetodoIngreso,
+  Politica,
+  Sesion,
+  TipoUsuarioId,
+  TxIngreso,
+} from './modelo';
+import {
+  AUDIENCIA_API,
+  CLAVE_DEMO,
+  clientesSemilla,
+  cuentasSemilla,
+  EMISOR,
+  esExterno,
+  eventosSemilla,
+  nombreTipo,
+  personasSemilla,
+  politicasSemilla,
+  sesionesSemilla,
+} from './semilla';
+
+/** Parámetros fijos del ingreso (en producción, configuración del idp). */
+export const PARAMETROS = {
+  codigoVigenciaMin: 5,
+  reenviosMax: 3,
+  esperaReenvioSeg: 30,
+  txMin: 10,
+  avisoSesionMin: 2,
+  codigoAutorizacionSeg: 60,
+  enlaceRecuperarMin: 30,
+  enlaceActivarHoras: 24,
+  claveMinima: 12,
+};
+
+export const IP_LOCAL = '203.0.113.24';
+const MENSAJE_GENERICO = 'No pudimos validar tus datos. Revisa el usuario y la contraseña e inténtalo de nuevo.';
+
+export interface Actor {
+  nombre: string;
+  sub: string;
+  comoOrganizador?: string;
+}
+
+export type ResIngreso =
+  | { tipo: 'error'; mensaje: string }
+  | { tipo: 'no_disponible'; mensaje: string }
+  | { tipo: 'factor'; txId: string }
+  | { tipo: 'listo'; destino: string };
+
+export type ResAutorizar =
+  | { tipo: 'error'; titulo: string; mensaje: string; codigo: string }
+  | { tipo: 'ingreso'; motivo?: string }
+  | { tipo: 'redirigir'; url: string; code?: string; sid?: string };
+
+export type ResToken =
+  | { ok: true; id_token: string; access_token: string; token_type: 'Bearer'; expires_in: number; scope: string }
+  | { ok: false; status: number; error: string; error_description: string };
+
+export interface Impacto {
+  personasActivas: number;
+  nuevasConFactor: number;
+  debenRegistrarApp: number;
+  sesionesAbiertas: number;
+  sesionesSinFactor: number;
+  sesionesAcortadas: number;
+  cercaDelBloqueo: number;
+  lineas: string[];
+}
+
+export const enmascararCorreo = (c: string): string => {
+  const [u, d] = c.split('@');
+  return `${u.slice(0, 1)}${'•'.repeat(Math.max(3, u.length - 1))}@${d ?? ''}`;
+};
+const enmascarar = (t: string): string => (t.length <= 2 ? '••' : `${t.slice(0, 2)}${'•'.repeat(Math.min(6, t.length - 2))}`);
+
+export function describirAmr(amr: string[], via: MetodoIngreso = 'cuenta_pae'): string {
+  const base = via === 'directorio' ? 'contraseña de red (directorio)' : 'contraseña';
+  return amr.includes('otp') ? `${base} y segundo factor` : `${base}, sin segundo factor`;
+}
+
+export function dispositivoActual(): { nombre: string; tipo: Sesion['tipoDispositivo'] } {
+  const ua = navigator.userAgent;
+  const nav = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navegador';
+  const so = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'otro sistema';
+  const movil = /iPhone|Android|Mobile/.test(ua) || window.matchMedia('(max-width: 640px)').matches;
+  return { nombre: `${nav} · ${so} (este navegador)`, tipo: movil ? 'movil' : 'escritorio' };
+}
+
+/**
+ * El servicio de identidad (idp) simulado. Responde quién eres: cuentas, contraseña,
+ * doble factor, sesiones y emisión de la credencial OIDC. No sabe de perfiles ni permisos.
+ */
+@Injectable({ providedIn: 'root' })
+export class Idp {
+  private readonly reloj = inject(Reloj);
+  private readonly bitacora = inject(Bitacora);
+  private readonly buzon = inject(Buzon);
+  private readonly autenticador = inject(Autenticador);
+  private readonly notificaciones = inject(Notificaciones);
+
+  private readonly almacen = new Almacen<EstadoIdp>('idp', () => ({
+    identidades: [],
+    politicas: [],
+    clientes: [],
+    cuentas: [],
+    claves: [],
+    sesiones: [],
+    txs: [],
+    codigos: [],
+    enlaces: [],
+    directorioCaido: false,
+  }));
+  /** El almacén de secretos (P-11): el idp solo guarda la huella del secreto. */
+  private readonly boveda = new Almacen<Record<string, string>>('boveda', () => ({}));
+  /** La cookie del SSO en este navegador. */
+  private readonly cookie = new Almacen<string | null>('cookie-sso', () => null);
+
+  readonly estado = this.almacen.valor;
+  readonly listo = signal(false);
+  readonly navegador: string;
+
+  readonly identidades = computed(() => this.estado().identidades);
+  readonly clientes = computed(() => this.estado().clientes);
+  readonly cuentas = computed(() => this.estado().cuentas);
+  readonly claves = computed(() => [...this.estado().claves].sort((a, b) => b.creada - a.creada));
+  readonly sesiones = computed(() => this.estado().sesiones);
+  readonly sid = this.cookie.valor.asReadonly();
+
+  readonly sesionActual = computed<Sesion | null>(() => {
+    const sid = this.cookie.valor();
+    return sid ? (this.estado().sesiones.find((s) => s.sid === sid && s.estado === 'activa') ?? null) : null;
+  });
+  readonly personaActual = computed<Identidad | null>(() => {
+    const s = this.sesionActual();
+    return s ? (this.identidad(s.sub) ?? null) : null;
+  });
+  readonly politicasVigentes = computed(() => {
+    const mapa = new Map<TipoUsuarioId, Politica>();
+    for (const p of this.estado().politicas) {
+      const actual = mapa.get(p.tipo);
+      if (!actual || p.version > actual.version) mapa.set(p.tipo, p);
+    }
+    return mapa;
+  });
+
+  private readonly cacheTokenPortal = new Map<string, { token: string; exp: number }>();
+
+  constructor() {
+    let nav = leer<string | null>('navegador', null);
+    if (!nav) {
+      nav = uuid();
+      guardar('navegador', nav);
+    }
+    this.navegador = nav;
+  }
+
+  // =====================================================================
+  // Carga inicial
+  // =====================================================================
+  /** Prototipo: al volver a abrirlo, las sesiones de las otras personas siguen vivas (unas en línea, otras inactivas). */
+  private reanimarSesiones(): void {
+    const ahora = this.reloj.ahora();
+    const propia = this.sid();
+    const hace = [2, 7, 26, 1, 48, 4, 12, 3];
+    this.almacen.mutar((e) => {
+      let k = 0;
+      for (const s of e.sesiones) {
+        if (s.estado !== 'activa' || s.sid === propia) continue;
+        const dur = s.venceMax - s.inicio;
+        s.inicio = ahora - Math.min(dur * 0.4, 3 * 3_600_000);
+        s.venceMax = s.inicio + dur;
+        s.ultimaActividad = ahora - (s.sinSenal ? 95 : hace[k++ % hace.length]) * 60_000;
+      }
+    });
+  }
+
+  async iniciar(): Promise<void> {
+    if (this.almacen.existe() && this.estado().identidades.length > 0) {
+      this.reanimarSesiones();
+      this.listo.set(true);
+      return;
+    }
+    const ahora = this.reloj.ahora();
+    const personas = personasSemilla(ahora);
+    const hashes = await Promise.all(personas.map(() => hashClave(CLAVE_DEMO)));
+    const cuentasTel: { etiqueta: string; usuario: string; secreto: string }[] = [];
+    personas.forEach((p, i) => {
+      p.claveHash = hashes[i];
+      if (p.factor === 'app') {
+        p.totp = secretoTotp();
+        cuentasTel.push({ etiqueta: `SGI-PAE (${p.usuario})`, usuario: p.usuario, secreto: p.totp });
+      }
+    });
+    this.autenticador.fijar(cuentasTel);
+    const politicas = politicasSemilla(ahora);
+    const par = await generarParClaves();
+    const kid = `sgi-${new Date(ahora).toISOString().slice(0, 10)}-a`;
+    const claves: ClaveFirma[] = [{ kid, alg: 'ES256', creada: ahora - 30 * DIA, estado: 'activa', publica: par.publica, privada: par.privada }];
+    const boveda: Record<string, string> = {};
+    const cuentas: CuentaServicio[] = [];
+    for (const c of cuentasSemilla(ahora)) {
+      const secreto = tokenAleatorio(32);
+      boveda[c.id] = secreto;
+      cuentas.push({ ...c, huella: await this.huella(secreto) });
+    }
+    this.boveda.fijar(boveda);
+    const pol = (t: TipoUsuarioId) => politicas.find((p) => p.tipo === t)!;
+    const sesiones: Sesion[] = sesionesSemilla(ahora, 'otro-navegador').map((s) => {
+      const tipo = personas.find((p) => p.sub === s.sub)?.tipo ?? 'personal_pae';
+      return { ...s, venceMax: s.inicio + pol(tipo).sesionMin * MIN, inactividadMin: pol(tipo).inactividadMin };
+    });
+    this.almacen.fijar({
+      identidades: personas,
+      politicas,
+      clientes: clientesSemilla(ahora),
+      cuentas,
+      claves,
+      sesiones,
+      txs: [],
+      codigos: [],
+      enlaces: [],
+      directorioCaido: false,
+    });
+    this.bitacora.cargar(eventosSemilla(ahora));
+    this.listo.set(true);
+  }
+
+  // =====================================================================
+  // Consultas
+  // =====================================================================
+  identidad(sub: string): Identidad | undefined {
+    return this.estado().identidades.find((i) => i.sub === sub);
+  }
+
+  porUsuario(identificador: string): Identidad | undefined {
+    const t = identificador.trim().toLowerCase();
+    return this.estado().identidades.find((i) => i.usuario === t || i.correo.toLowerCase() === t);
+  }
+
+  politica(tipo: TipoUsuarioId): Politica {
+    return this.politicasVigentes().get(tipo)!;
+  }
+
+  versionesDe(tipo: TipoUsuarioId): Politica[] {
+    return this.estado()
+      .politicas.filter((p) => p.tipo === tipo)
+      .sort((a, b) => b.version - a.version);
+  }
+
+  cliente(clientId: string): ClienteOidc | undefined {
+    return this.estado().clientes.find((c) => c.clientId === clientId);
+  }
+
+  sesion(sid: string): Sesion | undefined {
+    return this.estado().sesiones.find((s) => s.sid === sid);
+  }
+
+  sesionesDe(sub: string): Sesion[] {
+    return this.estado()
+      .sesiones.filter((s) => s.sub === sub)
+      .sort((a, b) => b.inicio - a.inicio);
+  }
+
+  /** Lo que una aplicación consulta para saber si la sesión sigue viva (cierre por canal de servidor, simulado). */
+  sesionVigente(sid: string): boolean {
+    const s = this.sesion(sid);
+    return !!s && s.estado === 'activa' && !s.anulacionPendiente && this.restante(s).ms > 0;
+  }
+
+  restante(s: Sesion): { ms: number; motivo: 'inactividad' | 'maximo' } {
+    const porInactividad = s.ultimaActividad + s.inactividadMin * MIN;
+    const fin = Math.min(s.venceMax, porInactividad);
+    return { ms: fin - this.reloj.ahora(), motivo: porInactividad < s.venceMax ? 'inactividad' : 'maximo' };
+  }
+
+  claveActiva(): ClaveFirma {
+    return this.estado().claves.find((c) => c.estado === 'activa')!;
+  }
+
+  /** JWKS: solo claves públicas, activas o todavía publicadas para verificar. */
+  jwks(): { keys: Jwk[] } {
+    return {
+      keys: this.estado()
+        .claves.filter((c) => c.estado !== 'retirada')
+        .map((c) => ({ kty: 'EC', crv: 'P-256', x: c.publica.x!, y: c.publica.y!, kid: c.kid, use: 'sig', alg: 'ES256' })),
+    };
+  }
+
+  descubrimiento(): Record<string, unknown> {
+    return {
+      issuer: EMISOR,
+      authorization_endpoint: `${EMISOR}/connect/authorize`,
+      token_endpoint: `${EMISOR}/connect/token`,
+      end_session_endpoint: `${EMISOR}/connect/logout`,
+      jwks_uri: `${EMISOR}/.well-known/jwks.json`,
+      response_types_supported: ['code'],
+      grant_types_supported: ['authorization_code', 'client_credentials'],
+      code_challenge_methods_supported: ['S256'],
+      id_token_signing_alg_values_supported: ['ES256'],
+      scopes_supported: ['openid', 'profile'],
+      claims_supported: ['sub', 'name', 'tipo_usuario', 'amr', 'sid', 'auth_time', 'iss', 'aud', 'exp', 'iat', 'nonce'],
+      token_endpoint_auth_methods_supported: ['none', 'client_secret_basic'],
+    };
+  }
+
+  motivoUltimoCierre(): string | null {
+    const sid = this.cookie.valor();
+    if (!sid) return null;
+    const s = this.sesion(sid);
+    if (!s || s.estado === 'activa') return null;
+    return s.motivoFin ?? null;
+  }
+
+  olvidarCookie(): void {
+    this.cookie.fijar(null);
+  }
+
+  directorioCaido(): boolean {
+    return this.estado().directorioCaido;
+  }
+
+  fijarDirectorioCaido(v: boolean): void {
+    this.almacen.mutar((e) => (e.directorioCaido = v));
+  }
+
+  // =====================================================================
+  // Ingreso: contraseña
+  // =====================================================================
+  async ingresar(identificador: string, clave: string, continuar?: string): Promise<ResIngreso> {
+    const id = this.porUsuario(identificador);
+    const disp = dispositivoActual().nombre;
+    if (!id) {
+      await verificarClave(clave, HASH_RELLENO); // mismo tiempo de respuesta que una cuenta real
+      this.bitacora.registrar({ tipo: 'intento_fallido', actor: '(sin sesión)', ip: IP_LOCAL, dispositivo: disp, detalle: `Identificador no reconocido (${enmascarar(identificador.trim())}).`, resultado: 'fallido' });
+      return { tipo: 'error', mensaje: MENSAJE_GENERICO };
+    }
+    const pol = this.politica(id.tipo);
+    const via: MetodoIngreso = pol.metodoIngreso === 'directorio' && !esExterno(id.tipo) && id.idDirectorio ? 'directorio' : 'cuenta_pae';
+    if (via === 'directorio' && this.estado().directorioCaido) {
+      this.bitacora.registrar({ tipo: 'intento_fallido', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, dispositivo: disp, detalle: 'El directorio institucional no respondió. No se ofrece otra forma de ingresar.', resultado: 'fallido' });
+      return { tipo: 'no_disponible', mensaje: 'El ingreso con cuenta de red no está disponible en este momento. Inténtalo más tarde o avisa a la mesa de ayuda.' };
+    }
+    // Directorio simulado: comprueba la contraseña de red sin que el idp la guarde.
+    const correcta = via === 'directorio' ? (await verificarClave(clave, HASH_RELLENO), clave === CLAVE_DEMO) : id.claveHash ? await verificarClave(clave, id.claveHash) : (await verificarClave(clave, HASH_RELLENO), false);
+    const base = { actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, dispositivo: disp };
+    if (id.bloqueada) {
+      this.bitacora.registrar({ ...base, tipo: 'intento_fallido', detalle: 'Intento sobre una cuenta bloqueada: no se emite credencial.', resultado: 'fallido' });
+      return { tipo: 'error', mensaje: MENSAJE_GENERICO };
+    }
+    if (id.estado !== 'activa') {
+      this.bitacora.registrar({ ...base, tipo: 'intento_fallido', detalle: `Intento sobre una cuenta ${id.estado === 'baja' ? 'dada de baja' : id.estado === 'pendiente' ? 'por aprobar' : 'suspendida'}.`, resultado: 'fallido' });
+      return { tipo: 'error', mensaje: MENSAJE_GENERICO };
+    }
+    if (!correcta) {
+      this.registrarFallo(id, via === 'directorio' ? 'Contraseña de red incorrecta' : 'Contraseña incorrecta');
+      return { tipo: 'error', mensaje: MENSAJE_GENERICO };
+    }
+    const requiere = pol.dobleFactor === 'obligatorio' || id.factor !== null;
+    if (!requiere) return this.completar(id, ['pwd'], via, continuar);
+    let metodos: MetodoFactor[] = id.exigeAutenticador ? ['app'] : pol.metodos.length ? [...pol.metodos] : ['correo'];
+    if (id.exigeAutenticador === false && !metodos.length) metodos = ['correo'];
+    let metodo: MetodoFactor = id.factor && metodos.includes(id.factor) ? id.factor : metodos[0];
+    if (metodo === 'app' && !id.totp && metodos.includes('correo') && !id.exigeAutenticador) metodo = 'correo';
+    const ahora = this.reloj.ahora();
+    const tx: TxIngreso = {
+      id: uuid(),
+      sub: id.sub,
+      creado: ahora,
+      vence: ahora + PARAMETROS.txMin * MIN,
+      requiereFactor: true,
+      metodos,
+      metodo,
+      envios: 0,
+      via,
+      continuar: this.destinoSeguro(continuar),
+      enrolar: metodo === 'app' && !id.totp ? secretoTotp() : undefined,
+    };
+    this.almacen.mutar((e) => {
+      e.txs = e.txs.filter((t) => t.sub !== id.sub && t.vence > ahora);
+      e.txs.push(tx);
+    });
+    pestana.guardar('tx', tx.id);
+    if (metodo === 'correo') await this.enviarCodigo(tx.id);
+    return { tipo: 'factor', txId: tx.id };
+  }
+
+  private registrarFallo(id: Identidad, motivo: string): { bloqueada: boolean; restantes: number } {
+    const pol = this.politica(id.tipo);
+    const n = id.fallidos + 1;
+    const bloquear = n >= pol.intentos;
+    const disp = dispositivoActual().nombre;
+    this.almacen.mutar((e) => {
+      const x = e.identidades.find((i) => i.sub === id.sub)!;
+      x.fallidos = n;
+      if (bloquear) {
+        x.bloqueada = true;
+        x.bloqueadaEn = this.reloj.ahora();
+      }
+    });
+    const base = { actor: '(sin sesión)', sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, dispositivo: disp };
+    this.bitacora.registrar({ ...base, tipo: 'intento_fallido', detalle: `${motivo} (intento ${n} de ${pol.intentos}).`, resultado: 'fallido' });
+    if (bloquear) {
+      this.bitacora.registrar({ ...base, actor: 'Sistema', tipo: 'bloqueo', detalle: `Cuenta bloqueada al llegar a ${pol.intentos} intentos fallidos. Origen: ${IP_LOCAL} · ${disp}.`, resultado: 'ok' });
+      this.buzon.enviar({ para: id.correo, asunto: 'Tu cuenta del SGI-PAE se bloqueó', cuerpo: `Hola, ${id.nombre}.\n\nTu cuenta se bloqueó por seguridad después de ${pol.intentos} intentos fallidos desde ${IP_LOCAL}.\n\nPara volver a ingresar, pide el desbloqueo al oficial de seguridad. Si no fuiste tú, avísale cuanto antes.` });
+    }
+    return { bloqueada: bloquear, restantes: Math.max(0, pol.intentos - n) };
+  }
+
+  // =====================================================================
+  // Ingreso: segundo factor
+  // =====================================================================
+  tx(id: string | null): TxIngreso | undefined {
+    if (!id) return undefined;
+    return this.estado().txs.find((t) => t.id === id);
+  }
+
+  async enviarCodigo(txId: string): Promise<{ ok: boolean; mensaje: string }> {
+    const tx = this.tx(txId);
+    const ahora = this.reloj.ahora();
+    if (!tx || ahora > tx.vence) return { ok: false, mensaje: 'Tu ingreso venció. Vuelve a empezar.' };
+    const id = this.identidad(tx.sub)!;
+    if (tx.envios >= PARAMETROS.reenviosMax + 1) return { ok: false, mensaje: `Llegaste al límite de ${PARAMETROS.reenviosMax} reenvíos. Vuelve a empezar el ingreso.` };
+    if (tx.ultimoEnvio && ahora - tx.ultimoEnvio < PARAMETROS.esperaReenvioSeg * 1000) {
+      const s = Math.ceil((PARAMETROS.esperaReenvioSeg * 1000 - (ahora - tx.ultimoEnvio)) / 1000);
+      return { ok: false, mensaje: `Espera ${s} s para pedir otro código.` };
+    }
+    const codigo = codigoNumerico(6);
+    const hash = hex(await sha256(`${tx.id}:${codigo}`));
+    this.almacen.mutar((e) => {
+      const t = e.txs.find((x) => x.id === txId)!;
+      t.codigoHash = hash; // un código nuevo anula el anterior
+      t.codigoVence = ahora + PARAMETROS.codigoVigenciaMin * MIN;
+      t.envios += 1;
+      t.ultimoEnvio = ahora;
+      t.metodo = 'correo';
+    });
+    // El correo sale directo del idp al servidor de correo (no por la cola de notificaciones).
+    this.buzon.enviar({
+      para: id.correo,
+      asunto: 'Tu código de ingreso al SGI-PAE',
+      cuerpo: `Hola, ${id.nombre}.\n\nTu código para ingresar es ${codigo}. Vence en ${PARAMETROS.codigoVigenciaMin} minutos y sirve una sola vez.\n\nSi no intentaste ingresar, no compartas este código y avisa al oficial de seguridad.`,
+      codigo,
+    });
+    const envio = tx.envios + 1;
+    this.bitacora.registrar({ tipo: 'codigo_enviado', actor: 'Sistema', sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, detalle: `Código de un solo uso enviado a ${enmascararCorreo(id.correo)} (envío ${envio} de ${PARAMETROS.reenviosMax + 1}). El código no se registra.`, resultado: 'ok' });
+    return { ok: true, mensaje: `Te enviamos un código a ${enmascararCorreo(id.correo)}.` };
+  }
+
+  cambiarMetodo(txId: string, metodo: MetodoFactor): void {
+    const tx = this.tx(txId);
+    if (!tx || !tx.metodos.includes(metodo)) return;
+    const id = this.identidad(tx.sub)!;
+    this.almacen.mutar((e) => {
+      const t = e.txs.find((x) => x.id === txId)!;
+      t.metodo = metodo;
+      t.enrolar = metodo === 'app' && !id.totp ? (t.enrolar ?? secretoTotp()) : undefined;
+    });
+  }
+
+  async verificarFactor(txId: string, entrada: string): Promise<{ ok: true; destino: string } | { ok: false; mensaje: string; bloqueada?: boolean; reiniciar?: boolean }> {
+    const tx = this.tx(txId);
+    const ahora = this.reloj.ahora();
+    if (!tx || ahora > tx.vence) return { ok: false, mensaje: 'Tu ingreso venció. Vuelve a empezar.', reiniciar: true };
+    const id = this.identidad(tx.sub)!;
+    if (id.bloqueada) return { ok: false, mensaje: 'Tu cuenta está bloqueada. Pide el desbloqueo al oficial de seguridad.', bloqueada: true, reiniciar: true };
+    const codigo = entrada.replace(/\D/g, '');
+    let valido = false;
+    if (tx.metodo === 'correo') {
+      if (!tx.codigoHash) return { ok: false, mensaje: 'Pide un código nuevo para continuar.' };
+      if (ahora > (tx.codigoVence ?? 0)) return { ok: false, mensaje: 'El código venció. Pide uno nuevo.' };
+      valido = hex(await sha256(`${tx.id}:${codigo}`)) === tx.codigoHash;
+      if (valido) this.almacen.mutar((e) => (e.txs.find((x) => x.id === txId)!.codigoHash = undefined)); // un solo uso
+    } else {
+      const secreto = tx.enrolar ?? id.totp;
+      if (!secreto) return { ok: false, mensaje: 'No tienes una aplicación autenticadora registrada.' };
+      const paso = pasoTotp(ahora);
+      const ultimo = id.totpUltimoPaso ?? -1;
+      for (const p of [paso - 1, paso, paso + 1]) {
+        if (p > ultimo && (await totp(secreto, p * 30_000)) === codigo) {
+          valido = true;
+          this.almacen.mutar((e) => (e.identidades.find((i) => i.sub === id.sub)!.totpUltimoPaso = p));
+          break;
+        }
+      }
+    }
+    if (!valido) {
+      const r = this.registrarFallo(id, tx.metodo === 'correo' ? 'Código del correo incorrecto' : 'Código de la aplicación incorrecto');
+      if (r.bloqueada) {
+        this.almacen.mutar((e) => (e.txs = e.txs.filter((t) => t.id !== txId)));
+        return { ok: false, mensaje: 'Tu cuenta se bloqueó por seguridad. Pide el desbloqueo al oficial de seguridad.', bloqueada: true, reiniciar: true };
+      }
+      return { ok: false, mensaje: `El código no es correcto. Te quedan ${r.restantes} ${r.restantes === 1 ? 'intento' : 'intentos'} antes de que la cuenta se bloquee.` };
+    }
+    this.almacen.mutar((e) => {
+      const x = e.identidades.find((i) => i.sub === id.sub)!;
+      if (tx.enrolar) {
+        x.totp = tx.enrolar;
+        x.factor = 'app';
+      } else if (x.factor === null) x.factor = tx.metodo;
+      e.txs = e.txs.filter((t) => t.id !== txId);
+    });
+    pestana.borrar('tx');
+    const r = this.completar(this.identidad(id.sub)!, ['pwd', 'otp'], tx.via, tx.continuar);
+    return { ok: true, destino: r.tipo === 'listo' ? r.destino : '/inicio' };
+  }
+
+  private completar(id: Identidad, amr: string[], via: MetodoIngreso, continuar?: string): ResIngreso {
+    this.crearSesion(id, amr, via);
+    const destino = this.destinoSeguro(continuar) ?? '/inicio';
+    if (destino.startsWith('/sso/authorize')) pestana.guardar('recien-ingreso', true);
+    return { tipo: 'listo', destino };
+  }
+
+  /** Solo rutas internas: evita redirecciones abiertas. */
+  destinoSeguro(destino?: string | null): string | undefined {
+    if (!destino) return undefined;
+    return /^\/(?![/\\])[^\s\\]*$/.test(destino) ? destino : undefined;
+  }
+
+  private crearSesion(id: Identidad, amr: string[], via: MetodoIngreso): Sesion {
+    const pol = this.politica(id.tipo);
+    const ahora = this.reloj.ahora();
+    const previa = this.sesionActual();
+    if (previa) this.finalizarSesion(previa.sid, 'cerrada', 'Se abrió otra sesión en este navegador', { nombre: 'Sistema', sub: '' });
+    if (pol.sesionUnica) {
+      for (const otra of this.estado().sesiones.filter((s) => s.sub === id.sub && s.estado === 'activa')) {
+        this.finalizarSesion(otra.sid, 'anulada', 'Ingreso desde otro dispositivo: una sola sesión a la vez', { nombre: 'Sistema', sub: '' });
+        this.notificaciones.avisar(id.sub, 'Cerramos tu otra sesión', `Tu sesión en ${otra.dispositivo} se cerró porque ingresaste desde otro dispositivo. Si no fuiste tú, cambia tu contraseña.`, 'aviso', '/cuenta');
+      }
+    }
+    const disp = dispositivoActual();
+    const s: Sesion = {
+      sid: uuid(),
+      sub: id.sub,
+      inicio: ahora,
+      ultimaActividad: ahora,
+      venceMax: ahora + pol.sesionMin * MIN,
+      inactividadMin: pol.inactividadMin,
+      amr,
+      dispositivo: disp.nombre,
+      tipoDispositivo: disp.tipo,
+      ip: IP_LOCAL,
+      navegador: this.navegador,
+      estado: 'activa',
+      clientes: [],
+    };
+    this.almacen.mutar((e) => {
+      e.sesiones.push(s);
+      const x = e.identidades.find((i) => i.sub === id.sub)!;
+      x.fallidos = 0;
+      x.ultimoIngreso = ahora;
+    });
+    this.cookie.fijar(s.sid);
+    this.bitacora.registrar({ tipo: 'ingreso', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, dispositivo: disp.nombre, detalle: `Ingreso con ${describirAmr(amr, via)}. Sesión de ${pol.sesionMin / 60} h; se cierra tras ${pol.inactividadMin} min sin actividad.`, resultado: 'ok' });
+    return s;
+  }
+
+  // =====================================================================
+  // Sesión
+  // =====================================================================
+  tocarActividad(): void {
+    const s = this.sesionActual();
+    if (!s) return;
+    const ahora = this.reloj.ahora();
+    if (this.restante(s).ms <= 0) return;
+    if (ahora - s.ultimaActividad < 10_000) return;
+    this.almacen.mutar((e) => (e.sesiones.find((x) => x.sid === s.sid)!.ultimaActividad = ahora));
+  }
+
+  /** Devuelve el motivo si la sesión de este navegador acaba de vencer. */
+  revisarVencimiento(): string | null {
+    const s = this.sesionActual();
+    if (!s) return null;
+    const r = this.restante(s);
+    if (r.ms > 0) return null;
+    const motivo = r.motivo === 'inactividad' ? `Se cerró por inactividad (${s.inactividadMin} min sin actividad)` : 'Llegó a la duración máxima de la sesión';
+    this.finalizarSesion(s.sid, 'vencida', motivo, { nombre: 'Sistema', sub: '' });
+    return motivo;
+  }
+
+  finalizarSesion(sid: string, estado: 'cerrada' | 'anulada' | 'vencida', motivo: string, actor: Actor): void {
+    const s = this.sesion(sid);
+    if (!s || s.estado !== 'activa') return;
+    const id = this.identidad(s.sub);
+    const ahora = this.reloj.ahora();
+    if (estado === 'anulada' && s.sinSenal) {
+      // RQ-AUT-09: la credencial de campo vale sin señal; la anulación surte efecto al reconectar.
+      this.almacen.mutar((e) => {
+        const x = e.sesiones.find((y) => y.sid === sid)!;
+        x.anulacionPendiente = true;
+        x.motivoFin = motivo;
+      });
+      this.bitacora.registrar({ tipo: 'anulacion', actor: actor.nombre, actorSub: actor.sub || undefined, sujeto: id?.nombre, sujetoSub: s.sub, unidad: id?.unidad, dispositivo: s.dispositivo, ip: s.ip, detalle: `Anulación registrada. El dispositivo está sin señal: surtirá efecto en cuanto recupere la conexión. Motivo: ${motivo}.`, resultado: 'ok' });
+      return;
+    }
+    this.almacen.mutar((e) => {
+      const x = e.sesiones.find((y) => y.sid === sid)!;
+      x.estado = estado;
+      x.fin = ahora;
+      x.motivoFin = motivo;
+      e.codigos = e.codigos.filter((c) => c.sid !== sid);
+    });
+    this.cacheTokenPortal.delete(sid);
+    const base = { actor: actor.nombre, actorSub: actor.sub || undefined, sujeto: id?.nombre, sujetoSub: s.sub, unidad: id?.unidad, dispositivo: s.dispositivo, ip: s.ip };
+    const apps = s.clientes.length ? ` Se avisó a ${s.clientes.length} ${s.clientes.length === 1 ? 'aplicativo' : 'aplicativos'} para que cierren su sesión local.` : '';
+    if (estado === 'anulada') this.bitacora.registrar({ ...base, tipo: 'anulacion', detalle: `Sesión anulada. Motivo: ${motivo}.${apps}`, resultado: 'ok' });
+    else this.bitacora.registrar({ ...base, tipo: 'salida', detalle: `${estado === 'vencida' ? 'Sesión vencida' : 'Sesión cerrada'}: ${motivo}.${apps}`, resultado: 'ok' });
+  }
+
+  simularReconexion(sid: string, actor: Actor): void {
+    const s = this.sesion(sid);
+    if (!s || !s.anulacionPendiente) return;
+    this.almacen.mutar((e) => {
+      const x = e.sesiones.find((y) => y.sid === sid)!;
+      x.sinSenal = false;
+      x.anulacionPendiente = false;
+    });
+    this.finalizarSesion(sid, 'anulada', `${s.motivoFin ?? 'Anulación'} (aplicada al reconectar)`, actor);
+  }
+
+  /** Cierre de sesión global: se cierra la sesión del SSO y se avisa a cada aplicativo. */
+  cerrarSesionGlobal(): { clientes: string[]; persona?: string } {
+    const s = this.sesionActual();
+    if (!s) return { clientes: [] };
+    const id = this.identidad(s.sub);
+    this.finalizarSesion(s.sid, 'cerrada', 'La persona cerró sesión en todo el SGI-PAE', { nombre: id?.nombre ?? 'Persona', sub: s.sub });
+    this.cookie.fijar(null);
+    return { clientes: s.clientes, persona: id?.nombre };
+  }
+
+  // =====================================================================
+  // OpenID Connect: autorización con PKCE, canje y credencial
+  // =====================================================================
+  async autorizar(p: Record<string, string>): Promise<ResAutorizar> {
+    const c = p['client_id'] ? this.cliente(p['client_id']) : undefined;
+    if (!c) return { tipo: 'error', titulo: 'Aplicativo desconocido', mensaje: `El aplicativo ${p['client_id'] ?? ''} no está registrado en el ingreso único.`, codigo: 'invalid_client' };
+    if (c.estado !== 'activo') return { tipo: 'error', titulo: 'Aplicativo desactivado', mensaje: `${c.nombre} está desactivado en el ingreso único. Consulta con la UTI.`, codigo: 'unauthorized_client' };
+    if (!p['redirect_uri'] || !c.uris.includes(p['redirect_uri']))
+      return { tipo: 'error', titulo: 'Dirección de retorno no registrada', mensaje: 'La dirección a la que el aplicativo pide volver no está registrada. Por seguridad, no te redirigimos.', codigo: 'invalid_request' };
+    const volver = (error: string, descripcion: string): ResAutorizar => ({ tipo: 'redirigir', url: `${p['redirect_uri']}?error=${error}&error_description=${encodeURIComponent(descripcion)}&state=${encodeURIComponent(p['state'] ?? '')}` });
+    if (!p['code_challenge'] || p['code_challenge_method'] !== 'S256')
+      return { tipo: 'error', titulo: 'Falta el desafío PKCE', mensaje: 'El aplicativo no envió el code_challenge con el método S256. Sin PKCE no se emite el código. (Respuesta 400, mostrada aquí sin redirigir.)', codigo: 'invalid_request' };
+    if (p['response_type'] !== 'code') return volver('unsupported_response_type', 'Solo se admite response_type=code.');
+    if (!(p['scope'] ?? '').split(' ').includes('openid')) return volver('invalid_scope', 'Falta el alcance openid.');
+
+    this.revisarVencimiento();
+    let s = this.sesionActual();
+    if (s) {
+      const id = this.identidad(s.sub);
+      if (!id || id.estado !== 'activa' || id.bloqueada) {
+        this.finalizarSesion(s.sid, 'anulada', 'La cuenta ya no está activa', { nombre: 'Sistema', sub: '' });
+        s = null;
+      } else if (this.politica(id.tipo).dobleFactor === 'obligatorio' && !s.amr.includes('otp')) {
+        this.finalizarSesion(s.sid, 'cerrada', 'La política ahora exige doble factor', { nombre: 'Sistema', sub: '' });
+        return { tipo: 'ingreso', motivo: 'Tu tipo de usuario ahora exige doble factor. Vuelve a ingresar.' };
+      }
+    }
+    if (!s) return p['prompt'] === 'none' ? volver('login_required', 'No hay una sesión abierta.') : { tipo: 'ingreso' };
+
+    const code = tokenAleatorio(32);
+    const ahora = this.reloj.ahora();
+    const sid = s.sid;
+    this.almacen.mutar((e) => {
+      e.codigos = e.codigos.filter((x) => x.vence > ahora && !x.usado);
+      e.codigos.push({ code, clientId: c.clientId, redirectUri: p['redirect_uri'], challenge: p['code_challenge'], nonce: p['nonce'], sid, sub: s!.sub, vence: ahora + PARAMETROS.codigoAutorizacionSeg * 1000, usado: false });
+      const x = e.sesiones.find((y) => y.sid === sid)!;
+      if (!x.clientes.includes(c.clientId)) x.clientes.push(c.clientId);
+      x.ultimaActividad = ahora;
+    });
+    const id = this.identidad(s.sub)!;
+    this.bitacora.registrar({ tipo: 'acceso_aplicativo', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, aplicativo: c.nombre, ip: IP_LOCAL, dispositivo: s.dispositivo, detalle: `Entró a ${c.nombre} con su sesión abierta (ingreso único): no se volvió a pedir la contraseña.`, resultado: 'ok' });
+    return { tipo: 'redirigir', url: `${p['redirect_uri']}?code=${code}&state=${encodeURIComponent(p['state'] ?? '')}`, code, sid };
+  }
+
+  async canjear(p: { grant_type: string; code: string; redirect_uri: string; client_id: string; code_verifier: string }): Promise<ResToken> {
+    const error = (e: string, d: string): ResToken => ({ ok: false, status: 400, error: e, error_description: d });
+    if (p.grant_type !== 'authorization_code') return error('unsupported_grant_type', 'Solo se admite authorization_code.');
+    const rec = this.estado().codigos.find((c) => c.code === p.code);
+    const ahora = this.reloj.ahora();
+    if (!rec) return error('invalid_grant', 'El código no existe o ya se usó: sirve una sola vez.');
+    if (rec.usado) {
+      this.bitacora.registrar({ tipo: 'credencial_rechazada', actor: p.client_id, detalle: 'Intento de reutilizar un código de autorización ya canjeado.', resultado: 'denegado' });
+      return error('invalid_grant', 'El código ya se usó: sirve una sola vez.');
+    }
+    this.almacen.mutar((e) => (e.codigos.find((c) => c.code === p.code)!.usado = true));
+    if (ahora > rec.vence) return error('invalid_grant', `El código venció (dura ${PARAMETROS.codigoAutorizacionSeg} segundos).`);
+    if (rec.clientId !== p.client_id || rec.redirectUri !== p.redirect_uri) return error('invalid_grant', 'El código no corresponde a este aplicativo o a esta dirección de retorno.');
+    const calculado = b64url(await sha256(p.code_verifier ?? ''));
+    if (calculado !== rec.challenge) {
+      this.bitacora.registrar({ tipo: 'credencial_rechazada', actor: p.client_id, sujetoSub: rec.sub, detalle: 'Canje rechazado: el code_verifier no corresponde al code_challenge (PKCE).', resultado: 'denegado' });
+      return error('invalid_grant', 'El code_verifier no corresponde al code_challenge (PKCE).');
+    }
+    const s = this.sesion(rec.sid);
+    const id = this.identidad(rec.sub);
+    if (!s || !id || !this.sesionVigente(s.sid)) return error('invalid_grant', 'La sesión del ingreso único ya no está activa.');
+    const t = await this.emitirTokens(id, s, p.client_id, rec.nonce);
+    const c = this.cliente(p.client_id);
+    this.bitacora.registrar({ tipo: 'credencial_emitida', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, aplicativo: c?.nombre, ip: IP_LOCAL, detalle: `Credencial emitida para ${c?.nombre ?? p.client_id}. Vence ${fechaHora(t.exp * 1000)}. Firmada con la clave ${t.kid}.`, resultado: 'ok' });
+    return { ok: true, id_token: t.id_token, access_token: t.access_token, token_type: 'Bearer', expires_in: t.exp - Math.floor(ahora / 1000), scope: 'openid profile' };
+  }
+
+  private async emitirTokens(id: Identidad, s: Sesion, clientId: string, nonce?: string) {
+    const clave = this.claveActiva();
+    const iat = Math.floor(this.reloj.ahora() / 1000);
+    const exp = Math.floor(s.venceMax / 1000);
+    const comun = { iss: EMISOR, sub: id.sub, iat, exp, auth_time: Math.floor(s.inicio / 1000), sid: s.sid, amr: s.amr, tipo_usuario: id.tipo };
+    const id_token = await firmarJwt({ ...comun, aud: clientId, azp: clientId, name: id.nombre, ...(nonce ? { nonce } : {}) }, clave.kid, clave.privada!);
+    const access_token = await firmarJwt({ ...comun, aud: [AUDIENCIA_API], client_id: clientId, scope: 'openid profile', jti: uuid() }, clave.kid, clave.privada!);
+    return { id_token, access_token, exp, kid: clave.kid };
+  }
+
+  /** Credencial del propio portal del SSO (lanzador, consola), emitida para la sesión de este navegador. */
+  async tokenPortal(): Promise<{ id_token: string; access_token: string } | null> {
+    const s = this.sesionActual();
+    const id = this.personaActual();
+    if (!s || !id) return null;
+    const enCache = this.cacheTokenPortal.get(s.sid + this.claveActiva().kid);
+    if (enCache && enCache.exp * 1000 > this.reloj.ahora()) return JSON.parse(enCache.token) as { id_token: string; access_token: string };
+    const t = await this.emitirTokens(id, s, 'sso-portal');
+    const par = { id_token: t.id_token, access_token: t.access_token };
+    this.cacheTokenPortal.set(s.sid + t.kid, { token: JSON.stringify(par), exp: t.exp });
+    return par;
+  }
+
+  /** Cuentas de servicio: credencial de cliente (client_credentials), sin persona. */
+  async credencialServicio(cuentaId: string, actor: Actor): Promise<{ ok: true; token: string } | { ok: false; mensaje: string }> {
+    const cs = this.estado().cuentas.find((c) => c.id === cuentaId);
+    if (!cs) return { ok: false, mensaje: 'La cuenta de servicio no existe.' };
+    if (cs.estado !== 'activa') return { ok: false, mensaje: 'La cuenta de servicio está suspendida: no obtiene credencial.' };
+    const secreto = this.boveda.valor()[cs.id];
+    if (!secreto || (await this.huella(secreto)) !== cs.huella) return { ok: false, mensaje: 'El secreto del almacén no coincide con la huella registrada.' };
+    const clave = this.claveActiva();
+    const iat = Math.floor(this.reloj.ahora() / 1000);
+    const token = await firmarJwt({ iss: EMISOR, sub: cs.id, aud: [AUDIENCIA_API], client_id: cs.id, scope: cs.alcance.join(' '), token_use: 'servicio', iat, exp: iat + 3600, jti: uuid() }, clave.kid, clave.privada!);
+    this.bitacora.registrar({ tipo: 'cuenta_servicio', actor: actor.nombre, actorSub: actor.sub, sujeto: `${cs.id} · ${cs.nombre}`, detalle: 'Obtuvo una credencial por client_credentials (1 h). El secreto se leyó del almacén y no se registra.', resultado: 'ok' });
+    return { ok: true, token };
+  }
+
+  // =====================================================================
+  // Contraseña: recuperación y cambio
+  // =====================================================================
+  reglasClave(clave: string, id?: Identidad): { ok: boolean; texto: string }[] {
+    const comunes = ['contraseña', 'password', '123456789012', 'qwertyuiopas', 'pae2026pae2026', 'sgipae2026!!'];
+    return [
+      { ok: clave.length >= PARAMETROS.claveMinima, texto: `Al menos ${PARAMETROS.claveMinima} caracteres` },
+      { ok: /[a-záéíóúñ]/i.test(clave) && /\d/.test(clave), texto: 'Letras y números' },
+      { ok: !id || !clave.toLowerCase().includes(id.usuario.split('.')[0]), texto: 'No contiene tu nombre de usuario' },
+      { ok: !comunes.includes(clave.toLowerCase()), texto: 'No es una contraseña conocida' },
+    ];
+  }
+
+  async solicitarRecuperacion(identificador: string): Promise<void> {
+    const id = this.porUsuario(identificador);
+    if (!id || id.estado !== 'activa') {
+      this.bitacora.registrar({ tipo: 'recuperacion', actor: '(sin sesión)', ip: IP_LOCAL, detalle: `Pedido de recuperación para un identificador no habilitado (${enmascarar(identificador.trim())}). No se envió nada.`, resultado: 'fallido' });
+      return;
+    }
+    const pol = this.politica(id.tipo);
+    if (pol.metodoIngreso === 'directorio' && id.idDirectorio && !esExterno(id.tipo)) {
+      this.buzon.enviar({ para: id.correo, asunto: 'Recuperación de acceso al SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nIngresas con tu cuenta de red. Su contraseña la gestiona la mesa de ayuda de la UTI: el SGI-PAE no la guarda ni la puede cambiar.` });
+      this.bitacora.registrar({ tipo: 'recuperacion', actor: '(sin sesión)', sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, detalle: 'Ingresa por directorio: se le indicó acudir a la mesa de ayuda.', resultado: 'ok' });
+      return;
+    }
+    const token = tokenAleatorio(32);
+    const hash = hex(await sha256(token));
+    this.almacen.mutar((e) => e.enlaces.push({ hash, sub: id.sub, tipo: 'recuperar', vence: this.reloj.ahora() + PARAMETROS.enlaceRecuperarMin * MIN, usado: false }));
+    this.buzon.enviar({ para: id.correo, asunto: 'Recupera tu acceso al SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nPara crear una contraseña nueva, abre el enlace. Vence en ${PARAMETROS.enlaceRecuperarMin} minutos y sirve una sola vez.\n\nAl ingresar se te pedirá igual tu segundo factor. Si tu cuenta está bloqueada, el desbloqueo lo hace el oficial de seguridad.`, enlace: `/sso/restablecer?t=${token}` });
+    this.bitacora.registrar({ tipo: 'recuperacion', actor: '(sin sesión)', sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, detalle: `Enlace de recuperación enviado a ${enmascararCorreo(id.correo)} (vence en ${PARAMETROS.enlaceRecuperarMin} min).`, resultado: 'ok' });
+  }
+
+  async revisarEnlace(token: string): Promise<{ ok: boolean; tipo?: 'recuperar' | 'activar'; persona?: Identidad }> {
+    const hash = hex(await sha256(token));
+    const e = this.estado().enlaces.find((x) => x.hash === hash);
+    if (!e || e.usado || this.reloj.ahora() > e.vence) return { ok: false };
+    return { ok: true, tipo: e.tipo, persona: this.identidad(e.sub) };
+  }
+
+  async restablecer(token: string, nueva: string): Promise<{ ok: boolean; mensaje: string }> {
+    const hash = hex(await sha256(token));
+    const enlace = this.estado().enlaces.find((x) => x.hash === hash);
+    if (!enlace || enlace.usado || this.reloj.ahora() > enlace.vence) return { ok: false, mensaje: 'El enlace no es válido o ya venció. Pide uno nuevo.' };
+    const id = this.identidad(enlace.sub)!;
+    if (this.reglasClave(nueva, id).some((r) => !r.ok)) return { ok: false, mensaje: 'La contraseña no cumple las reglas.' };
+    const claveHash = await hashClave(nueva);
+    this.almacen.mutar((e) => {
+      e.enlaces.find((x) => x.hash === hash)!.usado = true;
+      const x = e.identidades.find((i) => i.sub === id.sub)!;
+      x.claveHash = claveHash;
+      x.claveCambiada = this.reloj.ahora();
+    });
+    for (const s of this.estado().sesiones.filter((x) => x.sub === id.sub && x.estado === 'activa')) this.finalizarSesion(s.sid, 'anulada', 'Cambio de contraseña', { nombre: 'Sistema', sub: '' });
+    const activar = enlace.tipo === 'activar';
+    this.bitacora.registrar({ tipo: 'cambio_clave', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, detalle: activar ? 'Activó su cuenta y creó su contraseña.' : 'Creó una contraseña nueva con el enlace de recuperación. Sus sesiones abiertas se anularon.', resultado: 'ok' });
+    this.buzon.enviar({ para: id.correo, asunto: activar ? 'Tu cuenta del SGI-PAE está activa' : 'Cambiaste tu contraseña del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\n${activar ? 'Tu cuenta quedó activa.' : 'Tu contraseña se cambió.'} Si no fuiste tú, avisa al oficial de seguridad.` });
+    return { ok: true, mensaje: activar ? 'Tu cuenta está activa. Ya puedes ingresar.' : 'Listo. Ya puedes ingresar con tu contraseña nueva.' };
+  }
+
+  async cambiarClave(actual: string, nueva: string): Promise<{ ok: boolean; mensaje: string }> {
+    const s = this.sesionActual();
+    const id = this.personaActual();
+    if (!s || !id) return { ok: false, mensaje: 'Tu sesión ya no está activa.' };
+    const pol = this.politica(id.tipo);
+    if (pol.metodoIngreso === 'directorio' && id.idDirectorio) return { ok: false, mensaje: 'Ingresas con tu cuenta de red: la contraseña se cambia con la mesa de ayuda.' };
+    if (!id.claveHash || !(await verificarClave(actual, id.claveHash))) {
+      const r = this.registrarFallo(id, 'Contraseña actual incorrecta al intentar cambiarla');
+      if (r.bloqueada) {
+        this.finalizarSesion(s.sid, 'anulada', 'Cuenta bloqueada por intentos fallidos', { nombre: 'Sistema', sub: '' });
+        return { ok: false, mensaje: 'Tu cuenta se bloqueó por seguridad.' };
+      }
+      return { ok: false, mensaje: `La contraseña actual no es correcta. Te quedan ${r.restantes} intentos.` };
+    }
+    if (actual === nueva) return { ok: false, mensaje: 'La contraseña nueva debe ser distinta de la actual.' };
+    if (this.reglasClave(nueva, id).some((r) => !r.ok)) return { ok: false, mensaje: 'La contraseña nueva no cumple las reglas.' };
+    const claveHash = await hashClave(nueva);
+    this.almacen.mutar((e) => {
+      const x = e.identidades.find((i) => i.sub === id.sub)!;
+      x.claveHash = claveHash;
+      x.claveCambiada = this.reloj.ahora();
+      x.fallidos = 0;
+    });
+    const otras = this.estado().sesiones.filter((x) => x.sub === id.sub && x.estado === 'activa' && x.sid !== s.sid);
+    for (const o of otras) this.finalizarSesion(o.sid, 'anulada', 'Cambio de contraseña', { nombre: id.nombre, sub: id.sub });
+    this.bitacora.registrar({ tipo: 'cambio_clave', actor: id.nombre, actorSub: id.sub, sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad, ip: IP_LOCAL, dispositivo: s.dispositivo, detalle: `Cambió su contraseña. ${otras.length ? `Se anularon ${otras.length} sesiones en otros dispositivos.` : 'No tenía otras sesiones abiertas.'}`, resultado: 'ok' });
+    this.buzon.enviar({ para: id.correo, asunto: 'Cambiaste tu contraseña del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nTu contraseña se cambió desde ${s.dispositivo}. Si no fuiste tú, avisa al oficial de seguridad.` });
+    return { ok: true, mensaje: 'Tu contraseña se cambió.' };
+  }
+
+  // =====================================================================
+  // API de administración (solo la llama el seg-api, que ya comprobó el permiso)
+  // =====================================================================
+  private registrarAdmin(tipo: Parameters<Bitacora['registrar']>[0]['tipo'], actor: Actor, detalle: string, extra: Partial<Parameters<Bitacora['registrar']>[0]> = {}): void {
+    const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
+    this.bitacora.registrar({ tipo, actor: actor.nombre + como, actorSub: actor.sub, ip: IP_LOCAL, detalle, resultado: 'ok', ...extra });
+  }
+
+  private sujeto(id: Identidad) {
+    return { sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad };
+  }
+
+  async altaIdentidad(d: { nombre: string; usuario: string; correo: string; tipo: TipoUsuarioId; unidad: string; cargo: string }, actor: Actor, pendiente = false): Promise<{ ok: true; identidad: Identidad } | { ok: false; mensaje: string }> {
+    const usuario = d.usuario.trim().toLowerCase();
+    const correo = d.correo.trim().toLowerCase();
+    if (this.estado().identidades.some((i) => i.usuario === usuario)) return { ok: false, mensaje: 'Ese nombre de usuario ya está en uso.' };
+    if (this.estado().identidades.some((i) => i.correo.toLowerCase() === correo)) return { ok: false, mensaje: 'Ya existe un usuario con ese correo.' };
+    const ahora = this.reloj.ahora();
+    const numero = Math.max(...this.estado().identidades.map((i) => Number(i.codigo.slice(1)) || 0)) + 1;
+    const id: Identidad = {
+      sub: uuid(),
+      codigo: `u${numero}`,
+      usuario,
+      nombre: d.nombre.trim(),
+      correo,
+      tipo: d.tipo,
+      unidad: d.unidad,
+      cargo: d.cargo.trim(),
+      estado: pendiente ? 'pendiente' : 'activa',
+      bloqueada: false,
+      fallidos: 0,
+      factor: null,
+      exigeAutenticador: false,
+      idDirectorio: esExterno(d.tipo) ? undefined : `ad-${uuid().slice(-8)}`,
+      creado: ahora,
+      creadoPor: actor.nombre,
+      solicitadoPor: pendiente ? actor.sub : undefined,
+    };
+    this.almacen.mutar((e) => e.identidades.push(id));
+    if (pendiente) {
+      this.registrarAdmin('alta', actor, `Pidió el alta de ${id.nombre} (${nombreTipo(d.tipo)}, ${d.unidad}). Queda por aprobar: la cuenta no puede ingresar todavía.`, { ...this.sujeto(id), despues: 'por aprobar' });
+      return { ok: true, identidad: id };
+    }
+    await this.enviarBienvenida(id);
+    this.registrarAdmin('alta', actor, `Alta de ${id.nombre} (${nombreTipo(d.tipo)}, ${d.unidad}). Se envió el aviso de activación a ${enmascararCorreo(correo)}.`, this.sujeto(id));
+    return { ok: true, identidad: id };
+  }
+
+  private async enviarBienvenida(id: Identidad): Promise<void> {
+    const ahora = this.reloj.ahora();
+    const correo = id.correo;
+    const d = id;
+    const pol = this.politica(d.tipo);
+    if (pol.metodoIngreso === 'directorio' && id.idDirectorio) {
+      this.buzon.enviar({ para: correo, asunto: 'Bienvenida al SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nYa tienes acceso al SGI-PAE. Ingresa con tu usuario y contraseña de red.` });
+    } else {
+      const token = tokenAleatorio(32);
+      const hash = hex(await sha256(token));
+      this.almacen.mutar((e) => e.enlaces.push({ hash, sub: id.sub, tipo: 'activar', vence: ahora + PARAMETROS.enlaceActivarHoras * 60 * MIN, usado: false }));
+      this.buzon.enviar({ para: correo, asunto: 'Activa tu cuenta del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nSe creó tu cuenta del SGI-PAE (${nombreTipo(d.tipo)}). Para activarla, crea tu contraseña con el enlace. Vence en ${PARAMETROS.enlaceActivarHoras} horas y sirve una sola vez.`, enlace: `/sso/restablecer?t=${token}` });
+    }
+  }
+
+  async aprobarAlta(sub: string, actor: Actor): Promise<void> {
+    const id = this.cambiarEstado(sub, (x) => (x.estado = 'activa'));
+    await this.enviarBienvenida(id);
+    this.registrarAdmin('alta', actor, `Aprobó el alta de ${id.nombre}. Se envió el aviso de activación a ${enmascararCorreo(id.correo)}.`, { ...this.sujeto(id), antes: 'por aprobar', despues: 'activa' });
+    if (id.solicitadoPor) this.notificaciones.avisar(id.solicitadoPor, 'Alta aprobada', `${actor.nombre} aprobó la cuenta de ${id.nombre}.`, 'ok');
+  }
+
+  rechazarAlta(sub: string, motivo: string, actor: Actor): void {
+    const id = this.cambiarEstado(sub, (x) => (x.estado = 'baja'));
+    this.registrarAdmin('baja', actor, `Rechazó el alta de ${id.nombre}. Motivo: ${motivo}.`, { ...this.sujeto(id), antes: 'por aprobar', despues: 'rechazada' });
+    if (id.solicitadoPor) this.notificaciones.avisar(id.solicitadoPor, 'Alta rechazada', `${actor.nombre} rechazó la cuenta de ${id.nombre}. Motivo: ${motivo}.`, 'aviso');
+  }
+
+  private cambiarEstado(sub: string, cambio: (x: Identidad) => void): Identidad {
+    this.almacen.mutar((e) => cambio(e.identidades.find((i) => i.sub === sub)!));
+    return this.identidad(sub)!;
+  }
+
+  private anularTodas(sub: string, motivo: string, actor: Actor): number {
+    const activas = this.estado().sesiones.filter((s) => s.sub === sub && s.estado === 'activa');
+    for (const s of activas) this.finalizarSesion(s.sid, 'anulada', motivo, actor);
+    return activas.length;
+  }
+
+  suspender(sub: string, motivo: string, actor: Actor): void {
+    const id = this.cambiarEstado(sub, (x) => (x.estado = 'suspendida'));
+    const n = this.anularTodas(sub, `Cuenta suspendida: ${motivo}`, actor);
+    this.registrarAdmin('suspension', actor, `Suspendida. Motivo: ${motivo}.${n ? ` Se anularon ${n} sesiones.` : ''}`, { ...this.sujeto(id), antes: 'activa', despues: 'suspendida' });
+  }
+
+  reactivar(sub: string, motivo: string, actor: Actor): void {
+    const id = this.cambiarEstado(sub, (x) => (x.estado = 'activa'));
+    this.registrarAdmin('reactivacion', actor, `Reactivada. Motivo: ${motivo}.`, { ...this.sujeto(id), antes: 'suspendida', despues: 'activa' });
+    this.buzon.enviar({ para: id.correo, asunto: 'Tu cuenta del SGI-PAE se reactivó', cuerpo: `Hola, ${id.nombre}.\n\nTu cuenta volvió a estar activa.` });
+  }
+
+  baja(sub: string, motivo: string, actor: Actor): void {
+    const antes = this.identidad(sub)!.estado;
+    const id = this.cambiarEstado(sub, (x) => (x.estado = 'baja'));
+    const n = this.anularTodas(sub, `Baja de la cuenta: ${motivo}`, actor);
+    this.registrarAdmin('baja', actor, `Baja lógica: la cuenta deja de ingresar y se conserva su historial. Motivo: ${motivo}.${n ? ` Se anularon ${n} sesiones.` : ''}`, { ...this.sujeto(id), antes, despues: 'baja' });
+  }
+
+  desbloquear(sub: string, motivo: string, actor: Actor): void {
+    const id = this.cambiarEstado(sub, (x) => {
+      x.bloqueada = false;
+      x.fallidos = 0;
+      x.bloqueadaEn = undefined;
+    });
+    this.registrarAdmin('desbloqueo', actor, `Cuenta desbloqueada. Motivo: ${motivo}.`, { ...this.sujeto(id), antes: 'bloqueada', despues: 'desbloqueada' });
+    this.buzon.enviar({ para: id.correo, asunto: 'Tu cuenta del SGI-PAE se desbloqueó', cuerpo: `Hola, ${id.nombre}.\n\nEl oficial de seguridad desbloqueó tu cuenta. Ya puedes ingresar.` });
+    this.notificaciones.avisar(id.sub, 'Tu cuenta se desbloqueó', `Motivo registrado: ${motivo}.`, 'ok');
+  }
+
+  /** RQ-AUT-03: el seg-api avisa cuando la persona tiene un perfil del propio sistema de seguridad. */
+  fijarExigeAutenticador(sub: string, valor: boolean): void {
+    this.almacen.mutar((e) => (e.identidades.find((i) => i.sub === sub)!.exigeAutenticador = valor));
+  }
+
+  anularSesion(sid: string, motivo: string, actor: Actor): void {
+    const s = this.sesion(sid);
+    this.finalizarSesion(sid, 'anulada', motivo, actor);
+    if (s) this.notificaciones.avisar(s.sub, 'Se cerró una de tus sesiones', `Tu sesión en ${s.dispositivo} fue anulada. Motivo: ${motivo}.`, 'aviso', '/cuenta');
+  }
+
+  anularSesionesDe(sub: string, motivo: string, actor: Actor): number {
+    return this.anularTodas(sub, motivo, actor);
+  }
+
+  impacto(tipo: TipoUsuarioId, nueva: Pick<Politica, 'dobleFactor' | 'metodos' | 'sesionMin' | 'inactividadMin' | 'intentos'>): Impacto {
+    const actual = this.politica(tipo);
+    const activas = this.estado().identidades.filter((i) => i.tipo === tipo && i.estado === 'activa');
+    const nuevasConFactor = nueva.dobleFactor === 'obligatorio' && actual.dobleFactor === 'opcional' ? activas.filter((i) => i.factor === null).length : 0;
+    const soloApp = nueva.metodos.length === 1 && nueva.metodos[0] === 'app';
+    const debenRegistrarApp = nueva.dobleFactor === 'obligatorio' || nueva.metodos.includes('app') ? activas.filter((i) => soloApp && !i.totp).length : 0;
+    const sesiones = this.estado().sesiones.filter((s) => s.estado === 'activa' && this.identidad(s.sub)?.tipo === tipo);
+    const sesionesSinFactor = nueva.dobleFactor === 'obligatorio' ? sesiones.filter((s) => !s.amr.includes('otp')).length : 0;
+    const sesionesAcortadas = sesiones.filter((s) => s.inicio + nueva.sesionMin * MIN < s.venceMax || nueva.inactividadMin < s.inactividadMin).length;
+    const cercaDelBloqueo = activas.filter((i) => !i.bloqueada && i.fallidos >= nueva.intentos - 1 && nueva.intentos < actual.intentos).length;
+    const lineas: string[] = [];
+    if (nuevasConFactor) lineas.push(`${nuevasConFactor} ${nuevasConFactor === 1 ? 'persona activa no usa' : 'personas activas no usan'} doble factor y tendrán que usarlo desde su próximo ingreso.`);
+    if (debenRegistrarApp) lineas.push(`${debenRegistrarApp} ${debenRegistrarApp === 1 ? 'persona no tiene' : 'personas no tienen'} aplicación autenticadora: la registrarán en su próximo ingreso.`);
+    if (sesionesSinFactor) lineas.push(`${sesionesSinFactor} ${sesionesSinFactor === 1 ? 'sesión abierta entró' : 'sesiones abiertas entraron'} sin segundo factor: al pedir otro aplicativo se les pedirá ingresar de nuevo.`);
+    if (sesionesAcortadas) lineas.push(`${sesionesAcortadas} ${sesionesAcortadas === 1 ? 'sesión abierta se acortará' : 'sesiones abiertas se acortarán'} al publicar.`);
+    if (cercaDelBloqueo) lineas.push(`${cercaDelBloqueo} ${cercaDelBloqueo === 1 ? 'cuenta queda' : 'cuentas quedan'} a un intento del bloqueo con el nuevo límite.`);
+    if (!lineas.length) lineas.push('El cambio no deja a nadie fuera ni cierra sesiones abiertas.');
+    return { personasActivas: activas.length, nuevasConFactor, debenRegistrarApp, sesionesAbiertas: sesiones.length, sesionesSinFactor, sesionesAcortadas, cercaDelBloqueo, lineas };
+  }
+
+  publicarPolitica(borrador: Omit<Politica, 'version' | 'publicada' | 'autor'>, actor: Actor, cerrarSesiones: boolean): { ok: boolean; mensaje: string } {
+    if (esExterno(borrador.tipo) && borrador.metodoIngreso === 'directorio') {
+      this.bitacora.registrar({ tipo: 'politica', actor: actor.nombre, actorSub: actor.sub, detalle: `Publicación rechazada: un tipo externo (${nombreTipo(borrador.tipo)}) no puede ingresar por el directorio institucional.`, resultado: 'denegado' });
+      return { ok: false, mensaje: 'Un tipo de usuario externo no puede ingresar por el directorio institucional.' };
+    }
+    const actual = this.politica(borrador.tipo);
+    const nueva: Politica = { ...borrador, version: actual.version + 1, publicada: this.reloj.ahora(), autor: actor.nombre };
+    const cambios = diferencias(actual, nueva);
+    this.almacen.mutar((e) => {
+      e.politicas.push(nueva);
+      for (const s of e.sesiones.filter((x) => x.estado === 'activa' && e.identidades.find((i) => i.sub === x.sub)?.tipo === nueva.tipo)) {
+        s.inactividadMin = nueva.inactividadMin;
+        s.venceMax = Math.min(s.venceMax, s.inicio + nueva.sesionMin * MIN);
+      }
+    });
+    this.bitacora.registrar({ tipo: 'politica', actor: actor.nombre, actorSub: actor.sub, detalle: `Publicó la versión ${nueva.version} de ${nombreTipo(nueva.tipo)}. Sustento: ${nueva.sustento}`, antes: cambios.map((c) => `${c.campo}: ${c.antes}`).join(' · ') || '—', despues: cambios.map((c) => `${c.campo}: ${c.despues}`).join(' · ') || '—', resultado: 'ok' });
+    if (cerrarSesiones) {
+      for (const s of this.estado().sesiones.filter((x) => x.estado === 'activa' && this.identidad(x.sub)?.tipo === nueva.tipo && x.navegador !== this.navegador))
+        this.finalizarSesion(s.sid, 'anulada', `Nueva versión ${nueva.version} de la política`, actor);
+    }
+    return { ok: true, mensaje: `Se publicó la versión ${nueva.version} de ${nombreTipo(nueva.tipo)}.` };
+  }
+
+  guardarCliente(c: ClienteOidc, actor: Actor): void {
+    const existe = !!this.cliente(c.clientId);
+    const antes = this.cliente(c.clientId);
+    this.almacen.mutar((e) => {
+      const i = e.clientes.findIndex((x) => x.clientId === c.clientId);
+      if (i >= 0) e.clientes[i] = c;
+      else e.clientes.push(c);
+    });
+    this.registrarAdmin('aplicativo', actor, existe ? `Actualizó el aplicativo ${c.nombre} (${c.clientId}).` : `Registró el aplicativo ${c.nombre} (${c.clientId}) con PKCE obligatorio y sin pantalla de consentimiento.`, {
+      sujeto: c.nombre,
+      aplicativo: c.clientId,
+      antes: antes ? `retorno: ${antes.uris.join(', ')}` : undefined,
+      despues: `retorno: ${c.uris.join(', ')}`,
+    });
+  }
+
+  alternarCliente(clientId: string, actor: Actor): void {
+    const c = this.cliente(clientId)!;
+    const estado = c.estado === 'activo' ? 'inactivo' : 'activo';
+    this.almacen.mutar((e) => (e.clientes.find((x) => x.clientId === clientId)!.estado = estado));
+    this.registrarAdmin('aplicativo', actor, `${estado === 'activo' ? 'Activó' : 'Desactivó'} el aplicativo ${c.nombre}. ${estado === 'inactivo' ? 'Ya no recibe códigos de autorización.' : ''}`, { sujeto: c.nombre, antes: c.estado, despues: estado });
+  }
+
+  async crearCuenta(d: Pick<CuentaServicio, 'nombre' | 'aplicativo' | 'uso' | 'alcance' | 'rotarDias'>, actor: Actor): Promise<CuentaServicio> {
+    const ahora = this.reloj.ahora();
+    const n = Math.max(0, ...this.estado().cuentas.map((c) => Number(c.id.slice(3)) || 0)) + 1;
+    const id = `CS-${String(n).padStart(2, '0')}`;
+    const secreto = tokenAleatorio(32);
+    this.boveda.mutar((b) => (b[id] = secreto));
+    const cuenta: CuentaServicio = { ...d, id, ultimaRotacion: ahora, versionSecreto: 1, huella: await this.huella(secreto), estado: 'activa', creado: ahora };
+    this.almacen.mutar((e) => e.cuentas.push(cuenta));
+    this.registrarAdmin('cuenta_servicio', actor, `Registró la cuenta ${id} con alcance ${d.alcance.join(', ')} y rotación cada ${d.rotarDias} días. El secreto se depositó en el almacén de secretos y no se mostró.`, { sujeto: `${id} · ${d.nombre}` });
+    return cuenta;
+  }
+
+  async rotarSecreto(id: string, actor: Actor): Promise<void> {
+    const secreto = tokenAleatorio(32);
+    const huella = await this.huella(secreto);
+    const c = this.estado().cuentas.find((x) => x.id === id)!;
+    this.boveda.mutar((b) => (b[id] = secreto));
+    this.almacen.mutar((e) => {
+      const x = e.cuentas.find((y) => y.id === id)!;
+      x.versionSecreto += 1;
+      x.ultimaRotacion = this.reloj.ahora();
+      x.huella = huella;
+    });
+    this.registrarAdmin('cuenta_servicio', actor, `Rotó el secreto de ${id}: versión ${c.versionSecreto} → ${c.versionSecreto + 1}. El valor fue directo al almacén de secretos: no se mostró ni se registró.`, { sujeto: `${id} · ${c.nombre}`, antes: `huella ${c.huella}`, despues: `huella ${huella}` });
+  }
+
+  alternarCuenta(id: string, actor: Actor): void {
+    const c = this.estado().cuentas.find((x) => x.id === id)!;
+    const estado = c.estado === 'activa' ? 'suspendida' : 'activa';
+    this.almacen.mutar((e) => (e.cuentas.find((x) => x.id === id)!.estado = estado));
+    this.registrarAdmin('cuenta_servicio', actor, `${estado === 'activa' ? 'Reactivó' : 'Suspendió'} la cuenta de servicio ${id}.`, { sujeto: `${id} · ${c.nombre}`, antes: c.estado, despues: estado });
+  }
+
+  async rotarClaveFirma(actor: Actor): Promise<string> {
+    const par = await generarParClaves();
+    const ahora = this.reloj.ahora();
+    const sufijo = 'abcdefghijklmnopqrstuvwxyz'[this.estado().claves.length % 26];
+    const kid = `sgi-${new Date(ahora).toISOString().slice(0, 10)}-${sufijo}`;
+    const anterior = this.claveActiva();
+    this.almacen.mutar((e) => {
+      e.claves.forEach((c) => {
+        if (c.estado === 'activa') c.estado = 'publicada';
+      });
+      e.claves.push({ kid, alg: 'ES256', creada: ahora, estado: 'activa', publica: par.publica, privada: par.privada });
+    });
+    this.registrarAdmin('clave_firma', actor, `Rotó la clave de firma. La nueva ${kid} firma desde ahora; ${anterior.kid} sigue publicada en el JWKS para validar las credenciales que ya circulan.`, { antes: `firma: ${anterior.kid}`, despues: `firma: ${kid}` });
+    return kid;
+  }
+
+  retirarClave(kid: string, actor: Actor): void {
+    this.almacen.mutar((e) => {
+      const c = e.claves.find((x) => x.kid === kid)!;
+      c.estado = 'retirada';
+      c.retirada = this.reloj.ahora();
+      delete c.privada;
+    });
+    this.registrarAdmin('clave_firma', actor, `Retiró la clave ${kid} del JWKS. Las credenciales firmadas con ella dejan de validarse.`, { antes: 'publicada', despues: 'retirada' });
+  }
+
+  private async huella(secreto: string): Promise<string> {
+    return hex(await sha256(secreto)).slice(0, 16);
+  }
+
+  /** Para la demo: prueba de que el código del doble factor no está en ninguna parte del estado del idp. */
+  estadoComoTexto(): string {
+    return JSON.stringify(this.estado());
+  }
+}
+
+export interface Cambio {
+  campo: string;
+  antes: string;
+  despues: string;
+}
+
+const ETIQUETAS_POLITICA: [keyof Politica, string, (v: unknown) => string][] = [
+  ['dobleFactor', 'Doble factor', (v) => (v === 'obligatorio' ? 'Obligatorio' : 'Opcional')],
+  ['metodos', 'Métodos', (v) => (v as string[]).map((m) => (m === 'app' ? 'Aplicación autenticadora' : 'Código al correo')).join(' y ')],
+  ['metodoIngreso', 'Con qué se comprueba la contraseña', (v) => (v === 'directorio' ? 'Directorio institucional (LDAPS)' : 'Cuenta del PAE')],
+  ['sesionMin', 'Duración de la sesión', (v) => `${v} min`],
+  ['inactividadMin', 'Cierre por inactividad', (v) => `${v} min`],
+  ['intentos', 'Intentos antes del bloqueo', (v) => String(v)],
+  ['diasSinIngreso', 'Días sin ingreso para suspender', (v) => `${v} días`],
+  ['sesionUnica', 'Una sola sesión a la vez', (v) => (v ? 'Sí' : 'No')],
+  ['ventanaUnica', 'Una sola ventana a la vez', (v) => (v ? 'Sí' : 'No')],
+];
+
+export function diferencias(a: Politica, b: Politica): Cambio[] {
+  return ETIQUETAS_POLITICA.filter(([k]) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map(([k, campo, f]) => ({ campo, antes: f(a[k]), despues: f(b[k]) }));
+}
+
+export function valorPolitica(p: Politica): { campo: string; valor: string }[] {
+  return ETIQUETAS_POLITICA.map(([k, campo, f]) => ({ campo, valor: f(p[k]) }));
+}

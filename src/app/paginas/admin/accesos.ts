@@ -1,0 +1,664 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { Icono } from '../../ui/icono';
+import { Avatar, Cifra, Encabezado } from '../../ui/comunes';
+import { Columna, Tabla } from '../../ui/tabla';
+import { OpcionSelector, Selector } from '../../ui/selector';
+import { AreaTexto } from '../../ui/area-texto';
+import { Ayuda, AYUDA } from '../../ui/ayuda';
+import { Idp } from '../../nucleo/idp';
+import { SegApi } from '../../nucleo/seg-api';
+import { Vigilante } from '../../nucleo/vigilante';
+import { Acciones, BorradorAccesos, BorradorRenovacion } from '../../nucleo/acciones';
+import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
+import { DIA, fecha, hace, Reloj } from '../../nucleo/reloj';
+import { nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
+import { Asignacion, TipoUsuarioId } from '../../nucleo/modelo';
+
+const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
+const MIGA_ACC = { t: 'Accesos', url: '/admin/accesos' };
+type Vista = 'todos' | 'por_vencer' | 'vencidos' | 'grupos';
+type FilaAcceso = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' };
+
+// =====================================================================
+// Accesos: quién tiene qué, dónde y hasta cuándo
+// =====================================================================
+@Component({
+  selector: 'app-accesos',
+  imports: [Encabezado, Cifra, Tabla, Icono, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-encabezado titulo="Accesos" [sub]="esOrg() ? 'Los accesos de ' + unidad() + ': qué perfil tiene cada persona y hasta cuándo.' : 'Quién tiene qué perfil, en qué ámbito y hasta cuándo. Da un acceso a una persona, a varias o a un grupo entero.'">
+      <a routerLink="/admin/accesos/dar" class="btn-primario"><app-icono n="llave" [tam]="16" /> Dar acceso</a>
+    </app-encabezado>
+
+    <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <app-cifra etiqueta="Accesos vigentes" [valor]="cifras().vigentes" icono="llave" url="/admin/accesos" [q]="{ vista: 'todos' }" [nota]="cifras().personas + ' personas con algún acceso'" />
+      <app-cifra etiqueta="Por vencer" [valor]="cifras().porVencer" icono="reloj" tono="aviso" url="/admin/accesos" [q]="{ vista: 'por_vencer' }" nota="En los próximos 15 días" />
+      <app-cifra etiqueta="Vencidos" [valor]="cifras().vencidos" icono="alerta" tono="peligro" url="/admin/accesos" [q]="{ vista: 'vencidos' }" nota="Ya no valen: renueva o quita" />
+      <app-cifra etiqueta="Accesos a grupos" [valor]="cifras().grupos" icono="usuarios" tono="info" url="/admin/accesos" [q]="{ vista: 'grupos' }" [nota]="cifras().automaticos + ' llegan solos a los nuevos'" />
+    </div>
+
+    <div class="pestanas mt-6" role="tablist" aria-label="Accesos">
+      @for (t of pestanas(); track t.id) {
+        <button type="button" role="tab" class="pestana" [class.activa]="vista() === t.id" [attr.aria-selected]="vista() === t.id" (click)="vista.set(t.id)">
+          <app-icono [n]="t.icono" [tam]="16" />{{ t.t }}<span class="contador">{{ t.n }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="mt-4">
+      @if (vista() === 'grupos') {
+        <div class="escalonar grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+          @for (r of reglas(); track r.id) {
+            <article class="tarjeta tarjeta-cuerpo flex flex-col" [class.opacity-70]="r.estado !== 'vigente'">
+              <div class="flex items-start gap-3">
+                <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"><app-icono n="usuarios" [tam]="20" /></span>
+                <div class="min-w-0 flex-1">
+                  <b class="block truncate">{{ perfilNombre(r.perfil) }}</b>
+                  <small class="block truncate text-tenue">{{ appDe(r.perfil) }} · {{ r.id }}</small>
+                </div>
+                <span [class]="r.estado === 'vigente' ? 'i-ok' : 'i-neutra'">{{ r.estado === 'vigente' ? 'Vigente' : 'Retirado' }}</span>
+              </div>
+              <div class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[13px]">
+                <span class="text-tenue">Para</span> <b>{{ tiposTexto(r.tipos) }}</b> <span class="text-tenue">de</span> <b>{{ r.unidades.join(', ') || 'todas las unidades' }}</b>
+              </div>
+              <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
+                <dt class="text-tenue">Personas</dt><dd class="num">{{ accesosDe(r.id) }} con este acceso</dd>
+                <dt class="text-tenue">Ámbito</dt><dd>{{ r.ambito === 'propia' ? 'La unidad de cada persona' : r.ambito }}</dd>
+                <dt class="text-tenue">Vence</dt><dd>{{ r.hasta ? fecha(r.hasta) : 'Sin fecha de fin' }}</dd>
+                <dt class="text-tenue">Nuevos</dt><dd>{{ r.automatica ? 'Les llega solo al registrarse' : 'No (solo a quienes estaban)' }}</dd>
+                <dt class="text-tenue">Motivo</dt><dd class="line-clamp-2">{{ r.motivo }}</dd>
+                <dt class="text-tenue">Creado</dt><dd>{{ fecha(r.creada) }} · {{ r.creadaPor }}</dd>
+              </dl>
+              @if (r.estado === 'vigente') {
+                <div class="mt-auto flex flex-wrap gap-2 pt-4">
+                  <button type="button" class="btn btn-sm flex-1" (click)="ir('retirar-regla', r.id)"><app-icono n="pausa" [tam]="15" /> Dejar de dar</button>
+                  <button type="button" class="btn-peligro-suave btn-sm flex-1" (click)="ir('retirar-regla-quitar', r.id)"><app-icono n="prohibido" [tam]="15" /> Quitar a todos</button>
+                </div>
+              }
+            </article>
+          } @empty {
+            <div class="tarjeta tarjeta-cuerpo py-10 text-center lg:col-span-2 2xl:col-span-3">
+              <span class="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-marca-50 text-marca-700"><app-icono n="usuarios" [tam]="22" /></span>
+              <p class="mt-2 font-medium">Aún no hay accesos a grupos</p>
+              <p class="mx-auto mt-1 max-w-md text-[13px] text-tenue">Con un grupo das un perfil a muchas personas de una vez (por ejemplo, a todo el personal de las UT) y, si quieres, también a quienes lleguen después.</p>
+              <a routerLink="/admin/accesos/dar" [queryParams]="{ modo: 'grupo' }" class="btn-primario btn-sm mt-3"><app-icono n="llave" [tam]="15" /> Dar acceso a un grupo</a>
+            </div>
+          }
+        </div>
+      } @else {
+        <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por persona, perfil, aplicativo o ámbito" [ordenInicial]="vista() === 'todos' ? 'desde' : 'vence'" [descendente]="vista() === 'todos'" [vacio]="vacio()" (accion)="alAccion($event)" (abrir)="verPersona($event.sub)" />
+      }
+    </div>
+  `,
+})
+export class AccesosPagina implements OnInit {
+  private readonly seg = inject(SegApi);
+  private readonly idp = inject(Idp);
+  private readonly vig = inject(Vigilante);
+  private readonly acc = inject(Acciones);
+  private readonly refs = inject(Refs);
+  private readonly borradores = inject(Borradores);
+  private readonly router = inject(Router);
+  private readonly ui = inject(Interfaz);
+  private readonly reloj = inject(Reloj);
+  readonly vistaQ = input<string>(undefined, { alias: 'vista' });
+  protected readonly vista = linkedSignal<Vista>(() => (['todos', 'por_vencer', 'vencidos', 'grupos'].includes(this.vistaQ() ?? '') ? (this.vistaQ() as Vista) : 'todos'));
+  protected readonly fecha = fecha;
+  protected readonly esOrg = computed(() => this.vig.contexto().rol === 'organizador');
+  protected readonly unidad = computed(() => this.vig.contexto().unidad ?? '');
+  private readonly yo = computed(() => this.idp.personaActual()?.sub ?? '');
+
+  /** Los accesos que este administrador puede ver (el organizador, solo los de su unidad). */
+  private readonly todos = computed<FilaAcceso[]>(() => {
+    const l = this.seg.accesosConEstado();
+    if (!this.esOrg()) return l;
+    const visibles = new Set(this.seg.visiblesPara(this.yo()).map((i) => i.sub));
+    return l.filter((a) => visibles.has(a.sub));
+  });
+  protected readonly reglas = computed(() => {
+    const l = this.seg.reglas();
+    return this.esOrg() ? l.filter((r) => r.unidades.length === 1 && r.unidades[0] === this.unidad()) : l;
+  });
+  protected readonly cifras = computed(() => {
+    const l = this.todos();
+    const vig = l.filter((a) => a.vigencia !== 'vencido');
+    const r = this.reglas().filter((x) => x.estado === 'vigente');
+    return { vigentes: vig.length, personas: new Set(vig.map((a) => a.sub)).size, porVencer: l.filter((a) => a.vigencia === 'por_vencer').length, vencidos: l.filter((a) => a.vigencia === 'vencido').length, grupos: r.length, automaticos: r.filter((x) => x.automatica).length };
+  });
+  protected readonly pestanas = computed(() => {
+    const c = this.cifras();
+    return [
+      { id: 'todos' as const, t: 'Vigentes', icono: 'llave', n: c.vigentes },
+      { id: 'por_vencer' as const, t: 'Por vencer', icono: 'reloj', n: c.porVencer },
+      { id: 'vencidos' as const, t: 'Vencidos', icono: 'alerta', n: c.vencidos },
+      { id: 'grupos' as const, t: 'Accesos a grupos', icono: 'usuarios', n: this.reglas().length },
+    ];
+  });
+  protected readonly filas = computed(() => {
+    const v = this.vista();
+    const l = this.todos();
+    if (v === 'por_vencer') return l.filter((a) => a.vigencia === 'por_vencer');
+    if (v === 'vencidos') return l.filter((a) => a.vigencia === 'vencido');
+    return l.filter((a) => a.vigencia !== 'vencido');
+  });
+  protected readonly vacio = computed(() => ({ todos: 'No hay accesos.', por_vencer: 'Ningún acceso vence en los próximos 15 días.', vencidos: 'No hay accesos vencidos.', grupos: '' })[this.vista()]);
+
+  protected readonly idFila = (a: FilaAcceso) => a.id;
+  protected readonly columnas: Columna<FilaAcceso>[] = [
+    { id: 'persona', titulo: 'Persona', valor: (a) => this.idp.identidad(a.sub)?.nombre ?? a.sub, sub: (a) => { const i = this.idp.identidad(a.sub); return i ? `${nombreTipo(i.tipo)} · ${i.unidad}` : ''; }, movil: true, orden: (a) => this.idp.identidad(a.sub)?.nombre ?? '' },
+    { id: 'perfil', titulo: 'Perfil', valor: (a) => this.perfilNombre(a.perfil), sub: (a) => this.appDe(a.perfil), movil: true },
+    { id: 'ambito', titulo: 'Ámbito', valor: (a) => a.ambito },
+    { id: 'origen', titulo: 'Cómo llegó', valor: (a) => (a.regla ? `Grupo ${a.regla}` : 'A mano'), sub: (a) => `por ${a.otorgadoPor}` },
+    { id: 'desde', titulo: 'Desde', valor: (a) => hace(a.desde, this.reloj.ahora()), orden: (a) => a.desde },
+    { id: 'vence', titulo: 'Vence', valor: (a) => this.venceTexto(a), tono: (a) => (a.vigencia === 'vencido' ? 'peligro' : a.vigencia === 'por_vencer' ? 'aviso' : a.hasta ? 'neutra' : null), orden: (a) => a.hasta ?? Number.MAX_SAFE_INTEGER, movil: true },
+  ];
+  protected readonly acciones = (a: FilaAcceso): ItemMenu[] => {
+    const i = this.idp.identidad(a.sub);
+    const puede = !!i && this.seg.puede(this.yo(), 'accesos.asignar', i);
+    const ayuda = puede ? undefined : a.sub === this.yo() ? 'Es tu propio acceso: lo cambia otro administrador' : 'Fuera de tu alcance';
+    return [
+      { id: 'r30', etiqueta: 'Renovar 30 días', icono: 'reloj', deshabilitado: !puede, ayuda },
+      { id: 'r90', etiqueta: 'Renovar 90 días', icono: 'reloj', deshabilitado: !puede, ayuda },
+      { id: 'r365', etiqueta: 'Renovar 1 año', icono: 'calendario', deshabilitado: !puede, ayuda },
+      ...(a.hasta ? [{ id: 'r0', etiqueta: 'Quitar la fecha de fin', icono: 'check', deshabilitado: !puede || !!this.seg.perfil(a.perfil)?.privilegiado, ayuda: this.seg.perfil(a.perfil)?.privilegiado ? 'Un perfil privilegiado debe tener fecha de fin' : ayuda }] : []),
+      { id: 'quitar-acceso', etiqueta: 'Quitar acceso', icono: 'prohibido', tono: 'peligro', deshabilitado: !puede, ayuda },
+      { id: 'persona', etiqueta: 'Ver persona', icono: 'usuario' },
+    ];
+  };
+
+  ngOnInit(): void {
+    this.ui.fijar('Accesos', [MIGA_ADMIN, { t: 'Accesos' }]);
+  }
+  protected perfilNombre(id: string): string {
+    return this.seg.perfil(id)?.nombre ?? id;
+  }
+  protected appDe(id: string): string {
+    const p = this.seg.perfil(id);
+    return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO') : '';
+  }
+  protected tiposTexto(t: TipoUsuarioId[]): string {
+    return t.length ? t.map((x) => nombreTipo(x)).join(', ') : 'Todos los tipos';
+  }
+  protected accesosDe(id: string): number {
+    return this.seg.accesosDeRegla(id).length;
+  }
+  private venceTexto(a: FilaAcceso): string {
+    if (!a.hasta) return 'Sin fecha de fin';
+    const d = Math.ceil((a.hasta - this.reloj.ahora()) / DIA);
+    if (d < 0) return `Venció hace ${-d} ${-d === 1 ? 'día' : 'días'}`;
+    if (d <= 15) return `En ${d} ${d === 1 ? 'día' : 'días'}`;
+    return fecha(a.hasta);
+  }
+  protected verPersona(sub: string): void {
+    void this.router.navigate(['/admin/identidades', this.refs.de('identidad', sub)]);
+  }
+  protected ir(accion: string, id: string): void {
+    void this.router.navigateByUrl(this.acc.url(accion, id));
+  }
+  protected alAccion(e: { id: string; fila: FilaAcceso }): void {
+    if (e.id === 'persona') return this.verPersona(e.fila.sub);
+    if (e.id.startsWith('r') && /^r\d+$/.test(e.id)) {
+      const dias = Number(e.id.slice(1));
+      const base = Math.max(this.reloj.ahora(), e.fila.hasta ?? 0);
+      const b: BorradorRenovacion = { aid: e.fila.id, hasta: dias ? base + dias * DIA : undefined };
+      return this.ir('renovar-acceso', this.borradores.guardar('renovacion', b));
+    }
+    this.ir(e.id, e.fila.id);
+  }
+}
+
+// =====================================================================
+// Dar acceso: a una persona, a varias o a un grupo entero
+// =====================================================================
+type Modo = 'grupo' | 'varias' | 'una';
+type Vence = 'sin' | '30' | '90' | '180' | 'fecha';
+
+const MOTIVOS = [
+  'Nuevo aplicativo: acceso inicial para el personal que lo usará en su trabajo diario.',
+  'Inicio de la campaña de supervisión: las UT necesitan registrar sus visitas a planta.',
+  'Pedido por memorándum de la jefatura de la unidad.',
+  'Reemplazo temporal por vacaciones o licencia del titular.',
+  'Apoyo temporal por alta carga de trabajo durante el cierre de mes.',
+  'Capacitación en el uso del aplicativo antes de su salida a producción.',
+  'Cambio de funciones aprobado por su jefatura.',
+  'Auditoría o revisión: acceso solo de consulta por un tiempo limitado.',
+  'Implementación por etapas: primero las unidades territoriales, luego la sede.',
+];
+
+@Component({
+  selector: 'app-dar-acceso',
+  imports: [Encabezado, Icono, FormsModule, Selector, AreaTexto, Avatar, RouterLink, Ayuda],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (paraUna(); as i) {
+      <app-encabezado [titulo]="'Dar acceso a ' + i.nombre" sub="Dos preguntas: qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar." />
+    } @else {
+      <app-encabezado titulo="Dar acceso" sub="Tres preguntas: qué acceso, a quién y hasta cuándo. A la derecha ves a quiénes les llegará antes de confirmar." />
+    }
+
+    <form class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]" (ngSubmit)="continuar()" novalidate>
+      <div class="columna space-y-4">
+        @if (paraUna(); as i) {
+          <section class="tarjeta flex flex-wrap items-center gap-3 p-4 animar-aparecer" aria-label="Persona elegida">
+            <app-avatar [nombre]="i.nombre" [tam]="40" />
+            <div class="min-w-0 flex-1">
+              <p class="text-[12px] text-tenue">Para</p>
+              <b class="block truncate text-[15px]">{{ i.nombre }}</b>
+              <small class="block truncate text-tenue">{{ tipoNombre(i.tipo) }} · {{ i.unidad }} · {{ yaTiene() }} {{ yaTiene() === 1 ? 'acceso' : 'accesos' }} hoy</small>
+            </div>
+            <button type="button" class="btn btn-sm" (click)="soltar.set(true)"><app-icono n="usuarios" [tam]="15" /> Elegir a otra persona</button>
+          </section>
+        }
+        <!-- 1. Qué -->
+        <section class="tarjeta tarjeta-cuerpo">
+          <h2 class="seccion-titulo flex items-center gap-2"><span class="paso-num">1</span> ¿Qué acceso vas a dar?</h2>
+          <div class="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <div>
+              <label class="etiqueta requerido" for="d-app">Aplicativo</label>
+              <app-selector idCampo="d-app" placeholder="Elige el aplicativo" [opciones]="apps()" [valor]="app()" (valorChange)="elegirApp($event)" [invalido]="intento() && !app()" />
+              <p class="mt-2 text-[12px] text-tenue">¿Es un aplicativo nuevo? Primero regístralo en <a routerLink="/admin/aplicativos/nuevo" class="enlace">Aplicativos</a> con sus perfiles.</p>
+            </div>
+            <div>
+              <span class="etiqueta requerido">Perfil</span>
+              @if (!app()) {
+                <p class="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-[13px] text-tenue">Elige primero el aplicativo.</p>
+              } @else {
+                <div class="grid gap-2" role="radiogroup" aria-label="Perfil">
+                  @for (p of perfiles(); track p.id) {
+                    <button type="button" role="radio" [attr.aria-checked]="perfil() === p.id" class="flex items-start gap-3 rounded-xl border p-2.5 text-left transition-colors" [class.border-marca-400]="perfil() === p.id" [class.bg-marca-50]="perfil() === p.id" [class.border-linea]="perfil() !== p.id" [class.hover:bg-slate-50]="perfil() !== p.id" (click)="perfil.set(p.id); ajustarTipos()">
+                      <span class="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border" [class.border-marca-600]="perfil() === p.id" [class.border-slate-300]="perfil() !== p.id">@if (perfil() === p.id) {<span class="size-2 rounded-full bg-marca-600"></span>}</span>
+                      <span class="min-w-0"><b class="block text-[13.5px]">{{ p.nombre }}@if (tienePerfil(p.id)) { <span class="i-neutra ml-1 align-[1px] !text-[11px]">Ya lo tiene</span> }</b><span class="block text-[12px] leading-snug text-tenue">{{ p.descripcion }}</span><span class="mt-0.5 block text-[11.5px] text-tenue">Para: {{ tiposTexto(p.tipos) }}</span></span>
+                    </button>
+                  } @empty {
+                    <p class="text-[13px] text-tenue">Este aplicativo no tiene perfiles que puedas dar.</p>
+                  }
+                </div>
+                @if (hayPrivilegiados()) {
+                  <p class="mt-2 flex gap-1.5 text-[12px] text-tenue"><app-icono n="candado" [tam]="13" class="mt-0.5 shrink-0" />Los perfiles del sistema de seguridad no salen aquí: se dan uno por uno desde la ficha de la persona.</p>
+                }
+              }
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. A quién -->
+        @if (!paraUna()) {
+        <section class="tarjeta tarjeta-cuerpo">
+          <h2 class="seccion-titulo flex items-center gap-2"><span class="paso-num">2</span> ¿A quién?</h2>
+          <div class="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="A quién">
+            @for (m of MODOS; track m.id) {
+              <button type="button" role="radio" [attr.aria-checked]="modo() === m.id" class="flex items-center gap-3 rounded-xl border p-3 text-left transition-colors" [class.border-marca-400]="modo() === m.id" [class.bg-marca-50]="modo() === m.id" [class.ring-2]="modo() === m.id" [class.ring-marca-100]="modo() === m.id" [class.border-linea]="modo() !== m.id" [class.hover:bg-slate-50]="modo() !== m.id" (click)="modo.set(m.id)">
+                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg" [class.bg-marca-600]="modo() === m.id" [class.text-white]="modo() === m.id" [class.bg-slate-100]="modo() !== m.id"><app-icono [n]="m.icono" [tam]="18" /></span>
+                <span class="min-w-0"><b class="block text-[13.5px]">{{ m.t }}</b><span class="block text-[12px] leading-snug text-tenue">{{ m.d }}</span></span>
+              </button>
+            }
+          </div>
+
+          @switch (modo()) {
+            @case ('grupo') {
+              <div class="mt-4 space-y-4">
+                <div>
+                  <span class="etiqueta">Tipo de usuario</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (t of tiposDisponibles(); track t.id) {
+                      <button type="button" class="permiso-chip" [class.activo]="tipos().includes(t.id)" [attr.aria-pressed]="tipos().includes(t.id)" (click)="alternarTipo(t.id)">
+                        @if (tipos().includes(t.id)) {<app-icono n="check" [tam]="13" />}{{ t.nombre }}
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div>
+                  <span class="etiqueta">¿De qué unidades?</span>
+                  @if (esOrg()) {
+                    <p class="text-[13px]"><app-icono n="edificio" [tam]="14" class="mr-1 align-[-2px] text-marca-700" /> Solo <b>{{ unidadOrg() }}</b> (tu unidad).</p>
+                  } @else {
+                    <div class="mb-2 flex flex-wrap gap-1.5">
+                      @for (r of RAPIDOS; track r.id) {
+                        <button type="button" class="chip-filtro" [class.activo]="rapidoActivo(r.id)" (click)="aplicarRapido(r.id)">{{ r.t }}</button>
+                      }
+                    </div>
+                    <app-selector idCampo="d-unidades" [multiple]="true" placeholder="O elige unidades una por una" [opciones]="unidadesOpc()" [valores]="unidades()" (valoresChange)="unidades.set($event)" />
+                    <p class="mt-1 text-[12px] text-tenue">Sin unidades elegidas = todas. Elegir Sede central incluye a las unidades que dependen de ella.</p>
+                  }
+                </div>
+                <label class="flex items-start gap-2.5 rounded-xl border border-linea bg-slate-50/60 p-3 text-[13.5px]">
+                  <input type="checkbox" name="automatica" class="mt-0.5 size-4 accent-marca-600" [ngModel]="automatica()" (ngModelChange)="automatica.set($event)" />
+                  <span><b>Dar también a quienes se registren después en este grupo</b><span class="block text-[12.5px] text-tenue">Así no hay que acordarse: la persona nueva lo recibe al crear su cuenta, con su registro en la bitácora.</span></span>
+                </label>
+              </div>
+            }
+            @case ('varias') {
+              <div class="mt-4 space-y-3">
+                <div>
+                  <label class="etiqueta requerido" for="d-varias">Personas</label>
+                  <app-selector idCampo="d-varias" [multiple]="true" placeholder="Busca por nombre, usuario o unidad" [opciones]="candidatos()" [valores]="subs()" (valoresChange)="subs.set($event)" [invalido]="intento() && !subs().length" />
+                </div>
+                @if (!esOrg()) {
+                  <div class="flex flex-wrap items-center gap-2 text-[12.5px]">
+                    <span class="text-tenue">Agregar de una vez a todos los de:</span>
+                    @for (u of unidadesConGente(); track u) {
+                      <button type="button" class="chip-filtro !py-1" (click)="agregarUnidad(u)"><app-icono n="mas" [tam]="12" /> {{ u }}</button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+            @case ('una') {
+              <div class="mt-4 max-w-lg">
+                <label class="etiqueta requerido" for="d-una">Persona</label>
+                <app-selector idCampo="d-una" placeholder="Busca por nombre, usuario o unidad" [opciones]="candidatos()" [valor]="una()" (valorChange)="una.set($event)" [invalido]="intento() && !una()" />
+              </div>
+            }
+          }
+        </section>
+        }
+
+        <!-- 3. Dónde y hasta cuándo -->
+        <section class="tarjeta tarjeta-cuerpo">
+          <h2 class="seccion-titulo flex items-center gap-2"><span class="paso-num">{{ paraUna() ? 2 : 3 }}</span> ¿Dónde aplica y hasta cuándo?</h2>
+          <div class="mt-3 grid gap-4 md:grid-cols-2">
+            <div>
+              <span class="etiqueta flex items-center gap-1.5">Ámbito <app-ayuda titulo="Ámbito" [texto]="AYUDA.ambito" /></span>
+              <label class="flex items-start gap-2 py-1 text-[13.5px]"><input type="radio" name="ambito" class="mt-0.5 size-4 accent-marca-600" value="propia" [ngModel]="ambitoModo()" (ngModelChange)="ambitoModo.set($event)" /><span>@if (personaUna(); as u) {<b>Su unidad: {{ u.unidad }}</b>} @else {<b>La unidad de cada persona</b>} <span class="i-ok ml-1">Recomendado</span><span class="block text-[12px] text-tenue">{{ personaUna() ? 'Verá y trabajará solo con lo de su unidad.' : 'Cada uno ve solo lo de su unidad.' }}</span></span></label>
+              @if (!esOrg()) {
+                <label class="flex items-start gap-2 py-1 text-[13.5px]"><input type="radio" name="ambito" class="mt-0.5 size-4 accent-marca-600" value="fijo" [ngModel]="ambitoModo()" (ngModelChange)="ambitoModo.set($event)" /><span><b>{{ personaUna() ? 'Otra unidad' : 'Un ámbito fijo para todos' }}</b></span></label>
+                @if (ambitoModo() === 'fijo') {
+                  <div class="mt-1 pl-6"><app-selector idCampo="d-ambito" placeholder="Elige el ámbito" [opciones]="ambitosOpc()" [valor]="ambitoFijo()" (valorChange)="ambitoFijo.set($event)" [invalido]="intento() && !ambitoFijo()" /></div>
+                }
+              }
+            </div>
+            <div>
+              <span class="etiqueta">Vence</span>
+              <div class="flex flex-wrap gap-1.5">
+                @for (v of VENCE; track v.id) {
+                  <button type="button" class="chip-filtro" [class.activo]="vence() === v.id" (click)="vence.set(v.id)">{{ v.t }}</button>
+                }
+              </div>
+              @if (vence() === 'fecha') {
+                <input type="date" name="fin" class="campo mt-2 max-w-52" [min]="manana" [ngModel]="fechaFin()" (ngModelChange)="fechaFin.set($event)" [attr.aria-invalid]="intento() && !hasta()" />
+              }
+              <p class="mt-2 text-[12px] text-tenue">{{ hasta() ? 'El ' + fecha(hasta()!) + ' deja de valer solo. Te avisamos 15 días antes para renovarlo.' : 'Queda hasta que alguien lo quite. Para accesos temporales, pon una fecha.' }}</p>
+            </div>
+          </div>
+          <div class="mt-4">
+            <label class="etiqueta requerido" for="d-motivo">Motivo</label>
+            <app-area-texto [valor]="motivo()" [min]="10" [max]="300" [textos]="MOTIVOS" (elegido)="motivo.set($event)">
+              <textarea id="d-motivo" name="motivo" class="campo min-h-20" maxlength="300" placeholder="Ej.: nuevo aplicativo de supervisión para las unidades territoriales" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" [attr.aria-invalid]="intento() && motivo().trim().length < 10"></textarea>
+            </app-area-texto>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Vista previa -->
+      <aside class="tarjeta tarjeta-cuerpo" aria-label="A quiénes les llegará" aria-live="polite">
+<div class="space-y-4 xl:sticky xl:top-20">
+        <p class="ey">Así quedará</p>
+        <div class="rounded-2xl bg-marca-50 p-4">
+          <p class="text-[34px] leading-none font-semibold text-marca-800 num">{{ resumen().dar }}</p>
+          <p class="mt-1 text-[13.5px] text-marca-900">{{ resumen().dar === 1 ? 'persona recibirá' : 'personas recibirán' }} <b>{{ perfilSel()?.nombre ?? 'el perfil' }}</b></p>
+          @if (appSel(); as a) {
+            <p class="text-[12px] text-marca-800/80">en {{ a }}</p>
+          }
+        </div>
+        @if (resumen().ya || resumen().no) {
+          <div class="grid grid-cols-2 gap-2 text-[12.5px]">
+            <div class="rounded-xl border border-linea p-2.5"><b class="num block text-[16px]">{{ resumen().ya }}</b><span class="text-tenue">ya lo tienen (se omiten)</span></div>
+            <div class="rounded-xl border border-linea p-2.5"><b class="num block text-[16px]">{{ resumen().no }}</b><span class="text-tenue">no pueden recibirlo</span></div>
+          </div>
+        }
+        @if (destinos().length) {
+          <ul class="divide-y divide-linea rounded-xl border border-linea">
+            @for (d of destinos().slice(0, 7); track d.sub) {
+              <li class="flex items-center gap-2.5 px-3 py-2">
+                <app-avatar [nombre]="nombre(d.sub)" [tam]="28" />
+                <span class="min-w-0 flex-1"><b class="block truncate text-[13px]">{{ nombre(d.sub) }}</b><small class="block truncate text-tenue">{{ d.estado === 'no' ? d.motivo : d.estado === 'ya' ? 'Ya lo tiene' : 'Ámbito: ' + d.ambito }}</small></span>
+                <span [class]="d.estado === 'dar' ? 'i-ok' : d.estado === 'ya' ? 'i-neutra' : 'i-aviso'">{{ d.estado === 'dar' ? 'Recibe' : d.estado === 'ya' ? 'Ya tiene' : 'No' }}</span>
+              </li>
+            }
+            @if (destinos().length > 7) {
+              <li class="px-3 py-2 text-center text-[12.5px] text-tenue">y {{ destinos().length - 7 }} más</li>
+            }
+          </ul>
+        } @else {
+          <p class="rounded-xl border border-dashed border-linea px-3 py-6 text-center text-[13px] text-tenue">Elige el perfil y a quién para ver la lista.</p>
+        }
+        <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-linea pt-3 text-[12.5px]">
+          <dt class="text-tenue">Ámbito</dt><dd>{{ ambito() === 'propia' ? (personaUna() ? personaUna()!.unidad : 'La unidad de cada persona') : ambito() || '—' }}</dd>
+          <dt class="text-tenue">Vence</dt><dd>{{ hasta() ? fecha(hasta()!) : 'Sin fecha de fin' }}</dd>
+          @if (modo() === 'grupo') {
+            <dt class="text-tenue">Nuevos</dt><dd>{{ automatica() ? 'Les llega solo' : 'No' }}</dd>
+          }
+        </dl>
+      </div>
+</aside>
+
+      <div class="space-y-3 xl:col-span-2">
+        @if (intento() && error()) {
+          <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ error() }}</p>
+        }
+        <div class="flex flex-wrap justify-end gap-2">
+          <a [routerLink]="ficha() ?? '/admin/accesos'" class="btn">Cancelar</a>
+          <button type="submit" class="btn-primario">Revisar y dar acceso <app-icono n="chevron-der" [tam]="16" /></button>
+        </div>
+      </div>
+    </form>
+  `,
+  styles: `
+    .paso-num { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 9999px; background: var(--color-marca-600); color: #fff; font-size: 12px; font-weight: 600; }
+  `,
+})
+export class DarAcceso implements OnInit {
+  private readonly seg = inject(SegApi);
+  private readonly idp = inject(Idp);
+  private readonly vig = inject(Vigilante);
+  private readonly acc = inject(Acciones);
+  private readonly borradores = inject(Borradores);
+  private readonly router = inject(Router);
+  private readonly ui = inject(Interfaz);
+  private readonly reloj = inject(Reloj);
+  readonly appQ = input<string>(undefined, { alias: 'app' });
+  readonly modoQ = input<string>(undefined, { alias: 'modo' });
+  /** Llega desde la ficha de una persona: ya viene elegida. */
+  readonly personaQ = input<string>(undefined, { alias: 'persona' });
+  private readonly refs = inject(Refs);
+  protected readonly fecha = fecha;
+  protected readonly MOTIVOS = MOTIVOS;
+  protected readonly AYUDA = AYUDA;
+  protected readonly tipoNombre = nombreTipo;
+  protected readonly MODOS: { id: Modo; t: string; d: string; icono: string }[] = [
+    { id: 'grupo', t: 'Un grupo', d: 'Ej.: todo el personal de las UT', icono: 'usuarios' },
+    { id: 'varias', t: 'Varias personas', d: 'Las eliges de una lista', icono: 'lista' },
+    { id: 'una', t: 'Una persona', d: 'Un acceso puntual', icono: 'usuario' },
+  ];
+  protected readonly RAPIDOS = [
+    { id: 'todas', t: 'Todas' },
+    { id: 'ut', t: 'Todas las UT' },
+    { id: 'sede', t: 'Toda la sede central' },
+    { id: 'cgc', t: 'Todos los comités' },
+  ];
+  protected readonly VENCE: { id: Vence; t: string }[] = [
+    { id: 'sin', t: 'Sin fecha de fin' },
+    { id: '30', t: '30 días' },
+    { id: '90', t: '90 días' },
+    { id: '180', t: '6 meses' },
+    { id: 'fecha', t: 'Elegir fecha' },
+  ];
+  protected readonly manana = new Date(Date.now() + DIA).toISOString().slice(0, 10);
+
+  protected readonly ctx = this.vig.contexto;
+  protected readonly esOrg = computed(() => this.ctx().rol === 'organizador');
+  protected readonly unidadOrg = computed(() => this.ctx().unidad ?? '');
+  private readonly yo = computed(() => this.idp.personaActual()?.sub ?? '');
+
+  /** Persona que viene de su ficha (si se puede administrar). */
+  protected readonly fija = computed(() => {
+    const sub = this.refs.resolver('identidad', this.personaQ());
+    const i = sub ? this.idp.identidad(sub) : undefined;
+    return i && i.estado !== 'baja' && i.sub !== this.yo() && this.visibles().some((v) => v.sub === i.sub) ? i : null;
+  });
+  /** Elegir a otra persona: vuelve a las tres preguntas. */
+  protected readonly soltar = signal(false);
+  protected readonly paraUna = computed(() => (this.soltar() ? null : this.fija()));
+  protected readonly ficha = computed(() => (this.fija() ? `/admin/identidades/${this.personaQ()}` : null));
+
+  protected readonly app = linkedSignal(() => this.appQ() ?? '');
+  protected readonly perfil = signal('');
+  protected readonly modo = linkedSignal<Modo>(() => (this.fija() ? 'una' : ['grupo', 'varias', 'una'].includes(this.modoQ() ?? '') ? (this.modoQ() as Modo) : 'grupo'));
+  protected readonly tipos = signal<TipoUsuarioId[]>(['personal_pae']);
+  protected readonly unidades = signal<string[]>([]);
+  protected readonly automatica = signal(true);
+  protected readonly subs = signal<string[]>([]);
+  protected readonly una = linkedSignal(() => this.fija()?.sub ?? '');
+  protected readonly ambitoModo = signal<'propia' | 'fijo'>('propia');
+  protected readonly ambitoFijo = signal('');
+  protected readonly vence = signal<Vence>('sin');
+  protected readonly fechaFin = signal('');
+  protected readonly motivo = signal('');
+  protected readonly intento = signal(false);
+
+  /** Perfiles que este administrador puede dar en lote (nunca los privilegiados). */
+  private readonly dables = computed(() => {
+    const t = this.personaUna()?.tipo;
+    return this.seg.catalogo().filter((p) => !p.privilegiado && (!t || p.tipos.includes(t)) && (!this.esOrg() || this.seg.delegable(this.ctx().delegacion, p.id)));
+  });
+  /** La persona elegida cuando es una persona (sirve para mostrar solo lo que le sirve). */
+  protected readonly personaUna = computed(() => (this.modo() === 'una' && this.una() ? (this.idp.identidad(this.una()) ?? null) : null));
+  private readonly suyos = computed(() => new Set(this.personaUna() ? this.seg.asignacionesDe(this.personaUna()!.sub).map((a) => a.perfil) : []));
+  protected readonly yaTiene = computed(() => this.suyos().size);
+  protected readonly apps = computed<OpcionSelector[]>(() => {
+    const ids = new Set(this.dables().map((p) => p.app));
+    return this.idp
+      .clientes()
+      .filter((c) => ids.has(c.clientId) && c.estado === 'activo')
+      .map((c) => ({ valor: c.clientId, etiqueta: c.nombre, detalle: `${this.dables().filter((p) => p.app === c.clientId).length} perfiles` }));
+  });
+  protected readonly perfiles = computed(() => this.dables().filter((p) => p.app === this.app()));
+  protected readonly hayPrivilegiados = computed(() => this.seg.catalogo().some((p) => p.app === this.app() && p.privilegiado));
+  protected readonly perfilSel = computed(() => this.seg.perfil(this.perfil()));
+  protected readonly appSel = computed(() => (this.app() ? (this.idp.cliente(this.app())?.nombre ?? '') : ''));
+  protected readonly tiposDisponibles = computed(() => {
+    const p = this.perfilSel();
+    const permit = this.esOrg() ? (this.ctx().delegacion?.tipos ?? []) : TIPOS_USUARIO.map((t) => t.id);
+    return TIPOS_USUARIO.filter((t) => permit.includes(t.id) && (!p || p.tipos.includes(t.id)));
+  });
+  private readonly visibles = computed(() => this.seg.visiblesPara(this.yo()).filter((i) => i.estado !== 'baja'));
+  protected readonly candidatos = computed<OpcionSelector[]>(() => {
+    const p = this.perfilSel();
+    return this.visibles()
+      .filter((i) => i.sub !== this.yo() && (!p || p.tipos.includes(i.tipo)))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre))
+      .map((i) => ({ valor: i.sub, etiqueta: i.nombre, detalle: `${nombreTipo(i.tipo)} · ${i.unidad}`, grupo: i.unidad }));
+  });
+  protected readonly unidadesOpc = computed<OpcionSelector[]>(() => this.seg.unidadesActivas().filter((u) => u.tipo !== 'oficina').map((u) => ({ valor: u.nombre, etiqueta: u.nombre, detalle: nombreTipoUnidad(u.tipo), grupo: nombreTipoUnidad(u.tipo) })));
+  protected readonly ambitosOpc = computed<OpcionSelector[]>(() => this.seg.ambitos().map((a) => ({ valor: a, etiqueta: a })));
+  protected readonly unidadesConGente = computed(() => {
+    const c = new Map<string, number>();
+    for (const o of this.candidatos()) c.set(o.grupo!, (c.get(o.grupo!) ?? 0) + 1);
+    return [...c.entries()].filter(([, n]) => n > 1).map(([u]) => u).slice(0, 6);
+  });
+
+  protected readonly ambito = computed(() => (this.esOrg() || this.ambitoModo() === 'propia' ? 'propia' : this.ambitoFijo()));
+  protected readonly hasta = computed<number | undefined>(() => {
+    const v = this.vence();
+    if (v === 'sin') return undefined;
+    if (v === 'fecha') return this.fechaFin() ? new Date(`${this.fechaFin()}T23:59:00`).getTime() : undefined;
+    return this.reloj.ahora() + Number(v) * DIA;
+  });
+  private readonly unidadesGrupo = computed(() => (this.esOrg() ? [this.unidadOrg()] : this.unidades()));
+  /** A quiénes apunta, según el modo elegido. */
+  private readonly elegidos = computed<string[]>(() => {
+    const m = this.modo();
+    if (m === 'una') return this.una() ? [this.una()] : [];
+    if (m === 'varias') return this.subs();
+    const visibles = new Set(this.visibles().map((i) => i.sub));
+    return this.seg.personasDelGrupo(this.tipos(), this.unidadesGrupo()).filter((i) => visibles.has(i.sub)).map((i) => i.sub);
+  });
+  protected readonly destinos = computed(() => {
+    if (!this.perfil() || (this.ambito() !== 'propia' && !this.ambito())) return [];
+    const orden = { dar: 0, ya: 1, no: 2 };
+    return this.seg.revisarDestinos(this.perfil(), this.elegidos(), this.ambito(), this.yo()).sort((a, b) => orden[a.estado] - orden[b.estado] || this.nombre(a.sub).localeCompare(this.nombre(b.sub)));
+  });
+  protected readonly resumen = computed(() => {
+    const d = this.destinos();
+    return { dar: d.filter((x) => x.estado === 'dar').length, ya: d.filter((x) => x.estado === 'ya').length, no: d.filter((x) => x.estado === 'no').length };
+  });
+  protected readonly error = computed(() => {
+    if (!this.app() || !this.perfil()) return 'Elige el aplicativo y el perfil.';
+    if (this.modo() === 'grupo' && !this.tipos().length) return 'Elige al menos un tipo de usuario.';
+    if (this.modo() === 'varias' && !this.subs().length) return 'Elige al menos una persona.';
+    if (this.modo() === 'una' && !this.una()) return 'Elige a la persona.';
+    if (this.ambito() !== 'propia' && !this.ambito()) return 'Elige el ámbito.';
+    if (this.vence() === 'fecha' && !this.hasta()) return 'Elige la fecha de fin.';
+    if (this.motivo().trim().length < 10) return 'Escribe el motivo (al menos 10 caracteres).';
+    if (!this.resumen().dar && !(this.modo() === 'grupo' && this.automatica())) return 'Nadie recibiría el acceso con lo que elegiste.';
+    return '';
+  });
+
+  ngOnInit(): void {
+    const f = this.fija();
+    this.ui.fijar('Dar acceso', f ? [MIGA_ADMIN, { t: 'Usuarios', url: '/admin/identidades' }, { t: f.nombre, url: this.ficha()! }, { t: 'Dar acceso' }] : [MIGA_ADMIN, MIGA_ACC, { t: 'Dar acceso' }]);
+    if (this.app() && this.perfiles().length === 1) this.perfil.set(this.perfiles()[0].id);
+  }
+  protected nombre(sub: string): string {
+    return this.idp.identidad(sub)?.nombre ?? sub;
+  }
+  protected tienePerfil(id: string): boolean {
+    return this.suyos().has(id);
+  }
+  protected tiposTexto(t: TipoUsuarioId[]): string {
+    return t.map((x) => nombreTipo(x)).join(', ');
+  }
+  protected elegirApp(id: string): void {
+    this.app.set(id);
+    this.perfil.set(this.perfiles().length === 1 ? this.perfiles()[0].id : '');
+    this.ajustarTipos();
+  }
+  /** Deja solo los tipos de usuario que el perfil admite. */
+  protected ajustarTipos(): void {
+    const ok = this.tiposDisponibles().map((t) => t.id);
+    const l = this.tipos().filter((t) => ok.includes(t));
+    this.tipos.set(l.length ? l : ok.slice(0, 1));
+  }
+  protected alternarTipo(t: TipoUsuarioId): void {
+    this.tipos.update((l) => (l.includes(t) ? l.filter((x) => x !== t) : [...l, t]));
+  }
+  private conjunto(id: string): string[] {
+    const act = this.seg.unidadesActivas();
+    if (id === 'ut') return act.filter((u) => u.tipo === 'ut').map((u) => u.nombre);
+    if (id === 'cgc') return act.filter((u) => u.tipo === 'cgc').map((u) => u.nombre);
+    if (id === 'sede') return ['Sede central'];
+    return [];
+  }
+  protected rapidoActivo(id: string): boolean {
+    const a = [...this.unidades()].sort().join('|');
+    return a === [...this.conjunto(id)].sort().join('|');
+  }
+  protected aplicarRapido(id: string): void {
+    this.unidades.set(this.conjunto(id));
+  }
+  protected agregarUnidad(u: string): void {
+    const nuevos = this.candidatos().filter((o) => o.grupo === u).map((o) => o.valor);
+    this.subs.update((l) => [...new Set([...l, ...nuevos])]);
+  }
+  protected continuar(): void {
+    this.intento.set(true);
+    if (this.error()) return;
+    const b: BorradorAccesos = {
+      perfil: this.perfil(),
+      subs: this.elegidos(),
+      ambito: this.ambito(),
+      hasta: this.hasta(),
+      motivo: this.motivo().trim(),
+      modo: this.modo(),
+      ...(this.paraUna() ? { ficha: this.ficha()!, persona: this.personaQ() } : {}),
+      ...(this.modo() === 'grupo' ? { grupo: { tipos: this.tipos(), unidades: this.unidadesGrupo(), automatica: this.automatica() } } : {}),
+    };
+    const id = this.borradores.guardar('accesos', b);
+    void this.router.navigateByUrl(this.acc.url('dar-accesos', id));
+  }
+}
+

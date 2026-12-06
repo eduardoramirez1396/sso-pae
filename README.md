@@ -1,1 +1,185 @@
-# sso-pae
+# SGI-PAE · Ingreso único (prototipo de SSO)
+
+Prototipo **solo de front-end** del ingreso único del Sistema de Gestión Integral del PAE (SGI-PAE).
+No hay backend ni base de datos: todo se simula en el navegador (memoria + `localStorage`).
+Los datos son **ficticios**: no hay DNI, nombres reales ni RUC completos.
+
+Hecho con Angular 22 (standalone, signals, zoneless), TypeScript estricto y Tailwind CSS 4.
+
+## Cómo levantarlo
+
+```bash
+cd sso-propuesta
+source ~/.nvm/nvm.sh && nvm use 22
+npm install
+npx ng serve --port 4320
+```
+
+Abre http://localhost:4320. Contraseña de todos los perfiles de prueba: `Clave.Demo.2026`.
+
+Para compilar: `npx ng build`.
+
+**Correos de prueba (opcional):** si tienes [Mailpit](https://mailpit.axllent.org) en `localhost:8025`, los códigos
+de doble factor también llegan ahí. El servidor de desarrollo los envía por el proxy `/mailpit` (`proxy.conf.json`).
+Sin Mailpit, el código se ve igual en el buzón simulado de la pantalla de verificación.
+
+## Cómo se empieza
+
+En el ingreso, la pestaña **Perfiles de prueba** pone la contraseña con un clic y **se detiene en el doble factor**:
+hay que escribir el código del correo o de la app autenticadora (se ve en el buzón simulado y, si está, en Mailpit).
+
+| Perfil | Qué puede hacer |
+|---|---|
+| **Lucía Ferrer** · Oficial de seguridad | Es el súper administrador: toda la consola. Publica políticas, desbloquea, reactiva, rota claves y registra aplicativos. |
+| **Martín Rojas** · Administrador de accesos | Identidades, aplicativos, cuentas de servicio. No publica políticas ni desbloquea. |
+| **Carmen Aliaga** · Organizadora de UT Amazonas | Administración delegada: crea, importa, suspende y da accesos solo en su unidad. Lo que crea queda **por aprobar**. |
+| **Jorge Paredes** · Miembro de CGC | Su política deja el doble factor como opcional. |
+| **Elena Campos** · Proveedora | Externa. Código al correo en cada ingreso. |
+| **Raúl Mendoza** · Personal en campo | Sesión de 12 h, app autenticadora, sesión sin señal (anulación pendiente). |
+
+### Orden de puesta en marcha
+
+El Resumen muestra la ruta en 6 pasos (el menú de Configuración lleva el número de paso):
+
+1. **Unidades** (Oficial de seguridad): sede central, oficinas de la sede, UT, comités y empresas: todo es una unidad. Todo selector de unidad sale de aquí.
+2. **Aplicativos y perfiles** (Administrador de accesos): registrar el aplicativo, su estructura y sus perfiles.
+3. **Políticas de ingreso** (Oficial de seguridad): doble factor, duración de sesión, bloqueo y renovación de clave por tipo de usuario.
+4. **Organizadores** (Oficial de seguridad): una persona por unidad que administra a su gente, con límites.
+5. **Personas y accesos** (organizadores y administradores): altas, importación y **Dar acceso** por grupo.
+6. **Revisión** (Oficial de seguridad): accesos por vencer, bitácora y reportes.
+
+## Qué simula cada pantalla
+
+### Ingreso único (idp)
+- **`/sso/ingreso`**: perfiles de un clic o usuario y contraseña. Mensaje genérico que no revela si la cuenta existe.
+  Bloqueo al llegar a los intentos de la política (5 por defecto) con correo de aviso.
+- **`/sso/verificacion`**: segundo factor según el tipo de usuario. Código de 6 cifras al correo (vence en 5 min,
+  sirve una vez, se guarda solo su huella), reenvío con espera de 30 s y máximo 3, o TOTP (RFC 6238) con registro
+  de la app la primera vez. Un código errado cuenta como intento fallido.
+- **`/sso/recuperar`** y **`/sso/restablecer`**: enlace de un solo uso por correo (mismo mensaje exista o no la cuenta)
+  y reglas de la contraseña nueva.
+- **`/sso/authorize`**: endpoint de autorización OIDC con pantalla de carga. Revisa aplicativo, dirección de retorno
+  exacta, PKCE S256 y sesión. Errores en español sin redirección abierta.
+- **Cerrar sesión en todo**: la confirmación sale en el menú de la cuenta. Cierra la sesión del idp, avisa a los
+  aplicativos (lista de anulaciones) y vuelve al ingreso con el resumen. `/sso/salir` es el endpoint de cierre que
+  usan los aplicativos.
+
+### Portal
+- **Inicio**: lanzador con los aplicativos según los perfiles (leídos del seg-api), datos de la sesión y actividad.
+- **Mi pase de ingreso** (`/credencial`): en palabras simples, el pase que reciben los aplicativos (quién eres, cómo
+  entraste, hasta cuándo vale, firmado por el SGI-PAE) y lo que el sistema comprobó. El detalle técnico va plegado:
+  el JWT ES256 campo por campo, firma comprobada con el JWKS, consulta a `/autorizacion/mi-contexto` y prueba de un
+  pase alterado (firma inválida y 401 del seg-api).
+- **Solicitar acceso** (`/solicitudes`): quien ya tiene cuenta pide un perfil (aplicativo, perfil, ámbito y para qué)
+  y ve el estado de sus pedidos; puede cancelar los pendientes. Desde Sin perfil en un aplicativo se llega aquí.
+- **Mi cuenta**: datos, cambio de contraseña en dos pasos (anula las otras sesiones), sesiones propias e historial.
+- **Avisos de sesión**: franja tu sesión está por cerrarse con Seguir conectado, y cierre por inactividad o por duración.
+- **Una sola sesión / una sola ventana**: un ingreso nuevo anula la sesión anterior y avisa; si abres otra pestaña,
+  la anterior queda en pausa (BroadcastChannel).
+- **Varios perfiles**: si la persona tiene más de un perfil, al entrar elige con cuál trabajar (`/perfil`) y puede
+  cambiarlo desde la cabecera sin cerrar sesión. La cabecera tiene buscador rápido de páginas (⌘K / Ctrl K).
+
+### Aplicativos cliente de ejemplo (`/app/...`)
+SGI-PAE · Operación, Portal de proveedores, Comités de compra y los que registres. Cada uno guarda su estado aparte
+(como otro dominio). Si la persona tiene varios perfiles en el aplicativo, primero elige uno y luego puede cambiarlo
+desde la barra de color sin volver a ingresar.
+- **Mi trabajo**: los módulos, opciones y acciones del aplicativo (leídos del seg-api). Cada acción llama a
+  `/autorizacion/decidir` y muestra Permitido o Denegado con los pasos; si otro perfil suyo la permite, ofrece cambiar.
+- **Cómo entraste**: los 6 pasos de OIDC con PKCE (PKCE y state, redirección, código, canje con `code_verifier`,
+  validación con el JWKS en caché, permisos) y el `id_token`. Hay salida local y salida global.
+
+### Consola de seguridad (`/admin`)
+El menú se agrupa en **Administración** (el día a día: Resumen, Solicitudes, Usuarios, Accesos, Sesiones activas),
+**Configuración** (lo que se hace al inicio, con su número de paso: Unidades, Aplicativos y claves, Políticas de ingreso,
+Organizadores) y **Auditoría** (Revisión de accesos, Bitácora, Reportes).
+- **Unidades**: catálogo de unidades (sede, oficinas de la sede, UT, comités CGC y empresas), con de qué unidad depende cada una (las UT y
+  las empresas no dependen de ninguna), región, personas y organizador. Crear, editar y desactivar (no se puede cambiar
+  el nombre ni el tipo de una unidad en uso). Los nombres se escriben y se listan en mayúscula. El código se sugiere
+  libre según el tipo (UT-22, CGC-01-3, PRV-4512, SC-LOG) y, si se escribe uno que ya existe, se ofrece uno libre.
+  **Tipos de unidad**: además de los del sistema, se pueden agregar tipos (desde la caja Otro tipo de unidad o en
+  Unidades › Tipos de unidad), marcando si dependen de otro tipo, si su gente es de fuera del PAE, su ícono y el inicio
+  de sus códigos. Se editan, y se eliminan si ninguna unidad los usa.
+- **Accesos**: todos los accesos con su vencimiento (vigente, por vencer en 15 días, vencido) y cómo llegó (a mano o por
+  grupo). Renovar 30, 90 o 365 días, quitar la fecha de fin, quitar el acceso. **Dar acceso** en 3 pasos: aplicativo y
+  perfil → a quién (un grupo por tipo y unidades, varias personas o una) → ámbito, vencimiento y motivo, con vista previa
+  de cuántos lo recibirán. Desde la ficha de un usuario llega con la persona elegida (solo dos preguntas) y, al
+  confirmar, vuelve a su ficha. Un grupo puede seguir dándose solo a quienes se registren después. Los perfiles privilegiados
+  no se dan en bloque.
+- **Resumen**: cifras y lo que requiere atención (solicitudes por decidir, altas por aprobar, bloqueadas, inactivas, secretos por rotar).
+- **Solicitudes**: accesos pedidos, altas por aprobar e historial. Aprobar da el perfil al instante; rechazar pide motivo.
+  Separación de funciones: ni quien pide ni quien recibe el acceso pueden aprobarlo. El organizador solo decide los de su unidad.
+- **Organizadores**: nombrar a una persona organizadora de una unidad (p. ej. UT Amazonas) con lo que puede hacer
+  (crear usuarios con aprobación, suspender, dar de baja, cerrar sesiones, dar accesos), los tipos de usuario, los
+  aplicativos y **los perfiles exactos** que puede dar, siempre con el ámbito de su unidad y nunca perfiles de seguridad.
+- **Usuarios**: tabla con filtros por estado y tipo, búsqueda, orden mayor a menor, paginación, menú ⋮ (con Dar acceso)
+  y clic derecho. Alta, **importación CSV** con validación por fila, **aprobación** de altas pedidas por organizadores,
+  suspensión, reactivación, baja, desbloqueo, cierre de sesiones, accesos y **nombrar organizador** (administración
+  delegada con límites). En el alta, la unidad que no existe se crea en una ventana sin perder lo escrito, y se ve qué
+  accesos le llegarán solos por su grupo. La **ficha** dice en palabras simples lo que puede usar (con Dar acceso y
+  sugerencias de aplicativos que aún no tiene), cómo ingresa, dónde tiene sesión abierta, lo último que pasó y su
+  actividad de 30 días. Los perfiles de la consola (permisos altos) se dan solo desde la ficha, uno por uno.
+- **Revisión de accesos**: cada cierto tiempo, cada responsable confirma si su gente aún necesita sus accesos
+  (Mantener o Quitar, con sugerencias). Quitar es inmediato; al cerrar, lo no revisado se mantiene o se quita según se
+  eligió. Resultado descargable.
+- **Políticas**: una por tipo de usuario. Solo el Oficial de seguridad publica (si entras como Administración de
+  accesos, un aviso ofrece cambiar de perfil). **Historial de versiones** con lo que cambió en cada una, ver cómo quedó,
+  **comparar dos versiones** campo por campo y **restaurar** valores anteriores (se publica como versión nueva).
+- **Sesiones activas**: quién está en línea, inactivo o sin señal; anular una sesión o todas las de una persona.
+- **Aplicativos y claves**: registrar un **aplicativo nuevo con un asistente de 3 pasos** en una sola confirmación:
+  datos y direcciones, estructura (módulos, opciones y acciones; se puede copiar de otro aplicativo) y perfiles con
+  sus permisos. Detalle por aplicativo con pestañas: resumen, estructura en árbol, perfiles y permisos (matriz),
+  personas y probar permiso. Editar datos, activar/desactivar, claves de firma (JWKS) y cuentas de servicio.
+  Los selectores buscan mientras escribes y dejan **crear** lo que no está en la lista. Campos obligatorios con `*` rojo.
+- **Bitácora**: ingreso, salida, fallido, bloqueo, desbloqueo, anulación y cambios de administración. Solo se agrega.
+  Comprueba que **ningún código de doble factor** aparezca. Exportación CSV.
+- **Reportes de auditoría**: accesos vigentes, cuentas privilegiadas, cuentas inactivas, fallidos y bloqueos, cambios
+  de accesos, accesos negados, solicitudes y organizadores vigentes. Periodo (7, 30, 90 días o todo) y exportación CSV
+  (cada exportación queda en la bitácora; se neutralizan fórmulas en las celdas).
+
+Los campos de texto largo (motivo, justificación, sustento) tienen **contador** (mínimo y máximo) y un botón de
+**sugerencias** que escribe un texto frecuente en el campo (cada toque trae otro; se puede deshacer; simulado, sin IA
+real). Los términos difíciles (ámbito, tipo de usuario, acceso, organizador…) tienen un **?** con una explicación corta.
+Mientras algo carga se ve el **logo con tres órbitas** (rojo, verde y azul) al centro de la pantalla, en cualquier
+tamaño. Las tarjetas que van lado a lado siempre terminan a la misma altura.
+
+Toda acción pasa por una **pantalla de confirmación** con lo que va a pasar y, cuando corresponde, el motivo.
+Los identificadores de la URL son **referencias opacas** que solo valen en la pestaña: si se alteran, se niega y
+queda en la bitácora.
+
+## Requisitos cubiertos
+
+| Requisito | Dónde se ve |
+|---|---|
+| **RQ-AUT-01** Ingreso único según el tipo de usuario | Ingreso, lanzador y aplicativos `/app/...` sin volver a escribir la contraseña |
+| **RQ-AUT-02** Doble factor según la política | Verificación por correo o TOTP; Jorge (CGC) sin doble factor obligatorio |
+| **RQ-AUT-03** Perfil del sistema de seguridad exige app autenticadora | Lucía y Martín; al dar un perfil privilegiado se marca `exigeAutenticador` |
+| **RQ-AUT-04** Contraseña con algoritmo adaptativo y sal | PBKDF2-SHA512, 100 000 iteraciones, sal de 128 bits (WebCrypto) |
+| **RQ-AUT-05** Bloqueo por intentos fallidos | Intentos de la política, correo de aviso, desbloqueo solo del oficial |
+| **RQ-AUT-06** Políticas parametrizables con versión y sustento | Editor de políticas con diferencias, impacto e historial |
+| **RQ-AUT-07** Inactividad y suspensión | Cierre por inactividad, aviso previo, suspensión manual y por días sin ingreso |
+| **RQ-AUT-08** Cuentas de servicio con rotación | Rotación de secreto (solo huella), `client_credentials` de prueba |
+| **RQ-AUT-09** Credencial sin señal, anulable | Sesión de Raúl en campo: anulación pendiente hasta reconectar |
+| **RQ-AUT-10** Credencial sin perfiles ni documento | Mi credencial: solo sub, tipo_usuario, amr, name, exp; permisos en `/autorizacion/mi-contexto` |
+| **RQ-AUT-11** Directorio institucional (LDAPS) | Opcional, solo personal interno, **por confirmar con la UTI (P-42)**; simulación de caída en `/demo` (ruta oculta, fuera del menú) |
+| **RQ-IDE-05** Suspender y reactivar | Identidades: suspender (admin u organizador) y reactivar (solo oficial) |
+
+## Qué es simulado
+
+- **idp** (quién eres) y **seg-api** (qué puedes) son servicios en el navegador. En producción, la consola sería el
+  cliente `seg-web` y la API estaría en el servidor.
+- Las credenciales son JWT **firmados de verdad** con ES256 (WebCrypto) y se validan con un JWKS simulado.
+  PKCE S256 y TOTP también son reales.
+- El correo es un **buzón simulado** y el teléfono una **app autenticadora simulada**.
+- El reloj se puede adelantar para ver vencimientos.
+- Fuera de alcance: Clave SOL, ID Gob.pe, RENIEC, SUNAT y autorregistro.
+- Los colores (verde y naranja) están en `src/styles.css` (`--color-marca-*`, `--color-acento-*`) para cambiarlos
+  por los colores oficiales del PAE.
+
+## Estructura
+
+```
+src/app/
+  nucleo/    idp, seg-api, OIDC cliente, cripto, bitácora, acciones con confirmación, vigilante de sesión
+  ui/        marco, tabla reutilizable, menú contextual, avisos, iconos, componentes comunes
+  paginas/   sso (ingreso), portal, apps (clientes de ejemplo), admin (consola)
+```

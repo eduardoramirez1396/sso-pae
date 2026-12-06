@@ -1,0 +1,9 @@
+{
+  "/mailpit": {
+    "target": "http://localhost:8025",
+    "secure": false,
+    "changeOrigin": true,
+    "headers": { "Origin": "http://localhost:8025" },
+    "pathRewrite": { "^/mailpit": "" }
+  }
+}

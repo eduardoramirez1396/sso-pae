@@ -1,0 +1,1104 @@
+import { inject, Injectable } from '@angular/core';
+import { Actor, diferencias, Idp } from './idp';
+import { Permiso, SegApi, NOMBRE_PERMISO_DELEGADO } from './seg-api';
+import { Borradores, Miga, Refs, TipoRef } from './ui-estado';
+import { fecha, fechaHora, Reloj } from './reloj';
+import { ClienteOidc, CuentaServicio, DecisionRevision, ModuloApp, Politica, TipoUsuarioId, PermisosDelegados, Unidad } from './modelo';
+import { ambitoDe, nombreTipo, nombreTipoUnidad } from './semilla';
+import { ubicacionTexto } from './ubigeo';
+import { Notificaciones } from './externos';
+import { BorradorEstructura, BorradorPerfil, EdicionAplicativo } from './edicion-app';
+import { rutasDe } from './semilla';
+
+export interface VistaConfirmacion {
+  titulo: string;
+  descripcion: string;
+  objeto: { titulo: string; subtitulo: string; datos: [string, string][] };
+  consecuencias: string[];
+  motivo: boolean;
+  confirmar: string;
+  tono: 'primario' | 'peligro' | 'aviso';
+  casilla?: string;
+  icono: string;
+  migas: Miga[];
+  volver: string;
+}
+
+interface DefAccion {
+  tipoRef: TipoRef;
+  permiso?: Permiso;
+  vista(id: string): VistaConfirmacion | null;
+  autorizado(id: string, actorSub: string): boolean;
+  ejecutar(id: string, motivo: string, actor: Actor): Promise<{ mensaje: string; ir: string }>;
+}
+
+export interface BorradorIdentidad {
+  nombre: string;
+  usuario: string;
+  correo: string;
+  tipo: TipoUsuarioId;
+  unidad: string;
+  cargo: string;
+  perfiles: string[];
+  /** Ámbito de cada acceso inicial (perfil → ámbito). Si falta, se usa el de su unidad. */
+  ambitos?: Record<string, string>;
+  /** Accesos que le llegarán solos por su grupo (texto para mostrar). */
+  automaticos?: string[];
+}
+
+export interface BorradorAcceso {
+  sub: string;
+  perfil: string;
+  ambito: string;
+}
+
+export interface BorradorDelegacion {
+  sub: string;
+  unidad: string;
+  tipos: TipoUsuarioId[];
+  permisos: PermisosDelegados;
+  apps: string[];
+  perfiles?: string[];
+  hasta: number;
+}
+
+export type BorradorAplicativo = ClienteOidc & {
+  perfiles?: string[];
+  tiposPerfil?: TipoUsuarioId[];
+  /** Alta completa desde el asistente: estructura y perfiles con permisos en una sola confirmación. */
+  estructura?: ModuloApp[];
+  perfilesNuevos?: { nombre: string; tipos: TipoUsuarioId[]; permisos: string[] }[];
+};
+
+export interface BorradorUnidad {
+  id?: string;
+  nombre: string;
+  abreviatura?: string;
+  tipo: Unidad['tipo'];
+  padre?: string;
+  codigo: string;
+  region?: string;
+  provincia?: string;
+  distrito?: string;
+}
+
+/** Dar un perfil a varias personas o a un grupo de una sola vez. */
+export interface BorradorAccesos {
+  perfil: string;
+  subs: string[];
+  ambito: string; // propia = la unidad de cada persona
+  hasta?: number;
+  motivo: string;
+  modo: 'grupo' | 'varias' | 'una';
+  grupo?: { tipos: TipoUsuarioId[]; unidades: string[]; automatica: boolean };
+  /** Si se empezó desde la ficha de la persona: se vuelve ahí al terminar. */
+  ficha?: string;
+  persona?: string;
+}
+
+export interface BorradorRenovacion {
+  aid: string;
+  hasta?: number;
+}
+
+/** Abrir una revisión periódica de accesos. */
+export interface BorradorRevision {
+  nombre: string;
+  unidades: string[];
+  apps: string[];
+  dias: number;
+  siNoResponde: DecisionRevision;
+}
+
+/** Decisiones de quien revisa: por acceso, mantener o quitar. */
+export interface BorradorDecisiones {
+  rv: string;
+  decisiones: Record<string, DecisionRevision>;
+}
+
+export interface BorradorPolitica {
+  politica: Omit<Politica, 'version' | 'publicada' | 'autor'>;
+  cerrarSesiones: boolean;
+}
+
+/**
+ * Registro de acciones con pantalla de confirmación. Toda acción pasa por aquí: se muestra
+ * qué va a pasar, a quién afecta, se pide motivo cuando corresponde y se comprueba el permiso.
+ */
+@Injectable({ providedIn: 'root' })
+export class Acciones {
+  private readonly idp = inject(Idp);
+  private readonly seg = inject(SegApi);
+  private readonly refs = inject(Refs);
+  private readonly borradores = inject(Borradores);
+  private readonly reloj = inject(Reloj);
+  private readonly notif = inject(Notificaciones);
+  private readonly edicion = inject(EdicionAplicativo);
+
+  private readonly MIGA_ID: Miga = { t: 'Usuarios', url: '/admin/identidades' };
+
+  private persona(sub: string) {
+    const i = this.idp.identidad(sub);
+    if (!i) return null;
+    return {
+      i,
+      objeto: {
+        titulo: i.nombre,
+        subtitulo: `${i.cargo} · ${i.unidad}`,
+        datos: [
+          ['Usuario', i.usuario],
+          ['Tipo de usuario', nombreTipo(i.tipo)],
+          ['Estado', estadoTexto(i)],
+          ['Sesiones abiertas', String(this.idp.sesionesDe(sub).filter((s) => s.estado === 'activa').length)],
+        ] as [string, string][],
+      },
+      migas: [{ t: 'Administración', url: '/admin' }, this.MIGA_ID, { t: i.nombre, url: `/admin/identidades/${this.refs.de('identidad', sub)}` }] as Miga[],
+      volver: `/admin/identidades/${this.refs.de('identidad', sub)}`,
+    };
+  }
+
+  private sobreIdentidad(permiso: Permiso, id: string, actorSub: string): boolean {
+    const i = this.idp.identidad(id);
+    return !!i && this.seg.puede(actorSub, permiso, i);
+  }
+
+  private puedeRegla(id: string, a: string): boolean {
+    const r = this.seg.regla(id);
+    const c = this.seg.contexto(a);
+    if (!r || r.estado !== 'vigente' || !c.permisos.has('accesos.asignar')) return false;
+    return c.rol !== 'organizador' || (this.seg.delegable(c.delegacion, r.perfil) && r.unidades.length === 1 && r.unidades[0] === c.unidad);
+  }
+
+  private vistaRegla(id: string, quitar: boolean): VistaConfirmacion | null {
+    const r = this.seg.regla(id);
+    const p = r ? this.seg.perfil(r.perfil) : undefined;
+    if (!r || !p) return null;
+    const n = this.seg.accesosDeRegla(id).length;
+    return {
+      titulo: quitar ? `Retirar el grupo ${r.id} y quitar el acceso a ${n}` : `Retirar el grupo ${r.id}`,
+      descripcion: `${p.nombre} de ${this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO'} para ${r.tipos.map(nombreTipo).join(', ') || 'todos los tipos'} de ${r.unidades.join(', ') || 'todas las unidades'}.`,
+      objeto: { titulo: `${r.id} · ${p.nombre}`, subtitulo: `Creado por ${r.creadaPor} el ${fecha(r.creada)}`, datos: [['Personas con este acceso', String(n)], ['Llega a los nuevos', r.automatica ? 'Sí' : 'No'], ['Vence', r.hasta ? fecha(r.hasta) : 'Sin fecha de fin'], ['Motivo original', r.motivo]] },
+      consecuencias: quitar ? [`Se quita el perfil a las ${n} personas que lo recibieron por este grupo, cada una con su registro en la bitácora.`, 'Su siguiente acción en el aplicativo se niega.', 'Los accesos dados a mano a esas personas no se tocan.'] : ['Ya no llega a quienes se registren después.', `Las ${n} personas que lo tienen lo conservan.`],
+      motivo: true,
+      confirmar: quitar ? 'Retirar y quitar accesos' : 'Retirar grupo',
+      tono: quitar ? 'peligro' : 'aviso',
+      icono: 'usuarios',
+      migas: [{ t: 'Administración', url: '/admin' }, { t: 'Accesos', url: '/admin/accesos?vista=grupos' }, { t: r.id }],
+      volver: '/admin/accesos?vista=grupos',
+    };
+  }
+
+  private readonly defs: Record<string, DefAccion> = {
+    suspender: {
+      tipoRef: 'identidad',
+      permiso: 'identidades.suspender',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || p.i.estado !== 'activa') return null;
+        return { titulo: `Suspender a ${p.i.nombre}`, descripcion: 'La cuenta deja de ingresar hasta que el oficial de seguridad la reactive. Se conserva todo su historial.', objeto: p.objeto, consecuencias: ['Se anulan sus sesiones abiertas en todos los dispositivos.', 'Los aplicativos dejan de aceptar su credencial en la siguiente acción.', 'Queda en la bitácora con tu nombre y el motivo.'], motivo: true, confirmar: 'Sí, suspender', tono: 'aviso', icono: 'pausa', migas: [...p.migas, { t: 'Suspender' }], volver: p.volver };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.suspender', sub, a),
+      ejecutar: async (sub, motivo, actor) => (this.idp.suspender(sub, motivo, actor), { mensaje: 'Cuenta suspendida.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),
+    },
+    reactivar: {
+      tipoRef: 'identidad',
+      permiso: 'identidades.reactivar',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || p.i.estado !== 'suspendida') return null;
+        return { titulo: `Reactivar a ${p.i.nombre}`, descripcion: 'La cuenta vuelve a poder ingresar con su contraseña y su segundo factor.', objeto: p.objeto, consecuencias: ['Recupera el acceso a los aplicativos donde tiene perfiles vigentes.', 'Se le avisa por correo.'], motivo: true, confirmar: 'Sí, reactivar', tono: 'primario', icono: 'usuario-check', migas: [...p.migas, { t: 'Reactivar' }], volver: p.volver };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.reactivar', sub, a),
+      ejecutar: async (sub, motivo, actor) => (this.idp.reactivar(sub, motivo, actor), { mensaje: 'Cuenta reactivada.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),
+    },
+    baja: {
+      tipoRef: 'identidad',
+      permiso: 'identidades.baja',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || p.i.estado === 'baja') return null;
+        return { titulo: `Dar de baja a ${p.i.nombre}`, descripcion: 'Es una baja lógica: la cuenta no vuelve a ingresar, pero su historial se conserva para auditoría.', objeto: p.objeto, consecuencias: ['Se anulan sus sesiones abiertas.', 'No se puede revertir desde la consola.', 'Queda en la bitácora con tu nombre y el motivo.'], motivo: true, confirmar: 'Sí, dar de baja', tono: 'peligro', casilla: 'Entiendo que la baja no se puede deshacer.', icono: 'papelera', migas: [...p.migas, { t: 'Dar de baja' }], volver: p.volver };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.baja', sub, a),
+      ejecutar: async (sub, motivo, actor) => (this.idp.baja(sub, motivo, actor), { mensaje: 'Cuenta dada de baja.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),
+    },
+    desbloquear: {
+      tipoRef: 'identidad',
+      permiso: 'identidades.desbloquear',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || !p.i.bloqueada) return null;
+        return { titulo: `Desbloquear a ${p.i.nombre}`, descripcion: `La cuenta se bloqueó el ${fechaHora(p.i.bloqueadaEn)} tras ${p.i.fallidos} intentos fallidos. Revisa el origen en su línea de tiempo antes de desbloquear.`, objeto: p.objeto, consecuencias: ['El contador de intentos vuelve a cero.', 'Se le avisa por correo y en el sistema.', 'Queda en la bitácora con tu nombre y el motivo.'], motivo: true, confirmar: 'Sí, desbloquear', tono: 'primario', icono: 'candado-abierto', migas: [...p.migas, { t: 'Desbloquear' }], volver: p.volver };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.desbloquear', sub, a),
+      ejecutar: async (sub, motivo, actor) => (this.idp.desbloquear(sub, motivo, actor), { mensaje: 'Cuenta desbloqueada.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),
+    },
+    'cerrar-sesiones': {
+      tipoRef: 'identidad',
+      permiso: 'identidades.sesiones',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p) return null;
+        const n = this.idp.sesionesDe(sub).filter((s) => s.estado === 'activa').length;
+        if (!n) return null;
+        return { titulo: `Cerrar las sesiones de ${p.i.nombre}`, descripcion: `Se anularán sus ${n} ${n === 1 ? 'sesión abierta' : 'sesiones abiertas'}. La persona podrá volver a ingresar.`, objeto: p.objeto, consecuencias: ['Cada aplicativo recibe el aviso de cierre y deja de aceptar la credencial.', 'Si un dispositivo de campo está sin señal, la anulación surte efecto al reconectar.'], motivo: true, confirmar: 'Sí, cerrar sesiones', tono: 'aviso', icono: 'salir', migas: [...p.migas, { t: 'Cerrar sesiones' }], volver: p.volver };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.sesiones', sub, a),
+      ejecutar: async (sub, motivo, actor) => {
+        const n = this.idp.anularSesionesDe(sub, motivo, actor);
+        return { mensaje: `Se anularon ${n} ${n === 1 ? 'sesión' : 'sesiones'}.`, ir: `/admin/identidades/${this.refs.de('identidad', sub)}` };
+      },
+    },
+    'crear-identidad': {
+      tipoRef: 'borrador',
+      permiso: 'identidades.crear',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorIdentidad>(id, 'identidad');
+        if (!b) return null;
+        const pol = this.idp.politica(b.tipo);
+        return {
+          titulo: 'Confirmar el nuevo usuario',
+          descripcion: 'Revisa los datos. Al confirmar, se crea la cuenta y se envía el enlace de activación a su correo.',
+          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Usuario', b.usuario], ['Correo', b.correo], ['Tipo de usuario', nombreTipo(b.tipo)], ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || 'Ninguno por ahora']] },
+          consecuencias: [`Su política: doble factor ${pol.dobleFactor}, sesión de ${pol.sesionMin / 60} h, bloqueo a los ${pol.intentos} intentos.`, 'Crea su contraseña con el enlace (vence en 24 h). Nadie más la conoce.', 'La credencial no llevará sus perfiles: se consultan aparte.'],
+          motivo: false,
+          confirmar: 'Crear usuario',
+          tono: 'primario',
+          icono: 'usuario-mas',
+          migas: [{ t: 'Administración', url: '/admin' }, this.MIGA_ID, { t: 'Nueva', url: '/admin/identidades/nueva' }, { t: 'Confirmar' }],
+          volver: '/admin/identidades/nueva',
+        };
+      },
+      autorizado: (id, a) => {
+        const b = this.borradores.leer<BorradorIdentidad>(id, 'identidad');
+        const c = this.seg.contexto(a);
+        if (!b || !c.permisos.has('identidades.crear')) return false;
+        if (c.rol === 'organizador') return b.unidad === c.unidad && !!c.delegacion?.tipos.includes(b.tipo) && b.perfiles.every((p) => this.seg.delegable(c.delegacion, p) && (b.ambitos?.[p] ?? b.unidad) === c.unidad);
+        return true;
+      },
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorIdentidad>(id, 'identidad')!;
+        const pendiente = !!actor.comoOrganizador;
+        const r = await this.idp.altaIdentidad(b, actor, pendiente);
+        if (!r.ok) throw new Error(r.mensaje);
+        for (const p of b.perfiles) this.seg.asignar(r.identidad.sub, p, b.ambitos?.[p] ?? ambitoDe(b.unidad), actor);
+        const auto = this.seg.aplicarReglas(r.identidad.sub, actor);
+        if (pendiente) this.avisarAprobadores(1, actor);
+        this.borradores.borrar(id);
+        const extra = auto ? ` Recibió ${auto} acceso${auto === 1 ? '' : 's'} de grupo automáticamente.` : '';
+        return { mensaje: (pendiente ? `Se pidió el alta de ${r.identidad.nombre}. Queda por aprobar.` : `Se creó la cuenta de ${r.identidad.nombre}. Ya le llegó el correo para crear su contraseña.`) + extra, ir: `/admin/identidades/${this.refs.de('identidad', r.identidad.sub)}` };
+      },
+    },
+    importar: {
+      tipoRef: 'borrador',
+      permiso: 'identidades.importar',
+      vista: (id) => {
+        const filas = this.borradores.leer<BorradorIdentidad[]>(id, 'importacion');
+        if (!filas?.length) return null;
+        const porTipo = new Map<string, number>();
+        filas.forEach((f) => porTipo.set(nombreTipo(f.tipo), (porTipo.get(nombreTipo(f.tipo)) ?? 0) + 1));
+        return {
+          titulo: `Importar ${filas.length} ${filas.length === 1 ? 'usuario' : 'usuarios'}`,
+          descripcion: 'Solo se importan las filas válidas de la vista previa. A cada persona le llega su propio aviso de activación.',
+          objeto: { titulo: `${filas.length} filas válidas`, subtitulo: [...new Set(filas.map((f) => f.unidad))].join(' · '), datos: [...porTipo.entries()].map(([t, n]) => [t, String(n)] as [string, string]) },
+          consecuencias: ['Cada cuenta queda con la política de su tipo de usuario.', 'Las contraseñas las crea cada persona: el archivo no lleva contraseñas.', 'Queda en la bitácora una línea por cada alta.'],
+          motivo: false,
+          confirmar: 'Importar',
+          tono: 'primario',
+          icono: 'descargar',
+          migas: [{ t: 'Administración', url: '/admin' }, this.MIGA_ID, { t: 'Importar', url: '/admin/identidades/importar' }, { t: 'Confirmar' }],
+          volver: '/admin/identidades/importar',
+        };
+      },
+      autorizado: (id, a) => {
+        const filas = this.borradores.leer<BorradorIdentidad[]>(id, 'importacion');
+        const c = this.seg.contexto(a);
+        if (!filas || !c.permisos.has('identidades.importar')) return false;
+        if (c.rol === 'organizador') return filas.every((f) => f.unidad === c.unidad && !!c.delegacion?.tipos.includes(f.tipo));
+        return true;
+      },
+      ejecutar: async (id, _m, actor) => {
+        const filas = this.borradores.leer<BorradorIdentidad[]>(id, 'importacion')!;
+        const pendiente = !!actor.comoOrganizador;
+        let n = 0;
+        for (const f of filas) {
+          const r = await this.idp.altaIdentidad(f, actor, pendiente);
+          if (r.ok) {
+            n++;
+            this.seg.aplicarReglas(r.identidad.sub, actor);
+          }
+        }
+        if (pendiente && n) this.avisarAprobadores(n, actor);
+        this.borradores.borrar(id);
+        return { mensaje: pendiente ? `Se pidieron ${n} altas. Quedan por aprobar.` : `Se importaron ${n} identidades.`, ir: '/admin/identidades' };
+      },
+    },
+    'aprobar-alta': {
+      tipoRef: 'identidad',
+      permiso: 'identidades.aprobar',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || p.i.estado !== 'pendiente') return null;
+        return { titulo: `Aprobar el alta de ${p.i.nombre}`, descripcion: `La pidió ${p.i.creadoPor} el ${fechaHora(p.i.creado)}.`, objeto: { ...p.objeto, datos: [...p.objeto.datos.slice(0, 2), ['Correo', p.i.correo], ['Accesos pedidos', this.seg.asignacionesDe(sub).map((a) => this.seg.perfil(a.perfil)?.nombre ?? a.perfil).join(', ') || 'Ninguno']] }, consecuencias: ['La cuenta pasa a activa y recibe el aviso de activación.', 'Quien pidió el alta recibe una notificación.'], motivo: false, confirmar: 'Aprobar alta', tono: 'primario', icono: 'usuario-check', migas: [...p.migas, { t: 'Aprobar' }], volver: p.volver };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.aprobar', sub, a),
+      ejecutar: async (sub, _m, actor) => (await this.idp.aprobarAlta(sub, actor), { mensaje: 'Alta aprobada.', ir: '/admin/identidades' }),
+    },
+    'rechazar-alta': {
+      tipoRef: 'identidad',
+      permiso: 'identidades.aprobar',
+      vista: (sub) => {
+        const p = this.persona(sub);
+        if (!p || p.i.estado !== 'pendiente') return null;
+        return { titulo: `Rechazar el alta de ${p.i.nombre}`, descripcion: `La pidió ${p.i.creadoPor}.`, objeto: p.objeto, consecuencias: ['La cuenta no se activa.', 'Quien pidió el alta recibe el motivo.'], motivo: true, confirmar: 'Rechazar alta', tono: 'peligro', icono: 'prohibido', migas: [...p.migas, { t: 'Rechazar' }], volver: p.volver };
+      },
+      autorizado: (sub, a) => this.sobreIdentidad('identidades.aprobar', sub, a),
+      ejecutar: async (sub, motivo, actor) => (this.idp.rechazarAlta(sub, motivo, actor), { mensaje: 'Alta rechazada.', ir: '/admin/identidades' }),
+    },
+    'aprobar-solicitud': {
+      tipoRef: 'solicitud',
+      permiso: 'accesos.asignar',
+      vista: (id) => this.vistaSolicitud(id, true),
+      autorizado: (id, a) => {
+        const s = this.seg.solicitud(id);
+        return !!s && this.seg.puedeDecidir(a, s);
+      },
+      ejecutar: async (id, motivo, actor) => (this.seg.aprobarSolicitud(id, motivo, actor), { mensaje: 'Solicitud aprobada: el acceso ya está vigente.', ir: '/admin/solicitudes' }),
+    },
+    'rechazar-solicitud': {
+      tipoRef: 'solicitud',
+      permiso: 'accesos.asignar',
+      vista: (id) => this.vistaSolicitud(id, false),
+      autorizado: (id, a) => {
+        const s = this.seg.solicitud(id);
+        return !!s && this.seg.puedeDecidir(a, s);
+      },
+      ejecutar: async (id, motivo, actor) => (this.seg.rechazarSolicitud(id, motivo, actor), { mensaje: 'Solicitud rechazada. Se avisó a quien la pidió.', ir: '/admin/solicitudes' }),
+    },
+    'cancelar-solicitud': {
+      tipoRef: 'solicitud',
+      vista: (id) => {
+        const s = this.seg.solicitud(id);
+        const perfil = s ? this.seg.perfil(s.perfil) : undefined;
+        if (!s || !perfil || s.estado !== 'pendiente') return null;
+        return { titulo: 'Cancelar tu solicitud de acceso', descripcion: `Perfil ${perfil.nombre} en ${this.idp.cliente(perfil.app)?.nombre ?? perfil.app}, ámbito ${s.ambito}.`, objeto: { titulo: perfil.nombre, subtitulo: s.ambito, datos: [['Solicitud', s.id], ['Pedida', fechaHora(s.creada)], ['Justificación', s.justificacion]] }, consecuencias: ['La solicitud deja de estar pendiente y nadie podrá aprobarla.', 'Si luego lo necesitas, puedes pedirla otra vez.'], motivo: false, confirmar: 'Cancelar solicitud', tono: 'aviso', icono: 'x', migas: [{ t: 'Solicitar acceso', url: '/solicitudes' }, { t: 'Cancelar' }], volver: '/solicitudes' };
+      },
+      autorizado: (id, a) => {
+        const s = this.seg.solicitud(id);
+        return !!s && s.estado === 'pendiente' && (s.solicitante === a || s.sub === a);
+      },
+      ejecutar: async (id, _m, actor) => (this.seg.cancelarSolicitud(id, actor), { mensaje: 'Solicitud cancelada.', ir: '/solicitudes' }),
+    },
+    'dar-acceso': {
+      tipoRef: 'borrador',
+      permiso: 'accesos.asignar',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorAcceso>(id, 'acceso');
+        const p = b ? this.persona(b.sub) : null;
+        const perfil = b ? this.seg.perfil(b.perfil) : undefined;
+        if (!b || !p || !perfil) return null;
+        return { titulo: `Dar acceso a ${p.i.nombre}`, descripcion: `Perfil ${perfil.nombre} en ${this.idp.cliente(perfil.app)?.nombre ?? 'Consola del SSO'}, ámbito ${b.ambito}.`, objeto: p.objeto, consecuencias: ['El aplicativo aparecerá en su lanzador.', 'No cambia su credencial: el permiso se lee en cada acción.', ...(perfil.privilegiado ? ['Es un perfil del sistema de seguridad: se le exigirá aplicación autenticadora (RQ-AUT-03).'] : [])], motivo: false, confirmar: 'Dar acceso', tono: 'primario', icono: 'llave', migas: [...p.migas, { t: 'Dar acceso' }], volver: p.volver };
+      },
+      autorizado: (id, a) => {
+        const b = this.borradores.leer<BorradorAcceso>(id, 'acceso');
+        const i = b ? this.idp.identidad(b.sub) : undefined;
+        const perfil = b ? this.seg.perfil(b.perfil) : undefined;
+        if (!b || !i || !perfil || !this.seg.puede(a, 'accesos.asignar', i)) return false;
+        const c = this.seg.contexto(a);
+        if (c.rol === 'organizador') return this.seg.delegable(c.delegacion, perfil.id) && b.ambito === c.unidad;
+        if (perfil.privilegiado) return c.rol === 'oficial';
+        return true;
+      },
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorAcceso>(id, 'acceso')!;
+        this.seg.asignar(b.sub, b.perfil, b.ambito, actor);
+        this.borradores.borrar(id);
+        return { mensaje: 'Acceso otorgado.', ir: `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
+      },
+    },
+    'quitar-acceso': {
+      tipoRef: 'asignacion',
+      permiso: 'accesos.asignar',
+      vista: (id) => {
+        const a = this.seg.asignacion(id);
+        const p = a ? this.persona(a.sub) : null;
+        const perfil = a ? this.seg.perfil(a.perfil) : undefined;
+        if (!a || !p || !perfil) return null;
+        return { titulo: `Quitar un acceso a ${p.i.nombre}`, descripcion: `Perfil ${perfil.nombre} en ${a.ambito}.`, objeto: p.objeto, consecuencias: ['Su siguiente acción en ese aplicativo se niega, aunque su credencial siga vigente (RQ-AUT-10).', 'Queda en la bitácora con tu nombre.'], motivo: true, confirmar: 'Quitar acceso', tono: 'peligro', icono: 'prohibido', migas: [...p.migas, { t: 'Quitar acceso' }], volver: p.volver };
+      },
+      autorizado: (id, actorSub) => {
+        const a = this.seg.asignacion(id);
+        const i = a ? this.idp.identidad(a.sub) : undefined;
+        const perfil = a ? this.seg.perfil(a.perfil) : undefined;
+        if (!a || !i || !perfil || !this.seg.puede(actorSub, 'accesos.asignar', i)) return false;
+        const c = this.seg.contexto(actorSub);
+        if (c.rol === 'organizador') return this.seg.delegable(c.delegacion, perfil.id) && a.ambito === c.unidad;
+        if (perfil.privilegiado) return c.rol === 'oficial';
+        return true;
+      },
+      ejecutar: async (id, _m, actor) => {
+        const a = this.seg.asignacion(id)!;
+        this.seg.quitar(id, actor);
+        return { mensaje: 'Acceso retirado.', ir: `/admin/identidades/${this.refs.de('identidad', a.sub)}` };
+      },
+    },
+    delegar: {
+      tipoRef: 'borrador',
+      permiso: 'delegaciones',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorDelegacion>(id, 'delegacion');
+        const p = b ? this.persona(b.sub) : null;
+        if (!b || !p) return null;
+        const puede = (Object.keys(b.permisos) as (keyof PermisosDelegados)[]).filter((k) => b.permisos[k]).map((k) => NOMBRE_PERMISO_DELEGADO[k]);
+        return {
+          titulo: `Nombrar organizador a ${p.i.nombre}`,
+          descripcion: `Podrá administrar las cuentas de ${b.unidad} hasta el ${fecha(b.hasta)}, con estos límites.`,
+          objeto: { ...p.objeto, datos: [['Unidad', b.unidad], ['Tipos que administra', b.tipos.map(nombreTipo).join(', ')], ['Puede', puede.join(', ') || 'Solo ver'], ...b.apps.map((x) => {
+            const elegidos = (b.perfiles ?? []).filter((pid) => this.seg.perfil(pid)?.app === x).map((pid) => this.seg.perfil(pid)?.nombre ?? pid);
+            return [`Perfiles de ${this.idp.cliente(x)?.nombre ?? x}`, elegidos.length ? elegidos.join(', ') : 'Todos los no privilegiados'] as [string, string];
+          }), ...(b.apps.length ? [] : [['Aplicativos que puede dar', 'Ninguno'] as [string, string]])] },
+          consecuencias: ['No podrá desbloquear cuentas, reactivar, cambiar políticas ni nombrar a otros organizadores.', 'No podrá tocar cuentas privilegiadas ni de otras unidades.', 'Todo lo que haga queda en la bitácora como organizador de la unidad.'],
+          motivo: false,
+          confirmar: 'Nombrar organizador',
+          tono: 'primario',
+          icono: 'red',
+          migas: [...p.migas, { t: 'Administración delegada' }],
+          volver: p.volver,
+        };
+      },
+      autorizado: (id, a) => {
+        const b = this.borradores.leer<BorradorDelegacion>(id, 'delegacion');
+        const i = b ? this.idp.identidad(b.sub) : undefined;
+        return !!b && !!i && this.seg.puede(a, 'delegaciones', i) && !esExternoTipo(i.tipo);
+      },
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorDelegacion>(id, 'delegacion')!;
+        this.seg.delegar(b, actor);
+        this.borradores.borrar(id);
+        return { mensaje: 'Administración delegada guardada.', ir: `/admin/identidades/${this.refs.de('identidad', b.sub)}` };
+      },
+    },
+    'guardar-unidad': {
+      tipoRef: 'borrador',
+      permiso: 'unidades',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorUnidad>(id, 'unidad');
+        if (!b) return null;
+        const previa = b.id ? this.seg.unidadPorId(b.id) : undefined;
+        return {
+          titulo: previa ? `Guardar los cambios de ${previa.nombre}` : `Crear la unidad ${b.nombre}`,
+          descripcion: previa ? 'Revisa los datos antes de guardar.' : 'Desde que la crees, podrás registrar personas en ella, nombrar a su organizador y usarla como ámbito de los accesos.',
+          objeto: { titulo: b.nombre, subtitulo: nombreTipoUnidad(b.tipo), datos: [['Tipo', nombreTipoUnidad(b.tipo)], ['Abreviatura', b.abreviatura || '—'], ['Depende de', b.padre || 'De ninguna (independiente)'], ['Código', b.codigo.toUpperCase()], ['Ubicación', ubicacionTexto(b) || '—']] },
+          consecuencias: previa ? ['Las personas y accesos de la unidad no cambian.', 'El cambio queda en la bitácora con el antes y el después.'] : ['Aparecerá en las listas de unidades, ámbitos y grupos de todo el sistema.', 'Aún no tendrá personas ni organizador: el siguiente paso es nombrarlo.', 'Queda en la bitácora.'],
+          motivo: false,
+          confirmar: previa ? 'Guardar cambios' : 'Crear unidad',
+          tono: 'primario',
+          icono: 'edificio',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Unidades', url: '/admin/unidades' }, { t: previa ? previa.nombre : 'Nueva' }],
+          volver: '/admin/unidades',
+        };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'unidades'),
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorUnidad>(id, 'unidad')!;
+        if (this.seg.unidades().some((u) => u.id !== b.id && u.nombre.toLowerCase() === b.nombre.trim().toLowerCase())) throw new Error('Ya existe una unidad con ese nombre.');
+        const u = this.seg.guardarUnidad(b, actor);
+        this.borradores.borrar(id);
+        return { mensaje: b.id ? 'Unidad actualizada.' : `Se creó ${u.nombre}. Ahora puedes nombrar a su organizador.`, ir: '/admin/unidades' };
+      },
+    },
+    'alternar-unidad': {
+      tipoRef: 'unidad',
+      permiso: 'unidades',
+      vista: (id) => {
+        const u = this.seg.unidadPorId(id);
+        if (!u) return null;
+        const des = u.estado === 'activa';
+        const uso = this.seg.usoDe(u.nombre);
+        return {
+          titulo: `${des ? 'Desactivar' : 'Volver a activar'} ${u.nombre}`,
+          descripcion: des ? 'La unidad deja de aparecer para registrar personas, dar accesos o nombrar organizadores.' : 'La unidad vuelve a aparecer en las listas.',
+          objeto: { titulo: u.nombre, subtitulo: nombreTipoUnidad(u.tipo), datos: [['Personas', String(uso.personas)], ['Accesos con este ámbito', String(uso.accesos)], ['Organizadores', String(uso.organizadores.length)], ['Unidades que le pertenecen', String(uso.hijas)]] },
+          consecuencias: des ? ['Las personas no pierden su cuenta ni sus accesos: muévelas o dales de baja aparte si corresponde.', 'No se borra nada; se puede volver a activar.', 'Queda en la bitácora con el motivo.'] : ['Se podrá usar de nuevo en todo el sistema.'],
+          motivo: true,
+          confirmar: des ? 'Desactivar unidad' : 'Activar unidad',
+          tono: des ? 'aviso' : 'primario',
+          icono: 'edificio',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Unidades', url: '/admin/unidades' }, { t: u.nombre }],
+          volver: '/admin/unidades',
+        };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'unidades'),
+      ejecutar: async (id, m, actor) => (this.seg.alternarUnidad(id, m, actor), { mensaje: 'Estado de la unidad actualizado.', ir: '/admin/unidades' }),
+    },
+    'dar-accesos': {
+      tipoRef: 'borrador',
+      permiso: 'accesos.asignar',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorAccesos>(id, 'accesos');
+        const p = b ? this.seg.perfil(b.perfil) : undefined;
+        if (!b || !p) return null;
+        const actor = this.idp.personaActual()?.sub ?? '';
+        const r = this.seg.revisarDestinos(b.perfil, b.subs, b.ambito, actor);
+        const dar = r.filter((x) => x.estado === 'dar').length;
+        const app = this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO';
+        const quien = b.modo === 'grupo' && b.grupo ? `${b.grupo.tipos.map(nombreTipo).join(', ') || 'Todos los tipos'} · ${b.grupo.unidades.join(', ') || 'todas las unidades'}` : b.modo === 'una' ? (this.idp.identidad(b.subs[0])?.nombre ?? '—') : `${b.subs.length} personas elegidas`;
+        return {
+          titulo: b.modo === 'una' ? `Dar ${p.nombre} a ${this.idp.identidad(b.subs[0])?.nombre ?? 'la persona'}` : `Dar ${p.nombre} a ${dar} ${dar === 1 ? 'persona' : 'personas'}`,
+          descripcion: `Aplicativo ${app}. Todo queda en la bitácora, persona por persona.`,
+          objeto: { titulo: `${app} · ${p.nombre}`, subtitulo: p.descripcion, datos: [['A quién', quien], ['Recibirán el acceso', String(dar)], ['Ya lo tenían (se omiten)', String(r.filter((x) => x.estado === 'ya').length)], ['No pueden recibirlo', String(r.filter((x) => x.estado === 'no').length)], ['Ámbito', b.ambito === 'propia' ? 'La unidad de cada persona' : b.ambito], ['Vence', b.hasta ? fecha(b.hasta) : 'Sin fecha de fin'], ['Motivo', b.motivo]] },
+          consecuencias: [
+            'El aplicativo aparecerá en su lanzador la próxima vez que entren.',
+            ...(b.grupo?.automatica ? ['Quien se registre después en este grupo lo recibirá solo, sin que nadie lo haga a mano.'] : []),
+            ...(b.hasta ? [`El ${fecha(b.hasta)} el acceso deja de valer solo. Antes, se puede renovar.`] : []),
+            'Si te equivocas, puedes quitarlo a todos de una vez desde Accesos.',
+          ],
+          motivo: false,
+          confirmar: b.modo === 'una' ? 'Dar acceso' : `Dar acceso a ${dar}`,
+          tono: 'primario',
+          icono: 'llave',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Dar acceso', url: '/admin/accesos/dar' }, { t: 'Confirmar' }],
+          volver: b.ficha && b.persona ? `/admin/accesos/dar?modo=una&persona=${b.persona}` : '/admin/accesos/dar',
+        };
+      },
+      autorizado: (id, a) => {
+        const b = this.borradores.leer<BorradorAccesos>(id, 'accesos');
+        const p = b ? this.seg.perfil(b.perfil) : undefined;
+        const c = this.seg.contexto(a);
+        if (!b || !p || p.privilegiado || !c.permisos.has('accesos.asignar')) return false;
+        if (c.rol === 'organizador') return this.seg.delegable(c.delegacion, p.id);
+        return true;
+      },
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorAccesos>(id, 'accesos')!;
+        const r = this.seg.darAccesos(b, actor);
+        this.borradores.borrar(id);
+        return { mensaje: b.ficha && b.modo === 'una' ? `Listo: ${this.idp.identidad(b.subs[0])?.nombre ?? 'la persona'} ya tiene el acceso.` : `Se dio el acceso a ${r.dados} ${r.dados === 1 ? 'persona' : 'personas'}${r.regla ? ` (grupo ${r.regla})` : ''}.`, ir: b.ficha ?? '/admin/accesos' };
+      },
+    },
+    'renovar-acceso': {
+      tipoRef: 'borrador',
+      permiso: 'accesos.asignar',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorRenovacion>(id, 'renovacion');
+        const a = b ? this.seg.asignacion(b.aid) : undefined;
+        const p = a ? this.persona(a.sub) : null;
+        const perfil = a ? this.seg.perfil(a.perfil) : undefined;
+        if (!b || !a || !p || !perfil) return null;
+        return {
+          titulo: `Renovar el acceso de ${p.i.nombre}`,
+          descripcion: `Perfil ${perfil.nombre} en ${a.ambito}.`,
+          objeto: { ...p.objeto, datos: [['Perfil', perfil.nombre], ['Ámbito', a.ambito], ['Vencía', a.hasta ? fecha(a.hasta) : 'Sin fecha de fin'], ['Vencerá', b.hasta ? fecha(b.hasta) : 'Sin fecha de fin']] },
+          consecuencias: ['La persona sigue con el acceso sin cortes.', 'Queda en la bitácora con el antes, el después y el motivo.'],
+          motivo: true,
+          confirmar: 'Renovar acceso',
+          tono: 'primario',
+          icono: 'reloj',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Renovar' }],
+          volver: '/admin/accesos',
+        };
+      },
+      autorizado: (id, a) => {
+        const b = this.borradores.leer<BorradorRenovacion>(id, 'renovacion');
+        const x = b ? this.seg.asignacion(b.aid) : undefined;
+        const i = x ? this.idp.identidad(x.sub) : undefined;
+        if (!x || !i || !this.seg.puede(a, 'accesos.asignar', i)) return false;
+        const c = this.seg.contexto(a);
+        if (c.rol === 'organizador') return this.seg.delegable(c.delegacion, x.perfil) && x.ambito === c.unidad;
+        return !this.seg.perfil(x.perfil)?.privilegiado || c.rol === 'oficial';
+      },
+      ejecutar: async (id, m, actor) => {
+        const b = this.borradores.leer<BorradorRenovacion>(id, 'renovacion')!;
+        this.seg.renovarAcceso(b.aid, b.hasta, m, actor);
+        this.borradores.borrar(id);
+        return { mensaje: 'Acceso renovado.', ir: '/admin/accesos' };
+      },
+    },
+    'retirar-regla': {
+      tipoRef: 'regla',
+      permiso: 'accesos.asignar',
+      vista: (id) => this.vistaRegla(id, false),
+      autorizado: (id, a) => this.puedeRegla(id, a),
+      ejecutar: async (id, m, actor) => (this.seg.retirarRegla(id, false, m, actor), { mensaje: 'El acceso al grupo ya no llega a los nuevos. Quienes lo tenían lo conservan.', ir: '/admin/accesos?vista=grupos' }),
+    },
+    'retirar-regla-quitar': {
+      tipoRef: 'regla',
+      permiso: 'accesos.asignar',
+      vista: (id) => this.vistaRegla(id, true),
+      autorizado: (id, a) => this.puedeRegla(id, a),
+      ejecutar: async (id, m, actor) => {
+        const n = this.seg.retirarRegla(id, true, m, actor);
+        return { mensaje: `Se retiró el acceso al grupo y se quitó a ${n} ${n === 1 ? 'persona' : 'personas'}.`, ir: '/admin/accesos?vista=grupos' };
+      },
+    },
+    'iniciar-revision': {
+      tipoRef: 'borrador',
+      permiso: 'revisiones',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorRevision>(id, 'revision');
+        if (!b) return null;
+        const yo = this.idp.personaActual()?.sub ?? '';
+        const items = this.seg.planRevision(b.unidades, b.apps, yo);
+        const responsables = new Set(items.map((x) => x.revisor)).size;
+        const appsTxt = b.apps.length ? b.apps.map((x) => this.idp.cliente(x)?.nombre ?? 'Consola del SSO').join(', ') : 'Todos';
+        return {
+          titulo: `Abrir la revisión ${b.nombre}`,
+          descripcion: `${items.length} accesos a cargo de ${responsables} ${responsables === 1 ? 'responsable' : 'responsables'}. Plazo: ${b.dias} días.`,
+          objeto: { titulo: b.nombre, subtitulo: 'Revisión periódica de accesos', datos: [['Unidades', b.unidades.join(', ') || 'Todas'], ['Aplicativos', appsTxt], ['Accesos por revisar', String(items.length)], ['Responsables', String(responsables)], ['Plazo', fecha(this.reloj.ahora() + b.dias * 86_400_000)], ['Si nadie responde', b.siNoResponde === 'quitar' ? 'Se quita el acceso' : 'Se mantiene (queda como no revisado)']] },
+          consecuencias: [
+            'Cada responsable recibe un aviso con los accesos de su gente.',
+            'Nadie revisa sus propios accesos: los del organizador los revisa un administrador, y los privilegiados, el oficial de seguridad.',
+            'Lo que un responsable decide quitar se quita en el acto.',
+            `Al cerrar, lo que nadie revisó ${b.siNoResponde === 'quitar' ? 'se quita' : 'se mantiene y queda anotado como no revisado'}.`,
+            'Todo queda en la bitácora y el resultado se puede descargar como evidencia.',
+          ],
+          motivo: false,
+          confirmar: 'Abrir revisión',
+          tono: 'primario',
+          icono: 'escudo-check',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Revisión de accesos', url: '/admin/revisiones' }, { t: 'Nueva', url: '/admin/revisiones/nueva' }, { t: 'Confirmar' }],
+          volver: '/admin/revisiones/nueva',
+        };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'revisiones'),
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorRevision>(id, 'revision')!;
+        const r = this.seg.iniciarRevision(b, actor);
+        this.borradores.borrar(id);
+        return { mensaje: `Revisión ${r.id} abierta: ${r.items.length} accesos por revisar. Se avisó a cada responsable.`, ir: `/admin/revisiones/${this.refs.de('revision', r.id)}` };
+      },
+    },
+    'enviar-revision': {
+      tipoRef: 'borrador',
+      permiso: 'revisiones.revisar',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorDecisiones>(id, 'decisiones');
+        const r = b ? this.seg.revision(b.rv) : undefined;
+        if (!b || !r) return null;
+        const vals = Object.values(b.decisiones);
+        const quitar = vals.filter((v) => v === 'quitar').length;
+        const mantener = vals.length - quitar;
+        const yo = this.idp.personaActual()?.sub ?? '';
+        const quedan = r.items.filter((it) => it.revisor === yo && this.seg.estadoItem(it) === 'pendiente').length - vals.length;
+        const nombres = Object.entries(b.decisiones)
+          .filter(([, v]) => v === 'quitar')
+          .map(([aid]) => r.items.find((it) => it.aid === aid))
+          .map((it) => (it ? `${this.idp.identidad(it.sub)?.nombre ?? it.sub} · ${this.seg.perfil(it.perfil)?.nombre ?? it.perfil}` : ''))
+          .filter(Boolean);
+        return {
+          titulo: `Enviar tus decisiones de ${r.id}`,
+          descripcion: `${r.nombre}. Mantienes ${mantener} y quitas ${quitar}.`,
+          objeto: { titulo: r.nombre, subtitulo: `${r.id} · plazo ${fecha(r.limite)}`, datos: [['Se mantienen', String(mantener)], ['Se quitan', String(quitar)], ['Te quedarán por revisar', String(Math.max(0, quedan))], ...(nombres.length ? ([['A quién se le quita', nombres.slice(0, 6).join('; ') + (nombres.length > 6 ? ` y ${nombres.length - 6} más` : '')]] as [string, string][]) : [])] },
+          consecuencias: [
+            ...(quitar ? [`Se quita el acceso a ${quitar} ${quitar === 1 ? 'persona' : 'personas'} en cuanto confirmes. Su siguiente acción en el aplicativo se niega.`] : []),
+            ...(mantener ? ['Lo que mantienes queda anotado como revisado por ti, con fecha.'] : []),
+            ...(quedan > 0 ? [`Te quedan ${quedan} por revisar: puedes seguir después.`] : []),
+            'Queda en la bitácora.',
+          ],
+          motivo: false,
+          confirmar: 'Enviar decisiones',
+          tono: quitar ? 'peligro' : 'primario',
+          icono: 'escudo-check',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Revisión de accesos', url: '/admin/revisiones' }, { t: r.id, url: `/admin/revisiones/${this.refs.de('revision', r.id)}` }, { t: 'Confirmar' }],
+          volver: `/admin/revisiones/${this.refs.de('revision', r.id)}`,
+        };
+      },
+      autorizado: (id, a) => {
+        const b = this.borradores.leer<BorradorDecisiones>(id, 'decisiones');
+        const r = b ? this.seg.revision(b.rv) : undefined;
+        if (!b || !r || r.estado !== 'abierta' || !this.seg.puede(a, 'revisiones.revisar')) return false;
+        const aids = Object.keys(b.decisiones);
+        return aids.length > 0 && aids.every((aid) => r.items.some((it) => it.aid === aid && it.revisor === a && it.sub !== a));
+      },
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorDecisiones>(id, 'decisiones')!;
+        const r = this.seg.decidirRevision(b.rv, b.decisiones, actor);
+        this.borradores.borrar(id);
+        return { mensaje: `Listo: mantienes ${r.mantener} y quitas ${r.quitar}.`, ir: `/admin/revisiones/${this.refs.de('revision', b.rv)}` };
+      },
+    },
+    'cerrar-revision': {
+      tipoRef: 'revision',
+      permiso: 'revisiones',
+      vista: (id) => {
+        const r = this.seg.revision(id);
+        if (!r || r.estado !== 'abierta') return null;
+        const est = r.items.map((it) => this.seg.estadoItem(it));
+        const pend = est.filter((e) => e === 'pendiente').length;
+        const quitar = r.siNoResponde === 'quitar';
+        return {
+          titulo: `Cerrar la revisión ${r.id}`,
+          descripcion: `${r.nombre}. ${pend ? `Faltan ${pend} por revisar.` : 'Todo está revisado.'}`,
+          objeto: { titulo: r.nombre, subtitulo: `Abierta por ${r.creadaPor} el ${fecha(r.creada)} · plazo ${fecha(r.limite)}`, datos: [['Se mantienen', String(est.filter((e) => e === 'mantener').length)], ['Se quitaron', String(est.filter((e) => e === 'quitar').length)], ['Sin revisar', String(pend)], ['Si nadie responde', quitar ? 'Se quita el acceso' : 'Se mantiene']] },
+          consecuencias: [
+            ...(pend ? [quitar ? `Se quita el acceso de los ${pend} que nadie revisó, cada uno con su registro en la bitácora.` : `Los ${pend} que nadie revisó se mantienen y quedan anotados como no revisados en el resultado.`] : []),
+            'Ya nadie podrá cambiar las decisiones.',
+            'El resultado queda como evidencia para auditoría.',
+          ],
+          motivo: true,
+          confirmar: pend && quitar ? `Cerrar y quitar ${pend}` : 'Cerrar revisión',
+          tono: pend && quitar ? 'peligro' : 'aviso',
+          icono: 'escudo-check',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Revisión de accesos', url: '/admin/revisiones' }, { t: r.id, url: `/admin/revisiones/${this.refs.de('revision', r.id)}` }, { t: 'Cerrar' }],
+          volver: `/admin/revisiones/${this.refs.de('revision', r.id)}`,
+        };
+      },
+      autorizado: (id, a) => this.seg.puede(a, 'revisiones') && this.seg.revision(id)?.estado === 'abierta',
+      ejecutar: async (id, m, actor) => {
+        const r = this.seg.cerrarRevision(id, m, actor);
+        return { mensaje: `Revisión cerrada.${r.sinRespuesta ? ` ${r.sinRespuesta} sin revisar ${r.quitados ? 'se quitaron' : 'se mantienen'}.` : ''}`, ir: `/admin/revisiones/${this.refs.de('revision', id)}` };
+      },
+    },
+    'revocar-delegacion': {
+      tipoRef: 'delegacion',
+      permiso: 'delegaciones',
+      vista: (id) => {
+        const d = this.seg.delegacion(id);
+        const p = d ? this.persona(d.sub) : null;
+        if (!d || !p || d.estado !== 'vigente') return null;
+        return { titulo: `Revocar la administración delegada de ${p.i.nombre}`, descripcion: `Deja de administrar las cuentas de ${d.unidad} en cuanto confirmes.`, objeto: p.objeto, consecuencias: ['Las cuentas que creó siguen activas.', 'Su historial de acciones se conserva en la bitácora.'], motivo: true, confirmar: 'Revocar', tono: 'peligro', icono: 'prohibido', migas: [...p.migas, { t: 'Revocar delegación' }], volver: p.volver };
+      },
+      autorizado: (id, a) => {
+        const d = this.seg.delegacion(id);
+        const i = d ? this.idp.identidad(d.sub) : undefined;
+        return !!d && !!i && this.seg.puede(a, 'delegaciones', i);
+      },
+      ejecutar: async (id, motivo, actor) => {
+        const d = this.seg.delegacion(id)!;
+        this.seg.revocarDelegacion(id, motivo, actor);
+        return { mensaje: 'Delegación revocada.', ir: `/admin/identidades/${this.refs.de('identidad', d.sub)}` };
+      },
+    },
+    'publicar-politica': {
+      tipoRef: 'borrador',
+      permiso: 'politicas.publicar',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorPolitica>(id, 'politica');
+        if (!b) return null;
+        const actual = this.idp.politica(b.politica.tipo);
+        const nueva: Politica = { ...b.politica, version: actual.version + 1, publicada: 0, autor: '' };
+        const dif = diferencias(actual, nueva);
+        const imp = this.idp.impacto(b.politica.tipo, b.politica);
+        return {
+          titulo: `Publicar la versión ${actual.version + 1} de ${nombreTipo(b.politica.tipo)}`,
+          descripcion: `Rige desde que confirmes. La versión ${actual.version} se conserva en el historial.`,
+          objeto: { titulo: nombreTipo(b.politica.tipo), subtitulo: `${imp.personasActivas} personas activas · ${imp.sesionesAbiertas} sesiones abiertas`, datos: dif.map((d) => [d.campo, `${d.antes} → ${d.despues}`] as [string, string]).concat([['Sustento', b.politica.sustento]]) },
+          consecuencias: [...imp.lineas, ...(b.cerrarSesiones ? ['Se cerrarán las sesiones abiertas de este tipo de usuario.'] : [])],
+          motivo: false,
+          confirmar: 'Publicar versión',
+          tono: 'primario',
+          icono: 'ajustes',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Políticas', url: '/admin/politicas' }, { t: nombreTipo(b.politica.tipo), url: `/admin/politicas/${this.refs.de('politica', b.politica.tipo)}` }, { t: 'Publicar' }],
+          volver: `/admin/politicas/${this.refs.de('politica', b.politica.tipo)}`,
+        };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'politicas.publicar'),
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorPolitica>(id, 'politica')!;
+        const r = this.idp.publicarPolitica(b.politica, actor, b.cerrarSesiones);
+        if (!r.ok) throw new Error(r.mensaje);
+        this.borradores.borrar(id);
+        return { mensaje: r.mensaje, ir: `/admin/politicas/${this.refs.de('politica', b.politica.tipo)}` };
+      },
+    },
+    'guardar-aplicativo': {
+      tipoRef: 'borrador',
+      permiso: 'aplicativos',
+      vista: (id) => {
+        const c = this.borradores.leer<BorradorAplicativo>(id, 'cliente');
+        if (!c) return null;
+        const existe = !!this.idp.cliente(c.clientId);
+        return {
+          titulo: existe ? `Guardar cambios en ${c.nombre}` : `Registrar ${c.nombre}`,
+          descripcion: 'Aplicativo cliente OIDC del PAE: flujo de código con PKCE obligatorio (S256) y sin pantalla de consentimiento.',
+          objeto: {
+            titulo: c.nombre,
+            subtitulo: c.clientId,
+            datos: [
+              ['Tipo', c.tipo === 'spa' ? 'Web (cliente público)' : 'Móvil (cliente público)'],
+              ['Direcciones de retorno', c.uris.join(' · ')],
+              ['Retorno al salir', c.urisSalida.join(' · ') || '—'],
+              ['Estado', c.estado === 'activo' ? 'Activo' : 'Inactivo'],
+              ...(c.responsable ? [['Unidad responsable', c.responsable] as [string, string]] : []),
+              ...(c.estructura?.length ? [['Estructura', `${c.estructura.length} módulos · ${c.estructura.reduce((n, m) => n + m.opciones.length, 0)} opciones · ${rutasDe(c.estructura).length} acciones`] as [string, string]] : []),
+              ...(c.perfilesNuevos?.length ? [['Perfiles', c.perfilesNuevos.map((p) => `${p.nombre} (${p.permisos.length})`).join(', ')] as [string, string]] : []),
+              ...(c.perfiles?.length ? [['Perfiles', c.perfiles.join(', ')] as [string, string]] : []),
+            ],
+          },
+          consecuencias: [
+            'Solo se aceptan las direcciones de retorno registradas, comparadas de forma exacta.',
+            'El aplicativo valida la credencial con el JWKS: no necesita secreto.',
+            ...(c.estructura?.length ? [`Queda con ${c.estructura.length} módulos y ${c.perfilesNuevos?.length ?? 0} perfiles con sus permisos: listo para usar.`] : []),
+            ...(c.perfilesNuevos?.length || c.perfiles?.length ? ['Después, en Usuarios, das estos perfiles a cada persona y el aplicativo aparece en su inicio.'] : []),
+          ],
+          motivo: false,
+          confirmar: existe ? 'Guardar cambios' : 'Registrar aplicativo',
+          tono: 'primario',
+          icono: 'capas',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: c.nombre }, { t: 'Confirmar' }],
+          volver: existe ? `/admin/aplicativos/${this.refs.de('cliente', c.clientId)}/editar` : `/admin/aplicativos/nuevo?borrador=${id}`,
+        };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'aplicativos'),
+      ejecutar: async (id, _m, actor) => {
+        const { perfiles, tiposPerfil, estructura, perfilesNuevos, ...c } = this.borradores.leer<BorradorAplicativo>(id, 'cliente')!;
+        const existia = !!this.idp.cliente(c.clientId);
+        this.idp.guardarCliente(c, actor);
+        if (estructura?.length) this.seg.guardarEstructura(c.clientId, estructura, [`estructura inicial con ${estructura.length} módulos y ${rutasDe(estructura).length} acciones`], actor);
+        for (const p of perfilesNuevos ?? []) this.seg.guardarPerfil({ app: c.clientId, nombre: p.nombre, descripcion: `Perfil de ${p.nombre.toLowerCase()} en el aplicativo.`, tipos: p.tipos, permisos: p.permisos }, actor);
+        if (perfiles?.length) this.seg.agregarPerfiles(c.clientId, perfiles, tiposPerfil ?? ['personal_pae']);
+        this.borradores.borrar(id);
+        const ref = this.refs.de('cliente', c.clientId);
+        if (existia) return { mensaje: 'Aplicativo actualizado.', ir: `/admin/aplicativos/${ref}` };
+        return estructura?.length ? { mensaje: 'Aplicativo registrado y listo para usar.', ir: `/admin/aplicativos/${ref}` } : { mensaje: 'Aplicativo registrado. Ahora arma su estructura.', ir: `/admin/aplicativos/${ref}?pestana=estructura` };
+      },
+    },
+    'guardar-estructura': {
+      tipoRef: 'borrador',
+      permiso: 'aplicativos',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorEstructura>(id, 'estructura');
+        const c = b && this.idp.cliente(b.app);
+        if (!b || !c) return null;
+        const ref = this.refs.de('cliente', c.clientId);
+        const opciones = b.modulos.reduce((n, m) => n + m.opciones.length, 0);
+        const validas = new Set(rutasDe(b.modulos));
+        const pierden = this.seg.catalogo().filter((p) => p.app === b.app && (p.permisos ?? []).some((r) => !validas.has(r)));
+        return {
+          titulo: `Guardar la estructura de ${c.nombre}`,
+          descripcion: `${b.cambios.length} ${b.cambios.length === 1 ? 'cambio' : 'cambios'} en módulos, opciones y acciones.`,
+          objeto: { titulo: c.nombre, subtitulo: c.clientId, datos: [['Módulos', String(b.modulos.length)], ['Opciones', String(opciones)], ['Acciones', String(validas.size)]] },
+          consecuencias: [...b.cambios.slice(0, 8).map((x) => x.charAt(0).toUpperCase() + x.slice(1) + '.'), ...(b.cambios.length > 8 ? [`Y ${b.cambios.length - 8} cambios más.`] : []), ...(pierden.length ? [`Se quitan las acciones eliminadas de: ${pierden.map((p) => p.nombre).join(', ')}.`] : []), 'Las acciones desactivadas se niegan desde la siguiente consulta del aplicativo.'],
+          motivo: false,
+          confirmar: 'Guardar estructura',
+          tono: 'primario',
+          icono: 'arbol',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: c.nombre, url: `/admin/aplicativos/${ref}` }, { t: 'Confirmar' }],
+          volver: `/admin/aplicativos/${ref}?pestana=estructura`,
+        };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'aplicativos'),
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorEstructura>(id, 'estructura')!;
+        this.seg.guardarEstructura(b.app, b.modulos, b.cambios, actor);
+        this.edicion.descartarEstructura(b.app);
+        this.borradores.borrar(id);
+        return { mensaje: 'Estructura guardada.', ir: `/admin/aplicativos/${this.refs.de('cliente', b.app)}?pestana=estructura` };
+      },
+    },
+    'guardar-perfil': {
+      tipoRef: 'borrador',
+      permiso: 'aplicativos',
+      vista: (id) => {
+        const b = this.borradores.leer<BorradorPerfil>(id, 'perfil');
+        const c = b && this.idp.cliente(b.app);
+        if (!b || !c) return null;
+        const ref = this.refs.de('cliente', c.clientId);
+        const antes = b.id ? this.seg.perfil(b.id) : undefined;
+        const previos = new Set(antes?.permisos ?? []);
+        const mas = b.permisos.filter((r) => !previos.has(r));
+        const menos = [...previos].filter((r) => !b.permisos.includes(r));
+        const nombreRuta = (r: string) => this.seg.recurso(b.app, r).texto;
+        const personas = b.id ? new Set(this.seg.estado().asignaciones.filter((a) => a.perfil === b.id).map((a) => a.sub)).size : 0;
+        const lista = (rs: string[]) => rs.slice(0, 4).map(nombreRuta).join('; ') + (rs.length > 4 ? ` y ${rs.length - 4} más` : '');
+        return {
+          titulo: b.id ? `Guardar el perfil ${b.nombre}` : `Crear el perfil ${b.nombre}`,
+          descripcion: `Perfil de ${c.nombre}.`,
+          objeto: { titulo: b.nombre, subtitulo: c.nombre, datos: [['Tipos de usuario', b.tipos.map(nombreTipo).join(', ')], ['Permisos', String(b.permisos.length)], ...(b.id ? [['Personas con este perfil', String(personas)] as [string, string]] : [])] },
+          consecuencias: [...(mas.length ? [`Gana ${mas.length}: ${lista(mas)}.`] : []), ...(menos.length ? [`Pierde ${menos.length}: ${lista(menos)}.`] : []), ...(b.id && personas ? [`Aplica de inmediato a ${personas} ${personas === 1 ? 'persona' : 'personas'}, sin volver a ingresar.`] : []), ...(!b.id ? ['Después lo das a cada persona desde Usuarios.'] : [])],
+          motivo: false,
+          confirmar: b.id ? 'Guardar perfil' : 'Crear perfil',
+          tono: 'primario',
+          icono: 'credencial',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: c.nombre, url: `/admin/aplicativos/${ref}` }, { t: 'Confirmar' }],
+          volver: `/admin/aplicativos/${ref}?pestana=perfiles`,
+        };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'aplicativos'),
+      ejecutar: async (id, _m, actor) => {
+        const b = this.borradores.leer<BorradorPerfil>(id, 'perfil')!;
+        const pid = this.seg.guardarPerfil(b, actor);
+        this.edicion.fijarPerfil(b.app, null);
+        this.borradores.borrar(id);
+        return { mensaje: b.id ? 'Perfil guardado.' : 'Perfil creado.', ir: `/admin/aplicativos/${this.refs.de('cliente', b.app)}?pestana=perfiles&perfil=${this.refs.de('perfil', pid)}` };
+      },
+    },
+    'alternar-aplicativo': {
+      tipoRef: 'cliente',
+      permiso: 'aplicativos',
+      vista: (id) => {
+        const c = this.idp.cliente(id);
+        if (!c) return null;
+        const desactivar = c.estado === 'activo';
+        return { titulo: `${desactivar ? 'Desactivar' : 'Activar'} ${c.nombre}`, descripcion: desactivar ? 'El ingreso único dejará de emitir códigos para este aplicativo.' : 'El aplicativo vuelve a recibir códigos de autorización.', objeto: { titulo: c.nombre, subtitulo: c.clientId, datos: [['Retorno', c.uris.join(' · ')]] }, consecuencias: desactivar ? ['Quien intente entrar verá Aplicativo desactivado, sin redirección.', 'Las credenciales ya emitidas vencen solas.'] : ['Vuelve a aparecer en los lanzadores de quienes tienen perfiles.'], motivo: false, confirmar: desactivar ? 'Desactivar' : 'Activar', tono: desactivar ? 'peligro' : 'primario', icono: 'capas', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: c.nombre, url: `/admin/aplicativos/${this.refs.de('cliente', c.clientId)}` }], volver: `/admin/aplicativos/${this.refs.de('cliente', c.clientId)}` };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'aplicativos'),
+      ejecutar: async (id, _m, actor) => (this.idp.alternarCliente(id, actor), { mensaje: 'Estado del aplicativo actualizado.', ir: `/admin/aplicativos/${this.refs.de('cliente', id)}` }),
+    },
+    'crear-cuenta': {
+      tipoRef: 'borrador',
+      permiso: 'cuentas',
+      vista: (id) => {
+        const c = this.borradores.leer<Pick<CuentaServicio, 'nombre' | 'aplicativo' | 'uso' | 'alcance' | 'rotarDias'>>(id, 'cuenta');
+        if (!c) return null;
+        const escritura = c.alcance.filter((a) => /:(escribir|registrar|actualizar|eliminar|solicitar)$/.test(a));
+        return {
+          titulo: `Registrar la cuenta de servicio ${c.nombre}`,
+          descripcion: 'La integración obtendrá su credencial con client_credentials. El secreto va directo al almacén de secretos: no se muestra ni se descarga.',
+          objeto: { titulo: c.nombre, subtitulo: c.uso, datos: [['Aplicativo', this.idp.cliente(c.aplicativo)?.nombre ?? c.aplicativo], ['Alcance', c.alcance.join(', ')], ['Rotación', `cada ${c.rotarDias} días`]] },
+          consecuencias: escritura.length ? [`El alcance incluye escritura (${escritura.join(', ')}). Confirma que la integración de verdad la necesita.`] : ['Alcance de solo lectura.'],
+          motivo: false,
+          confirmar: 'Registrar cuenta',
+          tono: escritura.length ? 'aviso' : 'primario',
+          casilla: escritura.length ? 'Confirmo que la integración necesita escribir.' : undefined,
+          icono: 'servidor',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Cuentas de servicio', url: '/admin/cuentas-servicio' }, { t: 'Nueva' }, { t: 'Confirmar' }],
+          volver: '/admin/cuentas-servicio/nueva',
+        };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'cuentas'),
+      ejecutar: async (id, _m, actor) => {
+        const c = this.borradores.leer<Pick<CuentaServicio, 'nombre' | 'aplicativo' | 'uso' | 'alcance' | 'rotarDias'>>(id, 'cuenta')!;
+        const cuenta = await this.idp.crearCuenta(c, actor);
+        this.borradores.borrar(id);
+        return { mensaje: `Cuenta ${cuenta.id} registrada.`, ir: `/admin/cuentas-servicio/${this.refs.de('cuenta', cuenta.id)}` };
+      },
+    },
+    'rotar-secreto': {
+      tipoRef: 'cuenta',
+      permiso: 'cuentas',
+      vista: (id) => {
+        const c = this.idp.cuentas().find((x) => x.id === id);
+        if (!c) return null;
+        return { titulo: `Rotar el secreto de ${c.id}`, descripcion: 'Se genera un secreto nuevo y se deposita en el almacén de secretos. Nadie lo ve: ni tú, ni la bitácora.', objeto: { titulo: `${c.id} · ${c.nombre}`, subtitulo: c.uso, datos: [['Versión actual', `v${c.versionSecreto}`], ['Huella actual', c.huella], ['Última rotación', fecha(c.ultimaRotacion)]] }, consecuencias: ['El secreto anterior deja de servir de inmediato.', 'La integración lee el nuevo del almacén en su siguiente pedido.'], motivo: false, confirmar: 'Rotar secreto', tono: 'aviso', icono: 'refrescar', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Cuentas de servicio', url: '/admin/cuentas-servicio' }, { t: c.id, url: `/admin/cuentas-servicio/${this.refs.de('cuenta', c.id)}` }, { t: 'Rotar' }], volver: `/admin/cuentas-servicio/${this.refs.de('cuenta', c.id)}` };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'cuentas'),
+      ejecutar: async (id, _m, actor) => (await this.idp.rotarSecreto(id, actor), { mensaje: 'Secreto rotado y guardado en el almacén.', ir: `/admin/cuentas-servicio/${this.refs.de('cuenta', id)}` }),
+    },
+    'alternar-cuenta': {
+      tipoRef: 'cuenta',
+      permiso: 'cuentas',
+      vista: (id) => {
+        const c = this.idp.cuentas().find((x) => x.id === id);
+        if (!c) return null;
+        const suspender = c.estado === 'activa';
+        return { titulo: `${suspender ? 'Suspender' : 'Reactivar'} ${c.id}`, descripcion: suspender ? 'La integración deja de obtener credenciales.' : 'La integración vuelve a obtener credenciales.', objeto: { titulo: `${c.id} · ${c.nombre}`, subtitulo: c.uso, datos: [['Alcance', c.alcance.join(', ')]] }, consecuencias: suspender ? ['Las credenciales ya emitidas vencen en máximo 1 hora.'] : ['Revisa que el secreto no esté vencido.'], motivo: false, confirmar: suspender ? 'Suspender' : 'Reactivar', tono: suspender ? 'peligro' : 'primario', icono: 'servidor', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Cuentas de servicio', url: '/admin/cuentas-servicio' }, { t: c.id }], volver: '/admin/cuentas-servicio' };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'cuentas'),
+      ejecutar: async (id, _m, actor) => (this.idp.alternarCuenta(id, actor), { mensaje: 'Estado de la cuenta actualizado.', ir: '/admin/cuentas-servicio' }),
+    },
+    'anular-sesion': {
+      tipoRef: 'sesion',
+      permiso: 'sesiones',
+      vista: (sid) => {
+        const s = this.idp.sesion(sid);
+        const i = s ? this.idp.identidad(s.sub) : undefined;
+        if (!s || !i || s.estado !== 'activa' || s.anulacionPendiente) return null;
+        return { titulo: `Anular la sesión de ${i.nombre}`, descripcion: `Dispositivo: ${s.dispositivo} · ${s.ip}.`, objeto: { titulo: i.nombre, subtitulo: `${nombreTipo(i.tipo)} · ${i.unidad}`, datos: [['Inició', fechaHora(s.inicio)], ['Última actividad', fechaHora(s.ultimaActividad)], ['Aplicativos', s.clientes.map((c) => this.idp.cliente(c)?.nombre ?? c).join(', ') || 'Ninguno']] }, consecuencias: s.sinSenal ? ['El dispositivo está sin señal: la credencial sigue valiendo hasta que recupere la conexión (RQ-AUT-09).', 'La anulación queda pendiente y se aplica al reconectar.'] : ['La sesión se cierra en este momento y se avisa a sus aplicativos.', 'Sus otras sesiones no se tocan.'], motivo: true, confirmar: 'Anular sesión', tono: 'peligro', icono: 'prohibido', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Sesiones activas', url: '/admin/sesiones' }, { t: 'Anular' }], volver: '/admin/sesiones' };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'sesiones'),
+      ejecutar: async (sid, motivo, actor) => (this.idp.anularSesion(sid, motivo, actor), { mensaje: 'Sesión anulada.', ir: '/admin/sesiones' }),
+    },
+    reconectar: {
+      tipoRef: 'sesion',
+      permiso: 'sesiones',
+      vista: (sid) => {
+        const s = this.idp.sesion(sid);
+        const i = s ? this.idp.identidad(s.sub) : undefined;
+        if (!s || !i || !s.anulacionPendiente) return null;
+        return { titulo: 'Simular que el dispositivo recupera la señal', descripcion: `${s.dispositivo} de ${i.nombre} vuelve a tener conexión.`, objeto: { titulo: i.nombre, subtitulo: s.dispositivo, datos: [['Anulación pendiente', s.motivoFin ?? '—']] }, consecuencias: ['La anulación surte efecto y la credencial deja de ser aceptada.', 'La bitácora registra el efecto.'], motivo: false, confirmar: 'Simular reconexión', tono: 'primario', icono: 'refrescar', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Sesiones activas', url: '/admin/sesiones' }, { t: 'Reconexión' }], volver: '/admin/sesiones' };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'sesiones'),
+      ejecutar: async (sid, _m, actor) => (this.idp.simularReconexion(sid, actor), { mensaje: 'La anulación se aplicó al reconectar.', ir: '/admin/sesiones' }),
+    },
+    'rotar-clave': {
+      tipoRef: 'clave',
+      permiso: 'claves.rotar',
+      vista: () => {
+        const a = this.idp.claveActiva();
+        return { titulo: 'Rotar la clave de firma', descripcion: 'Se genera un par de claves ES256 nuevo. La nueva firma desde ahora; la actual sigue publicada en el JWKS para validar lo que ya circula.', objeto: { titulo: 'Clave activa', subtitulo: a.kid, datos: [['Creada', fecha(a.creada)], ['Algoritmo', 'ES256 (ECDSA P-256)']] }, consecuencias: ['Ninguna sesión se corta.', 'Los aplicativos piden el JWKS una vez cuando ven la clave nueva.', 'En producción, la clave privada va al almacén de secretos (P-11).'], motivo: false, confirmar: 'Rotar clave', tono: 'primario', icono: 'llave', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Claves de firma', url: '/admin/claves' }, { t: 'Rotar' }], volver: '/admin/claves' };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'claves.rotar'),
+      ejecutar: async (_id, _m, actor) => {
+        const kid = await this.idp.rotarClaveFirma(actor);
+        return { mensaje: `Clave rotada. Ahora firma ${kid}.`, ir: '/admin/claves' };
+      },
+    },
+    'retirar-clave': {
+      tipoRef: 'clave',
+      permiso: 'claves.rotar',
+      vista: (kid) => {
+        const c = this.idp.claves().find((x) => x.kid === kid);
+        if (!c || c.estado !== 'publicada') return null;
+        return { titulo: `Retirar la clave ${kid}`, descripcion: 'La clave sale del JWKS. Las credenciales firmadas con ella dejarán de validarse.', objeto: { titulo: kid, subtitulo: 'Publicada · solo valida', datos: [['Creada', fecha(c.creada)]] }, consecuencias: ['Los aplicativos con credenciales firmadas por esta clave pedirán una nueva al SSO (sin contraseña si la sesión sigue abierta).', 'Hazlo cuando ya no circulen credenciales firmadas con ella.'], motivo: false, confirmar: 'Retirar clave', tono: 'peligro', casilla: 'Entiendo que las credenciales firmadas con esta clave dejarán de servir.', icono: 'papelera', migas: [{ t: 'Administración', url: '/admin' }, { t: 'Claves de firma', url: '/admin/claves' }, { t: 'Retirar' }], volver: '/admin/claves' };
+      },
+      autorizado: (_id, a) => this.seg.puede(a, 'claves.rotar'),
+      ejecutar: async (kid, _m, actor) => (this.idp.retirarClave(kid, actor), { mensaje: 'Clave retirada del JWKS.', ir: '/admin/claves' }),
+    },
+    'cerrar-mi-sesion': {
+      tipoRef: 'sesion',
+      vista: (sid) => {
+        const s = this.idp.sesion(sid);
+        if (!s || s.estado !== 'activa') return null;
+        return { titulo: 'Cerrar tu sesión en otro dispositivo', descripcion: `${s.dispositivo} · ${s.ip}`, objeto: { titulo: s.dispositivo, subtitulo: `Desde ${fechaHora(s.inicio)}`, datos: [['Última actividad', fechaHora(s.ultimaActividad)], ['Aplicativos', s.clientes.map((c) => this.idp.cliente(c)?.nombre ?? c).join(', ') || 'Ninguno']] }, consecuencias: ['Esa sesión se cierra en este momento.', 'Si no la reconoces, cambia tu contraseña después.'], motivo: false, confirmar: 'Cerrar esa sesión', tono: 'peligro', icono: 'salir', migas: [{ t: 'Mi cuenta', url: '/cuenta' }, { t: 'Cerrar sesión' }], volver: '/cuenta' };
+      },
+      autorizado: (sid, a) => this.idp.sesion(sid)?.sub === a && this.idp.sid() !== sid,
+      ejecutar: async (sid, _m, actor) => (this.idp.anularSesion(sid, 'La persona la cerró desde su cuenta', actor), { mensaje: 'Sesión cerrada.', ir: '/cuenta' }),
+    },
+  };
+
+  private vistaSolicitud(id: string, aprobar: boolean): VistaConfirmacion | null {
+    const s = this.seg.solicitud(id);
+    const p = s ? this.persona(s.sub) : null;
+    const perfil = s ? this.seg.perfil(s.perfil) : undefined;
+    if (!s || !p || !perfil || s.estado !== 'pendiente') return null;
+    const app = this.idp.cliente(perfil.app)?.nombre ?? 'Consola del SSO';
+    const quien = s.solicitante === s.sub ? 'La misma persona' : (this.idp.identidad(s.solicitante)?.nombre ?? '—');
+    return {
+      titulo: aprobar ? `Aprobar el acceso de ${p.i.nombre}` : `Rechazar la solicitud de ${p.i.nombre}`,
+      descripcion: `Perfil ${perfil.nombre} en ${app}, ámbito ${s.ambito}.`,
+      objeto: { ...p.objeto, datos: [['Solicitud', s.id], ['Pedida por', quien], ['Fecha', fechaHora(s.creada)], ['Justificación', s.justificacion]] },
+      consecuencias: aprobar
+        ? ['Se le da el perfil en este momento y aparece en su lanzador.', 'Quien la pidió y la persona reciben un aviso.', ...(perfil.privilegiado ? ['Es un perfil del sistema de seguridad: se le exigirá aplicación autenticadora.'] : [])]
+        : ['No se le da el acceso.', 'Quien la pidió recibe el motivo.'],
+      motivo: !aprobar,
+      confirmar: aprobar ? 'Aprobar y dar acceso' : 'Rechazar solicitud',
+      tono: aprobar ? 'primario' : 'peligro',
+      icono: aprobar ? 'usuario-check' : 'prohibido',
+      migas: [{ t: 'Administración', url: '/admin' }, { t: 'Solicitudes de acceso', url: '/admin/solicitudes' }, { t: aprobar ? 'Aprobar' : 'Rechazar' }],
+      volver: '/admin/solicitudes',
+    };
+  }
+
+  private avisarAprobadores(n: number, actor: Actor): void {
+    for (const sub of this.seg.aprobadores()) this.notif.avisar(sub, n === 1 ? 'Un alta espera tu aprobación' : `${n} altas esperan tu aprobación`, `Las pidió ${actor.nombre}${actor.comoOrganizador ? ` (organizador de ${actor.comoOrganizador})` : ''}.`, 'info', '/admin/identidades');
+  }
+
+  def(accion: string): DefAccion | undefined {
+    return this.defs[accion];
+  }
+
+  /** Atajo para armar la URL de confirmación con la referencia opaca. */
+  url(accion: string, id: string, zona: 'admin' | 'cuenta' = 'admin'): string {
+    const d = this.defs[accion];
+    return `/${zona}/confirmar/${accion}/${this.refs.de(d?.tipoRef ?? 'borrador', id)}`;
+  }
+
+  ahora(): number {
+    return this.reloj.ahora();
+  }
+}
+
+export function estadoTexto(i: { bloqueada: boolean; estado: string }): string {
+  if (i.bloqueada) return 'Bloqueada';
+  return ({ activa: 'Activa', pendiente: 'Por aprobar', suspendida: 'Suspendida', baja: 'De baja' } as Record<string, string>)[i.estado] ?? i.estado;
+}
+
+export function estadoTono(i: { bloqueada: boolean; estado: string }): 'ok' | 'aviso' | 'peligro' | 'neutra' | 'info' {
+  if (i.bloqueada) return 'peligro';
+  return ({ activa: 'ok', pendiente: 'info', suspendida: 'aviso', baja: 'neutra' } as Record<string, 'ok' | 'aviso' | 'peligro' | 'neutra' | 'info'>)[i.estado] ?? 'neutra';
+}
+
+function esExternoTipo(t: TipoUsuarioId): boolean {
+  return t === 'miembro_cgc' || t === 'proveedor';
+}

@@ -1,0 +1,1023 @@
+import { computed, inject, Injectable } from '@angular/core';
+import { Almacen } from './persistencia';
+import { Reloj } from './reloj';
+import { Bitacora, Notificaciones } from './externos';
+import { Actor, Idp, IP_LOCAL } from './idp';
+import { decodificarJwt, Jwk, verificarFirmaJwt } from './cripto';
+import { AccionApp, Asignacion, DecisionRevision, Delegacion, EstadoSeg, ItemRevision, RevisionAccesos, Identidad, ModuloApp, OpcionApp, OpcionPerfil, PerfilCatalogo, PermisosDelegados, ReglaAcceso, SolicitudAcceso, TipoUnidad, TipoUnidadDef, TipoUsuarioId, Unidad } from './modelo';
+import { ambitoDe, asignacionesSemilla, AUDIENCIA_API, conAbreviaturas, conectarTiposUnidad, conProvincias, delegacionesSemilla, EMISOR, ESTRUCTURAS_SEMILLA, nombreTipo, nombreTipoUnidad, PERFILES, rutasDe, siglaUnidad, solicitudesSemilla, tipoUnidadDef, todosTiposUnidad, unidadesSemilla } from './semilla';
+import { ubicacionTexto } from './ubigeo';
+
+export type Permiso =
+  | 'consola'
+  | 'identidades.ver'
+  | 'identidades.crear'
+  | 'identidades.aprobar'
+  | 'identidades.importar'
+  | 'identidades.suspender'
+  | 'identidades.reactivar'
+  | 'identidades.baja'
+  | 'identidades.desbloquear'
+  | 'identidades.sesiones'
+  | 'accesos.asignar'
+  | 'delegaciones'
+  | 'politicas.ver'
+  | 'politicas.publicar'
+  | 'aplicativos'
+  | 'cuentas'
+  | 'sesiones'
+  | 'claves.ver'
+  | 'claves.rotar'
+  | 'bitacora'
+  | 'solicitudes'
+  | 'reportes'
+  | 'unidades'
+  | 'revisiones'
+  | 'revisiones.revisar';
+
+export type Rol = 'oficial' | 'admin' | 'organizador';
+
+export interface ContextoConsola {
+  rol: Rol | null;
+  rolNombre: string;
+  unidad?: string;
+  delegacion?: Delegacion;
+  permisos: Set<Permiso>;
+}
+
+const TODOS: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.reactivar', 'identidades.baja', 'identidades.desbloquear', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'politicas.publicar', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'claves.rotar', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones', 'revisiones.revisar'];
+const DEL_ADMIN: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.baja', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones.revisar'];
+
+export const NOMBRE_PERMISO_DELEGADO: Record<keyof PermisosDelegados, string> = {
+  crear: 'Crear e importar usuarios (con aprobación)',
+  suspender: 'Suspender usuarios',
+  baja: 'Dar de baja usuarios',
+  cerrarSesiones: 'Cerrar sesiones',
+  asignarAccesos: 'Dar y quitar accesos a aplicativos',
+};
+
+export interface PasoDecision {
+  n: number;
+  texto: string;
+  ok: boolean;
+}
+
+export interface Recurso {
+  modulo?: ModuloApp;
+  opcion?: OpcionApp;
+  accion?: AccionApp;
+  activo: boolean;
+  texto: string;
+}
+
+export interface Evaluacion {
+  permitido: boolean;
+  pasos: PasoDecision[];
+  otorgan: string[];
+}
+
+export type RespuestaApi<T> = { status: 200; cuerpo: T } | { status: 401 | 403; cuerpo: { error: string; error_description: string } };
+
+export interface MiContexto {
+  sub: string;
+  tipo_usuario: string;
+  aplicativos: { client_id: string; perfil_activo: string | null; perfiles: { asignacion: string; codigo: string; nombre: string; ambito: string; permisos: string[] }[] }[];
+  consola: { rol: string | null; unidad?: string };
+  generado: string;
+}
+
+/**
+ * El seg-api simulado. Responde qué puedes: perfiles, ámbitos y la administración delegada.
+ * Valida la credencial con la clave pública en caché, sin llamar al idp (escenario Q-06).
+ */
+@Injectable({ providedIn: 'root' })
+export class SegApi {
+  private readonly reloj = inject(Reloj);
+  private readonly idp = inject(Idp);
+  private readonly bitacora = inject(Bitacora);
+  private readonly notif = inject(Notificaciones);
+  private readonly almacen = new Almacen<EstadoSeg>('seg', () => ({ asignaciones: [], delegaciones: [] }));
+  private jwksCache: Jwk[] = [];
+
+  readonly estado = this.almacen.valor;
+  private readonly _tipos = conectarTiposUnidad(() => this.estado().tiposUnidad ?? []);
+  /** Catálogo de perfiles: los de la semilla y los de aplicativos registrados después. */
+  readonly catalogo = computed<PerfilCatalogo[]>(() => {
+    const e = this.estado();
+    return [...PERFILES, ...(e.perfilesExtra ?? [])].map((p) => ({ ...p, ...(e.perfilesEditados?.[p.id] ?? {}) }));
+  });
+  readonly delegaciones = computed(() => this.estado().delegaciones);
+  readonly solicitudes = computed(() => [...(this.estado().solicitudes ?? [])].sort((a, b) => b.creada - a.creada));
+  /** Catálogo de unidades del PAE: de aquí salen las unidades, ámbitos y grupos de todo el sistema. */
+  readonly unidades = computed(() => this.estado().unidades ?? []);
+  readonly unidadesActivas = computed(() => this.unidades().filter((u) => u.estado === 'activa'));
+  /** Ámbitos posibles de un acceso: la sede y las unidades que no son oficinas de la sede. */
+  readonly ambitos = computed(() => this.unidadesActivas().filter((u) => u.tipo !== 'oficina').map((u) => u.nombre));
+  readonly reglas = computed(() => [...(this.estado().reglas ?? [])].sort((a, b) => b.creada - a.creada));
+  readonly revisiones = computed(() => [...(this.estado().revisiones ?? [])].sort((a, b) => b.creada - a.creada));
+
+  iniciar(): void {
+    const ahora = this.reloj.ahora();
+    if (this.almacen.existe() && this.estado().asignaciones.length) {
+      if ((this.estado().versionDatos ?? 1) < 2)
+        this.almacen.mutar((e) => {
+          e.unidades ??= unidadesSemilla(ahora);
+          this.vencimientosDemo(e, ahora);
+          e.versionDatos = 2;
+        });
+      // Versión 3: las unidades territoriales y las empresas proveedoras no dependen de otra unidad.
+      if ((this.estado().versionDatos ?? 1) < 3)
+        this.almacen.mutar((e) => {
+          for (const u of e.unidades ?? []) if (u.tipo === 'ut' || u.tipo === 'empresa') delete u.padre;
+          e.versionDatos = 3;
+        });
+      // Versión 4: cada unidad tiene su abreviatura.
+      if ((this.estado().versionDatos ?? 1) < 4)
+        this.almacen.mutar((e) => {
+          conAbreviaturas(e.unidades ?? []);
+          e.versionDatos = 4;
+        });
+      // Versión 5: la región pasa a ser departamento, con provincia opcional.
+      if ((this.estado().versionDatos ?? 1) < 5)
+        this.almacen.mutar((e) => {
+          conProvincias(e.unidades ?? []);
+          e.versionDatos = 5;
+        });
+      return;
+    }
+    const e: EstadoSeg = { asignaciones: asignacionesSemilla(ahora, this.idp.identidades()), delegaciones: delegacionesSemilla(ahora), solicitudes: solicitudesSemilla(ahora), unidades: unidadesSemilla(ahora), reglas: [], versionDatos: 5 };
+    this.vencimientosDemo(e, ahora);
+    this.almacen.fijar(e);
+  }
+
+  /** Demo: algunos accesos temporales, para ver por vencer y vencido. */
+  private vencimientosDemo(e: EstadoSeg, ahora: number): void {
+    const candidatos = e.asignaciones.filter((a) => !a.hasta && !a.regla && !this.perfil(a.perfil)?.privilegiado && this.perfil(a.perfil)?.app !== 'consola');
+    const plazos = [6, 12, -3, 40];
+    candidatos.slice(-plazos.length).forEach((a, k) => (a.hasta = ahora + plazos[k] * 86_400_000));
+  }
+
+  // ---------- Consultas ----------
+  perfil(id: string): PerfilCatalogo | undefined {
+    return this.catalogo().find((p) => p.id === id);
+  }
+
+  /** Accesos vigentes de la persona (los vencidos ya no cuentan). */
+  asignacionesDe(sub: string): Asignacion[] {
+    const ahora = this.reloj.ahora();
+    return this.estado().asignaciones.filter((a) => a.sub === sub && (!a.hasta || a.hasta > ahora));
+  }
+
+  esPrivilegiada(sub: string): boolean {
+    return this.asignacionesDe(sub).some((a) => this.perfil(a.perfil)?.privilegiado);
+  }
+
+  delegacionDe(sub: string): Delegacion | undefined {
+    return this.estado().delegaciones.find((d) => d.sub === sub && d.estado === 'vigente' && d.hasta > this.reloj.ahora());
+  }
+
+  appsDe(sub: string): { app: string; perfiles: PerfilCatalogo[]; ambitos: string[] }[] {
+    const mapa = new Map<string, { app: string; perfiles: PerfilCatalogo[]; ambitos: string[] }>();
+    for (const a of this.asignacionesDe(sub)) {
+      const p = this.perfil(a.perfil);
+      if (!p) continue;
+      const x = mapa.get(p.app) ?? { app: p.app, perfiles: [], ambitos: [] };
+      x.perfiles.push(p);
+      if (!x.ambitos.includes(a.ambito)) x.ambitos.push(a.ambito);
+      mapa.set(p.app, x);
+    }
+    return [...mapa.values()];
+  }
+
+  contexto(sub: string | undefined): ContextoConsola {
+    const vacio: ContextoConsola = { rol: null, rolNombre: 'Sin acceso a la consola', permisos: new Set() };
+    if (!sub) return vacio;
+    const ops = this.opciones(sub, 'consola');
+    if (!ops.length) return vacio;
+    const op = ops.find((o) => o.clave === this.eleccion(sub, 'consola')) ?? ops[0];
+    if (op.perfil === 'p-seg-oficial') return { rol: 'oficial', rolNombre: 'Oficial de seguridad', permisos: new Set(TODOS) };
+    if (op.perfil === 'p-seg-admin') return { rol: 'admin', rolNombre: 'Administrador de accesos', permisos: new Set(DEL_ADMIN) };
+    const d = this.delegacionDe(sub);
+    if (op.delegacion && d) {
+      const p = new Set<Permiso>(['consola', 'identidades.ver', 'bitacora', 'reportes']);
+      if (d.permisos.crear) {
+        p.add('identidades.crear');
+        p.add('identidades.importar');
+      }
+      if (d.permisos.suspender) p.add('identidades.suspender');
+      if (d.permisos.baja) p.add('identidades.baja');
+      if (d.permisos.cerrarSesiones) p.add('identidades.sesiones');
+      if (d.permisos.asignarAccesos) {
+        p.add('accesos.asignar');
+        p.add('solicitudes');
+        p.add('revisiones.revisar');
+      }
+      return { rol: 'organizador', rolNombre: `Organizador · ${d.unidad}`, unidad: d.unidad, delegacion: d, permisos: p };
+    }
+    return vacio;
+  }
+
+  // ---------- Perfil con el que se trabaja (varios perfiles por persona) ----------
+  /** Los perfiles con que la persona puede trabajar en un aplicativo (perfil + ámbito). */
+  opciones(sub: string, app: string): OpcionPerfil[] {
+    const ops: OpcionPerfil[] = this.asignacionesDe(sub).flatMap((a) => {
+      const p = this.perfil(a.perfil);
+      return p && p.app === app ? [{ clave: a.id, app, perfil: p.id, nombre: p.nombre, ambito: a.ambito, descripcion: p.descripcion, privilegiado: !!p.privilegiado, permisos: p.permisos?.length ?? 0 }] : [];
+    });
+    if (app === 'consola') {
+      const d = this.delegacionDe(sub);
+      if (d) ops.push({ clave: `del:${d.id}`, app, perfil: 'organizador', nombre: 'Organizador', ambito: d.unidad, descripcion: 'Administración delegada de su unidad.', privilegiado: false, permisos: 0, delegacion: true });
+      const orden = (o: OpcionPerfil) => (o.perfil === 'p-seg-oficial' ? 0 : o.perfil === 'p-seg-admin' ? 1 : 2);
+      ops.sort((x, y) => orden(x) - orden(y));
+    }
+    return ops;
+  }
+
+  /** La elección vale solo mientras siga abierta la sesión en que se hizo. */
+  eleccion(sub: string, app: string, sid?: string): string | undefined {
+    const e = this.estado().elecciones?.[`${sub}|${app}`];
+    if (!e || (sid && e.sid !== sid)) return undefined;
+    return this.idp.sesionVigente(e.sid) ? e.clave : undefined;
+  }
+
+  opcionActiva(sub: string, app: string, sid?: string): OpcionPerfil | undefined {
+    const ops = this.opciones(sub, app);
+    const c = this.eleccion(sub, app, sid);
+    return ops.find((o) => o.clave === c) ?? (ops.length === 1 ? ops[0] : undefined);
+  }
+
+  debeElegir(sub: string, app: string): boolean {
+    const ops = this.opciones(sub, app);
+    const c = this.eleccion(sub, app);
+    return ops.length > 1 && !ops.some((o) => o.clave === c);
+  }
+
+  elegir(sub: string, app: string, clave: string, sid: string, actor: Actor): OpcionPerfil | undefined {
+    const op = this.opciones(sub, app).find((o) => o.clave === clave);
+    if (!op) return undefined;
+    const antes = this.opcionActiva(sub, app);
+    this.almacen.mutar((e) => (e.elecciones = { ...(e.elecciones ?? {}), [`${sub}|${app}`]: { sid, clave } }));
+    const id = this.idp.identidad(sub);
+    const donde = app === 'consola' ? 'la consola' : `${this.idp.cliente(app)?.nombre ?? app}`;
+    const txt = (o: OpcionPerfil) => `${o.nombre} · ${o.ambito}`;
+    this.bitacora.registrar({
+      tipo: 'cambio_perfil',
+      actor: actor.nombre,
+      actorSub: actor.sub,
+      sujeto: id?.nombre,
+      sujetoSub: sub,
+      unidad: id?.unidad,
+      aplicativo: app === 'consola' ? undefined : app,
+      ip: IP_LOCAL,
+      detalle: antes && antes.clave !== op.clave ? `Cambió de perfil en ${donde} sin cerrar sesión: de ${txt(antes)} a ${txt(op)}.` : `Eligió trabajar en ${donde} como ${txt(op)}.`,
+      antes: antes && antes.clave !== op.clave ? txt(antes) : '—',
+      despues: txt(op),
+      resultado: 'ok',
+    });
+    return op;
+  }
+
+  // ---------- Estructura de los aplicativos ----------
+  estructura(app: string): ModuloApp[] {
+    return this.estado().estructuras?.[app] ?? ESTRUCTURAS_SEMILLA[app] ?? [];
+  }
+
+  recurso(app: string, ruta: string): Recurso {
+    const [m, o, a] = ruta.split('/');
+    const modulo = this.estructura(app).find((x) => x.codigo === m);
+    const opcion = modulo?.opciones.find((x) => x.codigo === o);
+    const accion = opcion?.acciones.find((x) => x.codigo === a);
+    const activo = !!(modulo && opcion && accion) && modulo.estado === 'activo' && opcion.estado === 'activo' && accion.estado === 'activo';
+    return { modulo, opcion, accion, activo, texto: accion ? `${modulo!.nombre} › ${opcion!.nombre} › ${accion.nombre}` : ruta };
+  }
+
+  personasCon(app: string): Asignacion[] {
+    return this.estado().asignaciones.filter((a) => this.perfil(a.perfil)?.app === app);
+  }
+
+  guardarEstructura(app: string, mods: ModuloApp[], cambios: string[], actor: Actor): void {
+    const validas = new Set(rutasDe(mods));
+    const afectados: string[] = [];
+    const perfiles = this.catalogo().filter((p) => p.app === app);
+    this.almacen.mutar((e) => {
+      e.estructuras = { ...(e.estructuras ?? {}), [app]: mods };
+      for (const p of perfiles) {
+        const quedan = (p.permisos ?? []).filter((r) => validas.has(r));
+        if (quedan.length === (p.permisos ?? []).length) continue;
+        afectados.push(p.nombre);
+        e.perfilesEditados = { ...(e.perfilesEditados ?? {}), [p.id]: { ...(e.perfilesEditados?.[p.id] ?? {}), permisos: quedan } };
+      }
+    });
+    const nombre = this.idp.cliente(app)?.nombre ?? app;
+    this.bitacora.registrar({ tipo: 'estructura', actor: actor.nombre, actorSub: actor.sub, aplicativo: app, ip: IP_LOCAL, detalle: `Actualizó la estructura de ${nombre}: ${cambios.join('; ')}.${afectados.length ? ` Se quitaron los permisos eliminados de: ${afectados.join(', ')}.` : ''}`, resultado: 'ok' });
+  }
+
+  /** Crea o edita un perfil con sus permisos. Devuelve el id del perfil. */
+  guardarPerfil(d: { id?: string; app: string; nombre: string; descripcion: string; tipos: TipoUsuarioId[]; privilegiado?: boolean; permisos: string[] }, actor: Actor): string {
+    const app = this.idp.cliente(d.app)?.nombre ?? d.app;
+    if (!d.id) {
+      const id = `p-${d.app}-${Math.random().toString(36).slice(2, 7)}`;
+      this.almacen.mutar((e) => (e.perfilesExtra = [...(e.perfilesExtra ?? []), { id, app: d.app, nombre: d.nombre, descripcion: d.descripcion, tipos: [...d.tipos], permisos: [...d.permisos] }]));
+      this.bitacora.registrar({ tipo: 'estructura', actor: actor.nombre, actorSub: actor.sub, aplicativo: d.app, ip: IP_LOCAL, detalle: `Creó el perfil ${d.nombre} en ${app} con ${d.permisos.length} permisos.`, antes: '—', despues: d.nombre, resultado: 'ok' });
+      return id;
+    }
+    const antes = this.perfil(d.id)!;
+    const previos = new Set(antes.permisos ?? []);
+    const mas = d.permisos.filter((r) => !previos.has(r)).length;
+    const menos = [...previos].filter((r) => !d.permisos.includes(r)).length;
+    this.almacen.mutar((e) => (e.perfilesEditados = { ...(e.perfilesEditados ?? {}), [d.id!]: { ...(e.perfilesEditados?.[d.id!] ?? {}), nombre: d.nombre, descripcion: d.descripcion, tipos: [...d.tipos], permisos: [...d.permisos] } }));
+    const personas = new Set(this.estado().asignaciones.filter((a) => a.perfil === d.id).map((a) => a.sub)).size;
+    this.bitacora.registrar({ tipo: 'estructura', actor: actor.nombre, actorSub: actor.sub, aplicativo: d.app, ip: IP_LOCAL, detalle: `Editó el perfil ${d.nombre} en ${app}: ${mas} permisos más y ${menos} menos. Aplica de inmediato a ${personas} ${personas === 1 ? 'persona' : 'personas'}.`, antes: `${previos.size} permisos`, despues: `${d.permisos.length} permisos`, resultado: 'ok' });
+    return d.id;
+  }
+
+  /** Evaluador de autorización: ¿esta persona puede hacer esta acción? Usa todos sus perfiles. */
+  evaluar(sub: string, app: string, ruta: string, actor: Actor): Evaluacion {
+    const pasos: PasoDecision[] = [];
+    const fin = (permitido: boolean, otorgan: string[] = []): Evaluacion => {
+      const id = this.idp.identidad(sub);
+      this.bitacora.registrar({ tipo: 'autorizacion', actor: actor.nombre, actorSub: actor.sub, sujeto: id?.nombre, sujetoSub: sub, unidad: id?.unidad, aplicativo: app, ip: IP_LOCAL, detalle: `Evaluó si puede ${this.recurso(app, ruta).texto}: ${permitido ? 'PERMITIDO' : 'DENEGADO'}.`, resultado: permitido ? 'ok' : 'denegado' });
+      return { permitido, pasos, otorgan };
+    };
+    const id = this.idp.identidad(sub);
+    const activa = !!id && id.estado === 'activa' && !id.bloqueada;
+    pasos.push({ n: 1, texto: activa ? 'Cuenta activa.' : 'La cuenta no está activa.', ok: activa });
+    if (!activa) return fin(false);
+    const cli = this.idp.cliente(app);
+    const appOk = !!cli && cli.estado === 'activo';
+    pasos.push({ n: 2, texto: appOk ? `Aplicativo ${cli!.nombre} activo.` : 'El aplicativo está desactivado.', ok: appOk });
+    if (!appOk) return fin(false);
+    const r = this.recurso(app, ruta);
+    pasos.push({ n: 3, texto: r.activo ? `Acción ${r.texto} activa en el catálogo.` : `La acción ${r.texto} no existe o está inactiva.`, ok: r.activo });
+    if (!r.activo) return fin(false);
+    const ops = this.opciones(sub, app);
+    pasos.push({ n: 4, texto: ops.length ? `Tiene ${ops.length} ${ops.length === 1 ? 'perfil' : 'perfiles'} en el aplicativo.` : 'No tiene perfiles en este aplicativo.', ok: ops.length > 0 });
+    if (!ops.length) return fin(false);
+    const otorgan = ops.filter((o) => this.perfil(o.perfil)?.permisos?.includes(ruta)).map((o) => `${o.nombre} · ${o.ambito}`);
+    pasos.push({ n: 5, texto: otorgan.length ? `Lo otorga: ${otorgan.join(', ')}.` : 'Ninguno de sus perfiles incluye esta acción.', ok: otorgan.length > 0 });
+    return fin(otorgan.length > 0, otorgan);
+  }
+
+  /** Alcance del organizador: su unidad, los tipos que le delegaron y nunca cuentas privilegiadas ni otros organizadores. */
+  alcanza(actorSub: string, objetivo: Identidad): boolean {
+    const c = this.contexto(actorSub);
+    if (c.rol === 'oficial' || c.rol === 'admin') return true;
+    if (c.rol !== 'organizador' || !c.delegacion) return false;
+    return objetivo.unidad === c.delegacion.unidad && c.delegacion.tipos.includes(objetivo.tipo) && !this.esPrivilegiada(objetivo.sub) && !this.delegacionDe(objetivo.sub) && objetivo.sub !== actorSub;
+  }
+
+  /** ¿La delegación permite dar este perfil? Nunca privilegiados; solo sus aplicativos y, si en ese aplicativo se eligieron perfiles, solo esos. */
+  delegable(d: Delegacion | undefined, perfilId: string): boolean {
+    const p = this.perfil(perfilId);
+    if (!d || !p || p.privilegiado || !d.apps.includes(p.app)) return false;
+    const delApp = (d.perfiles ?? []).filter((x) => this.perfil(x)?.app === p.app);
+    return !delApp.length || delApp.includes(p.id);
+  }
+
+  /** Perfiles que una delegación permite dar, agrupables por aplicativo. */
+  perfilesDelegables(d: Delegacion | undefined): PerfilCatalogo[] {
+    return d ? this.catalogo().filter((p) => this.delegable(d, p.id)) : [];
+  }
+
+  puede(actorSub: string, permiso: Permiso, objetivo?: Identidad): boolean {
+    const c = this.contexto(actorSub);
+    if (!c.permisos.has(permiso)) return false;
+    if (objetivo && !this.alcanza(actorSub, objetivo)) return false;
+    if (objetivo && objetivo.sub === actorSub && permiso !== 'identidades.ver') return false;
+    return true;
+  }
+
+  visiblesPara(actorSub: string): Identidad[] {
+    const c = this.contexto(actorSub);
+    if (c.rol === 'organizador') return this.idp.identidades().filter((i) => i.unidad === c.unidad);
+    if (c.rol) return this.idp.identidades();
+    return [];
+  }
+
+  /** Quienes aprueban las altas pedidas por organizadores. */
+  aprobadores(): string[] {
+    return [...new Set(this.estado().asignaciones.filter((a) => a.perfil === 'p-seg-oficial' || a.perfil === 'p-seg-admin').map((a) => a.sub))];
+  }
+
+  /** Registra en la bitácora un intento que la autorización rechazó. */
+  denegar(actor: Actor, que: string, sujeto?: Identidad): void {
+    this.bitacora.registrar({ tipo: 'acceso_denegado', actor: actor.nombre, actorSub: actor.sub, sujeto: sujeto?.nombre, sujetoSub: sujeto?.sub, unidad: sujeto?.unidad, ip: IP_LOCAL, detalle: `Acción negada por falta de permiso o de alcance: ${que}.`, resultado: 'denegado' });
+  }
+
+  // ---------- API protegida por la credencial ----------
+  private async validar(token: string, audiencia = AUDIENCIA_API): Promise<{ ok: true; carga: Record<string, unknown> } | { ok: false; motivo: string }> {
+    const dec = decodificarJwt(token);
+    if (!dec) return { ok: false, motivo: 'La credencial no tiene formato JWT.' };
+    if (!this.jwksCache.length || !this.jwksCache.some((k) => k.kid === dec.cabecera['kid'])) this.jwksCache = this.idp.jwks().keys; // solo se pide el JWKS si la clave es nueva
+    const firma = await verificarFirmaJwt(token, this.jwksCache);
+    if (!firma.ok) return { ok: false, motivo: firma.motivo ?? 'Firma inválida.' };
+    const c = dec.carga;
+    if (c['iss'] !== EMISOR) return { ok: false, motivo: 'El emisor no es el idp del SGI-PAE.' };
+    const aud = Array.isArray(c['aud']) ? (c['aud'] as string[]) : [String(c['aud'])];
+    if (!aud.includes(audiencia)) return { ok: false, motivo: `La credencial no es para ${audiencia}.` };
+    if (Number(c['exp']) * 1000 <= this.reloj.ahora()) return { ok: false, motivo: 'La credencial venció.' };
+    if (c['sid'] && !this.idp.sesionVigente(String(c['sid']))) return { ok: false, motivo: 'La sesión de la credencial fue cerrada o anulada (lista de anulaciones del idp).' };
+    return { ok: true, carga: c };
+  }
+
+  private rechazo(motivo: string, token: string): { status: 401; cuerpo: { error: string; error_description: string } } {
+    const sub = String(decodificarJwt(token)?.carga['sub'] ?? '');
+    const id = sub ? this.idp.identidad(sub) : undefined;
+    this.bitacora.registrar({ tipo: 'credencial_rechazada', actor: id?.nombre ?? '(desconocido)', actorSub: id?.sub, sujeto: id?.nombre, sujetoSub: id?.sub, unidad: id?.unidad, ip: IP_LOCAL, detalle: `seg-api respondió 401: ${motivo}`, resultado: 'denegado' });
+    return { status: 401, cuerpo: { error: 'invalid_token', error_description: motivo } };
+  }
+
+  /** GET /autorizacion/mi-contexto: los perfiles vigentes con su ámbito. No viajan en la credencial. */
+  async miContexto(token: string): Promise<RespuestaApi<MiContexto>> {
+    const v = await this.validar(token);
+    if (!v.ok) return this.rechazo(v.motivo, token);
+    const sub = String(v.carga['sub']);
+    const c = this.contexto(sub);
+    return {
+      status: 200,
+      cuerpo: {
+        sub,
+        tipo_usuario: String(v.carga['tipo_usuario']),
+        aplicativos: this.appsDe(sub)
+          .filter((a) => a.app !== 'consola')
+          .map((a) => ({
+            client_id: a.app,
+            perfil_activo: this.opcionActiva(sub, a.app, String(v.carga['sid'] ?? ''))?.clave ?? null,
+            perfiles: this.asignacionesDe(sub)
+              .filter((x) => this.perfil(x.perfil)?.app === a.app)
+              .map((x) => ({ asignacion: x.id, codigo: x.perfil, nombre: this.perfil(x.perfil)?.nombre ?? x.perfil, ambito: x.ambito, permisos: this.perfil(x.perfil)?.permisos ?? [] })),
+          })),
+        consola: { rol: c.rol, unidad: c.unidad },
+        generado: new Date(this.reloj.ahora()).toISOString(),
+      },
+    };
+  }
+
+  /** POST /autorizacion/decidir: el aplicativo pregunta si la persona puede hacer una acción con el perfil que eligió. */
+  async decidir(token: string, app: string, ruta?: string): Promise<{ permitido: boolean; pasos: PasoDecision[]; status: number }> {
+    const pasos: PasoDecision[] = [];
+    const v = await this.validar(token);
+    pasos.push({ n: 1, texto: v.ok ? 'Credencial válida: firma, emisor, audiencia, vencimiento y sesión.' : `Credencial rechazada: ${v.motivo}`, ok: v.ok });
+    if (!v.ok) {
+      this.rechazo(v.motivo, token);
+      return { permitido: false, pasos, status: 401 };
+    }
+    const sub = String(v.carga['sub']);
+    const sid = String(v.carga['sid'] ?? '');
+    const id = this.idp.identidad(sub);
+    const activa = !!id && id.estado === 'activa' && !id.bloqueada;
+    pasos.push({ n: 2, texto: activa ? 'Cuenta activa.' : 'La cuenta no está activa.', ok: activa });
+    if (!activa || !id) return { permitido: false, pasos, status: 403 };
+    const pol = this.idp.politica(id.tipo);
+    const amr = (v.carga['amr'] as string[]) ?? [];
+    const factorOk = pol.dobleFactor === 'opcional' || amr.includes('otp');
+    pasos.push({ n: 3, texto: factorOk ? `Doble factor conforme a la política (amr: ${amr.join(' + ')}).` : 'La política exige doble factor y esta sesión entró sin él.', ok: factorOk });
+    if (!factorOk) return { permitido: false, pasos, status: 403 };
+    const op = this.opcionActiva(sub, app, sid);
+    const varios = this.opciones(sub, app).length;
+    pasos.push({ n: 4, texto: op ? `Trabaja como ${op.nombre} en ${op.ambito}.` : varios ? 'Tiene varios perfiles y aún no eligió con cuál trabajar.' : 'No tiene ningún perfil vigente en este aplicativo.', ok: !!op });
+    if (!op) return { permitido: false, pasos, status: 403 };
+    if (!ruta) return { permitido: true, pasos, status: 200 };
+    const r = this.recurso(app, ruta);
+    pasos.push({ n: 5, texto: r.activo ? `${r.texto} está activa.` : `${r.texto} no existe o está inactiva.`, ok: r.activo });
+    const incluye = r.activo && !!this.perfil(op.perfil)?.permisos?.includes(ruta);
+    const otro = !incluye && r.activo ? this.opciones(sub, app).find((o) => o.clave !== op.clave && this.perfil(o.perfil)?.permisos?.includes(ruta)) : undefined;
+    if (r.activo) pasos.push({ n: 6, texto: incluye ? `Su perfil ${op.nombre} la incluye.` : `Su perfil ${op.nombre} no la incluye.${otro ? ` Sí la tiene como ${otro.nombre} · ${otro.ambito}: puede cambiar de perfil.` : ''}`, ok: incluye });
+    this.bitacora.registrar({ tipo: 'autorizacion', actor: id.nombre, actorSub: sub, sujeto: id.nombre, sujetoSub: sub, unidad: id.unidad, aplicativo: app, ip: IP_LOCAL, detalle: `Intentó ${r.texto} como ${op.nombre} · ${op.ambito}: ${incluye ? 'PERMITIDO' : 'DENEGADO'}.`, resultado: incluye ? 'ok' : 'denegado' });
+    return { permitido: incluye, pasos, status: incluye ? 200 : 403 };
+  }
+
+  /** PUT /autorizacion/perfil-activo: el aplicativo guarda con qué perfil trabaja la persona. */
+  async elegirConToken(token: string, app: string, clave: string): Promise<boolean> {
+    const v = await this.validar(token);
+    if (!v.ok) {
+      this.rechazo(v.motivo, token);
+      return false;
+    }
+    const sub = String(v.carga['sub']);
+    const id = this.idp.identidad(sub);
+    return !!this.elegir(sub, app, clave, String(v.carga['sid'] ?? ''), { nombre: id?.nombre ?? sub, sub });
+  }
+
+  // ---------- Administración del seg-api ----------
+  /** Crea los perfiles de un aplicativo recién registrado. */
+  agregarPerfiles(app: string, nombres: string[], tipos: TipoUsuarioId[]): PerfilCatalogo[] {
+    const nuevos = nombres.map((n, k) => ({ id: `p-${app}-${k + 1}-${Math.random().toString(36).slice(2, 5)}`, app, nombre: n, descripcion: `Perfil de ${n.toLowerCase()} en el aplicativo.`, tipos: [...tipos] }));
+    this.almacen.mutar((e) => (e.perfilesExtra = [...(e.perfilesExtra ?? []), ...nuevos]));
+    return nuevos;
+  }
+
+  asignar(sub: string, perfil: string, ambito: string, actor: Actor, extra: { regla?: string; hasta?: number } = {}): string {
+    const id = this.idp.identidad(sub)!;
+    const p = this.perfil(perfil)!;
+    const n = this.estado().asignaciones.length + 1;
+    const aid = `A-${String(n).padStart(3, '0')}-${Math.random().toString(36).slice(2, 6)}`;
+    this.almacen.mutar((e) => e.asignaciones.push({ id: aid, sub, perfil, ambito, desde: this.reloj.ahora(), otorgadoPor: actor.nombre, ...(extra.regla ? { regla: extra.regla } : {}), ...(extra.hasta ? { hasta: extra.hasta } : {}) }));
+    if (p.privilegiado) this.idp.fijarExigeAutenticador(sub, true);
+    const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
+    const fin = extra.hasta ? ` Vence el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(extra.hasta)}.` : '';
+    const regla = extra.regla ? ` Le llegó por su grupo (${extra.regla}).` : '';
+    this.bitacora.registrar({ tipo: 'acceso_perfil', actor: actor.nombre + como, actorSub: actor.sub, sujeto: id.nombre, sujetoSub: sub, unidad: id.unidad, aplicativo: p.app, ip: IP_LOCAL, detalle: `Le dio el perfil ${p.nombre} en ${ambito}.${fin}${regla}${p.privilegiado ? ' Es un perfil del sistema de seguridad: desde ahora se le exige aplicación autenticadora.' : ''}`, antes: '—', despues: p.nombre, resultado: 'ok' });
+    return aid;
+  }
+
+  // ---------- Unidades ----------
+  unidad(nombre: string): Unidad | undefined {
+    return this.unidades().find((u) => u.nombre === nombre);
+  }
+  unidadPorId(id: string): Unidad | undefined {
+    return this.unidades().find((u) => u.id === id);
+  }
+  /** Lo que depende de una unidad: personas, accesos con ese ámbito, organizadores y unidades que le pertenecen. */
+  usoDe(nombre: string): { personas: number; accesos: number; organizadores: string[]; hijas: number } {
+    const ahora = this.reloj.ahora();
+    return {
+      personas: this.idp.identidades().filter((i) => i.unidad === nombre && i.estado !== 'baja').length,
+      accesos: this.estado().asignaciones.filter((a) => a.ambito === nombre).length,
+      organizadores: this.estado().delegaciones.filter((d) => d.unidad === nombre && d.estado === 'vigente' && d.hasta > ahora).map((d) => d.sub),
+      hijas: this.unidades().filter((u) => u.padre === nombre).length,
+    };
+  }
+  guardarUnidad(d: { id?: string; nombre: string; abreviatura?: string; tipo: Unidad['tipo']; padre?: string; codigo: string; region?: string; provincia?: string; distrito?: string }, actor: Actor): Unidad {
+    const previa = d.id ? this.unidadPorId(d.id) : undefined;
+    const n = this.unidades().length + 1;
+    const u: Unidad = { ...(previa ?? { estado: 'activa', creada: this.reloj.ahora(), creadaPor: actor.nombre }), id: previa?.id ?? `UN-${String(n).padStart(2, '0')}`, nombre: d.nombre.trim(), abreviatura: d.abreviatura?.trim().toUpperCase() || this.sugerirAbreviatura(d.tipo, d.nombre, previa?.id), tipo: d.tipo, padre: d.padre || undefined, codigo: d.codigo.trim().toUpperCase(), region: d.region || undefined, provincia: (d.region && d.provincia) || undefined, distrito: (d.region && d.provincia && d.distrito?.trim()) || undefined } as Unidad;
+    this.almacen.mutar((e) => {
+      const l = e.unidades ?? [];
+      const i = l.findIndex((x) => x.id === u.id);
+      if (i >= 0) l[i] = u;
+      else l.push(u);
+      e.unidades = l;
+    });
+    const txt = (x: Unidad) => `${x.nombre}${x.abreviatura ? ` (${x.abreviatura})` : ''} · ${nombreTipoUnidad(x.tipo)}${x.padre ? ` · depende de ${x.padre}` : ''} · código ${x.codigo}${x.region ? ` · ${ubicacionTexto(x)}` : ''}`;
+    this.bitacora.registrar({ tipo: 'unidad', actor: actor.nombre, actorSub: actor.sub, unidad: u.nombre, ip: IP_LOCAL, detalle: previa ? `Actualizó la unidad ${u.nombre}.` : `Creó la unidad ${u.nombre} (${nombreTipoUnidad(u.tipo)}${u.padre ? `, depende de ${u.padre}` : ''}).`, antes: previa ? txt(previa) : '—', despues: txt(u), resultado: 'ok' });
+    return u;
+  }
+  /** Abreviatura libre que se sugiere a partir del nombre. */
+  sugerirAbreviatura(tipo: Unidad['tipo'], nombre: string, excluirId?: string): string {
+    return siglaUnidad(tipo, nombre, new Set(this.unidades().filter((u) => u.id !== excluirId && u.abreviatura).map((u) => u.abreviatura!)));
+  }
+  /** Código libre que se sugiere para una unidad nueva: UT-21, CGC-01-3, PRV-4512, SC-LOG… */
+  sugerirCodigo(tipo: Unidad['tipo'], d: { nombre?: string; padre?: string; excluirId?: string } = {}): string {
+    const usados = new Set(this.unidades().filter((u) => u.id !== d.excluirId).map((u) => u.codigo));
+    const conNumero = (base: string, desde = 1): string => {
+      let n = desde;
+      while (usados.has(`${base}${String(n).padStart(2, '0')}`)) n++;
+      return `${base}${String(n).padStart(2, '0')}`;
+    };
+    const siguiente = (p: string): string => {
+      const n = Math.max(0, ...[...usados].map((c) => new RegExp(`^${p}-(\\d+)$`).exec(c)).map((m) => (m ? Number(m[1]) : 0)));
+      return conNumero(`${p}-`, n + 1);
+    };
+    const nombre = (d.nombre ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (tipo === 'sede') return usados.has('SC') ? siguiente('SC') : 'SC';
+    if (tipo === 'oficina') {
+      const palabras = nombre.replace(/^sede central\s*·?\s*/i, '').split(/[^A-Za-z0-9]+/).filter((w) => w && !['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el'].includes(w.toLowerCase()));
+      const sigla = (palabras.length > 1 ? palabras.map((w) => w[0]).join('').slice(0, 4) : (palabras[0] ?? '').slice(0, 3)).toUpperCase();
+      return !sigla ? siguiente('SC') : usados.has(`SC-${sigla}`) ? conNumero(`SC-${sigla}-`, 2) : `SC-${sigla}`;
+    }
+    if (tipo === 'cgc') {
+      const num = /-(\d+)$/.exec(this.unidad(d.padre ?? '')?.codigo ?? '')?.[1];
+      if (num) {
+        let n = 1;
+        while (usados.has(`CGC-${num}-${n}`)) n++;
+        return `CGC-${num}-${n}`;
+      }
+    }
+    if (tipo === 'empresa') {
+      const ruc = /(\d{4})\D*$/.exec(nombre)?.[1];
+      if (ruc && !usados.has(`PRV-${ruc}`)) return `PRV-${ruc}`;
+    }
+    return siguiente(tipoUnidadDef(tipo)?.codigo || 'UN');
+  }
+  alternarUnidad(id: string, motivo: string, actor: Actor): void {
+    const u = this.unidadPorId(id)!;
+    const nuevo = u.estado === 'activa' ? 'inactiva' : 'activa';
+    this.almacen.mutar((e) => (e.unidades!.find((x) => x.id === id)!.estado = nuevo));
+    this.bitacora.registrar({ tipo: 'unidad', actor: actor.nombre, actorSub: actor.sub, unidad: u.nombre, ip: IP_LOCAL, detalle: `${nuevo === 'inactiva' ? 'Desactivó' : 'Volvió a activar'} la unidad ${u.nombre}. Motivo: ${motivo}.`, antes: u.estado, despues: nuevo, resultado: 'ok' });
+  }
+
+  // ---------- Tipos de unidad ----------
+  /** Los del sistema y los agregados desde la consola. */
+  readonly tiposUnidad = computed(() => todosTiposUnidad());
+  tipoUnidad(t: Unidad['tipo']): TipoUnidadDef | undefined {
+    return tipoUnidadDef(t);
+  }
+  /** Sus usuarios son de fuera del PAE: no tiene organizador propio. */
+  esExterna(u: Unidad | Unidad['tipo']): boolean {
+    return !!tipoUnidadDef(typeof u === 'string' ? u : u.tipo)?.externos;
+  }
+  guardarTipoUnidad(d: { id?: TipoUnidad; nombre: string; descripcion: string; padre: TipoUnidad[]; icono: string; codigo: string; externos: boolean }, actor: Actor): TipoUnidadDef {
+    const previo = d.id ? this.tipoUnidad(d.id) : undefined;
+    const nombre = d.nombre.trim().replace(/\s+/g, ' ');
+    let id = previo?.id;
+    if (!id) {
+      const base = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tipo';
+      let n = 1;
+      while (this.tipoUnidad(`t-${base}${n > 1 ? '-' + n : ''}`)) n++;
+      id = `t-${base}${n > 1 ? '-' + n : ''}` as TipoUnidad;
+    }
+    const t: TipoUnidadDef = { ...(previo ?? { creado: this.reloj.ahora(), creadoPor: actor.nombre }), id, nombre, plural: nombre, descripcion: d.descripcion.trim() || (d.externos ? 'Sus usuarios son de fuera del PAE.' : 'Unidad del PAE.'), padre: d.padre, icono: d.icono, codigo: d.codigo.trim().toUpperCase(), externos: d.externos, propio: true };
+    this.almacen.mutar((e) => {
+      const l = e.tiposUnidad ?? [];
+      const i = l.findIndex((x) => x.id === t.id);
+      if (i >= 0) l[i] = t;
+      else l.push(t);
+      e.tiposUnidad = l;
+    });
+    const dep = t.padre.length ? `depende de ${t.padre.map(nombreTipoUnidad).join(' o ')}` : 'no depende de otra unidad';
+    const txt = (x: TipoUnidadDef) => `${x.nombre} · ${x.padre.length ? 'depende de ' + x.padre.map(nombreTipoUnidad).join(' o ') : 'no depende'} · ${x.externos ? 'usuarios externos' : 'personal del PAE'} · códigos ${x.codigo}-01`;
+    this.bitacora.registrar({ tipo: 'unidad', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: previo ? `Cambió el tipo de unidad ${t.nombre}.` : `Creó el tipo de unidad ${t.nombre} (${dep}).`, antes: previo ? txt(previo) : '—', despues: txt(t), resultado: 'ok' });
+    return t;
+  }
+  /** Solo se elimina un tipo agregado desde la consola y que ninguna unidad use. */
+  eliminarTipoUnidad(id: TipoUnidad, actor: Actor): boolean {
+    const t = this.tipoUnidad(id);
+    if (!t?.propio || this.unidades().some((u) => u.tipo === id) || this.tiposUnidad().some((x) => x.padre.includes(id))) return false;
+    this.almacen.mutar((e) => (e.tiposUnidad = (e.tiposUnidad ?? []).filter((x) => x.id !== id)));
+    this.bitacora.registrar({ tipo: 'unidad', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Eliminó el tipo de unidad ${t.nombre}. Ninguna unidad lo usaba.`, antes: t.nombre, despues: '—', resultado: 'ok' });
+    return true;
+  }
+
+  // ---------- Dar un acceso a varias personas o a un grupo ----------
+  /** ¿La persona pertenece al grupo? Elegir Sede central incluye a las unidades que dependen de ella. */
+  enGrupo(i: Identidad, tipos: TipoUsuarioId[], unidades: string[]): boolean {
+    return (!tipos.length || tipos.includes(i.tipo)) && (!unidades.length || unidades.includes(i.unidad) || unidades.includes(ambitoDe(i.unidad)));
+  }
+  personasDelGrupo(tipos: TipoUsuarioId[], unidades: string[]): Identidad[] {
+    return this.idp.identidades().filter((i) => i.estado !== 'baja' && this.enGrupo(i, tipos, unidades));
+  }
+  /** Para cada persona: si recibirá el acceso, si ya lo tiene o por qué no puede recibirlo. */
+  revisarDestinos(perfilId: string, subs: string[], ambito: string, actorSub: string): { sub: string; ambito: string; estado: 'dar' | 'ya' | 'no'; motivo?: string }[] {
+    const p = this.perfil(perfilId);
+    const c = this.contexto(actorSub);
+    return subs.map((sub) => {
+      const i = this.idp.identidad(sub);
+      const amb = ambito === 'propia' ? (i ? ambitoDe(i.unidad) : '') : ambito;
+      if (!i || !p) return { sub, ambito: amb, estado: 'no' as const, motivo: 'No existe' };
+      if (i.estado === 'baja') return { sub, ambito: amb, estado: 'no' as const, motivo: 'Dada de baja' };
+      if (i.estado === 'suspendida') return { sub, ambito: amb, estado: 'no' as const, motivo: 'Cuenta suspendida' };
+      if (!p.tipos.includes(i.tipo)) return { sub, ambito: amb, estado: 'no' as const, motivo: `El perfil no es para ${nombreTipo(i.tipo).toLowerCase()}` };
+      if (c.rol === 'organizador' && (!this.alcanza(actorSub, i) || amb !== c.unidad)) return { sub, ambito: amb, estado: 'no' as const, motivo: 'Fuera de tu unidad' };
+      if (sub === actorSub) return { sub, ambito: amb, estado: 'no' as const, motivo: 'No puedes darte acceso a ti' };
+      if (this.asignacionesDe(sub).some((a) => a.perfil === perfilId && a.ambito === amb)) return { sub, ambito: amb, estado: 'ya' as const };
+      return { sub, ambito: amb, estado: 'dar' as const };
+    });
+  }
+  darAccesos(d: { perfil: string; subs: string[]; ambito: string; hasta?: number; motivo: string; grupo?: { tipos: TipoUsuarioId[]; unidades: string[]; automatica: boolean } }, actor: Actor): { dados: number; regla?: string } {
+    const p = this.perfil(d.perfil)!;
+    if (p.privilegiado) throw new Error('Los perfiles del sistema de seguridad se dan uno por uno.');
+    const destinos = this.revisarDestinos(d.perfil, d.subs, d.ambito, actor.sub).filter((x) => x.estado === 'dar');
+    let regla: string | undefined;
+    if (d.grupo) {
+      regla = `R-${String((this.estado().reglas ?? []).length + 1).padStart(2, '0')}`;
+      const r: ReglaAcceso = { id: regla, perfil: d.perfil, tipos: d.grupo.tipos, unidades: d.grupo.unidades, ambito: d.ambito, automatica: d.grupo.automatica, ...(d.hasta ? { hasta: d.hasta } : {}), motivo: d.motivo, creada: this.reloj.ahora(), creadaPor: actor.nombre, estado: 'vigente' };
+      this.almacen.mutar((e) => (e.reglas = [...(e.reglas ?? []), r]));
+    }
+    for (const x of destinos) this.asignar(x.sub, d.perfil, x.ambito, actor, { regla, hasta: d.hasta });
+    const app = this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO';
+    const quien = d.grupo ? `${d.grupo.tipos.map(nombreTipo).join(', ') || 'todos los tipos'} de ${d.grupo.unidades.join(', ') || 'todas las unidades'}` : `${d.subs.length} persona${d.subs.length === 1 ? '' : 's'} elegida${d.subs.length === 1 ? '' : 's'}`;
+    if (destinos.length > 1 || d.grupo)
+      this.bitacora.registrar({ tipo: 'regla_acceso', actor: actor.nombre + (actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : ''), actorSub: actor.sub, aplicativo: p.app, ip: IP_LOCAL, detalle: `Dio el perfil ${p.nombre} de ${app} a ${destinos.length} personas a la vez (${quien}).${regla ? ` Acceso a un grupo ${regla}${d.grupo?.automatica ? ', también para quienes lleguen después' : ''}.` : ''}${d.hasta ? ` Vence el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta)}.` : ''} Motivo: ${d.motivo}`, resultado: 'ok' });
+    return { dados: destinos.length, regla };
+  }
+  /** Al crear o aprobar una cuenta: le da los accesos de los grupos automáticos a los que pertenece. */
+  aplicarReglas(sub: string, actor: Actor): number {
+    const i = this.idp.identidad(sub);
+    if (!i) return 0;
+    const ahora = this.reloj.ahora();
+    let n = 0;
+    for (const r of this.reglas().filter((x) => x.estado === 'vigente' && x.automatica && (!x.hasta || x.hasta > ahora))) {
+      if (!this.enGrupo(i, r.tipos, r.unidades) || !this.perfil(r.perfil)?.tipos.includes(i.tipo)) continue;
+      const amb = r.ambito === 'propia' ? ambitoDe(i.unidad) : r.ambito;
+      if (this.asignacionesDe(sub).some((a) => a.perfil === r.perfil && a.ambito === amb)) continue;
+      this.asignar(sub, r.perfil, amb, actor, { regla: r.id, hasta: r.hasta });
+      n++;
+    }
+    return n;
+  }
+  /** Cambia la fecha de fin de un acceso (renovar) o la quita. */
+  renovarAcceso(aid: string, hasta: number | undefined, motivo: string, actor: Actor): void {
+    const a = this.estado().asignaciones.find((x) => x.id === aid)!;
+    const id = this.idp.identidad(a.sub);
+    const p = this.perfil(a.perfil);
+    const f = (t?: number) => (t ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(t) : 'sin fecha de fin');
+    this.almacen.mutar((e) => {
+      const x = e.asignaciones.find((y) => y.id === aid)!;
+      if (hasta) x.hasta = hasta;
+      else delete x.hasta;
+    });
+    this.bitacora.registrar({ tipo: 'acceso_perfil', actor: actor.nombre + (actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : ''), actorSub: actor.sub, sujeto: id?.nombre, sujetoSub: a.sub, unidad: id?.unidad, aplicativo: p?.app, ip: IP_LOCAL, detalle: `Renovó el perfil ${p?.nombre ?? a.perfil} en ${a.ambito}: ahora vence ${hasta ? 'el ' + f(hasta) : 'nunca (sin fecha de fin)'}. Motivo: ${motivo}.`, antes: f(a.hasta), despues: f(hasta), resultado: 'ok' });
+  }
+  /** Todos los accesos con su estado de vigencia. */
+  accesosConEstado(): (Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' })[] {
+    const ahora = this.reloj.ahora();
+    return this.estado().asignaciones.map((a) => ({ ...a, vigencia: !a.hasta || a.hasta - ahora > 15 * 86_400_000 ? ('vigente' as const) : a.hasta > ahora ? ('por_vencer' as const) : ('vencido' as const) }));
+  }
+  regla(id: string): ReglaAcceso | undefined {
+    return this.reglas().find((r) => r.id === id);
+  }
+  accesosDeRegla(id: string): Asignacion[] {
+    return this.estado().asignaciones.filter((a) => a.regla === id);
+  }
+  retirarRegla(id: string, quitarAccesos: boolean, motivo: string, actor: Actor): number {
+    const r = this.regla(id)!;
+    const quitar = quitarAccesos ? this.accesosDeRegla(id) : [];
+    for (const a of quitar) this.quitar(a.id, actor);
+    this.almacen.mutar((e) => (e.reglas!.find((x) => x.id === id)!.estado = 'retirada'));
+    this.bitacora.registrar({ tipo: 'regla_acceso', actor: actor.nombre, actorSub: actor.sub, aplicativo: this.perfil(r.perfil)?.app, ip: IP_LOCAL, detalle: `Retiró el acceso a un grupo ${id} (${this.perfil(r.perfil)?.nombre ?? r.perfil}). ${quitarAccesos ? `Se quitaron ${quitar.length} accesos.` : 'Quienes ya lo tenían lo conservan; ya no llega a los nuevos.'} Motivo: ${motivo}.`, antes: 'vigente', despues: 'retirada', resultado: 'ok' });
+    return quitar.length;
+  }
+
+  quitar(asignacionId: string, actor: Actor, motivo?: string): void {
+    const a = this.estado().asignaciones.find((x) => x.id === asignacionId);
+    if (!a) return;
+    const id = this.idp.identidad(a.sub)!;
+    const p = this.perfil(a.perfil)!;
+    this.almacen.mutar((e) => (e.asignaciones = e.asignaciones.filter((x) => x.id !== asignacionId)));
+    if (p.privilegiado && !this.esPrivilegiada(a.sub)) this.idp.fijarExigeAutenticador(a.sub, false);
+    const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
+    this.bitacora.registrar({ tipo: 'acceso_perfil', actor: actor.nombre + como, actorSub: actor.sub, sujeto: id.nombre, sujetoSub: a.sub, unidad: id.unidad, aplicativo: p.app, ip: IP_LOCAL, detalle: `Le quitó el perfil ${p.nombre} en ${a.ambito}. Su siguiente acción en ese aplicativo se niega aunque su credencial siga vigente.${motivo ? ` Motivo: ${motivo}` : ''}`, antes: p.nombre, despues: '—', resultado: 'ok' });
+  }
+
+  // ---------- Revisión periódica de accesos ----------
+  revision(id: string): RevisionAccesos | undefined {
+    return this.estado().revisiones?.find((r) => r.id === id);
+  }
+
+  /** Personas activas que tienen un perfil del sistema de seguridad. */
+  private conPerfil(perfil: string): string[] {
+    const ahora = this.reloj.ahora();
+    return [...new Set(this.estado().asignaciones.filter((a) => a.perfil === perfil && (!a.hasta || a.hasta > ahora)).map((a) => a.sub))].filter((sub) => this.idp.identidad(sub)?.estado === 'activa');
+  }
+
+  /** Quién revisa un acceso: el organizador de la unidad de la persona; si no hay, o el perfil es privilegiado, un administrador. Nunca la propia persona. */
+  revisorDe(a: Asignacion, creadorSub: string): string | undefined {
+    const i = this.idp.identidad(a.sub);
+    const p = this.perfil(a.perfil);
+    if (!i || !p) return undefined;
+    const oficiales = this.conPerfil('p-seg-oficial');
+    const admins = this.conPerfil('p-seg-admin');
+    if (p.privilegiado || p.app === 'consola') return [creadorSub, ...oficiales, ...admins].find((s) => s !== a.sub);
+    const ahora = this.reloj.ahora();
+    const org = this.estado().delegaciones.find((d) => d.estado === 'vigente' && d.hasta > ahora && d.unidad === i.unidad && d.permisos.asignarAccesos && d.sub !== a.sub && this.delegable(d, a.perfil));
+    if (org) return org.sub;
+    // Primero otro administrador de accesos: así quien abre la revisión no carga con todo.
+    return [...admins.filter((s) => s !== creadorSub), creadorSub, ...oficiales].find((s) => s !== a.sub);
+  }
+
+  /** Cómo se presenta a quien revisa: su papel en el SSO. */
+  papelDe(sub: string): string {
+    const d = this.delegacionDe(sub);
+    if (d) return `Organizador · ${d.unidad}`;
+    if (this.conPerfil('p-seg-oficial').includes(sub)) return 'Oficial de seguridad';
+    if (this.conPerfil('p-seg-admin').includes(sub)) return 'Administrador de accesos';
+    return this.idp.identidad(sub)?.cargo ?? '';
+  }
+
+  /** Los accesos vigentes que entran en una revisión, con quién revisa cada uno. */
+  planRevision(unidades: string[], apps: string[], creadorSub: string): ItemRevision[] {
+    const ahora = this.reloj.ahora();
+    return this.estado()
+      .asignaciones.filter((a) => !a.hasta || a.hasta > ahora)
+      .flatMap((a) => {
+        const i = this.idp.identidad(a.sub);
+        const p = this.perfil(a.perfil);
+        if (!i || !p || !this.enGrupo(i, [], unidades) || (apps.length && !apps.includes(p.app))) return [];
+        const revisor = this.revisorDe(a, creadorSub);
+        return revisor ? [{ aid: a.id, sub: a.sub, perfil: a.perfil, ambito: a.ambito, revisor }] : [];
+      });
+  }
+
+  /** Estado de un ítem: decidido, pendiente o resuelto porque el acceso ya no existe. */
+  estadoItem(it: ItemRevision): DecisionRevision | 'pendiente' | 'ya_no_existe' {
+    if (it.decision) return it.decision;
+    return this.asignacion(it.aid) ? 'pendiente' : 'ya_no_existe';
+  }
+
+  /** Accesos que esta persona tiene por revisar en las revisiones abiertas. */
+  porRevisarDe(sub: string): { revision: RevisionAccesos; items: ItemRevision[] }[] {
+    return this.revisiones()
+      .filter((r) => r.estado === 'abierta')
+      .map((r) => ({ revision: r, items: r.items.filter((it) => it.revisor === sub && this.estadoItem(it) === 'pendiente') }))
+      .filter((x) => x.items.length);
+  }
+
+  iniciarRevision(d: { nombre: string; unidades: string[]; apps: string[]; dias: number; siNoResponde: DecisionRevision }, actor: Actor): RevisionAccesos {
+    const ahora = this.reloj.ahora();
+    const id = `RV-${String((this.estado().revisiones?.length ?? 0) + 1).padStart(2, '0')}`;
+    const items = this.planRevision(d.unidades, d.apps, actor.sub);
+    const r: RevisionAccesos = { id, nombre: d.nombre, unidades: d.unidades, apps: d.apps, limite: ahora + d.dias * 86_400_000, siNoResponde: d.siNoResponde, creada: ahora, creadaPor: actor.nombre, creadaPorSub: actor.sub, estado: 'abierta', items };
+    this.almacen.mutar((e) => (e.revisiones = [...(e.revisiones ?? []), r]));
+    const f = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(r.limite);
+    const porRevisor = new Map<string, number>();
+    for (const it of items) porRevisor.set(it.revisor, (porRevisor.get(it.revisor) ?? 0) + 1);
+    for (const [sub, n] of porRevisor) this.notif.avisar(sub, `Tienes ${n} ${n === 1 ? 'acceso' : 'accesos'} por revisar`, `${d.nombre} (${id}). Plazo: ${f}. Confirma si tu gente aún los necesita.`, 'info', '/admin/revisiones');
+    const alcance = `${d.unidades.join(', ') || 'todas las unidades'}; ${d.apps.length ? d.apps.map((x) => this.idp.cliente(x)?.nombre ?? (x === 'consola' ? 'Consola del SSO' : x)).join(', ') : 'todos los aplicativos'}`;
+    this.bitacora.registrar({ tipo: 'revision_accesos', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Abrió la revisión de accesos ${id} ${d.nombre}: ${items.length} accesos a cargo de ${porRevisor.size} responsables (${alcance}). Plazo: ${f}. Si nadie responde, el acceso ${d.siNoResponde === 'quitar' ? 'se quita' : 'se mantiene'}.`, antes: '—', despues: 'abierta', resultado: 'ok' });
+    return r;
+  }
+
+  /** Guarda las decisiones de quien revisa. Lo que se quita, se quita en el acto. */
+  decidirRevision(id: string, decisiones: Record<string, DecisionRevision>, actor: Actor): { mantener: number; quitar: number } {
+    const r = this.revision(id)!;
+    const ahora = this.reloj.ahora();
+    const validos = r.items.filter((it) => it.revisor === actor.sub && decisiones[it.aid] && this.estadoItem(it) === 'pendiente');
+    const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
+    for (const it of validos) if (decisiones[it.aid] === 'quitar') this.quitar(it.aid, actor, `revisión de accesos ${id}: ya no lo necesita.`);
+    this.almacen.mutar((e) => {
+      const x = e.revisiones!.find((y) => y.id === id)!;
+      for (const it of x.items) if (validos.some((v) => v.aid === it.aid)) Object.assign(it, { decision: decisiones[it.aid], decidido: ahora, decididoPor: actor.nombre + como });
+    });
+    const quitar = validos.filter((it) => decisiones[it.aid] === 'quitar').length;
+    const mantener = validos.length - quitar;
+    this.bitacora.registrar({ tipo: 'revision_accesos', actor: actor.nombre + como, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Revisó ${validos.length} ${validos.length === 1 ? 'acceso' : 'accesos'} en ${id}: mantiene ${mantener}, quita ${quitar}.`, resultado: 'ok' });
+    return { mantener, quitar };
+  }
+
+  /** Avisa a quienes aún tienen accesos por revisar. Devuelve a cuántas personas. */
+  recordarRevision(id: string): number {
+    const r = this.revision(id)!;
+    const faltan = new Map<string, number>();
+    for (const it of r.items) if (this.estadoItem(it) === 'pendiente') faltan.set(it.revisor, (faltan.get(it.revisor) ?? 0) + 1);
+    const f = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(r.limite);
+    for (const [sub, n] of faltan) this.notif.avisar(sub, `Recordatorio: te faltan ${n} ${n === 1 ? 'acceso' : 'accesos'} por revisar`, `${r.nombre} (${r.id}). Plazo: ${f}.`, 'aviso', '/admin/revisiones');
+    return faltan.size;
+  }
+
+  /** Cierra la revisión. Lo que nadie revisó se mantiene o se quita, según se eligió al abrirla. */
+  cerrarRevision(id: string, motivo: string, actor: Actor): { sinRespuesta: number; quitados: number } {
+    const r = this.revision(id)!;
+    const pendientes = r.items.filter((it) => this.estadoItem(it) === 'pendiente');
+    if (r.siNoResponde === 'quitar') for (const it of pendientes) this.quitar(it.aid, actor, `revisión de accesos ${id}: nadie confirmó que lo necesita antes del plazo.`);
+    const ahora = this.reloj.ahora();
+    this.almacen.mutar((e) => {
+      const x = e.revisiones!.find((y) => y.id === id)!;
+      x.estado = 'cerrada';
+      x.cerrada = ahora;
+      x.cerradaPor = actor.nombre;
+      for (const it of x.items) if (pendientes.some((p) => p.aid === it.aid)) Object.assign(it, { decision: r.siNoResponde, sinRespuesta: true, decidido: ahora, decididoPor: 'Cierre de la revisión' });
+    });
+    const c = this.revision(id)!.items;
+    const mant = c.filter((it) => it.decision === 'mantener').length;
+    const quit = c.filter((it) => it.decision === 'quitar').length;
+    this.bitacora.registrar({ tipo: 'revision_accesos', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Cerró la revisión ${id}: ${mant} accesos se mantienen y ${quit} se quitaron. ${pendientes.length ? `${pendientes.length} no se revisaron a tiempo y ${r.siNoResponde === 'quitar' ? 'se quitaron' : 'se mantienen como no revisados'}.` : 'Todo se revisó a tiempo.'} Motivo: ${motivo}`, antes: 'abierta', despues: 'cerrada', resultado: 'ok' });
+    return { sinRespuesta: pendientes.length, quitados: r.siNoResponde === 'quitar' ? pendientes.length : 0 };
+  }
+
+  asignacion(id: string): Asignacion | undefined {
+    return this.estado().asignaciones.find((a) => a.id === id);
+  }
+
+  // ---------- Solicitudes de acceso ----------
+  solicitud(id: string): SolicitudAcceso | undefined {
+    return this.estado().solicitudes?.find((s) => s.id === id);
+  }
+
+  /** ¿Puede decidir esta solicitud? Separa funciones: ni el beneficiario ni quien la pidió la deciden. */
+  puedeDecidir(actorSub: string, s: SolicitudAcceso): boolean {
+    const i = this.idp.identidad(s.sub);
+    const perfil = this.perfil(s.perfil);
+    if (!i || !perfil || s.estado !== 'pendiente') return false;
+    if (actorSub === s.sub || actorSub === s.solicitante) return false;
+    if (!this.puede(actorSub, 'accesos.asignar', i)) return false;
+    const c = this.contexto(actorSub);
+    if (c.rol === 'organizador') return this.delegable(c.delegacion, s.perfil) && s.ambito === c.unidad;
+    if (perfil.privilegiado) return c.rol === 'oficial';
+    return true;
+  }
+
+  /** Solicitudes que ve quien administra: todas, o las de su unidad si es organizador. */
+  solicitudesVisibles(actorSub: string): SolicitudAcceso[] {
+    const c = this.contexto(actorSub);
+    if (c.rol === 'organizador') return this.solicitudes().filter((s) => s.ambito === c.unidad || this.idp.identidad(s.sub)?.unidad === c.unidad);
+    return c.rol ? this.solicitudes() : [];
+  }
+
+  /** Quienes pueden decidir una solicitud (para avisarles). */
+  private decisores(s: SolicitudAcceso): string[] {
+    const subs = new Set([...this.aprobadores(), ...this.estado().delegaciones.filter((d) => d.estado === 'vigente').map((d) => d.sub)]);
+    return [...subs].filter((sub) => {
+      const c = this.contexto(sub);
+      if (c.rol === 'organizador') return c.delegacion?.permisos.asignarAccesos && this.delegable(c.delegacion, s.perfil) && s.ambito === c.unidad && sub !== s.sub && sub !== s.solicitante;
+      return sub !== s.sub && sub !== s.solicitante;
+    });
+  }
+
+  solicitar(d: { sub: string; perfil: string; ambito: string; justificacion: string }, actor: Actor): SolicitudAcceso {
+    const i = this.idp.identidad(d.sub)!;
+    const p = this.perfil(d.perfil)!;
+    const n = (this.estado().solicitudes?.length ?? 0) + 1;
+    const s: SolicitudAcceso = { id: `SOL-${String(n).padStart(4, '0')}`, ...d, solicitante: actor.sub, estado: 'pendiente', creada: this.reloj.ahora() };
+    this.almacen.mutar((e) => (e.solicitudes = [...(e.solicitudes ?? []), s]));
+    const app = this.idp.cliente(p.app)?.nombre ?? p.app;
+    const para = actor.sub === d.sub ? '' : ` para ${i.nombre}`;
+    this.bitacora.registrar({ tipo: 'solicitud_acceso', actor: actor.nombre, actorSub: actor.sub, sujeto: i.nombre, sujetoSub: i.sub, unidad: i.unidad, aplicativo: p.app, ip: IP_LOCAL, detalle: `Pidió${para} el perfil ${p.nombre} en ${app}, ámbito ${d.ambito}. Motivo: ${d.justificacion}`, antes: '—', despues: 'pendiente', resultado: 'ok' });
+    for (const sub of this.decisores(s)) this.notif.avisar(sub, 'Una solicitud de acceso espera tu decisión', `${i.nombre} · ${p.nombre} en ${d.ambito}.`, 'info', '/admin/solicitudes');
+    return s;
+  }
+
+  aprobarSolicitud(id: string, comentario: string, actor: Actor): void {
+    const s = this.solicitud(id)!;
+    const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
+    const aid = this.asignar(s.sub, s.perfil, s.ambito, actor);
+    this.cerrarSolicitud(id, { estado: 'aprobada', comentario, asignacion: aid }, actor);
+    const p = this.perfil(s.perfil);
+    const i = this.idp.identidad(s.sub);
+    this.bitacora.registrar({ tipo: 'solicitud_acceso', actor: actor.nombre + como, actorSub: actor.sub, sujeto: i?.nombre, sujetoSub: s.sub, unidad: i?.unidad, aplicativo: p?.app, ip: IP_LOCAL, detalle: `Aprobó la solicitud ${s.id}: perfil ${p?.nombre} en ${s.ambito}.${comentario ? ` Comentario: ${comentario}` : ''}`, antes: 'pendiente', despues: 'aprobada', resultado: 'ok' });
+    this.avisarResultado(s, true, comentario);
+  }
+
+  rechazarSolicitud(id: string, motivo: string, actor: Actor): void {
+    const s = this.solicitud(id)!;
+    const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
+    this.cerrarSolicitud(id, { estado: 'rechazada', comentario: motivo }, actor);
+    const p = this.perfil(s.perfil);
+    const i = this.idp.identidad(s.sub);
+    this.bitacora.registrar({ tipo: 'solicitud_acceso', actor: actor.nombre + como, actorSub: actor.sub, sujeto: i?.nombre, sujetoSub: s.sub, unidad: i?.unidad, aplicativo: p?.app, ip: IP_LOCAL, detalle: `Rechazó la solicitud ${s.id}: perfil ${p?.nombre} en ${s.ambito}. Motivo: ${motivo}`, antes: 'pendiente', despues: 'rechazada', resultado: 'ok' });
+    this.avisarResultado(s, false, motivo);
+  }
+
+  cancelarSolicitud(id: string, actor: Actor): void {
+    const s = this.solicitud(id);
+    if (!s || s.estado !== 'pendiente' || (actor.sub !== s.solicitante && actor.sub !== s.sub)) return;
+    this.cerrarSolicitud(id, { estado: 'cancelada', comentario: 'Cancelada por quien la pidió.' }, actor);
+    const i = this.idp.identidad(s.sub);
+    this.bitacora.registrar({ tipo: 'solicitud_acceso', actor: actor.nombre, actorSub: actor.sub, sujeto: i?.nombre, sujetoSub: s.sub, unidad: i?.unidad, aplicativo: this.perfil(s.perfil)?.app, ip: IP_LOCAL, detalle: `Canceló la solicitud ${s.id}.`, antes: 'pendiente', despues: 'cancelada', resultado: 'ok' });
+  }
+
+  private cerrarSolicitud(id: string, cambios: Partial<SolicitudAcceso>, actor: Actor): void {
+    const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
+    this.almacen.mutar((e) => {
+      const x = e.solicitudes?.find((y) => y.id === id);
+      if (x) Object.assign(x, cambios, { decidida: this.reloj.ahora(), decididaPor: actor.nombre + como, decididaPorSub: actor.sub });
+    });
+  }
+
+  private avisarResultado(s: SolicitudAcceso, ok: boolean, texto: string): void {
+    const p = this.perfil(s.perfil);
+    const msg = `${p?.nombre} en ${s.ambito}.${texto ? ` ${ok ? 'Comentario' : 'Motivo'}: ${texto}` : ''}`;
+    for (const sub of new Set([s.sub, s.solicitante])) this.notif.avisar(sub, ok ? 'Tu solicitud de acceso fue aprobada' : 'Tu solicitud de acceso fue rechazada', msg, ok ? 'ok' : 'aviso', '/solicitudes');
+  }
+
+  delegacion(id: string): Delegacion | undefined {
+    return this.estado().delegaciones.find((d) => d.id === id);
+  }
+
+  /**
+   * Por qué una persona no puede ser organizadora de una unidad (null si puede). La pantalla la usa para
+   * filtrar y apagar el botón, y delegar() la vuelve a revisar: quitar el disabled desde el navegador no sirve.
+   */
+  motivoNoOrganizador(sub: string, unidad: string): string | null {
+    const i = this.idp.identidad(sub);
+    const u = this.unidad(unidad);
+    if (!i) return 'La persona no existe.';
+    if (!u || u.estado !== 'activa') return 'La unidad no existe o está inactiva.';
+    if (this.esExterna(u)) return `Los usuarios de ${u.nombre} son de fuera del PAE: no lleva organizador.`;
+    if (i.tipo !== 'personal_pae') return 'Solo el personal del PAE puede ser organizador.';
+    if (i.estado !== 'activa') return `${i.nombre} no tiene la cuenta activa.`;
+    if (i.unidad !== u.nombre) return `${i.nombre} no trabaja en ${u.nombre}: solo puede organizar su propia unidad.`;
+    if (this.esPrivilegiada(sub)) return `${i.nombre} tiene permisos altos de seguridad: no puede ser organizador.`;
+    const d = this.delegacionDe(sub);
+    if (d && d.unidad !== u.nombre) return `${i.nombre} ya organiza ${d.unidad}.`;
+    return null;
+  }
+
+  delegar(d: { sub: string; unidad: string; tipos: TipoUsuarioId[]; permisos: PermisosDelegados; apps: string[]; perfiles?: string[]; hasta: number }, actor: Actor): Delegacion {
+    const motivo = this.motivoNoOrganizador(d.sub, d.unidad);
+    if (motivo) throw new Error(motivo);
+    if (!d.tipos.length) throw new Error('Elige al menos un tipo de usuario.');
+    if (!(d.hasta > this.reloj.ahora())) throw new Error('La fecha de fin debe ser futura.');
+    const id = this.idp.identidad(d.sub)!;
+    const existente = this.delegacionDe(d.sub);
+    const n = this.estado().delegaciones.length + 1;
+    const nueva: Delegacion = { ...d, id: existente?.id ?? `DL-${String(n).padStart(2, '0')}`, otorgadoPor: actor.nombre, creado: existente?.creado ?? this.reloj.ahora(), estado: 'vigente' };
+    this.almacen.mutar((e) => {
+      const i = e.delegaciones.findIndex((x) => x.id === nueva.id);
+      if (i >= 0) e.delegaciones[i] = nueva;
+      else e.delegaciones.push(nueva);
+    });
+    const permisos = (Object.keys(d.permisos) as (keyof PermisosDelegados)[]).filter((k) => d.permisos[k]).map((k) => NOMBRE_PERMISO_DELEGADO[k].toLowerCase());
+    this.bitacora.registrar({
+      tipo: 'delegacion',
+      actor: actor.nombre,
+      actorSub: actor.sub,
+      sujeto: id.nombre,
+      sujetoSub: id.sub,
+      unidad: d.unidad,
+      ip: IP_LOCAL,
+      detalle: `${existente ? 'Actualizó' : 'Otorgó'} la administración delegada de ${d.unidad} hasta el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta)}. Puede: ${permisos.join(', ') || 'solo ver'}. Tipos: ${d.tipos.map(nombreTipo).join(', ')}.${d.perfiles?.length ? ` Perfiles que puede dar: ${d.perfiles.map((x) => this.perfil(x)?.nombre ?? x).join(', ')}.` : ''}`,
+      antes: existente ? `${existente.unidad} · ${existente.tipos.map(nombreTipo).join(', ')}` : '—',
+      despues: `${d.unidad} · ${d.tipos.map(nombreTipo).join(', ')}`,
+      resultado: 'ok',
+    });
+    return nueva;
+  }
+
+  revocarDelegacion(delegacionId: string, motivo: string, actor: Actor): void {
+    const d = this.delegacion(delegacionId)!;
+    const id = this.idp.identidad(d.sub);
+    this.almacen.mutar((e) => (e.delegaciones.find((x) => x.id === delegacionId)!.estado = 'revocada'));
+    this.bitacora.registrar({ tipo: 'delegacion', actor: actor.nombre, actorSub: actor.sub, sujeto: id?.nombre, sujetoSub: d.sub, unidad: d.unidad, ip: IP_LOCAL, detalle: `Revocó la administración delegada de ${d.unidad}. Motivo: ${motivo}.`, antes: 'vigente', despues: 'revocada', resultado: 'ok' });
+  }
+}
