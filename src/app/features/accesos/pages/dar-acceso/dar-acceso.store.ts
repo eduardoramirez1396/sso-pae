@@ -84,14 +84,20 @@ export class DarAccesoStore {
     const p = this.personaUna();
     return p ? this.responsablesService.motivoNoOrganizador(p.sub, p.unidad) : null;
   });
-  readonly respActivo = linkedSignal(() => !!this.delegacionPrevia());
   readonly respPermisos = linkedSignal<PermisosDelegados>(() =>
     this.delegacionPrevia()
       ? { ...this.delegacionPrevia()!.permisos }
-      : { crear: true, asignarAccesos: true, suspender: false, cerrarSesiones: true, baja: false },
+      : { crear: false, asignarAccesos: false, suspender: false, cerrarSesiones: false, baja: false },
   );
   readonly respTipos = linkedSignal<TipoUsuarioId[]>(() => [...(this.delegacionPrevia()?.tipos ?? ['personal_pae'])]);
   readonly respApps = linkedSignal<string[]>(() => [...(this.delegacionPrevia()?.apps ?? this.appsSel())]);
+  /** Perfiles concretos que podrá dar; si un aplicativo no tiene ninguno aquí, podrá dar todos los de ese aplicativo. */
+  readonly respPerfiles = linkedSignal<string[]>(() => [...(this.delegacionPrevia()?.perfiles ?? [])]);
+  readonly perfilesRespSel = computed(() =>
+    this.respPerfiles().filter((id) => this.respApps().includes(this.perfilesService.perfil(id)?.app ?? '')),
+  );
+  /** Será responsable si marcas al menos una cosa que podrá hacer. */
+  readonly respActivo = computed(() => Object.values(this.respPermisos()).some(Boolean));
   readonly respHasta = computed(() => this.hasta() ?? this.delegacionPrevia()?.hasta ?? this.relojService.ahora() + 180 * DIA);
   readonly nombraResp = computed(() => this.puedeNombrar() && this.respActivo() && !this.bloqueoResp());
   readonly dables = computed(() => {
@@ -188,7 +194,6 @@ export class DarAccesoStore {
   });
   readonly error = computed(() => {
     const resp = this.nombraResp();
-    if (resp && !Object.values(this.respPermisos()).some(Boolean)) return 'Marca al menos una cosa que podrá hacer con su gente.';
     if (resp && !this.respTipos().length) return 'Elige al menos un tipo de usuario que podrá atender.';
     if (resp && this.respPermisos().asignarAccesos && !this.respApps().length) return 'Elige los aplicativos cuyos accesos podrá dar.';
     if (!this.sel().length && !resp) return 'Elige el aplicativo y al menos un perfil.';

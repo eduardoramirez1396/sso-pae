@@ -50,7 +50,18 @@ export class AccionesAccesosService {
       ['Podrá', this.permisosTexto(r.permisos) || 'Solo ver'],
       ['Con estos tipos', this.tiposUsuarioService.nombres(r.tipos)],
       ...(r.permisos.asignarAccesos
-        ? ([['Accesos que podrá dar', r.apps.map((a) => this.consultaAplicativosService.nombreApp(a)).join(', ')]] as [string, string][])
+        ? ([
+            [
+              'Accesos que podrá dar',
+              r.apps
+                .map((a) => {
+                  const ps = (r.perfiles ?? []).map((x) => this.perfilesService.perfil(x)).filter((p) => p?.app === a);
+                  const nombres = ps.length ? ps.map((p) => p!.nombre).join(', ') : 'todos sus perfiles';
+                  return `${this.consultaAplicativosService.nombreApp(a)} (${nombres})`;
+                })
+                .join('; '),
+            ],
+          ] as [string, string][])
         : []),
       ['Responsable hasta', fecha(r.hasta)],
     ];

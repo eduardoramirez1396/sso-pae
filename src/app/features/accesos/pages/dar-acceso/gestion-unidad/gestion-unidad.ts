@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { fecha } from '@core/tiempo/fechas.util';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
+import { PerfilesService } from '@features/aplicativos/services/perfiles.service';
 import { NOMBRE_PERMISO_DELEGADO } from '@features/responsables/data/permisos-delegados.data';
 import { PermisosDelegados } from '@features/responsables/models/delegacion.model';
 import { TipoUsuarioId } from '@features/usuarios/models/tipo-usuario.model';
@@ -22,6 +23,7 @@ import { DarAccesoStore } from '../dar-acceso.store';
 export class GestionUnidad {
   private readonly tiposUsuarioService = inject(TiposUsuarioService);
   private readonly consultaAplicativosService = inject(ConsultaAplicativosService);
+  private readonly perfilesService = inject(PerfilesService);
   protected readonly acceso = inject(DarAccesoStore);
 
   protected readonly NOMBRES = NOMBRE_PERMISO_DELEGADO;
@@ -31,6 +33,29 @@ export class GestionUnidad {
     this.tiposUsuarioService.tipos().filter((t) => !t.inactivo || this.acceso.respTipos().includes(t.id)),
   );
   protected readonly apps = computed(() => this.consultaAplicativosService.clientes().filter((c) => c.estado === 'activo'));
+  protected readonly privilegiados = computed(() =>
+    this.perfilesService
+      .catalogo()
+      .filter((p) => p.privilegiado)
+      .map((p) => p.nombre)
+      .join(', '),
+  );
+
+  protected perfilesDe(app: string) {
+    return this.perfilesService.catalogo().filter((p) => p.app === app && !p.privilegiado);
+  }
+
+  protected elegidosDe(app: string): string[] {
+    return this.acceso.respPerfiles().filter((id) => this.perfilesService.perfil(id)?.app === app);
+  }
+
+  protected todosDe(app: string): void {
+    this.acceso.respPerfiles.update((l) => l.filter((id) => this.perfilesService.perfil(id)?.app !== app));
+  }
+
+  protected alternarPerfil(id: string): void {
+    this.acceso.respPerfiles.update((l) => alternado(l, id));
+  }
 
   protected fijarPermiso(k: keyof PermisosDelegados, v: boolean): void {
     this.acceso.respPermisos.update((p) => ({ ...p, [k]: v }));
@@ -42,5 +67,6 @@ export class GestionUnidad {
 
   protected alternarApp(a: string): void {
     this.acceso.respApps.update((l) => alternado(l, a));
+    if (!this.acceso.respApps().includes(a)) this.todosDe(a);
   }
 }

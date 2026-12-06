@@ -127,7 +127,7 @@ export class DarAcceso implements OnInit {
               tipos: this.acceso.respTipos(),
               permisos: this.acceso.respPermisos(),
               apps: this.acceso.respPermisos().asignarAccesos ? this.acceso.respApps() : [],
-              perfiles: this.acceso.delegacionPrevia()?.perfiles,
+              perfiles: this.acceso.respPermisos().asignarAccesos ? this.acceso.perfilesRespSel() : [],
               hasta: this.acceso.respHasta(),
             },
           }
