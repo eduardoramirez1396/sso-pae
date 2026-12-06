@@ -75,7 +75,6 @@ export class CatalogosPagina implements OnInit {
     for (const i of this.consultaUsuariosService.identidades()) {
       if (i.estado === 'baja') continue;
       if (i.modalidad) m.set(`modalidad:${i.modalidad}`, (m.get(`modalidad:${i.modalidad}`) ?? 0) + 1);
-      if (i.grado) m.set(`grado:${i.grado}`, (m.get(`grado:${i.grado}`) ?? 0) + 1);
     }
     return m;
   });

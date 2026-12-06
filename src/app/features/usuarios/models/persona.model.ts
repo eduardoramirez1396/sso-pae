@@ -1,4 +1,4 @@
-import { GradoAcademico, Sexo, TipoDocumento } from './identidad.model';
+import { Sexo, TipoDocumento } from './identidad.model';
 
 export interface DatosPersona {
   nombres: string;
@@ -9,7 +9,6 @@ export interface DatosPersona {
   sexo: Sexo | '';
   nacimiento: string;
   celular: string;
-  grado: GradoAcademico | '';
 }
 
 export type CampoPersona = keyof DatosPersona;

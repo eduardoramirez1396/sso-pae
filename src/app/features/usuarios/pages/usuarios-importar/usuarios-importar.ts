@@ -125,7 +125,6 @@ export class IdentidadesImportar implements OnInit {
         sexo: (sexo === 'F' || sexo === 'M' ? sexo : '') as DatosPersona['sexo'],
         nacimiento: fechaIso(get('fecha_nacimiento')),
         celular: get('celular'),
-        grado: this.deCatalogo('grado', get('grado')) ?? '',
       });
       const modalidad = this.deCatalogo('modalidad', get('modalidad'));
       const d: BorradorIdentidad = {
@@ -145,8 +144,6 @@ export class IdentidadesImportar implements OnInit {
       if (get('tipo_documento') && !persona.tipoDocumento)
         error = `Tipo de documento desconocido: ${get('tipo_documento')}. Usa DNI, CE, CPP o PAS.`;
       else if (get('sexo') && !persona.sexo) error = `Sexo desconocido: ${get('sexo')}. Usa F o M.`;
-      else if (get('grado') && !persona.grado)
-        error = `Grado académico desconocido: ${get('grado')}. Agrégalo primero en Catálogos generales.`;
       else if (get('modalidad') && !modalidad)
         error = `Modalidad desconocida: ${get('modalidad')}. Agrégala primero en Catálogos generales.`;
       else if (problemaPersona(persona, ahora, (t, n) => this.consultaUsuariosService.porDocumento(t, n)))

@@ -5,8 +5,6 @@ export type EstadoIdentidad = 'pendiente' | 'activa' | 'suspendida' | 'baja';
 
 export type TipoDocumento = 'DNI' | 'CE' | 'PAS' | 'CPP';
 
-export type GradoAcademico = string;
-
 export type Sexo = 'F' | 'M';
 
 export interface Identidad {
@@ -22,7 +20,6 @@ export interface Identidad {
   sexo?: Sexo;
   nacimiento?: string;
   celular?: string;
-  grado?: GradoAcademico;
   correo: string;
   correoPersonal?: string;
   foto?: string;

@@ -1,4 +1,4 @@
-export type TipoCatalogo = 'modalidad' | 'grado';
+export type TipoCatalogo = 'modalidad';
 
 export interface ItemCatalogo {
   id: string;

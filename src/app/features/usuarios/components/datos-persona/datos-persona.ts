@@ -34,7 +34,6 @@ export class DatosPersonaCampos {
   protected readonly nacMax = this.haceAnios(18);
   protected readonly nacMin = this.haceAnios(90);
   protected readonly opcionesDoc: OpcionSelector[] = TIPOS_DOCUMENTO.map((t) => ({ valor: t.id, etiqueta: t.nombre, detalle: t.ayuda }));
-  protected readonly opcionesGrado = computed<OpcionSelector[]>(() => this.catalogosService.opciones('grado', this.datos().grado));
   protected readonly puedeCatalogo = computed(() => this.vigilanteService.contexto().permisos.has('catalogos'));
   private readonly vistos = signal<Set<CampoPersona>>(new Set());
   protected readonly tipoDoc = computed(() => TIPOS_DOCUMENTO.find((t) => t.id === this.datos().tipoDocumento));
@@ -68,17 +67,6 @@ export class DatosPersonaCampos {
     }
   }
 
-  protected agregarGrado(nombre: string): void {
-    const a = this.vigilanteService.actor();
-    if (!a) return;
-    try {
-      const it = this.catalogosService.agregar('grado', nombre, a);
-      this.fijar('grado', it.id);
-      this.interfazService.avisar(`Se agregó ${it.nombre} a los grados académicos.`, 'ok');
-    } catch (e) {
-      this.interfazService.avisar((e as Error).message, 'peligro');
-    }
-  }
 
   private haceAnios(n: number): string {
     const h = new Date();

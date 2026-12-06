@@ -139,21 +139,5 @@
         <p class="error-campo">{{ e }}</p>
       }
     </div>
-    <div class="sm:col-span-6 lg:col-span-2">
-      <label class="etiqueta" for="dp-grado">Grado académico</label>
-      <app-selector
-        idCampo="dp-grado"
-        placeholder="Busca o elige el grado"
-        [opciones]="opcionesGrado()"
-        [valor]="d.grado"
-        (valorChange)="fijar('grado', $event)"
-        [crear]="puedeCatalogo() ? 'el grado' : null"
-        verboCrear="Agregar"
-        [creaFuera]="true"
-        (creado)="agregarGrado($event)" />
-      @if (puedeCatalogo()) {
-        <p class="mt-1 text-[12px] text-tenue">¿No está? Escríbelo y elige Agregar.</p>
-      }
-    </div>
   }
 </div>

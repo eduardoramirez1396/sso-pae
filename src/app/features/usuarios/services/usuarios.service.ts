@@ -242,7 +242,7 @@ export class UsuariosService {
       const x = e.identidades.find((i) => i.sub === sub)!;
       Object.assign(
         x,
-        { apellidoMaterno: undefined, nacimiento: undefined, celular: undefined, grado: undefined },
+        { apellidoMaterno: undefined, nacimiento: undefined, celular: undefined },
         camposPersona(d.persona),
         { correo, correoPersonal, foto, modalidad: d.modalidad || undefined },
       );

@@ -65,7 +65,6 @@ export class Cuenta implements OnInit {
     return `${d}/${m}/${y}`;
   });
   protected readonly celular = computed(() => celularTexto(this.sesionesService.personaActual()?.celular));
-  protected readonly grado = computed(() => this.catalogosService.nombre('grado', this.sesionesService.personaActual()?.grado));
   protected readonly modalidad = computed(() => this.catalogosService.nombre('modalidad', this.sesionesService.personaActual()?.modalidad));
   protected readonly noCumple = (r: { ok: boolean }) => !r.ok;
   protected readonly reglas = computed(() =>

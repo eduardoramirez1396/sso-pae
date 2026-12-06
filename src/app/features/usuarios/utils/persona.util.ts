@@ -12,7 +12,6 @@ export const personaVacia = (): DatosPersona => ({
   sexo: '',
   nacimiento: '',
   celular: '',
-  grado: '',
 });
 
 export function limpiarPersona(d: DatosPersona): DatosPersona {
@@ -123,7 +122,6 @@ export function datosDe(i: Identidad): DatosPersona {
     sexo: i.sexo ?? '',
     nacimiento: i.nacimiento ?? '',
     celular: i.celular ?? '',
-    grado: i.grado ?? '',
   };
 }
 
@@ -139,6 +137,5 @@ export function camposPersona(d0: DatosPersona): Partial<Identidad> {
     sexo: d.sexo || undefined,
     nacimiento: d.nacimiento || undefined,
     celular: d.celular || undefined,
-    grado: d.grado || undefined,
   };
 }

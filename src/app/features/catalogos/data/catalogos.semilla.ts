@@ -9,14 +9,6 @@ export const CATALOGOS: DefCatalogo[] = [
     donde: 'la cuenta del usuario',
     icono: 'monitor',
   },
-  {
-    id: 'grado',
-    nombre: 'Grados académicos',
-    singular: 'grado académico',
-    articulo: 'el',
-    donde: 'los datos del usuario',
-    icono: 'documento',
-  },
 ];
 
 export const CATALOGOS_SEMILLA: Record<TipoCatalogo, [string, string][]> = {
@@ -25,13 +17,5 @@ export const CATALOGOS_SEMILLA: Record<TipoCatalogo, [string, string][]> = {
     ['teletrabajo', 'Teletrabajo'],
     ['virtual', 'Virtual'],
     ['mixta', 'Mixta (presencial y teletrabajo)'],
-  ],
-  grado: [
-    ['secundaria', 'Secundaria completa'],
-    ['tecnico', 'Técnico'],
-    ['bachiller', 'Bachiller'],
-    ['titulado', 'Título profesional'],
-    ['maestria', 'Maestría'],
-    ['doctorado', 'Doctorado'],
   ],
 };

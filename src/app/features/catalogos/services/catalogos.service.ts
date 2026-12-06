@@ -18,7 +18,7 @@ export class CatalogosService {
     const ahora = this.relojService.ahora() - 300 * 86_400_000;
     const crear = (l: [string, string][]) =>
       l.map(([id, nombre]) => ({ id, nombre, activo: true, creado: ahora, creadoPor: 'Carga inicial' }));
-    return { modalidad: crear(CATALOGOS_SEMILLA.modalidad), grado: crear(CATALOGOS_SEMILLA.grado) };
+    return { modalidad: crear(CATALOGOS_SEMILLA.modalidad) };
   });
   readonly estado = computed(() => this.almacen.valor());
 
@@ -104,9 +104,8 @@ export class CatalogosService {
     this.bitacoraService.registrar({ tipo: 'catalogo', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle, resultado: 'ok' });
   }
 
-  exigirVigentes(grado: string | undefined, modalidad: string | undefined, actual?: { grado?: string; modalidad?: string }): void {
-    if (!this.valido('grado', grado || undefined, actual?.grado)) throw new Error('El grado académico elegido ya no está en el catálogo.');
-    if (!this.valido('modalidad', modalidad || undefined, actual?.modalidad))
+  exigirVigentes(modalidad: string | undefined, actual?: string): void {
+    if (!this.valido('modalidad', modalidad || undefined, actual))
       throw new Error('La modalidad de trabajo elegida ya no está en el catálogo.');
   }
 }

@@ -114,7 +114,7 @@ export class AccionesAltaService {
       ejecutar: async (id, _m, actor) => {
         const b = this.borradoresService.leer<BorradorIdentidad>(id, 'identidad')!;
         const pendiente = !!actor.comoOrganizador;
-        this.catalogosService.exigirVigentes(b.persona.grado, b.modalidad);
+        this.catalogosService.exigirVigentes(b.modalidad);
         const r = await this.usuariosService.altaIdentidad(b, actor, pendiente);
         if (!r.ok) throw new Error(r.mensaje);
         for (const p of b.perfiles) this.accesosService.asignar(r.identidad.sub, p, b.ambitos?.[p] ?? ambitoDe(b.unidad), actor);
@@ -183,7 +183,6 @@ export class AccionesAltaService {
         const pendiente = !!actor.comoOrganizador;
         let n = 0;
         for (const f of filas) {
-          if (!this.catalogosService.valido('grado', f.persona.grado || undefined)) f.persona.grado = '';
           const r = await this.usuariosService.altaIdentidad(f, actor, pendiente);
           if (r.ok) {
             n++;

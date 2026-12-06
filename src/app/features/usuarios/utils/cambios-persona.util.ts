@@ -28,7 +28,6 @@ export function cambiosPersona(
   if (a.sexo !== d.sexo) l.push('sexo');
   if (a.nacimiento !== d.nacimiento) l.push('fecha de nacimiento');
   if (a.celular !== d.celular) l.push('celular');
-  if (a.grado !== d.grado) l.push('grado académico');
   if ((i.modalidad ?? '') !== (modalidad ?? '')) l.push('modalidad de trabajo');
   if (i.correo !== correo) l.push('correo institucional');
   if (extra && (i.correoPersonal ?? '') !== (extra.correoPersonal?.trim().toLowerCase() ?? '')) l.push('correo personal');

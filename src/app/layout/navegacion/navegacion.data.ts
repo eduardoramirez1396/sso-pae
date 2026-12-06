@@ -20,7 +20,7 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
         icono: 'lista',
         permiso: 'catalogos',
         paso: 2,
-        claves: 'tipos de usuario politicas de ingreso doble factor bloqueo contraseña modalidad grado documento',
+        claves: 'tipos de usuario politicas de ingreso doble factor bloqueo contraseña modalidad documento',
       },
     ],
   },
