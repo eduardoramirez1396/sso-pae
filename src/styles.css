@@ -241,18 +241,119 @@
 .sistemas > li { width: 17.5rem; max-width: 100%; }
 @media (max-width: 639px) { .sistemas > li { width: 100%; } .tarjeta-sistema { min-height: 0; } }
 a.tarjeta-sistema:hover { border-color: var(--color-marca-400); transform: translateY(-3px); }
-.tarjeta-sistema.cerrado { background: transparent; border-style: dashed; }
+.tarjeta-sistema.cerrado { background: rgb(255 255 255 / .82); border-style: dashed; border-color: #c3cad6; }
 .tarjeta-sistema.cerrado > :not(.pie) { opacity: .6; }
 .tarjeta-sistema .pie { display: flex; align-items: center; gap: .375rem; margin-top: auto; padding-top: 1rem; font-size: 13.5px; font-weight: 600; }
 
-/* Dibujo del comedor escolar, al pie de las pantallas previas a entrar a un sistema */
-.comedor { display: block; flex-shrink: 0; height: clamp(8.5rem, 27vh, 17rem); overflow: hidden; pointer-events: none; }
-.comedor svg { display: block; width: 100%; height: 100%; }
+/* Pantallas previas a entrar a un sistema: el paisaje cambia con la hora de quien ingresa */
+.escena {
+  --alto-comedor: clamp(8.5rem, 27vh, 17rem);
+  --texto: #1e2333; --texto-2: #3d4459; --enlace: #00561f; --ave: #51617d; --nube: #fff;
+  --monte: #cfe8dc; --nieve: #fff; --colina: #bde2ca; --suelo: #a6dcb8; --copa1: #69c28d; --copa2: #3aab69; --tronco: #a5764d; --muro: #fff; --techo: #d9674e; --ventana: #bfe0f5; --pie: #00561f;
+  position: relative; isolation: isolate; display: flex; min-height: 100dvh; flex-direction: column; overflow-x: clip;
+}
+.escena.amanecer { --texto-2: #43394f; --ave: #6a5573; --nube: #fff4ee; --monte: #dcc3d2; --nieve: #fff6ee; --colina: #c4dcb8; --suelo: #a9d6a8; --ventana: #ffe6a6; }
+.escena.atardecer { --texto: #2a1c38; --texto-2: #38294a; --enlace: #0b3d1f; --ave: #4b3459; --nube: #ffd9cd; --monte: #bb8fae; --nieve: #ffe4d6; --colina: #a8bb93; --suelo: #8fc093; --copa1: #5da678; --copa2: #35895a; --muro: #ffeadb; --techo: #bd5346; --ventana: #ffdb85; --pie: #0b3d1f; }
+.escena.noche { --texto: #fff; --texto-2: #d8e0f8; --enlace: #a5ebbe; --nube: #93a5e0; --monte: #263873; --nieve: #a9b9e8; --colina: #20505e; --suelo: #1f5f50; --copa1: #2c7660; --copa2: #215f4e; --tronco: #4c3c3f; --muro: #aab5dc; --techo: #7f4558; --ventana: #ffdc80; --pie: #d3f0df; }
+.escena.madrugada { --texto: #fff; --texto-2: #dcd8f6; --enlace: #a5ebbe; --nube: #8f86cf; --monte: #2c2660; --nieve: #a39fd6; --colina: #263f5c; --suelo: #1e4d50; --copa1: #28615c; --copa2: #1e4e4d; --tronco: #43363f; --muro: #948fc4; --techo: #693b58; --ventana: #ffd26e; --pie: #d3e9ea; }
+.sobre-cielo, .sobre-cielo-2, .enlace-cielo { transition: color 1.6s ease; }
+.sobre-cielo { color: var(--texto); }
+.sobre-cielo-2 { color: var(--texto-2); }
+.enlace-cielo { color: var(--enlace); font-weight: 600; text-underline-offset: 3px; }
+.enlace-cielo:hover { text-decoration: underline; }
+.escena-pie { position: relative; flex-shrink: 0; background: var(--suelo); padding: .25rem 1rem .75rem; text-align: center; font-size: 12px; color: var(--pie); transition: background-color 1.6s ease, color 1.6s ease; }
+
+.cielo { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.cielo-fondo { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+.cielo-fondo.activo { opacity: 1; }
+.cielo-fondo.madrugada { background: linear-gradient(#070924, #17153f 42%, #352b6c 76%, #64478c); }
+.cielo-fondo.amanecer { background: linear-gradient(#a8c4ec, #f0ccd6 44%, #ffdfb8 72%, #fff0cd); }
+.cielo-fondo.dia { background: linear-gradient(#a5d9f6, #cdeaf8 40%, #eaf6f4 74%, #f4faf0); }
+.cielo-fondo.atardecer { background: linear-gradient(#95a0da, #e7a6b4 42%, #fdbb88 72%, #ffdca2); }
+.cielo-fondo.noche { background: linear-gradient(#0a1238, #18265d 44%, #2e4285 78%, #475ba2); }
+
+/* Sol y luna: de día arriba; al amanecer y al atardecer, detrás de los cerros */
+.astro { position: absolute; overflow: visible; animation: salir-astro 1.8s var(--suave) both; }
+.sol { top: 5rem; left: 84%; width: 10.5rem; margin-left: -5.25rem; transition: top 4s ease-in-out, left 4s ease-in-out, width 4s ease-in-out; }
+.sol .disco { fill: #ffcf4d; transition: fill 3s ease; }
+.sol .rayos { fill: #ffc531; transform-origin: 80px 80px; animation: girar-rayos 70s linear infinite; transition: opacity 2s ease; }
+.amanecer .sol, .atardecer .sol { top: calc(100% - var(--alto-comedor) - 7.5rem); width: 14rem; margin-left: -7rem; }
+.amanecer .sol { left: 31.5%; }
+.atardecer .sol { left: 78%; }
+.amanecer .sol .rayos, .atardecer .sol .rayos { opacity: 0; }
+.amanecer .sol .disco { fill: #ffbe62; }
+.atardecer .sol .disco { fill: #ff8f55; }
+.luna { top: 5rem; left: 84%; width: 11rem; margin-left: -5.5rem; }
+.madrugada .luna { top: 6rem; left: 15%; }
+.halo { transform-box: fill-box; transform-origin: center; animation: halo 6s ease-in-out infinite; }
+
+.nube { position: absolute; top: var(--y); left: 0; width: var(--ancho); fill: var(--nube); opacity: .92; transition: fill 1.6s ease; animation: nube linear infinite; }
+.nube.lejana { opacity: .6; }
+.noche .nube, .madrugada .nube { opacity: .2; }
+.noche .nube.lejana, .madrugada .nube.lejana { opacity: .12; }
+
+.bandada { --arco: 4.5rem; position: absolute; top: 4.4rem; left: 0; width: 10rem; height: 5rem; transform-origin: 0 0; animation: bandada linear infinite; }
+.ave { position: absolute; fill: var(--ave); transform-origin: 50% 70%; animation: aletear .9s ease-in-out infinite alternate; }
+
+.estrellas { position: absolute; inset: 4rem 0 var(--alto-comedor); max-height: 46rem; animation: aparecer-cielo 2s ease both; }
+.constelacion, .constelacion > svg:first-child { position: absolute; width: 100%; height: 100%; }
+.estrella { position: absolute; fill: #fffbe6; animation: titilar ease-in-out infinite; }
+.fugaz { --vuelo: -25rem; --giro: -32deg; position: absolute; top: 4%; left: 75%; width: 11rem; height: 3px; border-radius: 9px; background: linear-gradient(90deg, #fff, rgb(255 255 255 / .6) 18%, transparent); opacity: 0; filter: drop-shadow(0 0 6px #fff); animation: fugaz 13s ease-out 1.8s infinite; }
+.fugaz.dos { top: 2%; left: 34%; width: 8rem; animation-duration: 17s; animation-delay: 7s; }
+.fugaz.tres { top: 24%; left: 97%; width: 9rem; animation-duration: 21s; animation-delay: 12s; }
+
+/* Comedor escolar, al pie */
+.comedor { position: relative; display: block; flex-shrink: 0; height: var(--alto-comedor); overflow-x: clip; overflow-y: visible; pointer-events: none; }
+.comedor svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.comedor [class^='p-'], .comedor [class^='p-'] * { transition: fill 1.6s ease; }
+.p-monte { fill: var(--monte); } .p-nieve { fill: var(--nieve); } .p-colina { fill: var(--colina); } .p-suelo { fill: var(--suelo); }
+.p-copa1 { fill: var(--copa1); } .p-copa2 { fill: var(--copa2); } .p-tronco { fill: var(--tronco); }
+.p-muro { fill: var(--muro); } .p-techo { fill: var(--techo); } .p-ventana { fill: var(--ventana); }
 .comedor .vapor { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: 0; animation: vapor 3.2s ease-in-out infinite; }
 .comedor .cuchara { transform-origin: 36px -6px; animation: cuchara 4.2s ease-in-out infinite; }
+.guirnalda { animation: aparecer-cielo 1.6s ease both; }
+.resplandor { opacity: .7; animation: resplandor 3.6s ease-in-out infinite; }
+.luciernaga { fill: #f6ff9e; filter: drop-shadow(0 0 4px #eaff7a); animation: luciernaga 8s ease-in-out infinite; }
+
+@keyframes salir-astro { from { opacity: 0; transform: translateY(5rem); } }
+@keyframes aparecer-cielo { from { opacity: 0; } }
+@keyframes girar-rayos { to { transform: rotate(360deg); } }
+@keyframes halo { 50% { transform: scale(1.12); opacity: .75; } }
+@keyframes nube { from { transform: translateX(calc(-1 * var(--ancho))); } to { transform: translateX(100vw); } }
+/* Suben al pasar por el centro, para no cruzarse con el saludo */
+@keyframes bandada { 0% { transform: translate(-11rem, var(--arco)); } 32% { transform: translate(28vw, 0); } 62% { transform: translate(64vw, 0); } 100% { transform: translate(106vw, var(--arco)); } }
+@keyframes aletear { from { transform: scaleY(1); } to { transform: scaleY(.28); } }
+@keyframes titilar { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes fugaz { 0% { opacity: 0; transform: rotate(var(--giro)) translateX(0) scaleX(.15); } 1.5% { opacity: 1; } 6% { opacity: 1; } 10%, 100% { opacity: 0; transform: rotate(var(--giro)) translateX(var(--vuelo)) scaleX(1); } }
+@keyframes resplandor { 50% { opacity: 1; } }
+@keyframes luciernaga { 0%, 100% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 1; } 45% { opacity: .2; transform: translate(16px, -20px); } 70% { opacity: 1; transform: translate(-8px, -32px); } }
 @keyframes vapor { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .85; } 100% { opacity: 0; transform: translateY(-12px); } }
 @keyframes cuchara { 0%, 45%, 100% { transform: rotate(0); } 70%, 80% { transform: rotate(-34deg); } }
-@media (prefers-reduced-motion: reduce) { .comedor .vapor, .comedor .cuchara { animation: none; } .comedor .vapor { opacity: .7; } }
+
+/* Celular: el sol y la luna van más chicos, encima del saludo */
+@media (max-width: 639px), (max-height: 500px) {
+  .sol { top: 4.25rem; width: 7rem; margin-left: -3.5rem; }
+  .luna { top: 4.25rem; width: 7.5rem; margin-left: -3.75rem; }
+  .madrugada .luna { top: 4.25rem; }
+  .amanecer .sol, .atardecer .sol { top: calc(100% - var(--alto-comedor) - 5.5rem); width: 10rem; margin-left: -5rem; }
+  .nube { top: min(var(--y), 7.2rem); width: calc(var(--ancho) * .7); }
+  .nube.baja { display: none; }
+  .bandada { --arco: .8rem; scale: .72; }
+  .fugaz { --vuelo: -17rem; --giro: -11deg; width: 7rem; }
+  .constelacion { mask-image: linear-gradient(#000 5rem, transparent 6rem 9.5rem, #000 10.5rem); }
+}
+@media (max-width: 639px) {
+  .sol, .luna { left: 81%; }
+  .madrugada .luna { left: 19%; }
+}
+@media (max-height: 500px) {
+  .bandada { --arco: 1.5rem; top: 4.1rem; scale: .6; }
+  .constelacion { mask-image: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .escena *, .escena { animation: none !important; transition: none !important; }
+  .nube { left: var(--x); } .bandada { left: 12%; } .comedor .vapor { opacity: .7; } .luciernaga { opacity: .8; }
+}
 
 /* Cards lado a lado: siempre a la misma altura, sin desnivel. Una columna con varias tarjetas
    se vuelve flexible y su última tarjeta crece hasta igualar a la vecina. */

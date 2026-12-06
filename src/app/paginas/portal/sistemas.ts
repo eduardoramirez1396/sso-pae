@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, Injectable, input, OnInit, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Icono } from '../../ui/icono';
 import { esperar } from '../../ui/comunes';
 import { SelectorPerfil } from '../../ui/perfiles';
 import { AvisosSesion, Campana, MenuCuenta, RelojSesion } from '../../ui/cabecera';
+import { Cielo, esMomento, esOscuro, momentoDe } from '../../ui/cielo';
 import { Comedor } from '../../ui/comedor';
 import { Idp, RUTA_SISTEMAS } from '../../nucleo/idp';
 import { SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Interfaz } from '../../nucleo/ui-estado';
-import { fechaHora } from '../../nucleo/reloj';
+import { fechaHora, Reloj } from '../../nucleo/reloj';
 import { nombreTipo } from '../../nucleo/semilla';
 import { ClienteOidc, OpcionPerfil } from '../../nucleo/modelo';
 
@@ -72,10 +73,11 @@ export class MisSistemas {
 /** Marco sin menú lateral para lo que va antes de entrar a un sistema. */
 @Component({
   selector: 'app-marco-sistemas',
-  imports: [RouterLink, Campana, MenuCuenta, RelojSesion, AvisosSesion, Comedor],
+  imports: [RouterLink, Campana, MenuCuenta, RelojSesion, AvisosSesion, Cielo, Comedor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex min-h-dvh flex-col bg-fondo">
+    <div class="escena" [class]="momento()">
+      <app-cielo [momento]="momento()" />
       <header class="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-linea bg-white px-3 sm:gap-2.5 sm:px-6">
         <a routerLink="/sistemas" class="flex items-center gap-2.5" aria-label="SGI-PAE, tus sistemas">
           <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-8 w-auto sm:h-9" />
@@ -88,14 +90,19 @@ export class MisSistemas {
         <app-menu-cuenta [rol]="tipo()" />
       </header>
       <app-avisos-sesion />
-      <main class="vt-contenido mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-8 sm:px-6"><ng-content /></main>
-      <app-comedor />
-      <footer class="shrink-0 bg-marca-200 px-4 pt-1 pb-3 text-center text-[12px] text-marca-800">Sistema de Gestión Integral del PAE · Prototipo con datos ficticios</footer>
+      <main class="vt-contenido relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 pt-24 pb-8 sm:px-6 sm:pt-10 sm:pb-10"><ng-content /></main>
+      <app-comedor [luces]="oscuro()" />
+      <footer class="escena-pie">Sistema de Gestión Integral del PAE · Prototipo con datos ficticios</footer>
     </div>
   `,
 })
 export class MarcoSistemas {
   private readonly idp = inject(Idp);
+  private readonly reloj = inject(Reloj);
+  /** Para mostrar otro momento sin esperar la hora: /sistemas?cielo=noche */
+  private readonly pedido = inject(ActivatedRoute).snapshot.queryParamMap.get('cielo');
+  protected readonly momento = computed(() => (esMomento(this.pedido) ? this.pedido : momentoDe(this.reloj.ahoraSig())));
+  protected readonly oscuro = computed(() => esOscuro(this.momento()));
   protected readonly tipo = computed(() => {
     const p = this.idp.personaActual();
     return p ? nombreTipo(p.tipo) : '';
@@ -112,8 +119,8 @@ export class MarcoSistemas {
   template: `
     <app-marco-sistemas>
       @if (idp.personaActual(); as p) {
-        <h1 class="animar-aparecer text-center text-[26px] leading-tight font-semibold tracking-tight sm:text-[32px]">Hola, {{ p.nombres || p.nombre }}</h1>
-        <p class="mt-1 text-center text-[15px] text-tinta-2">Elige el sistema al que quieres entrar.</p>
+        <h1 class="animar-aparecer sobre-cielo text-center text-[26px] leading-tight font-semibold tracking-tight sm:text-[32px]">Hola, {{ p.nombres || p.nombre }}</h1>
+        <p class="sobre-cielo-2 mt-1 text-center text-[15px]">Elige el sistema al que quieres entrar.</p>
 
         <ul class="sistemas escalonar" [style.--columnas]="columnas()" role="list" aria-label="Tus sistemas">
           @for (s of mis.lista(); track s.id) {
@@ -146,10 +153,10 @@ export class MarcoSistemas {
         </ul>
 
         @if (mis.lista().length) {
-          <p class="mt-6 text-center text-[13.5px] text-tinta-2">¿Te falta un sistema o un perfil? <a routerLink="/solicitudes" class="enlace font-medium">Solicita el acceso</a></p>
+          <p class="sobre-cielo-2 mt-6 text-center text-[13.5px]">¿Te falta un sistema o un perfil? <a routerLink="/solicitudes" class="enlace-cielo">Solicita el acceso</a></p>
         }
         @if (anterior(); as a) {
-          <p class="mt-2 text-center text-[12px] text-tenue">{{ a }}</p>
+          <p class="sobre-cielo-2 mt-2 text-center text-[12px]">{{ a }}</p>
         }
       }
     </app-marco-sistemas>
@@ -189,12 +196,12 @@ export class Sistemas {
     <app-marco-sistemas>
       @if (sistemaElegido(); as s) {
         <div class="animar-aparecer mx-auto w-full max-w-3xl">
-          <a routerLink="/sistemas" class="enlace inline-flex items-center gap-1 text-[13.5px]"><app-icono n="flecha-izq" [tam]="15" /> Volver a los sistemas</a>
+          <a routerLink="/sistemas" class="enlace-cielo inline-flex items-center gap-1 text-[13.5px]"><app-icono n="flecha-izq" [tam]="15" /> Volver a los sistemas</a>
           <div class="mt-5 flex items-center gap-3.5">
             <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl ring-1" [class]="s.color"><app-icono [n]="s.icono" [tam]="23" /></span>
             <div class="min-w-0">
-              <p class="text-[13.5px] text-tinta-2">{{ s.nombre }}</p>
-              <h1 class="text-[22px] leading-tight font-semibold tracking-tight sm:text-[26px]">¿Con qué perfil quieres entrar?</h1>
+              <p class="sobre-cielo-2 text-[13.5px]">{{ s.nombre }}</p>
+              <h1 class="sobre-cielo text-[22px] leading-tight font-semibold tracking-tight sm:text-[26px]">¿Con qué perfil quieres entrar?</h1>
             </div>
           </div>
           <app-selector-perfil class="mt-6 block" [opciones]="s.opciones" [actual]="actual()" [ocupado]="ocupado()" (elegido)="elegir($event)" />

@@ -85,7 +85,9 @@ factor obligatorio, firmada por Sistema.
 
 ### Portal
 - **Tus sistemas** (`/sistemas`): la primera pantalla después de ingresar. Las tarjetas van al centro y se acomodan
-  según cuántas sean; al pie, un dibujo del comedor escolar hecho en SVG (no descarga fotos ni videos). Muestra los sistemas de la persona con sus
+  según cuántas sean; al pie, un dibujo del comedor escolar hecho en SVG (no descarga fotos ni videos). El cielo
+  cambia con la hora: amanecer, día con sol y aves, atardecer, noche con luna y madrugada, con estrellas fugaces. Para ver
+  otro momento sin esperar la hora: `/sistemas?cielo=noche` (o `madrugada`, `amanecer`, `dia`, `atardecer`). Muestra los sistemas de la persona con sus
   perfiles en cada uno; la consola de seguridad es uno más. También dice cuándo y desde dónde fue su ingreso anterior.
   Un sistema desactivado, o que solo se usa en el celular, se ve pero no se abre.
 - **Elegir perfil** (`/perfil?sistema=…`): el perfil va con el sistema. Se pide recién al entrar a uno y solo si la
