@@ -5,8 +5,8 @@
       <app-icono n="usuario-mas" [tam]="17" class="text-marca-700" /> Responsable de accesos
     </h2>
     <p class="mt-1 text-[12.5px] text-tenue">
-      Opcional. Si marcas qué podrá hacer, {{ p.nombre }} podrá registrar a sus compañeros y darles accesos sin esperar a tecnología. Tú
-      decides hasta dónde llega. Si no marcas nada, solo recibe el acceso de abajo.
+      Si marcas qué podrá hacer, {{ p.nombre }} podrá registrar a sus compañeros y darles accesos sin esperar a tecnología. Tú decides hasta
+      dónde llega.
     </p>
   </div>
 
@@ -129,7 +129,8 @@
 
     <div>
       <span class="etiqueta" [class.requerido]="acceso.respActivo()"
-        ><span class="paso-num">{{ acceso.respPermisos().asignarAccesos ? 5 : 4 }}</span>¿Hasta cuándo?</span
+        ><span class="paso-num">{{ acceso.respPermisos().asignarAccesos ? 5 : 4 }}</span
+        >¿Hasta cuándo?</span
       >
       <div class="flex flex-wrap items-center gap-2">
         @for (m of PLAZOS; track m.meses) {

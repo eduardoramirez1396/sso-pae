@@ -77,6 +77,8 @@ export class DarAccesoStore {
   });
   /** Con la persona ya elegida, lo que podrá hacer se pregunta primero, antes de los aplicativos. */
   readonly respArriba = computed(() => this.puedeNombrar() && !!this.paraUna());
+  /** Con la persona elegida y si puede ser responsable, la página solo define su rol de responsable de accesos. */
+  readonly soloResp = computed(() => this.respArriba() && !this.bloqueoResp());
   readonly delegacionPrevia = computed(() => {
     const p = this.personaUna();
     return p ? this.responsablesService.delegacionDe(p.sub) : undefined;
@@ -204,10 +206,12 @@ export class DarAccesoStore {
   });
   readonly error = computed(() => {
     const resp = this.nombraResp();
+    if (this.soloResp() && !resp) return 'Marca al menos una cosa que podrá hacer.';
     if (resp && (!this.respHasta() || this.respHasta() <= this.relojService.ahora()))
       return 'La fecha de fin como responsable de accesos debe ser futura.';
     if (resp && !this.respTipos().length) return 'Elige al menos un tipo de usuario que podrá atender.';
     if (resp && this.respPermisos().asignarAccesos && !this.respApps().length) return 'Elige los aplicativos cuyos accesos podrá dar.';
+    if (this.soloResp()) return '';
     if (!this.sel().length && !resp) return 'Elige el aplicativo y al menos un perfil.';
     if (this.modo() === 'grupo' && !this.tipos().length) return 'Elige al menos un tipo de usuario.';
     if (this.modo() === 'varias' && !this.subs().length) return 'Elige al menos una persona.';

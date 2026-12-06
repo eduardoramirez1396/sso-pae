@@ -84,7 +84,7 @@ export class AccionesAccesosService {
       objeto: {
         titulo: persona,
         subtitulo: b.responsable!.unidad,
-        datos: [...this.datosResponsable(b), ['Motivo', b.motivo]] as [string, string][],
+        datos: [...this.datosResponsable(b), ...(b.motivo ? [['Motivo', b.motivo]] : [])] as [string, string][],
       },
       consecuencias: [...this.consecuenciasResponsable(b), 'Puedes cambiarlo o quitarlo desde su ficha.'],
       motivo: false,

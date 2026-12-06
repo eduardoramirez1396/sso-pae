@@ -105,11 +105,11 @@ export class DarAcceso implements OnInit {
     this.acceso.intento.set(true);
     if (this.acceso.error()) return;
     const b: BorradorAccesos = {
-      perfiles: this.acceso.sel(),
+      perfiles: this.acceso.soloResp() ? [] : this.acceso.sel(),
       subs: this.acceso.elegidos(),
       ambito: this.acceso.ambito(),
       hasta: this.acceso.hasta(),
-      motivo: this.acceso.motivo().trim(),
+      motivo: this.acceso.soloResp() ? '' : this.acceso.motivo().trim(),
       modo: this.acceso.modo(),
       ...(this.acceso.paraUna()
         ? { ficha: this.regreso()!, persona: this.acceso.refPersona() }

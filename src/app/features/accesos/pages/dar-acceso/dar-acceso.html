@@ -1,15 +1,19 @@
 @if (acceso.paraUna(); as i) {
   @if (acceso.recien()) {
     <app-encabezado
-      [titulo]="'Qué podrá usar ' + i.nombre"
-      sub="Su cuenta ya está creada. Elige sus aplicativos y perfiles; a la derecha ves cómo quedará antes de confirmar." />
+      [titulo]="(acceso.soloResp() ? 'Qué podrá hacer ' : 'Qué podrá usar ') + i.nombre"
+      [sub]="
+        acceso.soloResp()
+          ? 'Su cuenta ya está creada. Indica si será responsable de accesos de su unidad y hasta dónde llega.'
+          : 'Su cuenta ya está creada. Elige sus aplicativos y perfiles; a la derecha ves cómo quedará antes de confirmar.'
+      " />
     <app-pasos-alta class="mt-3 block" [paso]="2" />
   } @else {
     <app-encabezado
       [titulo]="'Dar acceso a ' + i.nombre"
       [sub]="
-        acceso.respArriba()
-          ? 'Primero, si será responsable de accesos de su unidad; luego, qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar.'
+        acceso.soloResp()
+          ? 'Indica si será responsable de accesos de su unidad: qué podrá hacer, a quiénes, qué accesos podrá dar y hasta cuándo.'
           : 'Dos preguntas: qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar.'
       " />
   }
@@ -26,32 +30,38 @@
   </p>
 }
 
-<form class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]" (ngSubmit)="continuar()" novalidate>
+<form
+  [class]="acceso.soloResp() ? 'mt-5 grid max-w-4xl gap-4' : 'mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]'"
+  (ngSubmit)="continuar()"
+  novalidate>
   <div class="columna space-y-4">
     @if (acceso.paraUna()) {
       <app-persona-elegida />
     }
-    @if (acceso.respArriba()) {
+    @if (acceso.soloResp()) {
       <app-gestion-unidad />
-    }
-    <app-elegir-perfiles />
+    } @else {
+      <app-elegir-perfiles />
 
-    @if (!acceso.paraUna()) {
-      <app-elegir-personas />
-    }
+      @if (!acceso.paraUna()) {
+        <app-elegir-personas />
+      }
 
-    <app-alcance-acceso />
+      <app-alcance-acceso />
 
-    @if (acceso.puedeNombrar() && !acceso.respArriba()) {
-      <app-gestion-unidad />
+      @if (acceso.puedeNombrar() && !acceso.bloqueoResp()) {
+        <app-gestion-unidad />
+      }
     }
   </div>
 
-  <aside class="tarjeta tarjeta-cuerpo" aria-label="A quiénes les llegará" aria-live="polite">
-    <app-resumen-acceso />
-  </aside>
+  @if (!acceso.soloResp()) {
+    <aside class="tarjeta tarjeta-cuerpo" aria-label="A quiénes les llegará" aria-live="polite">
+      <app-resumen-acceso />
+    </aside>
+  }
 
-  <div class="space-y-3 xl:col-span-2">
+  <div [class]="acceso.soloResp() ? 'space-y-3' : 'space-y-3 xl:col-span-2'">
     @if (acceso.intento() && acceso.error()) {
       <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ acceso.error() }}</p>
     }
@@ -59,7 +69,9 @@
       <a [routerLink]="(regreso() ?? '/admin/accesos').split('?')[0]" [queryParams]="consulta(regreso())" class="btn">{{
         acceso.recien() ? 'Lo haré después' : 'Cancelar'
       }}</a>
-      <button type="submit" class="btn-primario">Revisar y dar acceso <app-icono n="chevron-der" [tam]="16" /></button>
+      <button type="submit" class="btn-primario">
+        {{ acceso.soloResp() ? 'Revisar y confirmar' : 'Revisar y dar acceso' }} <app-icono n="chevron-der" [tam]="16" />
+      </button>
     </div>
   </div>
 </form>
