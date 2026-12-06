@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Fiesta } from '@shared/escena/models/fiesta.model';
-import { BANDERINES, COLORES_NAVIDAD, FOCOS } from '../../../data/comedor.data';
+import { FOCOS, LUCES_GUIRNALDA, TRAMOS_BANDERINES } from '../../../data/comedor.data';
 
 @Component({
   selector: '[app-guirnalda]',
@@ -12,6 +12,6 @@ export class Guirnalda {
   readonly fiesta = input<Fiesta | null>(null);
 
   protected readonly focos = FOCOS;
-  protected readonly banderines = BANDERINES;
-  protected readonly colores = COLORES_NAVIDAD;
+  protected readonly tramos = TRAMOS_BANDERINES;
+  protected readonly grupos = LUCES_GUIRNALDA;
 }

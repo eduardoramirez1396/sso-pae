@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { Mesa } from '@shared/escena/components/mesa/mesa';
 import { fiestaActual } from '@shared/escena/utils/fiesta.util';
-import { BOLAS_ARBOL, COLORES_NAVIDAD, LUCIERNAGAS } from '../../data/comedor.data';
+import { LUCES_ARBOL, LUCIERNAGAS } from '../../data/comedor.data';
 import { Colibri } from './colibri/colibri';
 import { Guirnalda } from './guirnalda/guirnalda';
 import { Llama } from './llama/llama';
@@ -39,8 +39,7 @@ export class Comedor {
   protected readonly saludando = signal(false);
   protected readonly conGuirnalda = computed(() => this.luces() || this.fiesta() === 'navidad' || this.fiesta() === 'patrias');
   protected readonly luciernagas = LUCIERNAGAS;
-  protected readonly bolas = BOLAS_ARBOL;
-  protected readonly colores = COLORES_NAVIDAD;
+  protected readonly lucesArbol = LUCES_ARBOL;
 
   constructor() {
     this.visitasStore.empezar(() => !this.luces() && !this.lluvia());

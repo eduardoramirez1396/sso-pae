@@ -30,14 +30,12 @@
     <circle cx="24" cy="-54" r="22" class="p-copa1" />
     <circle cx="-24" cy="-52" r="20" class="p-copa1" />
     @if (fiesta() === 'navidad') {
-      @for (b of bolas; track b.x; let i = $index) {
-        <circle
-          class="foco-navidad"
-          [attr.cx]="b.x"
-          [attr.cy]="b.y"
-          r="4.6"
-          [attr.fill]="colores[i % colores.length]"
-          [style.animation-delay]="-i * 0.9 + 's'" />
+      @for (grupo of lucesArbol; track $index) {
+        <g class="luces-navidad">
+          @for (l of grupo; track l.x) {
+            <circle [attr.cx]="l.x" [attr.cy]="l.y" r="4.6" [attr.fill]="l.color" />
+          }
+        </g>
       }
       <path d="M0 -124 L4.6 -113 L16 -112 L7 -104.6 L10 -93 L0 -99.4 L-10 -93 L-7 -104.6 L-16 -112 L-4.6 -113Z" fill="#ffc83d" />
     }

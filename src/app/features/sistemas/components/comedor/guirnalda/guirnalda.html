@@ -9,26 +9,29 @@
   <path d="M338 252 V34 M1262 252 V34" stroke="#8a6a4c" stroke-width="6" stroke-linecap="round" />
   <path d="M338 38 Q800 92 1262 38" fill="none" stroke="#77729a" stroke-width="2" />
   @if (fiesta() === 'patrias') {
-    @for (b of banderines; track b.x; let i = $index) {
-      <g [attr.transform]="'translate(' + b.x + ' ' + b.y + ')'">
-        <path
-          class="banderin"
-          d="M-13 0 H13 L0 24Z"
-          [attr.fill]="i % 2 ? '#fff' : '#e01020'"
-          [attr.stroke]="i % 2 ? '#e3d3d5' : null"
-          [style.animation-delay]="-i * 0.37 + 's'" />
+    @for (t of tramos; track $index; let i = $index) {
+      <g class="banderines" [style.transform-origin]="'0 ' + t.y + 'px'" [style.animation-delay]="-i * 0.6 + 's'">
+        <path [attr.d]="t.rojos" fill="#e01020" />
+        <path [attr.d]="t.blancos" fill="#fff" stroke="#e3d3d5" />
+      </g>
+    }
+  }
+  @if (navidad) {
+    @for (grupo of grupos; track $index) {
+      <g class="luces-navidad">
+        @for (l of grupo; track l.x) {
+          <g [attr.transform]="'translate(' + l.x + ' ' + l.y + ')'" [attr.fill]="l.color">
+            <circle cy="9" r="17" opacity=".22" />
+            <circle cy="9" r="6.5" />
+          </g>
+        }
       </g>
     }
   }
   @if (luces() || navidad) {
     @for (f of focos; track f.x; let i = $index) {
       <g [attr.transform]="'translate(' + f.x + ' ' + f.y + ')'">
-        @if (navidad) {
-          <g class="foco-navidad" [style.animation-delay]="-i * 0.7 + 's'" [attr.fill]="colores[i % colores.length]">
-            <circle cy="9" r="17" opacity=".22" />
-            <circle cy="9" r="6.5" />
-          </g>
-        } @else {
+        @if (!navidad) {
           <circle class="resplandor" cy="7" r="30" fill="url(#luz-foco)" [style.animation-delay]="-i * 0.6 + 's'" />
           <circle cy="7" r="5" fill="#ffe9a8" />
         }
