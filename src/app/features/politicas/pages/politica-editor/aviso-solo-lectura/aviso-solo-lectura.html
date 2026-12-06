@@ -6,7 +6,7 @@
   @if (puedeSerOficial()) {
     <a
       routerLink="/perfil"
-      [queryParams]="{ sistema: 'consola', continuar: '/admin/catalogos/usuario/' + tipo() }"
+      [queryParams]="{ sistema: 'consola', continuar: '/admin/politicas/' + tipo() }"
       class="btn shrink-0 !bg-white"
       ><app-icono n="cambiar" [tam]="16" />Entrar como Oficial de seguridad</a
     >

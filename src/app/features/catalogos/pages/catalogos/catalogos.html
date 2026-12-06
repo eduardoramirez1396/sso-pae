@@ -3,22 +3,20 @@
 <div class="mt-4 grid items-start gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
   <app-lista-catalogos [catalogos]="todos()" [actual]="actual()" (elegido)="elegir($event)" />
 
-  @if (actual() === 'usuario') {
-    <app-tipos-usuario />
-  } @else if (actual() === 'documento') {
-    <app-tipos-documento />
-  } @else {
-    @let def = defActual()!;
+  @if (fuente(); as def) {
     <section class="tarjeta tarjeta-cuerpo animar-aparecer">
       <div>
         <h2 class="seccion-titulo">{{ def.nombre }}</h2>
         <p class="text-[12.5px] text-tenue">Se usa en {{ def.donde }}.</p>
+        @if (esUsuario()) {
+          <a routerLink="/admin/politicas" class="enlace text-[12.5px]">Ver las políticas de ingreso de cada tipo</a>
+        }
       </div>
 
       @if (puedeEditar()) {
         <form class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start" (submit)="$event.preventDefault(); agregar()" novalidate>
           <div class="min-w-0 flex-1">
-            <label class="sr-only" for="cat-nuevo">Nombre de {{ def.articulo }} {{ def.singular }} nueva</label>
+            <label class="sr-only" for="cat-nuevo">Nombre para agregar a {{ def.nombre }}</label>
             <input
               #cajaNuevo
               id="cat-nuevo"
@@ -39,7 +37,24 @@
               </p>
             }
           </div>
-          <button type="submit" class="btn-primario shrink-0" [disabled]="!nuevo().trim() || !!problemaNuevo()">
+          @if (esUsuario()) {
+            <div class="sm:w-56">
+              <label class="sr-only" for="cat-parecido">Empieza con las reglas de</label>
+              <select
+                #cajaParecido
+                id="cat-parecido"
+                class="campo"
+                title="El tipo nuevo empieza con las mismas reglas de ingreso y perfiles que este"
+                [value]="parecido()"
+                (change)="parecido.set(cajaParecido.value)">
+                <option value="">Reglas como: (elige)</option>
+                @for (t of basesUsuario(); track t.id) {
+                  <option [value]="t.id">Reglas como {{ t.nombre }}</option>
+                }
+              </select>
+            </div>
+          }
+          <button type="submit" class="btn-primario shrink-0" [disabled]="!nuevo().trim() || !!problemaNuevo() || (esUsuario() && !parecido())">
             <app-icono n="mas" [tam]="16" /> Agregar
           </button>
         </form>
@@ -77,8 +92,10 @@
               <div class="min-w-0 flex-1 basis-48">
                 <b class="block font-medium" [class.text-tenue]="!it.activo">{{ it.nombre }}</b>
                 <span class="text-[12px] text-tenue"
-                  >{{ usos(it.id) }} {{ usos(it.id) === 1 ? 'persona' : 'personas' }} · desde el {{ f(it.creado) }} ·
-                  {{ it.creadoPor }}</span
+                  >{{ usos(it.id) }} {{ usos(it.id) === 1 ? 'persona' : 'personas' }}
+                  @if (it.creado) {
+                    · desde el {{ f(it.creado) }} · {{ it.creadoPor }}
+                  }</span
                 >
               </div>
               <span [class]="it.activo ? 'i-ok' : 'i-neutra'">{{ it.activo ? 'Activa' : 'Desactivada' }}</span>

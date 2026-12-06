@@ -43,12 +43,16 @@ export const RUTAS_ADMINISTRACION: Routes = [
     loadComponent: () => import('@features/catalogos/pages/catalogos/catalogos').then((m) => m.CatalogosPagina),
   },
   {
-    path: 'catalogos/usuario/:tipo',
+    path: 'politicas',
+    canActivate: [conPermiso('politicas.ver')],
+    loadComponent: () => import('@features/politicas/pages/politicas-lista/politicas-lista').then((m) => m.PoliticasLista),
+  },
+  {
+    path: 'politicas/:tipo',
     canActivate: [conPermiso('politicas.ver')],
     loadComponent: () => import('@features/politicas/pages/politica-editor/politica-editor').then((m) => m.PoliticaEditor),
   },
-  { path: 'politicas', pathMatch: 'full', redirectTo: 'catalogos' },
-  { path: 'politicas/:tipo', redirectTo: 'catalogos/usuario/:tipo' },
+  { path: 'catalogos/usuario/:tipo', redirectTo: 'politicas/:tipo' },
   {
     path: 'bitacora',
     canActivate: [conPermiso('bitacora')],

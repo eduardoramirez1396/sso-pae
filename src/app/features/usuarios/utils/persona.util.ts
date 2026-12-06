@@ -1,4 +1,4 @@
-import { TIPOS_DOCUMENTO } from '../data/persona.data';
+import { reglaDocumento } from '../data/persona.data';
 import { Identidad, TipoDocumento } from '../models/identidad.model';
 import { CampoPersona, DatosPersona } from '../models/persona.model';
 import { nombreCompleto, separarNombre, tituloNombre } from './nombre.util';
@@ -54,10 +54,14 @@ export function edad(nacimiento: string | undefined, ahora: number): number | nu
 const LETRAS = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$/;
 
 export function errorDocumento(tipo: TipoDocumento | '', numero: string): string {
-  const t = TIPOS_DOCUMENTO.find((x) => x.id === tipo);
+  const t = reglaDocumento(tipo);
   if (!t || !numero) return '';
-  const ok = t.soloNumeros ? new RegExp(`^\\d{${t.largo}}$`).test(numero) : /^[A-Z0-9]{6,12}$/.test(numero);
-  return ok ? '' : t.soloNumeros ? `El ${t.corto} tiene ${t.largo} dígitos.` : 'El pasaporte tiene de 6 a 12 letras o números.';
+  const ok = t.soloNumeros
+    ? new RegExp(`^\\d{${t.largo}}$`).test(numero)
+    : new RegExp(`^[A-Z0-9]{${t.minimo},${t.largo}}$`).test(numero);
+  if (ok) return '';
+  if (t.soloNumeros) return `El ${t.corto} tiene ${t.largo} dígitos.`;
+  return `El ${t.id === 'PAS' ? 'pasaporte' : 'documento'} tiene de ${t.minimo} a ${t.largo} letras o números.`;
 }
 
 export function erroresPersona(

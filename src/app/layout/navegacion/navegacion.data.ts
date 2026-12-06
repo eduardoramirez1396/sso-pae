@@ -20,7 +20,7 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
         icono: 'lista',
         permiso: 'catalogos',
         paso: 2,
-        claves: 'tipos de usuario politicas de ingreso doble factor bloqueo contraseña modalidad documento',
+        claves: 'tipos de usuario tipos de documento modalidad',
       },
     ],
   },
@@ -39,7 +39,16 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
   },
   {
     t: 'Autenticación',
-    items: [{ t: 'Sesiones activas', url: '/admin/sesiones', icono: 'monitor', permiso: 'sesiones' }],
+    items: [
+      {
+        t: 'Políticas de ingreso',
+        url: '/admin/politicas',
+        icono: 'escudo',
+        permiso: 'politicas.ver',
+        claves: 'tipos de usuario doble factor bloqueo contraseña intentos duracion de sesion',
+      },
+      { t: 'Sesiones activas', url: '/admin/sesiones', icono: 'monitor', permiso: 'sesiones' },
+    ],
   },
   {
     t: 'Identidades',

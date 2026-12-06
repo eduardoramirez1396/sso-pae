@@ -7,7 +7,7 @@
         idCampo="dp-tdoc"
         [requerido]="true"
         placeholder="Elige el tipo"
-        [opciones]="opcionesDoc"
+        [opciones]="opcionesDoc()"
         [valor]="d.tipoDocumento"
         (valorChange)="cambiarTipoDoc($event)" />
     </div>
@@ -27,7 +27,7 @@
         <p class="error-campo">{{ e }}</p>
       } @else if (tipoDoc(); as t) {
         <p class="mt-1 text-[12px] text-tenue">
-          {{ t.ayuda }}{{ d.numeroDocumento ? ' · ' + d.numeroDocumento.length + ' de ' + (t.soloNumeros ? t.largo : '6 a 12') : '' }}
+          {{ t.ayuda }}{{ d.numeroDocumento ? ' · ' + d.numeroDocumento.length + ' de ' + (t.soloNumeros ? t.largo : t.minimo + ' a ' + t.largo) : '' }}
         </p>
       }
     </div>

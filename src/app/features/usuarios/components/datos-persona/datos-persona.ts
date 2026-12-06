@@ -6,7 +6,7 @@ import { VigilanteService } from '@features/sesiones/services/vigilante.service'
 import { CampoFecha } from '@shared/ui/campo-fecha/campo-fecha';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
-import { SEXOS, TIPOS_DOCUMENTO } from '../../data/persona.data';
+import { reglaDocumento, SEXOS } from '../../data/persona.data';
 import { TipoDocumento } from '../../models/identidad.model';
 import { CampoPersona, DatosPersona } from '../../models/persona.model';
 import { ConsultaUsuariosService } from '../../services/consulta-usuarios.service';
@@ -33,10 +33,14 @@ export class DatosPersonaCampos {
   protected readonly SEXOS = SEXOS;
   protected readonly nacMax = this.haceAnios(18);
   protected readonly nacMin = this.haceAnios(90);
-  protected readonly opcionesDoc: OpcionSelector[] = TIPOS_DOCUMENTO.map((t) => ({ valor: t.id, etiqueta: t.nombre, detalle: t.ayuda }));
+  protected readonly opcionesDoc = computed<OpcionSelector[]>(() =>
+    this.catalogosService
+      .opciones('documento', this.datos().tipoDocumento)
+      .map((o) => ({ ...o, detalle: o.detalle ?? reglaDocumento(o.valor)?.ayuda })),
+  );
   protected readonly puedeCatalogo = computed(() => this.vigilanteService.contexto().permisos.has('catalogos'));
   private readonly vistos = signal<Set<CampoPersona>>(new Set());
-  protected readonly tipoDoc = computed(() => TIPOS_DOCUMENTO.find((t) => t.id === this.datos().tipoDocumento));
+  protected readonly tipoDoc = computed(() => reglaDocumento(this.datos().tipoDocumento));
   protected readonly anios = computed(() => edad(this.datos().nacimiento, this.relojService.ahora()));
   private readonly errores = computed(() =>
     erroresPersona(this.datos(), this.relojService.ahora(), (t, n) => {
@@ -78,7 +82,7 @@ export class DatosPersonaCampos {
   }
 
   protected cambiarTipoDoc(v: string): void {
-    const t = TIPOS_DOCUMENTO.find((x) => x.id === v);
+    const t = reglaDocumento(v);
     this.datos.update((d) => ({
       ...d,
       tipoDocumento: (v as TipoDocumento) || '',
@@ -96,7 +100,7 @@ export class DatosPersonaCampos {
             x
               .toUpperCase()
               .replace(/[^A-Z0-9]/g, '')
-              .slice(0, 12),
+              .slice(0, t?.largo ?? 12),
     );
     this.fijar('numeroDocumento', v);
   }

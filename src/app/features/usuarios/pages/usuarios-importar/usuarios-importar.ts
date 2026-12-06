@@ -16,7 +16,6 @@ import { Icono } from '@shared/ui/icono/icono';
 import { esperar } from '@shared/utils/esperar.util';
 import { sinTildes } from '@shared/utils/texto.util';
 import { MIGA_USUARIOS } from '../../data/migas.data';
-import { TIPOS_DOCUMENTO } from '../../data/persona.data';
 import { BorradorIdentidad } from '../../models/borradores-usuario.model';
 import { FilaImport } from '../../models/fila-import.model';
 import { DatosPersona } from '../../models/persona.model';
@@ -120,7 +119,7 @@ export class IdentidadesImportar implements OnInit {
         nombres: get('nombres'),
         apellidoPaterno: get('apellido_paterno'),
         apellidoMaterno: get('apellido_materno'),
-        tipoDocumento: (TIPOS_DOCUMENTO.some((t) => t.id === tdoc) ? tdoc : '') as DatosPersona['tipoDocumento'],
+        tipoDocumento: (this.catalogosService.activos('documento').some((t) => t.id === tdoc) ? tdoc : '') as DatosPersona['tipoDocumento'],
         numeroDocumento: get('numero_documento'),
         sexo: (sexo === 'F' || sexo === 'M' ? sexo : '') as DatosPersona['sexo'],
         nacimiento: fechaIso(get('fecha_nacimiento')),

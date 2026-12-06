@@ -212,7 +212,7 @@ export class Resumen implements OnInit {
         quien: 'Oficial de seguridad',
         estado: `${tipos} tipos con su política`,
         ok: tipos > 0,
-        url: '/admin/catalogos',
+        url: '/admin/politicas',
       },
       {
         n: 3,
