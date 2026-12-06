@@ -35,6 +35,9 @@ export const ETIQUETA_EVENTO: Record<TipoEvento, string> = {
   reporte: 'Exportación de reporte',
   unidad: 'Unidad',
   regla_acceso: 'Acceso a un grupo',
+  restriccion: 'Combinación prohibida',
+  reemplazo: 'Delegación temporal',
+  notificaciones: 'Notificaciones',
   revision_accesos: 'Revisión de accesos',
 };
 
@@ -69,6 +72,9 @@ export const TONO_EVENTO: Record<TipoEvento, Tono> = {
   reporte: 'neutra',
   unidad: 'marca',
   regla_acceso: 'marca',
+  restriccion: 'peligro',
+  reemplazo: 'info',
+  notificaciones: 'neutra',
   revision_accesos: 'info',
 };
 

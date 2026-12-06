@@ -89,9 +89,20 @@ desde la barra de color sin volver a ingresar.
   validación con el JWKS en caché, permisos) y el `id_token`. Hay salida local y salida global.
 
 ### Consola de seguridad (`/admin`)
-El menú se agrupa en **Administración** (el día a día: Resumen, Solicitudes, Usuarios, Accesos, Sesiones activas),
-**Configuración** (lo que se hace al inicio, con su número de paso: Unidades, Aplicativos y claves, Políticas de ingreso,
-Organizadores) y **Auditoría** (Revisión de accesos, Bitácora, Reportes).
+El menú sigue los **dominios** del sistema. El núcleo es el **gobierno de acceso**: quién puede hacer qué, dónde y
+hasta cuándo. Los números (1 a 4) marcan el orden de puesta en marcha.
+
+| Grupo del menú (dominio) | Pantallas | Pregunta que responde | Quién lo ve |
+|---|---|---|---|
+| Mi espacio | Inicio, Mi pase de ingreso, Solicitar acceso, Mi cuenta | ¿Qué puedo usar y qué pedí? | Todo usuario |
+| Identidades y organización | Usuarios, Unidades (1), Organizadores (4) | ¿Quién es quién y en qué unidad trabaja? | Oficial y administrador; el organizador ve los usuarios de su unidad |
+| Catálogo de sistemas | Aplicativos y claves (2) | ¿Qué sistemas hay y qué se puede hacer en cada uno? | Oficial y administrador |
+| Gobierno de acceso | Perfiles de acceso, Perfiles por cargo, Asignación de accesos, Aprobaciones (la bandeja de aprobaciones), Delegaciones temporales, Revisión de accesos | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el organizador, lo de su unidad (asignación, bandeja y revisión) |
+| Controles y seguridad | Combinaciones prohibidas | ¿Qué combinaciones de perfiles están prohibidas? | Oficial (las define) y administrador (las ve) |
+| Autenticación | Políticas de ingreso (3), Sesiones activas | ¿Cómo se comprueba la identidad? Doble factor y sesiones | Oficial (publica) y administrador |
+| Auditoría y notificaciones | Bitácora, Reportes de auditoría, Notificaciones | ¿Qué pasó, quién lo hizo y a quién se avisa? | Oficial y administrador; el organizador, bitácora y reportes de su unidad |
+
+Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Unidades**: catálogo de unidades (sede, oficinas de la sede, UT, comités CGC y empresas), con de qué unidad depende cada una (las UT y
   las empresas no dependen de ninguna), abreviatura, ubicación, personas y organizador. Crear, editar y desactivar (no
   se puede cambiar el nombre ni el tipo de una unidad en uso). Los nombres se escriben y se listan en mayúscula. La
@@ -103,14 +114,30 @@ Organizadores) y **Auditoría** (Revisión de accesos, Bitácora, Reportes).
   **Tipos de unidad**: además de los del sistema, se pueden agregar tipos (desde la caja Otro tipo de unidad o en
   Unidades › Tipos de unidad), marcando si dependen de otro tipo, si su gente es de fuera del PAE, su ícono y el inicio
   de sus códigos. Se editan, y se eliminan si ninguna unidad los usa.
-- **Accesos**: todos los accesos con su vencimiento (vigente, por vencer en 15 días, vencido) y cómo llegó (a mano o por
-  grupo). Renovar 30, 90 o 365 días, quitar la fecha de fin, quitar el acceso. **Dar acceso** en 3 pasos: aplicativo y
+- **Asignación de accesos**: cada acceso en una fila con **persona, cargo, perfil, sistema, ámbito, vigencia y origen**
+  (carga inicial, asignación directa, por cargo, por grupo, por solicitud o delegación temporal). Pestañas de vigentes,
+  por vencer en 15 días y vencidos. Renovar 30, 90 o 365 días, quitar la fecha de fin, quitar el acceso. **Dar acceso** en 3 pasos: aplicativo y
   perfil → a quién (un grupo por tipo y unidades, varias personas o una) → ámbito, vencimiento y motivo, con vista previa
   de cuántos lo recibirán. Desde la ficha de un usuario llega con la persona elegida (solo dos preguntas) y, al
   confirmar, vuelve a su ficha. Un grupo puede seguir dándose solo a quienes se registren después. Los perfiles privilegiados
   no se dan en bloque.
 - **Resumen**: cifras y lo que requiere atención (solicitudes por decidir, altas por aprobar, bloqueadas, inactivas, secretos por rotar).
-- **Solicitudes**: accesos pedidos, altas por aprobar e historial. Aprobar da el perfil al instante; rechazar pide motivo.
+- **Perfiles de acceso**: todos los perfiles de todos los sistemas en una tabla: para quién son, cuántas personas los
+  tienen, qué cargos los reciben, con cuáles no se pueden juntar y si son del sistema de seguridad.
+- **Perfiles por cargo**: se elige un cargo (o se escribe uno nuevo) y se le agregan perfiles con su ámbito (la unidad
+  de cada persona o una fija). Quien llegue con ese cargo los recibe solo al registrarse; se puede dar ya a quienes lo
+  tienen, con vista previa de a quiénes les llega y a quiénes no (y por qué). Dejar de dar o quitar a todos.
+- **Delegaciones temporales**: cuando alguien sale de vacaciones o licencia, presta sus accesos a otra persona hasta
+  una fecha (7, 15, 30 días o la que se elija, máximo 90). Muestra por cada acceso si se presta, si ya lo tiene o por
+  qué no. Vence solo; si al titular le quitan el acceso, también se le quita a quien lo reemplaza. Se avisa a los dos.
+- **Combinaciones prohibidas** (separación de funciones): pares de perfiles que nadie puede tener juntos, por ejemplo
+  Gestor de compras y Jefatura de UT. Prevalecen sobre todo: se frenan al dar acceso a mano, por cargo, por grupo, por
+  solicitud o por delegación, y al crear un usuario. Cada intento frenado queda en la bitácora. Al crear una regla se
+  avisa cuántas personas ya tienen los dos; quedan en **casos por corregir**, con un botón para quitar uno de los dos.
+- **Notificaciones**: qué avisa el sistema (solicitudes, altas por aprobar, revisiones, delegaciones, combinaciones
+  encontradas), a quién y por dónde: en el sistema (la campana) o por correo. Los códigos de ingreso y los avisos de
+  bloqueo salen siempre por correo.
+- **Bandeja de aprobaciones**: accesos pedidos, altas por aprobar e historial. Aprobar da el perfil al instante; rechazar pide motivo.
   Separación de funciones: ni quien pide ni quien recibe el acceso pueden aprobarlo. El organizador solo decide los de su unidad.
 - **Organizadores**: primero se elige la **unidad** y después solo aparecen las personas que trabajan en ella (un
   organizador solo administra su propia unidad). Si la persona no está, se la **registra desde el mismo buscador** y, al

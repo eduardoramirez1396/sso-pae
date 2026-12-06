@@ -217,7 +217,7 @@ export class Identidades implements OnInit {
         </div>
         <div class="sm:col-span-2">
           <label class="etiqueta flex items-center gap-1.5" for="cargo">Cargo <app-ayuda titulo="Cargo" [texto]="AYUDA.cargo" /></label>
-          <app-selector idCampo="cargo" crear="el cargo" placeholder="Busca o escribe un cargo" [opciones]="opcionesCargo()" [(valor)]="b.cargo" />
+          <app-selector idCampo="cargo" crear="el cargo" placeholder="Busca o escribe un cargo" [opciones]="opcionesCargo()" [valor]="b.cargo" (valorChange)="b.cargo = $event; cargoSig.set($event)" />
         </div>
       </div>
 
@@ -232,13 +232,16 @@ export class Identidades implements OnInit {
         </div>
         @if (automaticos().length) {
           <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-[13px]">
-            <p class="flex items-center gap-1.5 font-medium text-emerald-800"><app-icono n="check" [tam]="15" /> Le llegará solo por su grupo</p>
+            <p class="flex items-center gap-1.5 font-medium text-emerald-800"><app-icono n="check" [tam]="15" /> Le llegará solo por su cargo o su grupo</p>
             <ul class="mt-1.5 space-y-1">
               @for (r of automaticos(); track r.id) {
-                <li class="text-tinta-2"><b class="font-medium text-tinta">{{ perfilNombre(r.perfil) }}</b> · {{ app(appDe(r.perfil)) }} <span class="text-tenue">(grupo {{ r.id }})</span></li>
+                <li class="text-tinta-2"><b class="font-medium text-tinta">{{ perfilNombre(r.perfil) }}</b> · {{ app(appDe(r.perfil)) }} <span class="text-tenue">({{ r.cargos?.length ? 'por ser ' + r.cargos.join(', ') : 'grupo ' + r.id }})</span></li>
               }
             </ul>
           </div>
+        }
+        @if (choque(); as c) {
+          <p class="animar-aparecer mt-3 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-[13px] text-red-800" role="alert"><app-icono n="prohibido" [tam]="16" class="mt-0.5 shrink-0" />{{ c }}</p>
         }
         @for (g of grupos(); track g.app) {
           <p class="mt-4 mb-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-tinta-2"><app-icono n="apps" [tam]="14" class="text-tenue" />{{ app(g.app) }}</p>
@@ -369,11 +372,19 @@ export class IdentidadNueva implements OnInit {
     return [...m].map(([app, perfiles]) => ({ app, perfiles }));
   });
   /** Accesos a grupos automáticos que recibirá por su tipo y unidad. */
+  protected readonly cargoSig = signal('');
+  protected readonly perfilesSig = signal<string[]>([]);
   protected readonly automaticos = computed(() => {
     const ahora = Date.now();
     const t = this.tipoSig();
     const u = this.unidad();
-    return this.seg.reglas().filter((r) => r.estado === 'vigente' && r.automatica && (!r.hasta || r.hasta > ahora) && (!r.tipos.length || r.tipos.includes(t)) && (!r.unidades.length || r.unidades.includes(u) || r.unidades.includes(ambitoDe(u))) && !!this.seg.perfil(r.perfil)?.tipos.includes(t));
+    const c = this.cargoSig().trim();
+    return this.seg.reglas().filter((r) => r.estado === 'vigente' && r.automatica && (!r.hasta || r.hasta > ahora) && (!r.tipos.length || r.tipos.includes(t)) && (!r.unidades.length || r.unidades.includes(u) || r.unidades.includes(ambitoDe(u))) && (!r.cargos?.length || r.cargos.includes(c)) && !!this.seg.perfil(r.perfil)?.tipos.includes(t));
+  });
+  /** Perfiles elegidos (o que le llegarán solos) que nadie puede tener juntos. */
+  protected readonly choque = computed(() => {
+    const c = this.seg.choqueEntre([...this.perfilesSig(), ...this.automaticos().map((r) => r.perfil)]);
+    return c ? this.seg.textoCombinacion(c) : '';
   });
   protected readonly puedeCrearUnidad = computed(() => !this.esOrg() && this.ctx().permisos.has('unidades'));
   protected readonly unidadNueva = signal<string | null>(null);
@@ -430,6 +441,7 @@ export class IdentidadNueva implements OnInit {
     const falta = [!this.nombre().trim() && 'el nombre', !this.usuarioFinal() && 'el usuario', !this.correoFinal() && 'el correo', !this.unidad() && 'la unidad'].filter((x): x is string => !!x);
     if (falta.length) return `Para continuar, completa ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`;
     if (this.errUsuario() || this.errCorreo() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correoFinal())) return 'Para continuar, corrige lo marcado en rojo.';
+    if (this.choque()) return 'Para continuar, quita uno de los perfiles que no pueden ir juntos.';
     return '';
   });
 
@@ -520,6 +532,7 @@ export class IdentidadNueva implements OnInit {
   protected alternar(id: string): void {
     const on = this.b.perfiles.includes(id);
     this.b.perfiles = on ? this.b.perfiles.filter((x) => x !== id) : [...this.b.perfiles, id];
+    this.perfilesSig.set(this.b.perfiles);
   }
   protected continuar(): void {
     this.error.set('');

@@ -168,6 +168,7 @@ export class Acciones {
     const r = this.seg.regla(id);
     const c = this.seg.contexto(a);
     if (!r || r.estado !== 'vigente' || !c.permisos.has('accesos.asignar')) return false;
+    if (r.cargos?.length) return c.permisos.has('cargos');
     return c.rol !== 'organizador' || (this.seg.delegable(c.delegacion, r.perfil) && r.unidades.length === 1 && r.unidades[0] === c.unidad);
   }
 
@@ -176,6 +177,21 @@ export class Acciones {
     const p = r ? this.seg.perfil(r.perfil) : undefined;
     if (!r || !p) return null;
     const n = this.seg.accesosDeRegla(id).length;
+    if (r.cargos?.length) {
+      const cargo = r.cargos.join(', ');
+      return {
+        titulo: quitar ? `Quitar ${p.nombre} del cargo y a las ${n} personas que lo recibieron` : `Dejar de dar ${p.nombre} por cargo`,
+        descripcion: `Perfil por cargo ${r.id}: quien sea ${cargo} recibe ${p.nombre} de ${this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO'}.`,
+        objeto: { titulo: `${cargo} · ${p.nombre}`, subtitulo: `Creado por ${r.creadaPor} el ${fecha(r.creada)}`, datos: [['Personas que lo recibieron por su cargo', String(n)], ['Ámbito', r.ambito === 'propia' ? 'La unidad de cada persona' : r.ambito], ['Motivo original', r.motivo]] },
+        consecuencias: quitar ? [`Se quita el perfil a las ${n} personas que lo recibieron por su cargo, cada una con su registro en la bitácora.`, 'Los accesos dados a mano, por solicitud o por grupo no se tocan.'] : ['Ya no llega a quienes tengan este cargo desde ahora.', `Las ${n} personas que lo tienen lo conservan.`],
+        motivo: true,
+        confirmar: quitar ? 'Quitar a todos' : 'Dejar de dar',
+        tono: quitar ? 'peligro' : 'aviso',
+        icono: 'credencial',
+        migas: [{ t: 'Administración', url: '/admin' }, { t: 'Perfiles por cargo', url: '/admin/perfiles-cargo' }, { t: r.id }],
+        volver: '/admin/perfiles-cargo',
+      };
+    }
     return {
       titulo: quitar ? `Retirar el grupo ${r.id} y quitar el acceso a ${n}` : `Retirar el grupo ${r.id}`,
       descripcion: `${p.nombre} de ${this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO'} para ${r.tipos.map(nombreTipo).join(', ') || 'todos los tipos'} de ${r.unidades.join(', ') || 'todas las unidades'}.`,
@@ -281,6 +297,8 @@ export class Acciones {
       ejecutar: async (id, _m, actor) => {
         const b = this.borradores.leer<BorradorIdentidad>(id, 'identidad')!;
         const pendiente = !!actor.comoOrganizador;
+        const choque = this.seg.choqueEntre(b.perfiles);
+        if (choque) throw new Error(this.seg.textoCombinacion(choque));
         const r = await this.idp.altaIdentidad(b, actor, pendiente);
         if (!r.ok) throw new Error(r.mensaje);
         for (const p of b.perfiles) this.seg.asignar(r.identidad.sub, p, b.ambitos?.[p] ?? ambitoDe(b.unidad), actor);
@@ -621,7 +639,11 @@ export class Acciones {
       permiso: 'accesos.asignar',
       vista: (id) => this.vistaRegla(id, false),
       autorizado: (id, a) => this.puedeRegla(id, a),
-      ejecutar: async (id, m, actor) => (this.seg.retirarRegla(id, false, m, actor), { mensaje: 'El acceso al grupo ya no llega a los nuevos. Quienes lo tenían lo conservan.', ir: '/admin/accesos?vista=grupos' }),
+      ejecutar: async (id, m, actor) => {
+        const cargo = !!this.seg.regla(id)?.cargos?.length;
+        this.seg.retirarRegla(id, false, m, actor);
+        return cargo ? { mensaje: 'El perfil ya no llega por el cargo. Quienes lo tenían lo conservan.', ir: '/admin/perfiles-cargo' } : { mensaje: 'El acceso al grupo ya no llega a los nuevos. Quienes lo tenían lo conservan.', ir: '/admin/accesos?vista=grupos' };
+      },
     },
     'retirar-regla-quitar': {
       tipoRef: 'regla',
@@ -629,9 +651,33 @@ export class Acciones {
       vista: (id) => this.vistaRegla(id, true),
       autorizado: (id, a) => this.puedeRegla(id, a),
       ejecutar: async (id, m, actor) => {
+        const cargo = !!this.seg.regla(id)?.cargos?.length;
         const n = this.seg.retirarRegla(id, true, m, actor);
-        return { mensaje: `Se retiró el acceso al grupo y se quitó a ${n} ${n === 1 ? 'persona' : 'personas'}.`, ir: '/admin/accesos?vista=grupos' };
+        return { mensaje: `${cargo ? 'El perfil ya no llega por el cargo' : 'Se retiró el acceso al grupo'} y se quitó a ${n} ${n === 1 ? 'persona' : 'personas'}.`, ir: cargo ? '/admin/perfiles-cargo' : '/admin/accesos?vista=grupos' };
       },
+    },
+    'retirar-restriccion': {
+      tipoRef: 'restriccion',
+      permiso: 'restricciones',
+      vista: (id) => {
+        const r = this.seg.restricciones().find((x) => x.id === id);
+        if (!r || r.estado !== 'vigente') return null;
+        const [a, b] = r.perfiles.map((p) => this.seg.perfil(p)?.nombre ?? p);
+        return {
+          titulo: `Retirar la combinación prohibida ${r.id}`,
+          descripcion: `Desde ahora se podrá tener a la vez ${a} y ${b}.`,
+          objeto: { titulo: `${a} + ${b}`, subtitulo: `Creada por ${r.creadaPor} el ${fecha(r.creada)}`, datos: [['Motivo original', r.motivo]] },
+          consecuencias: ['Nadie pierde ni gana accesos en este momento.', 'Desde ahora se podrán dar esos dos perfiles a la misma persona, por cualquier vía.', 'Queda registrado en la bitácora con tu motivo.'],
+          motivo: true,
+          confirmar: 'Retirar la regla',
+          tono: 'aviso',
+          icono: 'prohibido',
+          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Combinaciones prohibidas', url: '/admin/restricciones' }, { t: r.id }],
+          volver: '/admin/restricciones',
+        };
+      },
+      autorizado: (_id, a) => this.seg.contexto(a).permisos.has('restricciones'),
+      ejecutar: async (id, m, actor) => (this.seg.retirarRestriccion(id, m, actor), { mensaje: 'Se retiró la combinación prohibida.', ir: '/admin/restricciones' }),
     },
     'iniciar-revision': {
       tipoRef: 'borrador',
@@ -1073,7 +1119,7 @@ export class Acciones {
   }
 
   private avisarAprobadores(n: number, actor: Actor): void {
-    for (const sub of this.seg.aprobadores()) this.notif.avisar(sub, n === 1 ? 'Un alta espera tu aprobación' : `${n} altas esperan tu aprobación`, `Las pidió ${actor.nombre}${actor.comoOrganizador ? ` (organizador de ${actor.comoOrganizador})` : ''}.`, 'info', '/admin/identidades');
+    this.seg.avisarEvento('alta_pendiente', this.seg.aprobadores(), n === 1 ? 'Un alta espera tu aprobación' : `${n} altas esperan tu aprobación`, `Las pidió ${actor.nombre}${actor.comoOrganizador ? ` (organizador de ${actor.comoOrganizador})` : ''}.`, 'info', '/admin/identidades');
   }
 
   def(accion: string): DefAccion | undefined {

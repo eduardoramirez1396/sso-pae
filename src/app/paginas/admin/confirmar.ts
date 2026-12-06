@@ -121,6 +121,13 @@ const MOTIVOS: Record<string, string[]> = {
     'Revisión periódica: la delegación ya no se usa.',
     'Fin del periodo acordado con la sede central.',
   ],
+  'retirar-restriccion': [
+    'Cambió el procedimiento: ahora hay una segunda revisión independiente.',
+    'Acuerdo del comité de seguridad.',
+    'La regla se reemplaza por otra más precisa.',
+    'Los dos perfiles se unificaron en el aplicativo.',
+    'Pedido de la jefatura mediante memorando.',
+  ],
 };
 const MOTIVOS_GENERALES = ['Pedido de la jefatura mediante memorando.', 'Revisión periódica de accesos.', 'Atención de un ticket de la mesa de ayuda.', 'Por seguridad, a pedido de la Oficina de seguridad.', 'Corrección de un error de registro.', 'Pedido de la propia persona.', 'Cambio de funciones.', 'Acuerdo del comité de seguridad.', 'Reorganización de la unidad.'];
 

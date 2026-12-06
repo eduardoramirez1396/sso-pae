@@ -13,6 +13,7 @@ import { ReportesPagina } from './paginas/admin/reportes';
 import { TiposUnidadPagina, UnidadesPagina, UnidadFormulario } from './paginas/admin/unidades';
 import { AccesosPagina, DarAcceso } from './paginas/admin/accesos';
 import { RevisionDetalle, RevisionesPagina, RevisionNueva } from './paginas/admin/revisiones';
+import { AvisosPagina, PerfilesCargoPagina, PerfilesPagina, ReemplazosPagina, RestriccionesPagina } from './paginas/admin/gobierno';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'inicio' },
@@ -70,6 +71,11 @@ export const routes: Routes = [
       { path: 'admin/unidades/:ref', component: UnidadFormulario, canActivate: [conPermiso('unidades')] },
       { path: 'admin/accesos', component: AccesosPagina, canActivate: [conPermiso('accesos.asignar')] },
       { path: 'admin/accesos/dar', component: DarAcceso, canActivate: [conPermiso('accesos.asignar')] },
+      { path: 'admin/perfiles', component: PerfilesPagina, canActivate: [conPermiso('perfiles')] },
+      { path: 'admin/perfiles-cargo', component: PerfilesCargoPagina, canActivate: [conPermiso('perfiles')] },
+      { path: 'admin/delegaciones', component: ReemplazosPagina, canActivate: [conPermiso('reemplazos')] },
+      { path: 'admin/restricciones', component: RestriccionesPagina, canActivate: [conPermiso('restricciones.ver')] },
+      { path: 'admin/notificaciones', component: AvisosPagina, canActivate: [conPermiso('notificaciones')] },
       { path: 'admin/confirmar/:accion/:ref', component: Confirmar, canActivate: [conPermiso('consola')] },
     ],
   },

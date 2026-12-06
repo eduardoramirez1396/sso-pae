@@ -1,10 +1,10 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from './persistencia';
-import { Reloj } from './reloj';
-import { Bitacora, Notificaciones } from './externos';
+import { DIA as DIA_MS, Reloj } from './reloj';
+import { Bitacora, Buzon, Notificaciones } from './externos';
 import { Actor, Idp, IP_LOCAL } from './idp';
 import { decodificarJwt, Jwk, verificarFirmaJwt } from './cripto';
-import { AccionApp, Asignacion, DecisionRevision, Delegacion, EstadoSeg, ItemRevision, RevisionAccesos, Identidad, ModuloApp, OpcionApp, OpcionPerfil, PerfilCatalogo, PermisosDelegados, ReglaAcceso, SolicitudAcceso, TipoUnidad, TipoUnidadDef, TipoUsuarioId, Unidad } from './modelo';
+import { AccionApp, Asignacion, CanalAviso, DecisionRevision, EventoAviso, OrigenAcceso, Restriccion, Tono, Delegacion, EstadoSeg, ItemRevision, RevisionAccesos, Identidad, ModuloApp, OpcionApp, OpcionPerfil, PerfilCatalogo, PermisosDelegados, ReglaAcceso, SolicitudAcceso, TipoUnidad, TipoUnidadDef, TipoUsuarioId, Unidad } from './modelo';
 import { ambitoDe, asignacionesSemilla, AUDIENCIA_API, conAbreviaturas, conectarTiposUnidad, conProvincias, delegacionesSemilla, EMISOR, ESTRUCTURAS_SEMILLA, nombreTipo, nombreTipoUnidad, PERFILES, rutasDe, siglaUnidad, solicitudesSemilla, tipoUnidadDef, todosTiposUnidad, unidadesSemilla } from './semilla';
 import { ubicacionTexto } from './ubigeo';
 
@@ -33,7 +33,13 @@ export type Permiso =
   | 'reportes'
   | 'unidades'
   | 'revisiones'
-  | 'revisiones.revisar';
+  | 'revisiones.revisar'
+  | 'perfiles'
+  | 'cargos'
+  | 'restricciones.ver'
+  | 'restricciones'
+  | 'reemplazos'
+  | 'notificaciones';
 
 export type Rol = 'oficial' | 'admin' | 'organizador';
 
@@ -45,8 +51,8 @@ export interface ContextoConsola {
   permisos: Set<Permiso>;
 }
 
-const TODOS: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.reactivar', 'identidades.baja', 'identidades.desbloquear', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'politicas.publicar', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'claves.rotar', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones', 'revisiones.revisar'];
-const DEL_ADMIN: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.baja', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones.revisar'];
+const TODOS: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.reactivar', 'identidades.baja', 'identidades.desbloquear', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'politicas.publicar', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'claves.rotar', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones', 'revisiones.revisar', 'perfiles', 'cargos', 'restricciones.ver', 'restricciones', 'reemplazos', 'notificaciones'];
+const DEL_ADMIN: Permiso[] = ['consola', 'identidades.ver', 'identidades.crear', 'identidades.aprobar', 'identidades.importar', 'identidades.suspender', 'identidades.baja', 'identidades.sesiones', 'accesos.asignar', 'delegaciones', 'politicas.ver', 'aplicativos', 'cuentas', 'sesiones', 'claves.ver', 'bitacora', 'solicitudes', 'reportes', 'unidades', 'revisiones.revisar', 'perfiles', 'cargos', 'restricciones.ver', 'reemplazos', 'notificaciones'];
 
 export const NOMBRE_PERMISO_DELEGADO: Record<keyof PermisosDelegados, string> = {
   crear: 'Crear e importar usuarios (con aprobación)',
@@ -55,6 +61,16 @@ export const NOMBRE_PERMISO_DELEGADO: Record<keyof PermisosDelegados, string> = 
   cerrarSesiones: 'Cerrar sesiones',
   asignarAccesos: 'Dar y quitar accesos a aplicativos',
 };
+
+/** Avisos que manda el sistema: a quién y por qué canal de fábrica. */
+export const EVENTOS_AVISO: { id: EventoAviso; nombre: string; quien: string; descripcion: string; fabrica: CanalAviso }[] = [
+  { id: 'solicitud_nueva', nombre: 'Llega una solicitud de acceso', quien: 'Quienes pueden aprobarla', descripcion: 'Aparece en su bandeja de aprobaciones.', fabrica: { sistema: true, correo: true } },
+  { id: 'solicitud_resultado', nombre: 'Se decide una solicitud', quien: 'Quien la pidió y la persona beneficiada', descripcion: 'Aprobada o rechazada, con el comentario de quien decidió.', fabrica: { sistema: true, correo: true } },
+  { id: 'alta_pendiente', nombre: 'Un organizador pide un alta', quien: 'Oficial y administradores', descripcion: 'La cuenta queda por aprobar.', fabrica: { sistema: true, correo: false } },
+  { id: 'revision', nombre: 'Revisión de accesos abierta o por vencer', quien: 'Cada responsable de revisar', descripcion: 'Al abrirla y con cada recordatorio.', fabrica: { sistema: true, correo: true } },
+  { id: 'reemplazo', nombre: 'Delegación temporal de accesos', quien: 'El titular y quien lo reemplaza', descripcion: 'Qué accesos se prestaron y hasta cuándo.', fabrica: { sistema: true, correo: true } },
+  { id: 'conflicto', nombre: 'Combinación prohibida encontrada', quien: 'Oficial de seguridad', descripcion: 'Una regla nueva encontró personas que ya tienen los dos perfiles.', fabrica: { sistema: true, correo: false } },
+];
 
 export interface PasoDecision {
   n: number;
@@ -96,6 +112,7 @@ export class SegApi {
   private readonly idp = inject(Idp);
   private readonly bitacora = inject(Bitacora);
   private readonly notif = inject(Notificaciones);
+  private readonly buzon = inject(Buzon);
   private readonly almacen = new Almacen<EstadoSeg>('seg', () => ({ asignaciones: [], delegaciones: [] }));
   private jwksCache: Jwk[] = [];
 
@@ -115,6 +132,7 @@ export class SegApi {
   readonly ambitos = computed(() => this.unidadesActivas().filter((u) => u.tipo !== 'oficina').map((u) => u.nombre));
   readonly reglas = computed(() => [...(this.estado().reglas ?? [])].sort((a, b) => b.creada - a.creada));
   readonly revisiones = computed(() => [...(this.estado().revisiones ?? [])].sort((a, b) => b.creada - a.creada));
+  readonly restricciones = computed(() => [...(this.estado().restricciones ?? [])].sort((a, b) => b.creada - a.creada));
 
   iniciar(): void {
     const ahora = this.reloj.ahora();
@@ -143,11 +161,56 @@ export class SegApi {
           conProvincias(e.unidades ?? []);
           e.versionDatos = 5;
         });
+      // Versión 6: perfiles por cargo, combinaciones prohibidas, delegaciones temporales y origen de cada acceso.
+      if ((this.estado().versionDatos ?? 1) < 6)
+        this.almacen.mutar((e) => {
+          this.gobiernoDemo(e, ahora);
+          e.versionDatos = 6;
+        });
       return;
     }
-    const e: EstadoSeg = { asignaciones: asignacionesSemilla(ahora, this.idp.identidades()), delegaciones: delegacionesSemilla(ahora), solicitudes: solicitudesSemilla(ahora), unidades: unidadesSemilla(ahora), reglas: [], versionDatos: 5 };
+    const e: EstadoSeg = { asignaciones: asignacionesSemilla(ahora, this.idp.identidades()), delegaciones: delegacionesSemilla(ahora), solicitudes: solicitudesSemilla(ahora), unidades: unidadesSemilla(ahora), reglas: [], versionDatos: 6 };
     this.vencimientosDemo(e, ahora);
+    this.gobiernoDemo(e, ahora);
     this.almacen.fijar(e);
+  }
+
+  /** Demo: un perfil por cargo, dos combinaciones prohibidas, una delegación temporal y el origen de cada acceso. */
+  private gobiernoDemo(e: EstadoSeg, ahora: number): void {
+    const ids = this.idp.identidades();
+    const porCodigo = new Map(ids.map((i) => [i.codigo, i]));
+    for (const a of e.asignaciones) if (!a.origen) a.origen = 'directo';
+    for (const s of e.solicitudes ?? []) {
+      const a = s.asignacion ? e.asignaciones.find((x) => x.id === s.asignacion) : undefined;
+      if (a) Object.assign(a, { origen: 'solicitud', solicitud: s.id });
+    }
+    // Perfil por cargo: todo supervisor de plantas recibe Supervisión de plantas en su unidad.
+    e.reglas ??= [];
+    if (!e.reglas.some((r) => r.cargos?.length)) {
+      const id = `R-${String(e.reglas.length + 1).padStart(2, '0')}`;
+      e.reglas.push({ id, perfil: 'p-sup', tipos: [], unidades: [], cargos: ['Supervisor de plantas'], ambito: 'propia', automatica: true, motivo: 'Funciones del cargo según el manual de perfiles de puesto (dato ficticio).', creada: ahora - 60 * DIA_MS, creadaPor: 'Carga inicial', estado: 'vigente' });
+      let n = e.asignaciones.length;
+      for (const i of ids.filter((x) => x.cargo === 'Supervisor de plantas' && x.estado !== 'baja')) {
+        const amb = ambitoDe(i.unidad);
+        const ya = e.asignaciones.find((a) => a.sub === i.sub && a.perfil === 'p-sup' && a.ambito === amb);
+        if (ya) Object.assign(ya, { regla: id, origen: 'cargo' });
+        else e.asignaciones.push({ id: `A-${String(++n).padStart(3, '0')}`, sub: i.sub, perfil: 'p-sup', ambito: amb, desde: ahora - 60 * DIA_MS, otorgadoPor: 'Carga inicial', regla: id, origen: 'cargo' });
+      }
+    }
+    // Combinaciones prohibidas: quien registra no aprueba; quien evalúa ofertas no representa a un proveedor.
+    e.restricciones ??= [];
+    if (!e.restricciones.length)
+      e.restricciones.push(
+        { id: 'CP-01', perfiles: ['p-gc', 'p-jut'], motivo: 'Quien registra un proceso de compra no puede aprobarlo.', creada: ahora - 45 * DIA_MS, creadaPor: 'Carga inicial', estado: 'vigente' },
+        { id: 'CP-02', perfiles: ['p-cgc-miembro', 'p-prov-rep'], motivo: 'Quien evalúa ofertas en el comité no puede presentar ofertas como proveedor.', creada: ahora - 45 * DIA_MS, creadaPor: 'Carga inicial', estado: 'vigente' },
+      );
+    // Delegación temporal: el gestor de compras sale de vacaciones y presta su acceso a un asistente de su unidad.
+    const titular = porCodigo.get('u18');
+    const suplente = ids.find((x) => x.unidad === 'UT Amazonas' && x.cargo === 'Asistente técnico' && x.estado === 'activa');
+    const prestado = titular && e.asignaciones.find((a) => a.sub === titular.sub && a.perfil === 'p-gc' && !a.hasta);
+    if (titular && suplente && prestado && !e.asignaciones.some((a) => a.reemplazo)) {
+      e.asignaciones.push({ id: `A-${String(e.asignaciones.length + 1).padStart(3, '0')}`, sub: suplente.sub, perfil: prestado.perfil, ambito: prestado.ambito, desde: ahora - 3 * DIA_MS, hasta: ahora + 11 * DIA_MS, otorgadoPor: 'Martín Rojas Vela', origen: 'reemplazo', reemplazo: { aid: prestado.id, titular: titular.sub, motivo: 'Vacaciones del titular (dato ficticio).' } });
+    }
   }
 
   /** Demo: algunos accesos temporales, para ver por vencer y vencido. */
@@ -507,18 +570,246 @@ export class SegApi {
     return nuevos;
   }
 
-  asignar(sub: string, perfil: string, ambito: string, actor: Actor, extra: { regla?: string; hasta?: number } = {}): string {
+  asignar(sub: string, perfil: string, ambito: string, actor: Actor, extra: { regla?: string; hasta?: number; origen?: OrigenAcceso; solicitud?: string; reemplazo?: Asignacion['reemplazo'] } = {}): string {
     const id = this.idp.identidad(sub)!;
     const p = this.perfil(perfil)!;
+    // Las combinaciones prohibidas prevalecen sobre cualquier acceso, venga de donde venga.
+    const choque = this.combinacionProhibida(sub, perfil);
+    if (choque) {
+      this.bitacora.registrar({ tipo: 'restriccion', actor: actor.nombre, actorSub: actor.sub, sujeto: id.nombre, sujetoSub: sub, unidad: id.unidad, aplicativo: p.app, ip: IP_LOCAL, detalle: `Se negó darle el perfil ${p.nombre}: ${this.textoCombinacion(choque)}`, resultado: 'denegado' });
+      throw new Error(this.textoCombinacion(choque));
+    }
     const n = this.estado().asignaciones.length + 1;
     const aid = `A-${String(n).padStart(3, '0')}-${Math.random().toString(36).slice(2, 6)}`;
-    this.almacen.mutar((e) => e.asignaciones.push({ id: aid, sub, perfil, ambito, desde: this.reloj.ahora(), otorgadoPor: actor.nombre, ...(extra.regla ? { regla: extra.regla } : {}), ...(extra.hasta ? { hasta: extra.hasta } : {}) }));
+    const origen: OrigenAcceso = extra.origen ?? (extra.regla ? 'grupo' : 'directo');
+    this.almacen.mutar((e) => e.asignaciones.push({ id: aid, sub, perfil, ambito, desde: this.reloj.ahora(), otorgadoPor: actor.nombre, origen, ...(extra.regla ? { regla: extra.regla } : {}), ...(extra.hasta ? { hasta: extra.hasta } : {}), ...(extra.solicitud ? { solicitud: extra.solicitud } : {}), ...(extra.reemplazo ? { reemplazo: extra.reemplazo } : {}) }));
     if (p.privilegiado) this.idp.fijarExigeAutenticador(sub, true);
     const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
     const fin = extra.hasta ? ` Vence el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(extra.hasta)}.` : '';
-    const regla = extra.regla ? ` Le llegó por su grupo (${extra.regla}).` : '';
+    const regla = origen === 'cargo' ? ` Le llegó por su cargo (${id.cargo}).` : extra.regla ? ` Le llegó por su grupo (${extra.regla}).` : extra.reemplazo ? ` Reemplaza temporalmente a ${this.idp.identidad(extra.reemplazo.titular)?.nombre ?? 'su titular'}.` : '';
     this.bitacora.registrar({ tipo: 'acceso_perfil', actor: actor.nombre + como, actorSub: actor.sub, sujeto: id.nombre, sujetoSub: sub, unidad: id.unidad, aplicativo: p.app, ip: IP_LOCAL, detalle: `Le dio el perfil ${p.nombre} en ${ambito}.${fin}${regla}${p.privilegiado ? ' Es un perfil del sistema de seguridad: desde ahora se le exige aplicación autenticadora.' : ''}`, antes: '—', despues: p.nombre, resultado: 'ok' });
     return aid;
+  }
+
+  // ---------- Origen de cada acceso ----------
+  /** Cómo llegó un acceso, para mostrarlo junto a persona, cargo, perfil, sistema, ámbito y vigencia. */
+  origenDe(a: Asignacion): { tipo: OrigenAcceso; texto: string; detalle: string } {
+    if (a.reemplazo) return { tipo: 'reemplazo', texto: 'Delegación temporal', detalle: `de ${this.idp.identidad(a.reemplazo.titular)?.nombre ?? 'su titular'}` };
+    const r = a.regla ? this.regla(a.regla) : undefined;
+    if (r?.cargos?.length || a.origen === 'cargo') return { tipo: 'cargo', texto: 'Por cargo', detalle: r?.cargos?.join(', ') ?? this.idp.identidad(a.sub)?.cargo ?? '' };
+    if (a.regla) return { tipo: 'grupo', texto: 'Por grupo', detalle: `Acceso a un grupo ${a.regla}` };
+    const s = a.solicitud ? this.solicitud(a.solicitud) : this.estado().solicitudes?.find((x) => x.asignacion === a.id);
+    if (s) return { tipo: 'solicitud', texto: 'Por solicitud', detalle: `${s.id} · aprobó ${s.decididaPor ?? a.otorgadoPor}` };
+    return { tipo: 'directo', texto: a.otorgadoPor === 'Carga inicial' ? 'Carga inicial' : 'Asignación directa', detalle: `por ${a.otorgadoPor}` };
+  }
+
+  // ---------- Controles: combinaciones prohibidas ----------
+  readonly restriccionesVigentes = computed(() => this.restricciones().filter((r) => r.estado === 'vigente'));
+
+  /** Si darle este perfil choca con uno que ya tiene (o con los perfiles dados en tiene): la regla y el otro perfil. */
+  combinacionProhibida(sub: string, perfil: string, tiene?: string[]): { restriccion: Restriccion; otro: string } | null {
+    const suyos = tiene ?? this.asignacionesDe(sub).map((a) => a.perfil);
+    for (const r of this.restriccionesVigentes()) {
+      const [x, y] = r.perfiles;
+      const otro = perfil === x ? y : perfil === y ? x : null;
+      if (otro && suyos.includes(otro)) return { restriccion: r, otro };
+    }
+    return null;
+  }
+  /** Entre varios perfiles elegidos a la vez: el primer par prohibido. */
+  choqueEntre(perfiles: string[]): { restriccion: Restriccion; otro: string } | null {
+    for (const r of this.restriccionesVigentes()) if (perfiles.includes(r.perfiles[0]) && perfiles.includes(r.perfiles[1])) return { restriccion: r, otro: r.perfiles[0] };
+    return null;
+  }
+  textoCombinacion(c: { restriccion: Restriccion; otro: string }): string {
+    const pedido = c.restriccion.perfiles.find((p) => p !== c.otro) ?? c.otro;
+    return `Combinación prohibida (${c.restriccion.id}): nadie puede tener a la vez ${this.perfil(c.otro)?.nombre ?? c.otro} y ${this.perfil(pedido)?.nombre ?? pedido}. ${c.restriccion.motivo}`;
+  }
+  /** Personas que hoy tienen los dos perfiles de una regla vigente (accesos dados antes de la regla). */
+  casosPorCorregir(): { sub: string; restriccion: Restriccion; accesos: Asignacion[] }[] {
+    const l: { sub: string; restriccion: Restriccion; accesos: Asignacion[] }[] = [];
+    const vigentes = this.accesosConEstado().filter((a) => a.vigencia !== 'vencido');
+    for (const r of this.restriccionesVigentes()) {
+      const por = new Map<string, Asignacion[]>();
+      for (const a of vigentes) if (r.perfiles.includes(a.perfil)) por.set(a.sub, [...(por.get(a.sub) ?? []), a]);
+      for (const [sub, accesos] of por) if (r.perfiles.every((p) => accesos.some((a) => a.perfil === p))) l.push({ sub, restriccion: r, accesos });
+    }
+    return l;
+  }
+  personasConAmbos(a: string, b: string): string[] {
+    const subs = new Set(this.accesosConEstado().filter((x) => x.vigencia !== 'vencido' && x.perfil === a).map((x) => x.sub));
+    return [...new Set(this.accesosConEstado().filter((x) => x.vigencia !== 'vencido' && x.perfil === b && subs.has(x.sub)).map((x) => x.sub))];
+  }
+  problemaRestriccion(a: string, b: string, motivo?: string): string | null {
+    if (!a || !b) return 'Elige los dos perfiles.';
+    if (!this.perfil(a) || !this.perfil(b)) return 'Uno de los perfiles ya no existe.';
+    if (a === b) return 'Elige dos perfiles distintos.';
+    const ya = this.restriccionesVigentes().find((r) => r.perfiles.includes(a) && r.perfiles.includes(b));
+    if (ya) return `Esa combinación ya está prohibida (${ya.id}).`;
+    if (motivo !== undefined && motivo.trim().length < 10) return 'Explica el motivo (al menos 10 caracteres).';
+    return null;
+  }
+  private oficiales(): string[] {
+    return [...new Set(this.estado().asignaciones.filter((x) => x.perfil === 'p-seg-oficial').map((x) => x.sub))];
+  }
+  crearRestriccion(d: { a: string; b: string; motivo: string }, actor: Actor): { restriccion: Restriccion; casos: number } {
+    if (!this.contexto(actor.sub).permisos.has('restricciones')) throw new Error('Solo el oficial de seguridad define combinaciones prohibidas.');
+    const problema = this.problemaRestriccion(d.a, d.b, d.motivo);
+    if (problema) throw new Error(problema);
+    const r: Restriccion = { id: `CP-${String((this.estado().restricciones?.length ?? 0) + 1).padStart(2, '0')}`, perfiles: [d.a, d.b], motivo: d.motivo.trim(), creada: this.reloj.ahora(), creadaPor: actor.nombre, estado: 'vigente' };
+    this.almacen.mutar((e) => (e.restricciones = [...(e.restricciones ?? []), r]));
+    const casos = this.personasConAmbos(d.a, d.b);
+    const pa = this.perfil(d.a)!;
+    const pb = this.perfil(d.b)!;
+    this.bitacora.registrar({ tipo: 'restriccion', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Prohibió tener a la vez ${pa.nombre} y ${pb.nombre} (${r.id}). Motivo: ${r.motivo}${casos.length ? ` Hoy ${casos.length} ${casos.length === 1 ? 'persona tiene' : 'personas tienen'} los dos: quedan por corregir.` : ''}`, antes: '—', despues: 'vigente', resultado: 'ok' });
+    if (casos.length) this.avisarEvento('conflicto', this.oficiales(), `${casos.length} ${casos.length === 1 ? 'persona tiene' : 'personas tienen'} una combinación prohibida`, `${pa.nombre} y ${pb.nombre} (${r.id}). Revisa los casos por corregir.`, 'aviso', '/admin/restricciones');
+    return { restriccion: r, casos: casos.length };
+  }
+  retirarRestriccion(id: string, motivo: string, actor: Actor): void {
+    const r = this.restricciones().find((x) => x.id === id);
+    if (!r || r.estado !== 'vigente') throw new Error('Esa regla ya no está vigente.');
+    if (!this.contexto(actor.sub).permisos.has('restricciones')) throw new Error('Solo el oficial de seguridad retira combinaciones prohibidas.');
+    this.almacen.mutar((e) => Object.assign(e.restricciones!.find((x) => x.id === id)!, { estado: 'retirada', retirada: this.reloj.ahora(), retiradaPor: actor.nombre }));
+    this.bitacora.registrar({ tipo: 'restriccion', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Retiró la combinación prohibida ${id} (${r.perfiles.map((p) => this.perfil(p)?.nombre ?? p).join(' y ')}). Motivo: ${motivo}`, antes: 'vigente', despues: 'retirada', resultado: 'ok' });
+  }
+
+  // ---------- Perfiles por cargo ----------
+  readonly reglasCargo = computed(() => this.reglas().filter((r) => r.cargos?.length));
+  /** Cargos que existen (en las personas o en los perfiles por cargo), con cuántas personas y perfiles tienen. */
+  cargos(): { cargo: string; personas: number; perfiles: number }[] {
+    const m = new Map<string, { personas: number; perfiles: number }>();
+    for (const i of this.idp.identidades()) if (i.estado !== 'baja' && i.cargo) m.set(i.cargo, { personas: (m.get(i.cargo)?.personas ?? 0) + 1, perfiles: 0 });
+    for (const r of this.reglasCargo().filter((x) => x.estado === 'vigente'))
+      for (const c of r.cargos!) m.set(c, { personas: m.get(c)?.personas ?? 0, perfiles: (m.get(c)?.perfiles ?? 0) + 1 });
+    return [...m].map(([cargo, v]) => ({ cargo, ...v })).sort((a, b) => a.cargo.localeCompare(b.cargo, 'es'));
+  }
+  personasConCargo(cargo: string): Identidad[] {
+    return this.idp.identidades().filter((i) => i.estado !== 'baja' && i.cargo === cargo);
+  }
+  problemaPerfilCargo(d: { cargo: string; perfil: string; ambito: string }): string | null {
+    const cargo = d.cargo.trim();
+    if (cargo.length < 3) return 'Elige o escribe el cargo.';
+    const p = this.perfil(d.perfil);
+    if (!p) return 'Elige el perfil.';
+    if (p.privilegiado) return 'Los perfiles del sistema de seguridad se dan uno por uno, no por cargo.';
+    if (!d.ambito) return 'Elige el ámbito.';
+    if (d.ambito !== 'propia' && !this.ambitos().includes(d.ambito)) return 'Ese ámbito no existe.';
+    const delCargo = this.reglasCargo().filter((r) => r.estado === 'vigente' && r.cargos!.includes(cargo));
+    if (delCargo.some((r) => r.perfil === d.perfil && r.ambito === d.ambito)) return `Este cargo ya recibe ${p.nombre} con ese ámbito.`;
+    const c = this.combinacionProhibida('', d.perfil, delCargo.map((r) => r.perfil));
+    if (c) return `Choca con ${this.perfil(c.otro)?.nombre ?? c.otro}, que este cargo ya recibe. ${c.restriccion.motivo}`;
+    return null;
+  }
+  darPerfilACargo(d: { cargo: string; perfil: string; ambito: string; motivo: string; actuales: boolean }, actor: Actor): { regla: string; dados: number; omitidos: number } {
+    if (!this.contexto(actor.sub).permisos.has('cargos')) throw new Error('No tienes permiso para definir perfiles por cargo.');
+    const problema = this.problemaPerfilCargo(d);
+    if (problema) throw new Error(problema);
+    if (d.motivo.trim().length < 10) throw new Error('Explica el motivo (al menos 10 caracteres).');
+    const cargo = d.cargo.trim();
+    const p = this.perfil(d.perfil)!;
+    const id = `R-${String((this.estado().reglas ?? []).length + 1).padStart(2, '0')}`;
+    const r: ReglaAcceso = { id, perfil: d.perfil, tipos: [], unidades: [], cargos: [cargo], ambito: d.ambito, automatica: true, motivo: d.motivo.trim(), creada: this.reloj.ahora(), creadaPor: actor.nombre, estado: 'vigente' };
+    this.almacen.mutar((e) => (e.reglas = [...(e.reglas ?? []), r]));
+    let dados = 0;
+    let omitidos = 0;
+    if (d.actuales) {
+      const subs = this.personasConCargo(cargo).filter((i) => i.estado === 'activa').map((i) => i.sub);
+      for (const x of this.revisarDestinos(d.perfil, subs, d.ambito, actor.sub)) {
+        if (x.estado === 'dar') {
+          this.asignar(x.sub, d.perfil, x.ambito, actor, { regla: id, origen: 'cargo' });
+          dados++;
+        } else if (x.estado === 'no') omitidos++;
+      }
+    }
+    this.bitacora.registrar({ tipo: 'regla_acceso', actor: actor.nombre, actorSub: actor.sub, aplicativo: p.app, ip: IP_LOCAL, detalle: `Perfil por cargo ${id}: quien sea ${cargo} recibe ${p.nombre} en ${d.ambito === 'propia' ? 'su unidad' : d.ambito}. ${d.actuales ? `Se dio a ${dados} ${dados === 1 ? 'persona' : 'personas'} que ya tenían el cargo.` : 'Solo para quienes lleguen después.'} Motivo: ${r.motivo}`, antes: '—', despues: 'vigente', resultado: 'ok' });
+    return { regla: id, dados, omitidos };
+  }
+
+  // ---------- Delegaciones temporales (reemplazos por vacaciones o licencia) ----------
+  readonly maxDiasReemplazo = 90;
+  reemplazos(): (Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' })[] {
+    return this.accesosConEstado().filter((a) => a.reemplazo);
+  }
+  /** Accesos que una persona puede prestar: los suyos propios, vigentes y que no sean del sistema de seguridad. */
+  prestables(sub: string): Asignacion[] {
+    return this.asignacionesDe(sub).filter((a) => !a.reemplazo && !this.perfil(a.perfil)?.privilegiado && this.perfil(a.perfil)?.app !== 'consola');
+  }
+  revisarPrestamo(titular: string, suplente: string, aids: string[]): { aid: string; estado: 'dar' | 'ya' | 'no'; motivo?: string }[] {
+    const i = this.idp.identidad(suplente);
+    const tiene = this.asignacionesDe(suplente).map((a) => a.perfil);
+    const nuevos: string[] = [];
+    return aids.map((aid) => {
+      const a = this.asignacion(aid);
+      const p = a ? this.perfil(a.perfil) : undefined;
+      if (!a || !p || a.sub !== titular) return { aid, estado: 'no' as const, motivo: 'No es un acceso del titular' };
+      if (!i) return { aid, estado: 'no' as const, motivo: 'Elige quién lo reemplaza' };
+      if (!p.tipos.includes(i.tipo)) return { aid, estado: 'no' as const, motivo: `El perfil no es para ${nombreTipo(i.tipo).toLowerCase()}` };
+      if (this.asignacionesDe(suplente).some((x) => x.perfil === a.perfil && x.ambito === a.ambito)) return { aid, estado: 'ya' as const, motivo: 'Ya lo tiene' };
+      const c = this.combinacionProhibida(suplente, a.perfil, [...tiene, ...nuevos]);
+      if (c) return { aid, estado: 'no' as const, motivo: `Combinación prohibida con ${this.perfil(c.otro)?.nombre ?? c.otro}` };
+      nuevos.push(a.perfil);
+      return { aid, estado: 'dar' as const };
+    });
+  }
+  problemaReemplazo(d: { titular: string; suplente: string; aids: string[]; hasta: number | null; motivo?: string }): string | null {
+    const ahora = this.reloj.ahora();
+    if (!d.titular) return 'Elige a quién se reemplaza.';
+    const t = this.idp.identidad(d.titular);
+    if (!t || t.estado === 'baja') return 'El titular ya no está en el sistema.';
+    if (!d.aids.length) return 'Elige al menos un acceso para prestar.';
+    if (!d.suplente) return 'Elige quién lo reemplaza.';
+    if (d.suplente === d.titular) return 'El reemplazo debe ser otra persona.';
+    const s = this.idp.identidad(d.suplente);
+    if (!s || s.estado !== 'activa') return 'Quien reemplaza debe tener la cuenta activa.';
+    if (!d.hasta || d.hasta <= ahora) return 'Elige hasta cuándo (una fecha futura).';
+    if (d.hasta > ahora + (this.maxDiasReemplazo + 1) * DIA_MS) return `Una delegación temporal dura como máximo ${this.maxDiasReemplazo} días.`;
+    const corto = d.aids.map((x) => this.asignacion(x)).find((a) => a?.hasta && a.hasta < d.hasta!);
+    if (corto?.hasta) return `No puede durar más que el acceso del titular, que vence el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(corto.hasta)}.`;
+    if (!this.revisarPrestamo(d.titular, d.suplente, d.aids).some((x) => x.estado === 'dar')) return 'Ninguno de los accesos elegidos se puede prestar a esta persona.';
+    if (d.motivo !== undefined && d.motivo.trim().length < 10) return 'Explica el motivo (al menos 10 caracteres).';
+    return null;
+  }
+  crearReemplazo(d: { titular: string; suplente: string; aids: string[]; hasta: number; motivo: string }, actor: Actor): number {
+    if (!this.contexto(actor.sub).permisos.has('reemplazos')) throw new Error('No tienes permiso para delegar accesos.');
+    if (actor.sub === d.suplente) throw new Error('No puedes delegarte accesos a ti: lo hace otro administrador.');
+    const problema = this.problemaReemplazo(d);
+    if (problema) throw new Error(problema);
+    const t = this.idp.identidad(d.titular)!;
+    const s = this.idp.identidad(d.suplente)!;
+    const dar = this.revisarPrestamo(d.titular, d.suplente, d.aids).filter((x) => x.estado === 'dar');
+    for (const x of dar) {
+      const a = this.asignacion(x.aid)!;
+      this.asignar(d.suplente, a.perfil, a.ambito, actor, { hasta: d.hasta, origen: 'reemplazo', reemplazo: { aid: a.id, titular: d.titular, motivo: d.motivo.trim() } });
+    }
+    const f = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta);
+    const lista = dar.map((x) => this.perfil(this.asignacion(x.aid)!.perfil)?.nombre).join(', ');
+    this.bitacora.registrar({ tipo: 'reemplazo', actor: actor.nombre, actorSub: actor.sub, sujeto: s.nombre, sujetoSub: s.sub, unidad: s.unidad, ip: IP_LOCAL, detalle: `${s.nombre} reemplaza a ${t.nombre} hasta el ${f}. Recibe prestado: ${lista}. Motivo: ${d.motivo.trim()}`, antes: '—', despues: `hasta ${f}`, resultado: 'ok' });
+    this.avisarEvento('reemplazo', [d.suplente], `Reemplazas a ${t.nombre} hasta el ${f}`, `Tienes prestado: ${lista}. Vence solo en esa fecha.`, 'info', '/inicio');
+    this.avisarEvento('reemplazo', [d.titular], `${s.nombre} te reemplaza hasta el ${f}`, `Le prestamos: ${lista}. Tú conservas tus accesos.`, 'info', '/inicio');
+    return dar.length;
+  }
+
+  // ---------- Notificaciones ----------
+  canal(ev: EventoAviso): CanalAviso {
+    return this.estado().avisos?.[ev] ?? EVENTOS_AVISO.find((e) => e.id === ev)!.fabrica;
+  }
+  guardarAvisos(cfg: Record<EventoAviso, CanalAviso>, actor: Actor): number {
+    if (!this.contexto(actor.sub).permisos.has('notificaciones')) throw new Error('No tienes permiso para cambiar las notificaciones.');
+    const si = (b: boolean) => (b ? 'sí' : 'no');
+    const cambios = EVENTOS_AVISO.filter((e) => this.canal(e.id).sistema !== cfg[e.id].sistema || this.canal(e.id).correo !== cfg[e.id].correo);
+    if (!cambios.length) return 0;
+    this.almacen.mutar((e) => (e.avisos = Object.fromEntries(EVENTOS_AVISO.map((x) => [x.id, { ...cfg[x.id] }]))));
+    this.bitacora.registrar({ tipo: 'notificaciones', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Cambió las notificaciones. ${cambios.map((e) => `${e.nombre}: en el sistema ${si(cfg[e.id].sistema)}, por correo ${si(cfg[e.id].correo)}`).join('. ')}.`, resultado: 'ok' });
+    return cambios.length;
+  }
+  /** Avisa por los canales que estén encendidos para ese evento. */
+  avisarEvento(ev: EventoAviso, subs: string[], titulo: string, texto: string, tono: Tono = 'info', enlace?: string): void {
+    const c = this.canal(ev);
+    for (const sub of subs) {
+      if (c.sistema) this.notif.avisar(sub, titulo, texto, tono, enlace);
+      const i = this.idp.identidad(sub);
+      if (c.correo && i) this.buzon.enviar({ para: i.correo, asunto: titulo, cuerpo: `Hola, ${i.nombre}.\n\n${texto}\n\nIngresa al SGI-PAE para verlo.` });
+    }
   }
 
   // ---------- Unidades ----------
@@ -673,8 +964,8 @@ export class SegApi {
 
   // ---------- Dar un acceso a varias personas o a un grupo ----------
   /** ¿La persona pertenece al grupo? Elegir Sede central incluye a las unidades que dependen de ella. */
-  enGrupo(i: Identidad, tipos: TipoUsuarioId[], unidades: string[]): boolean {
-    return (!tipos.length || tipos.includes(i.tipo)) && (!unidades.length || unidades.includes(i.unidad) || unidades.includes(ambitoDe(i.unidad)));
+  enGrupo(i: Identidad, tipos: TipoUsuarioId[], unidades: string[], cargos?: string[]): boolean {
+    return (!tipos.length || tipos.includes(i.tipo)) && (!unidades.length || unidades.includes(i.unidad) || unidades.includes(ambitoDe(i.unidad))) && (!cargos?.length || cargos.includes(i.cargo));
   }
   personasDelGrupo(tipos: TipoUsuarioId[], unidades: string[]): Identidad[] {
     return this.idp.identidades().filter((i) => i.estado !== 'baja' && this.enGrupo(i, tipos, unidades));
@@ -693,6 +984,8 @@ export class SegApi {
       if (c.rol === 'organizador' && (!this.alcanza(actorSub, i) || amb !== c.unidad)) return { sub, ambito: amb, estado: 'no' as const, motivo: 'Fuera de tu unidad' };
       if (sub === actorSub) return { sub, ambito: amb, estado: 'no' as const, motivo: 'No puedes darte acceso a ti' };
       if (this.asignacionesDe(sub).some((a) => a.perfil === perfilId && a.ambito === amb)) return { sub, ambito: amb, estado: 'ya' as const };
+      const choque = this.combinacionProhibida(sub, perfilId);
+      if (choque) return { sub, ambito: amb, estado: 'no' as const, motivo: `Combinación prohibida con ${this.perfil(choque.otro)?.nombre ?? choque.otro}` };
       return { sub, ambito: amb, estado: 'dar' as const };
     });
   }
@@ -720,10 +1013,11 @@ export class SegApi {
     const ahora = this.reloj.ahora();
     let n = 0;
     for (const r of this.reglas().filter((x) => x.estado === 'vigente' && x.automatica && (!x.hasta || x.hasta > ahora))) {
-      if (!this.enGrupo(i, r.tipos, r.unidades) || !this.perfil(r.perfil)?.tipos.includes(i.tipo)) continue;
+      if (!this.enGrupo(i, r.tipos, r.unidades, r.cargos) || !this.perfil(r.perfil)?.tipos.includes(i.tipo)) continue;
       const amb = r.ambito === 'propia' ? ambitoDe(i.unidad) : r.ambito;
       if (this.asignacionesDe(sub).some((a) => a.perfil === r.perfil && a.ambito === amb)) continue;
-      this.asignar(sub, r.perfil, amb, actor, { regla: r.id, hasta: r.hasta });
+      if (this.combinacionProhibida(sub, r.perfil)) continue;
+      this.asignar(sub, r.perfil, amb, actor, { regla: r.id, hasta: r.hasta, origen: r.cargos?.length ? 'cargo' : 'grupo' });
       n++;
     }
     return n;
@@ -766,6 +1060,8 @@ export class SegApi {
     if (!a) return;
     const id = this.idp.identidad(a.sub)!;
     const p = this.perfil(a.perfil)!;
+    // Si alguien lo tenía prestado (delegación temporal), también se le quita.
+    for (const r of this.estado().asignaciones.filter((x) => x.reemplazo?.aid === asignacionId)) this.quitar(r.id, actor, `Se quitó el acceso del titular, ${id.nombre}.`);
     this.almacen.mutar((e) => (e.asignaciones = e.asignaciones.filter((x) => x.id !== asignacionId)));
     if (p.privilegiado && !this.esPrivilegiada(a.sub)) this.idp.fijarExigeAutenticador(a.sub, false);
     const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
@@ -844,7 +1140,7 @@ export class SegApi {
     const f = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(r.limite);
     const porRevisor = new Map<string, number>();
     for (const it of items) porRevisor.set(it.revisor, (porRevisor.get(it.revisor) ?? 0) + 1);
-    for (const [sub, n] of porRevisor) this.notif.avisar(sub, `Tienes ${n} ${n === 1 ? 'acceso' : 'accesos'} por revisar`, `${d.nombre} (${id}). Plazo: ${f}. Confirma si tu gente aún los necesita.`, 'info', '/admin/revisiones');
+    for (const [sub, n] of porRevisor) this.avisarEvento('revision', [sub], `Tienes ${n} ${n === 1 ? 'acceso' : 'accesos'} por revisar`, `${d.nombre} (${id}). Plazo: ${f}. Confirma si tu gente aún los necesita.`, 'info', '/admin/revisiones');
     const alcance = `${d.unidades.join(', ') || 'todas las unidades'}; ${d.apps.length ? d.apps.map((x) => this.idp.cliente(x)?.nombre ?? (x === 'consola' ? 'Consola del SSO' : x)).join(', ') : 'todos los aplicativos'}`;
     this.bitacora.registrar({ tipo: 'revision_accesos', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Abrió la revisión de accesos ${id} ${d.nombre}: ${items.length} accesos a cargo de ${porRevisor.size} responsables (${alcance}). Plazo: ${f}. Si nadie responde, el acceso ${d.siNoResponde === 'quitar' ? 'se quita' : 'se mantiene'}.`, antes: '—', despues: 'abierta', resultado: 'ok' });
     return r;
@@ -873,7 +1169,7 @@ export class SegApi {
     const faltan = new Map<string, number>();
     for (const it of r.items) if (this.estadoItem(it) === 'pendiente') faltan.set(it.revisor, (faltan.get(it.revisor) ?? 0) + 1);
     const f = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(r.limite);
-    for (const [sub, n] of faltan) this.notif.avisar(sub, `Recordatorio: te faltan ${n} ${n === 1 ? 'acceso' : 'accesos'} por revisar`, `${r.nombre} (${r.id}). Plazo: ${f}.`, 'aviso', '/admin/revisiones');
+    for (const [sub, n] of faltan) this.avisarEvento('revision', [sub], `Recordatorio: te faltan ${n} ${n === 1 ? 'acceso' : 'accesos'} por revisar`, `${r.nombre} (${r.id}). Plazo: ${f}.`, 'aviso', '/admin/revisiones');
     return faltan.size;
   }
 
@@ -939,20 +1235,22 @@ export class SegApi {
   solicitar(d: { sub: string; perfil: string; ambito: string; justificacion: string }, actor: Actor): SolicitudAcceso {
     const i = this.idp.identidad(d.sub)!;
     const p = this.perfil(d.perfil)!;
+    const choque = this.combinacionProhibida(d.sub, d.perfil);
+    if (choque) throw new Error(this.textoCombinacion(choque));
     const n = (this.estado().solicitudes?.length ?? 0) + 1;
     const s: SolicitudAcceso = { id: `SOL-${String(n).padStart(4, '0')}`, ...d, solicitante: actor.sub, estado: 'pendiente', creada: this.reloj.ahora() };
     this.almacen.mutar((e) => (e.solicitudes = [...(e.solicitudes ?? []), s]));
     const app = this.idp.cliente(p.app)?.nombre ?? p.app;
     const para = actor.sub === d.sub ? '' : ` para ${i.nombre}`;
     this.bitacora.registrar({ tipo: 'solicitud_acceso', actor: actor.nombre, actorSub: actor.sub, sujeto: i.nombre, sujetoSub: i.sub, unidad: i.unidad, aplicativo: p.app, ip: IP_LOCAL, detalle: `Pidió${para} el perfil ${p.nombre} en ${app}, ámbito ${d.ambito}. Motivo: ${d.justificacion}`, antes: '—', despues: 'pendiente', resultado: 'ok' });
-    for (const sub of this.decisores(s)) this.notif.avisar(sub, 'Una solicitud de acceso espera tu decisión', `${i.nombre} · ${p.nombre} en ${d.ambito}.`, 'info', '/admin/solicitudes');
+    this.avisarEvento('solicitud_nueva', this.decisores(s), 'Una solicitud de acceso espera tu decisión', `${i.nombre} · ${p.nombre} en ${d.ambito}.`, 'info', '/admin/solicitudes');
     return s;
   }
 
   aprobarSolicitud(id: string, comentario: string, actor: Actor): void {
     const s = this.solicitud(id)!;
     const como = actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : '';
-    const aid = this.asignar(s.sub, s.perfil, s.ambito, actor);
+    const aid = this.asignar(s.sub, s.perfil, s.ambito, actor, { origen: 'solicitud', solicitud: s.id });
     this.cerrarSolicitud(id, { estado: 'aprobada', comentario, asignacion: aid }, actor);
     const p = this.perfil(s.perfil);
     const i = this.idp.identidad(s.sub);
@@ -989,7 +1287,7 @@ export class SegApi {
   private avisarResultado(s: SolicitudAcceso, ok: boolean, texto: string): void {
     const p = this.perfil(s.perfil);
     const msg = `${p?.nombre} en ${s.ambito}.${texto ? ` ${ok ? 'Comentario' : 'Motivo'}: ${texto}` : ''}`;
-    for (const sub of new Set([s.sub, s.solicitante])) this.notif.avisar(sub, ok ? 'Tu solicitud de acceso fue aprobada' : 'Tu solicitud de acceso fue rechazada', msg, ok ? 'ok' : 'aviso', '/solicitudes');
+    this.avisarEvento('solicitud_resultado', [...new Set([s.sub, s.solicitante])], ok ? 'Tu solicitud de acceso fue aprobada' : 'Tu solicitud de acceso fue rechazada', msg, ok ? 'ok' : 'aviso', '/solicitudes');
   }
 
   delegacion(id: string): Delegacion | undefined {

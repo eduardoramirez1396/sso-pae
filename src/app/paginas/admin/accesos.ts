@@ -12,12 +12,12 @@ import { SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Acciones, BorradorAccesos, BorradorRenovacion } from '../../nucleo/acciones';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
-import { DIA, fecha, hace, Reloj } from '../../nucleo/reloj';
+import { DIA, fecha, Reloj } from '../../nucleo/reloj';
 import { nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
 import { Asignacion, TipoUsuarioId } from '../../nucleo/modelo';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
-const MIGA_ACC = { t: 'Accesos', url: '/admin/accesos' };
+const MIGA_ACC = { t: 'Asignación de accesos', url: '/admin/accesos' };
 type Vista = 'todos' | 'por_vencer' | 'vencidos' | 'grupos';
 type FilaAcceso = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' };
 
@@ -29,7 +29,7 @@ type FilaAcceso = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' 
   imports: [Encabezado, Cifra, Tabla, Icono, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Accesos" [sub]="esOrg() ? 'Los accesos de ' + unidad() + ': qué perfil tiene cada persona y hasta cuándo.' : 'Quién tiene qué perfil, en qué ámbito y hasta cuándo. Da un acceso a una persona, a varias o a un grupo entero.'">
+    <app-encabezado titulo="Asignación de accesos" [sub]="esOrg() ? 'Los accesos de ' + unidad() + ': quién puede hacer qué, dónde y hasta cuándo.' : 'Quién puede hacer qué, dónde y hasta cuándo: persona, cargo, perfil, sistema, ámbito, vigencia y cómo llegó cada acceso.'">
       <a routerLink="/admin/accesos/dar" class="btn-primario"><app-icono n="llave" [tam]="16" /> Dar acceso</a>
     </app-encabezado>
 
@@ -89,7 +89,7 @@ type FilaAcceso = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencido' 
           }
         </div>
       } @else {
-        <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por persona, perfil, aplicativo o ámbito" [ordenInicial]="vista() === 'todos' ? 'desde' : 'vence'" [descendente]="vista() === 'todos'" [vacio]="vacio()" (accion)="alAccion($event)" (abrir)="verPersona($event.sub)" />
+        <app-tabla [filas]="filas()" [columnas]="columnas" [idFila]="idFila" [acciones]="acciones" buscador="Buscar por persona, cargo, perfil, sistema, ámbito u origen" [ordenInicial]="vista() === 'todos' ? 'desde' : 'vence'" [descendente]="vista() === 'todos'" [vacio]="vacio()" (accion)="alAccion($event)" (abrir)="verPersona($event.sub)" />
       }
     </div>
   `,
@@ -119,7 +119,7 @@ export class AccesosPagina implements OnInit {
     return l.filter((a) => visibles.has(a.sub));
   });
   protected readonly reglas = computed(() => {
-    const l = this.seg.reglas();
+    const l = this.seg.reglas().filter((r) => !r.cargos?.length);
     return this.esOrg() ? l.filter((r) => r.unidades.length === 1 && r.unidades[0] === this.unidad()) : l;
   });
   protected readonly cifras = computed(() => {
@@ -148,12 +148,13 @@ export class AccesosPagina implements OnInit {
 
   protected readonly idFila = (a: FilaAcceso) => a.id;
   protected readonly columnas: Columna<FilaAcceso>[] = [
-    { id: 'persona', titulo: 'Persona', valor: (a) => this.idp.identidad(a.sub)?.nombre ?? a.sub, sub: (a) => { const i = this.idp.identidad(a.sub); return i ? `${nombreTipo(i.tipo)} · ${i.unidad}` : ''; }, movil: true, orden: (a) => this.idp.identidad(a.sub)?.nombre ?? '' },
-    { id: 'perfil', titulo: 'Perfil', valor: (a) => this.perfilNombre(a.perfil), sub: (a) => this.appDe(a.perfil), movil: true },
+    { id: 'persona', titulo: 'Persona', valor: (a) => this.idp.identidad(a.sub)?.nombre ?? a.sub, sub: (a) => { const i = this.idp.identidad(a.sub); return i ? nombreTipo(i.tipo) : ''; }, movil: true, orden: (a) => this.idp.identidad(a.sub)?.nombre ?? '' },
+    { id: 'cargo', titulo: 'Cargo', valor: (a) => this.idp.identidad(a.sub)?.cargo || 'Sin cargo', sub: (a) => this.idp.identidad(a.sub)?.unidad ?? '' },
+    { id: 'perfil', titulo: 'Perfil', valor: (a) => this.perfilNombre(a.perfil), movil: true },
+    { id: 'sistema', titulo: 'Sistema', valor: (a) => this.appDe(a.perfil) },
     { id: 'ambito', titulo: 'Ámbito', valor: (a) => a.ambito },
-    { id: 'origen', titulo: 'Cómo llegó', valor: (a) => (a.regla ? `Grupo ${a.regla}` : 'A mano'), sub: (a) => `por ${a.otorgadoPor}` },
-    { id: 'desde', titulo: 'Desde', valor: (a) => hace(a.desde, this.reloj.ahora()), orden: (a) => a.desde },
-    { id: 'vence', titulo: 'Vence', valor: (a) => this.venceTexto(a), tono: (a) => (a.vigencia === 'vencido' ? 'peligro' : a.vigencia === 'por_vencer' ? 'aviso' : a.hasta ? 'neutra' : null), orden: (a) => a.hasta ?? Number.MAX_SAFE_INTEGER, movil: true },
+    { id: 'vence', titulo: 'Vigencia', valor: (a) => this.venceTexto(a), sub: (a) => `Desde ${fecha(a.desde)}`, tono: (a) => (a.vigencia === 'vencido' ? 'peligro' : a.vigencia === 'por_vencer' ? 'aviso' : a.hasta ? 'neutra' : null), orden: (a) => a.hasta ?? Number.MAX_SAFE_INTEGER, movil: true },
+    { id: 'origen', titulo: 'Origen', valor: (a) => this.seg.origenDe(a).texto, sub: (a) => this.seg.origenDe(a).detalle, tono: (a) => (a.reemplazo ? 'info' : null) },
   ];
   protected readonly acciones = (a: FilaAcceso): ItemMenu[] => {
     const i = this.idp.identidad(a.sub);
@@ -170,7 +171,7 @@ export class AccesosPagina implements OnInit {
   };
 
   ngOnInit(): void {
-    this.ui.fijar('Accesos', [MIGA_ADMIN, { t: 'Accesos' }]);
+    this.ui.fijar('Asignación de accesos', [MIGA_ADMIN, { t: 'Asignación de accesos' }]);
   }
   protected perfilNombre(id: string): string {
     return this.seg.perfil(id)?.nombre ?? id;
@@ -186,7 +187,7 @@ export class AccesosPagina implements OnInit {
     return this.seg.accesosDeRegla(id).length;
   }
   private venceTexto(a: FilaAcceso): string {
-    if (!a.hasta) return 'Sin fecha de fin';
+    if (!a.hasta) return 'Indefinida';
     const d = Math.ceil((a.hasta - this.reloj.ahora()) / DIA);
     if (d < 0) return `Venció hace ${-d} ${-d === 1 ? 'día' : 'días'}`;
     if (d <= 15) return `En ${d} ${d === 1 ? 'día' : 'días'}`;

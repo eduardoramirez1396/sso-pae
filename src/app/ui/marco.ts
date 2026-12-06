@@ -37,32 +37,52 @@ const MI_ESPACIO: ItemNav[] = [
   { t: 'Solicitar acceso', url: '/solicitudes', icono: 'enviar' },
   { t: 'Mi cuenta', url: '/cuenta', icono: 'usuario' },
 ];
+/** El menú sigue los dominios del sistema: quién es quién, qué sistemas hay, quién puede hacer qué, qué está prohibido, cómo se ingresa y qué quedó registrado. */
 const GRUPOS_ADMIN: GrupoNav[] = [
   {
-    t: 'Administración',
-    items: [
-      { t: 'Resumen', url: '/admin', icono: 'apps', permiso: 'consola', exacto: true },
-      { t: 'Solicitudes', url: '/admin/solicitudes', icono: 'usuario-check', permiso: 'solicitudes', contador: 'solicitudes' },
-      { t: 'Usuarios', url: '/admin/identidades', icono: 'usuarios', permiso: 'identidades.ver' },
-      { t: 'Accesos', url: '/admin/accesos', icono: 'llave', permiso: 'accesos.asignar' },
-      { t: 'Sesiones activas', url: '/admin/sesiones', icono: 'monitor', permiso: 'sesiones' },
-    ],
+    t: 'Consola',
+    items: [{ t: 'Resumen', url: '/admin', icono: 'apps', permiso: 'consola', exacto: true }],
   },
   {
-    t: 'Configuración',
+    t: 'Identidades y organización',
     items: [
+      { t: 'Usuarios', url: '/admin/identidades', icono: 'usuarios', permiso: 'identidades.ver' },
       { t: 'Unidades', url: '/admin/unidades', icono: 'edificio', permiso: 'unidades', paso: 1 },
-      { t: 'Aplicativos y claves', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 2 },
-      { t: 'Políticas de ingreso', url: '/admin/politicas', icono: 'ajustes', permiso: 'politicas.ver', paso: 3 },
       { t: 'Organizadores', url: '/admin/organizadores', icono: 'red', permiso: 'delegaciones', paso: 4 },
     ],
   },
   {
-    t: 'Auditoría',
+    t: 'Catálogo de sistemas',
+    items: [{ t: 'Aplicativos y claves', url: '/admin/aplicativos', icono: 'capas', permiso: 'aplicativos', paso: 2 }],
+  },
+  {
+    t: 'Gobierno de acceso',
     items: [
+      { t: 'Perfiles de acceso', url: '/admin/perfiles', icono: 'rejilla', permiso: 'perfiles', exacto: true },
+      { t: 'Perfiles por cargo', url: '/admin/perfiles-cargo', icono: 'credencial', permiso: 'perfiles' },
+      { t: 'Asignación de accesos', url: '/admin/accesos', icono: 'llave', permiso: 'accesos.asignar' },
+      { t: 'Aprobaciones', url: '/admin/solicitudes', icono: 'usuario-check', permiso: 'solicitudes', contador: 'solicitudes' },
+      { t: 'Delegaciones temporales', url: '/admin/delegaciones', icono: 'reloj', permiso: 'reemplazos' },
       { t: 'Revisión de accesos', url: '/admin/revisiones', icono: 'escudo-check', permiso: 'revisiones.revisar', contador: 'revisiones' },
+    ],
+  },
+  {
+    t: 'Controles y seguridad',
+    items: [{ t: 'Combinaciones prohibidas', url: '/admin/restricciones', icono: 'prohibido', permiso: 'restricciones.ver' }],
+  },
+  {
+    t: 'Autenticación',
+    items: [
+      { t: 'Políticas de ingreso', url: '/admin/politicas', icono: 'ajustes', permiso: 'politicas.ver', paso: 3 },
+      { t: 'Sesiones activas', url: '/admin/sesiones', icono: 'monitor', permiso: 'sesiones' },
+    ],
+  },
+  {
+    t: 'Auditoría y notificaciones',
+    items: [
       { t: 'Bitácora', url: '/admin/bitacora', icono: 'lista', permiso: 'bitacora' },
       { t: 'Reportes de auditoría', url: '/admin/reportes', icono: 'documento', permiso: 'reportes' },
+      { t: 'Notificaciones', url: '/admin/notificaciones', icono: 'campana', permiso: 'notificaciones' },
     ],
   },
 ];
@@ -76,7 +96,7 @@ const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a href="#contenido" class="solo-lector focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">Saltar al contenido</a>
-    <div class="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+    <div class="min-h-dvh lg:grid lg:grid-cols-[264px_1fr]">
       <!-- Menú lateral -->
       <aside class="sticky top-0 hidden h-dvh flex-col border-r border-linea bg-white lg:flex" aria-label="Menú principal">
         <a routerLink="/inicio" class="flex h-16 shrink-0 items-center gap-2.5 border-b border-linea px-5">
@@ -346,6 +366,8 @@ export class Marco {
       ...(permisos.has('unidades') ? [{ t: 'Nueva unidad', url: '/admin/unidades/nueva', icono: 'edificio', grupo: 'Acciones rápidas' }] : []),
       ...(permisos.has('delegaciones') ? [{ t: 'Nombrar organizador de unidad', url: '/admin/organizadores', icono: 'red', grupo: 'Acciones rápidas' }] : []),
       ...(permisos.has('revisiones') ? [{ t: 'Nueva revisión de accesos', url: '/admin/revisiones/nueva', icono: 'escudo-check', grupo: 'Acciones rápidas' }] : []),
+      ...(permisos.has('reemplazos') ? [{ t: 'Delegar accesos por vacaciones o licencia', url: '/admin/delegaciones', icono: 'reloj', grupo: 'Acciones rápidas' }] : []),
+      ...(permisos.has('restricciones') ? [{ t: 'Prohibir una combinación de perfiles', url: '/admin/restricciones', icono: 'prohibido', grupo: 'Acciones rápidas' }] : []),
     ];
     return [...MI_ESPACIO.map((i) => ({ ...i, grupo: 'Mi espacio' })), ...this.grupos().flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.t }))), ...rapidas].filter((i) => !q || norm(i.t).includes(q));
   });

@@ -33,7 +33,7 @@ type Pestana = 'accesos' | 'altas' | 'historial';
   imports: [Encabezado, Cifra, Tabla, Icono],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Solicitudes de acceso" [sub]="esOrg() ? 'Pedidos de ' + unidad() + '. Quien pide o recibe el acceso no puede aprobarlo.' : 'Pedidos de acceso y altas por aprobar. Quien pide o recibe el acceso no puede aprobarlo.'" />
+    <app-encabezado titulo="Bandeja de aprobaciones" [sub]="esOrg() ? 'Pedidos de ' + unidad() + '. Quien pide o recibe el acceso no puede aprobarlo.' : 'Pedidos de acceso y altas por aprobar. Quien pide o recibe el acceso no puede aprobarlo.'" />
 
     <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <app-cifra etiqueta="Accesos por decidir" [valor]="cifras().porDecidir" icono="llave" tono="info" url="/admin/solicitudes" [q]="{ vista: 'accesos' }" [nota]="cifras().pendientes + ' pendientes en total'" />
@@ -183,7 +183,7 @@ export class SolicitudesPagina implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.ui.fijar('Solicitudes de acceso', [MIGA_ADMIN, { t: 'Solicitudes de acceso' }]);
+    this.ui.fijar('Bandeja de aprobaciones', [MIGA_ADMIN, { t: 'Bandeja de aprobaciones' }]);
   }
   protected verPersona(sub: string): void {
     void this.router.navigate(['/admin/identidades', this.refs.de('identidad', sub)]);
@@ -395,7 +395,14 @@ export class MisSolicitudes implements OnInit {
     const amb = this.ambito.trim();
     if (this.seg.asignacionesDe(yo).some((a) => a.perfil === this.perfil && a.ambito === amb)) return this.error.set('Ya tienes ese perfil en ese ámbito.');
     if (this.seg.solicitudes().some((s) => s.estado === 'pendiente' && s.sub === yo && s.perfil === this.perfil && s.ambito === amb)) return this.error.set('Ya tienes una solicitud pendiente igual.');
-    const s = this.seg.solicitar({ sub: yo, perfil: this.perfil, ambito: amb, justificacion: this.justificacion.trim() }, actor);
+    const choque = this.seg.combinacionProhibida(yo, this.perfil);
+    if (choque) return this.error.set(this.seg.textoCombinacion(choque));
+    let s;
+    try {
+      s = this.seg.solicitar({ sub: yo, perfil: this.perfil, ambito: amb, justificacion: this.justificacion.trim() }, actor);
+    } catch (e) {
+      return this.error.set(e instanceof Error ? e.message : 'No se pudo enviar la solicitud.');
+    }
     this.ui.avisar(`Solicitud ${s.id} enviada. Te avisaremos cuando la decidan.`, 'ok');
     this.perfil = '';
     this.justificacion = '';

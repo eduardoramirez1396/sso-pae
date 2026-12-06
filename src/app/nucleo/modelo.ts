@@ -225,6 +225,35 @@ export interface Asignacion {
   regla?: string;
   /** Fecha de fin, si el acceso es temporal. */
   hasta?: number;
+  /** Cómo llegó. Si falta, se deduce (los datos anteriores no lo guardaban). */
+  origen?: OrigenAcceso;
+  /** Solicitud aprobada que lo originó. */
+  solicitud?: string;
+  /** Delegación temporal: el acceso del titular que se prestó y por qué. */
+  reemplazo?: { aid: string; titular: string; motivo: string };
+}
+
+/** Cómo llegó un acceso: a mano, por su cargo, por un grupo, por una solicitud o prestado por otra persona. */
+export type OrigenAcceso = 'directo' | 'cargo' | 'grupo' | 'solicitud' | 'reemplazo';
+
+// ---------- Controles: combinaciones de perfiles prohibidas (separación de funciones) ----------
+export interface Restriccion {
+  id: string;
+  /** Los dos perfiles que una misma persona no puede tener a la vez. */
+  perfiles: [string, string];
+  motivo: string;
+  creada: number;
+  creadaPor: string;
+  estado: 'vigente' | 'retirada';
+  retirada?: number;
+  retiradaPor?: string;
+}
+
+// ---------- Notificaciones: qué se avisa y por dónde ----------
+export type EventoAviso = 'solicitud_nueva' | 'solicitud_resultado' | 'alta_pendiente' | 'revision' | 'reemplazo' | 'conflicto';
+export interface CanalAviso {
+  sistema: boolean;
+  correo: boolean;
 }
 
 // ---------- Unidades: la estructura del PAE ----------
@@ -278,6 +307,8 @@ export interface ReglaAcceso {
   ambito: string;
   /** También para quienes lleguen después a ese grupo. */
   automatica: boolean;
+  /** Perfil por cargo: lo recibe quien tenga alguno de estos cargos. Vacío o ausente = cualquier cargo. */
+  cargos?: string[];
   hasta?: number;
   motivo: string;
   creada: number;
@@ -377,6 +408,9 @@ export interface EstadoSeg {
   tiposUnidad?: TipoUnidadDef[];
   reglas?: ReglaAcceso[];
   revisiones?: RevisionAccesos[];
+  restricciones?: Restriccion[];
+  /** Canales de cada aviso (si falta un evento, vale el de fábrica). */
+  avisos?: Partial<Record<EventoAviso, CanalAviso>>;
   /** Versión de los datos de demostración (para completar lo nuevo sin borrar lo que ya hay). */
   versionDatos?: number;
 }
@@ -413,7 +447,10 @@ export type TipoEvento =
   | 'reporte'
   | 'unidad'
   | 'regla_acceso'
-  | 'revision_accesos';
+  | 'revision_accesos'
+  | 'restriccion'
+  | 'reemplazo'
+  | 'notificaciones';
 
 export interface Evento {
   id: string;
