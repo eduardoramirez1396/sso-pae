@@ -265,7 +265,19 @@ export class SegApi {
       if (!x.ambitos.includes(a.ambito)) x.ambitos.push(a.ambito);
       mapa.set(p.app, x);
     }
-    return [...mapa.values()];
+    // En el orden que fijó el administrador para los aplicativos.
+    const orden = this.idp.clientes().map((c) => c.clientId);
+    const pos = (app: string) => (orden.includes(app) ? orden.indexOf(app) : orden.length);
+    return [...mapa.values()].sort((a, b) => pos(a.app) - pos(b.app));
+  }
+
+  /** Cambia el orden de los aplicativos. Revisa el permiso aunque la pantalla ya lo haya hecho. */
+  ordenarAplicativos(ids: string[], actor: Actor): void {
+    if (!this.contexto(actor.sub).permisos.has('aplicativos')) {
+      this.denegar(actor, 'cambiar el orden de los aplicativos');
+      throw new Error('No tienes permiso para ordenar los aplicativos.');
+    }
+    this.idp.ordenarClientes(ids, actor);
   }
 
   contexto(sub: string | undefined): ContextoConsola {

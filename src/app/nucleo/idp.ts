@@ -1291,6 +1291,15 @@ export class Idp {
     return { ok: true, mensaje: `Se publicó la versión ${nueva.version} de ${nombreTipo(nueva.tipo)}.` };
   }
 
+  /** Cambia el orden de los aplicativos: así se listan en Tus aplicativos y en los selectores. Solo lo llama el seg-api. */
+  ordenarClientes(ids: string[], actor: Actor): void {
+    const actuales = this.estado().clientes.map((c) => c.clientId);
+    if (ids.length !== actuales.length || new Set(ids).size !== ids.length || ids.some((id) => !actuales.includes(id))) throw new Error('La lista de aplicativos cambió mientras ordenabas. Vuelve a intentarlo.');
+    if (ids.every((id, k) => id === actuales[k])) return;
+    this.almacen.mutar((e) => (e.clientes = ids.map((id) => e.clientes.find((c) => c.clientId === id)!)));
+    this.registrarAdmin('aplicativo', actor, `Cambió el orden de los aplicativos: ${ids.map((id, k) => `${k + 1}. ${this.cliente(id)?.nombre ?? id}`).join(', ')}.`, { antes: actuales.join(' · '), despues: ids.join(' · ') });
+  }
+
   guardarCliente(c: ClienteOidc, actor: Actor): void {
     const existe = !!this.cliente(c.clientId);
     const antes = this.cliente(c.clientId);

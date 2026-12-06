@@ -378,3 +378,10 @@ a:hover .paso-nav, .router-link-active .paso-nav { border-color: var(--color-mar
 @media (prefers-reduced-motion: reduce) { .modal-fondo, .modal-panel { animation: none; } }
 .evento-tl { animation: aparecer-suave .35s var(--suave, ease) backwards; }
 @media (prefers-reduced-motion: reduce) { .evento-tl { animation: none; } }
+
+/* Ordenar arrastrando: lo que se arrastra se atenúa y una línea marca dónde caerá */
+.arrastrando { opacity: 0.45; }
+.soltar-antes { box-shadow: inset 0 2px 0 0 var(--color-marca-500); }
+.soltar-despues { box-shadow: inset 0 -2px 0 0 var(--color-marca-500); }
+.agarre { cursor: grab; touch-action: none; }
+.agarre:active { cursor: grabbing; }

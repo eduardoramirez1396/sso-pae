@@ -17,6 +17,7 @@ import { BorradorPerfil, EdicionAplicativo } from '../../nucleo/edicion-app';
 import { DIA, fecha, fechaHora, hace, Reloj } from '../../nucleo/reloj';
 import { ACCIONES_BASE, rutasDe, TIPOS_USUARIO } from '../../nucleo/semilla';
 import { ClienteOidc, CuentaServicio, EstadoRecurso, ModuloApp, TipoUsuarioId } from '../../nucleo/modelo';
+import { Arrastre, reordenar } from '../../ui/ordenar';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 const TONO_APP: Record<ClienteOidc['color'], string> = {
@@ -96,10 +97,42 @@ function cifras(mods: ModuloApp[]): { modulos: number; opciones: number; accione
                 <app-icono n="buscar" [tam]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tenue" />
                 <input class="campo pl-9" type="search" placeholder="Buscar aplicativo" [value]="texto()" (input)="texto.set($any($event.target).value)" />
               </label>
-              @for (f of FILTROS; track f.id) {
-                <button type="button" class="chip-filtro" [class.activo]="filtro() === f.id" (click)="filtro.set(f.id)">{{ f.t }}</button>
+              @if (!ordenando()) {
+                @for (f of FILTROS; track f.id) {
+                  <button type="button" class="chip-filtro" [class.activo]="filtro() === f.id" (click)="filtro.set(f.id)">{{ f.t }}</button>
+                }
+                @if (puedeOrdenar() && idp.clientes().length > 1) {
+                  <button type="button" class="btn btn-sm ml-auto" (click)="empezarOrden()"><app-icono n="agarre" [tam]="15" /> Ordenar</button>
+                }
               }
             </div>
+            @if (ordenando()) {
+              <section class="tarjeta animar-aparecer overflow-hidden" aria-labelledby="orden-t">
+                <div class="flex flex-wrap items-center gap-3 border-b border-linea px-4 py-3">
+                  <div class="min-w-0 flex-1">
+                    <h2 id="orden-t" class="seccion-titulo">Orden de los aplicativos</h2>
+                    <p class="text-[12.5px] text-tenue">Arrástralos o usa las flechas. En este orden los ve cada persona en Tus aplicativos y salen en los selectores.</p>
+                  </div>
+                  <button type="button" class="btn btn-sm" (click)="ordenando.set(false)">Cancelar</button>
+                  <button type="button" class="btn-primario btn-sm" [disabled]="!cambioOrden()" (click)="guardarOrden()"><app-icono n="check" [tam]="15" /> Guardar orden</button>
+                </div>
+                <ol class="divide-y divide-linea">
+                  @for (c of listaOrden(); track c.clientId; let i = $index, ultimo = $last) {
+                    <li class="flex items-center gap-3 bg-white px-4 py-2.5 transition-colors" [class]="arr.marca(c.clientId)" draggable="true" (dragstart)="arr.inicio($event, c.clientId)" (dragover)="arr.sobre($event, c.clientId)" (drop)="soltarApp($event)" (dragend)="arr.fin()">
+                      <app-icono n="agarre" [tam]="18" class="agarre shrink-0 text-tenue" />
+                      <span class="num w-5 shrink-0 text-center text-[13px] font-semibold text-tenue">{{ i + 1 }}</span>
+                      <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg" [class]="tono(c)"><app-icono [n]="c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="18" /></span>
+                      <span class="min-w-0 flex-1"><b class="block truncate text-[14px]">{{ c.nombre }}</b><span class="mono block truncate text-[12px] text-tenue">{{ c.clientId }}</span></span>
+                      <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-neutra'">{{ c.estado === 'activo' ? 'Activo' : 'Inactivo' }}</span>
+                      <span class="inline-flex overflow-hidden rounded-lg border border-linea">
+                        <button type="button" class="inline-flex size-8 items-center justify-center hover:bg-slate-50 disabled:opacity-30" [disabled]="i === 0" (click)="moverApp(i, -1)" [attr.aria-label]="'Subir ' + c.nombre"><app-icono n="flecha-arriba" [tam]="15" /></button>
+                        <button type="button" class="inline-flex size-8 items-center justify-center border-l border-linea hover:bg-slate-50 disabled:opacity-30" [disabled]="ultimo" (click)="moverApp(i, 1)" [attr.aria-label]="'Bajar ' + c.nombre"><app-icono n="flecha-abajo" [tam]="15" /></button>
+                      </span>
+                    </li>
+                  }
+                </ol>
+              </section>
+            } @else {
             <div class="escalonar grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               @for (c of lista(); track c.clientId) {
                 <article class="tarjeta flex flex-col p-4 hover:border-marca-200">
@@ -124,6 +157,7 @@ function cifras(mods: ModuloApp[]): { modulos: number; opciones: number; accione
                 <p class="tarjeta tarjeta-cuerpo text-tenue md:col-span-2">No hay aplicativos con ese filtro.</p>
               }
             </div>
+            }
           </div>
         }
         @case ('claves') {
@@ -293,6 +327,35 @@ export class AplicativosPagina implements OnInit {
   /** Días que lleva sellando la llave activa. */
   protected readonly edadLlave = computed(() => Math.floor((this.reloj.ahoraSig() - this.idp.claveActiva().creada) / DIA));
   protected readonly vista = computed(() => (this.ver() === 'claves' ? 'claves' : this.ver() === 'cuentas' && this.puede('cuentas') ? 'cuentas' : 'apps'));
+  // Ordenar los aplicativos arrastrando: el orden se usa en Tus aplicativos y en los selectores.
+  protected readonly arr = new Arrastre();
+  protected readonly ordenando = signal(false);
+  private readonly orden = signal<string[]>([]);
+  protected readonly puedeOrdenar = computed(() => this.vig.contexto().permisos.has('aplicativos'));
+  protected readonly listaOrden = computed(() => this.orden().map((id) => this.idp.cliente(id)).filter((c): c is ClienteOidc => !!c));
+  protected readonly cambioOrden = computed(() => this.orden().join('|') !== this.idp.clientes().map((c) => c.clientId).join('|'));
+  protected empezarOrden(): void {
+    this.orden.set(this.idp.clientes().map((c) => c.clientId));
+    this.ordenando.set(true);
+  }
+  protected soltarApp(e: DragEvent): void {
+    const r = this.arr.soltar(e);
+    if (!r) return;
+    const l = this.orden();
+    this.orden.set(reordenar(l, l.indexOf(r.origen), l.indexOf(r.destino), r.antes));
+  }
+  protected moverApp(i: number, d: -1 | 1): void {
+    this.orden.set(reordenar(this.orden(), i, i + d, d < 0));
+  }
+  protected guardarOrden(): void {
+    try {
+      this.seg.ordenarAplicativos(this.orden(), this.vig.actor()!);
+      this.ordenando.set(false);
+      this.ui.avisar('Se guardó el orden. Así los verá cada persona en Tus aplicativos.', 'ok');
+    } catch (e) {
+      this.ui.avisar((e as Error).message, 'peligro');
+    }
+  }
   protected readonly lista = computed(() => {
     const t = this.texto().trim().toLowerCase();
     return this.idp.clientes().filter((c) => (this.filtro() === 'todos' || c.estado === this.filtro()) && (!t || c.nombre.toLowerCase().includes(t) || c.clientId.includes(t)));
@@ -467,6 +530,7 @@ const TONO_NIVEL: Record<Nivel, string> = {
           </label>
           <button type="button" class="btn btn-sm min-h-9" (click)="todo(colapsados().size > 0)">{{ colapsados().size ? 'Expandir' : 'Contraer' }}</button>
         </div>
+        <p class="border-b border-linea px-3 py-1.5 text-[11.5px] text-tenue">{{ filtro() ? 'Borra la búsqueda para ordenar arrastrando.' : 'Arrastra para cambiar el orden dentro del mismo nivel.' }}</p>
         <ul class="max-h-[62vh] overflow-y-auto p-1.5" role="tree" aria-label="Módulos, opciones y acciones">
           <li role="treeitem" [attr.aria-selected]="sel() === ''">
             <button type="button" class="nodo" [class.sel]="sel() === ''" (click)="elegir('')">
@@ -476,7 +540,7 @@ const TONO_NIVEL: Record<Nivel, string> = {
           </li>
           @for (n of nodos(); track n.ruta) {
             <li role="treeitem" [attr.aria-selected]="sel() === n.ruta" [attr.aria-expanded]="n.hijos ? !colapsados().has(n.ruta) : null" class="animar-aparecer">
-              <div class="nodo" [class.sel]="sel() === n.ruta" [style.padding-left.px]="6 + n.profundidad * 18">
+              <div class="nodo group" [class]="arr.marca(n.ruta)" [class.sel]="sel() === n.ruta" [style.padding-left.px]="6 + n.profundidad * 18" [attr.draggable]="!filtro()" (dragstart)="arr.inicio($event, n.ruta)" (dragover)="arr.sobre($event, n.ruta, hermanos(n.ruta))" (drop)="soltar($event)" (dragend)="arr.fin()">
                 @if (n.hijos) {
                   <button type="button" class="flecha" (click)="alternar(n.ruta)" [attr.aria-label]="(colapsados().has(n.ruta) ? 'Expandir ' : 'Contraer ') + n.nombre"><app-icono n="chevron-der" [tam]="14" class="transition-transform duration-300" [class.rotate-90]="!colapsados().has(n.ruta) || !!filtro()" /></button>
                 } @else {
@@ -489,6 +553,9 @@ const TONO_NIVEL: Record<Nivel, string> = {
                 </button>
                 @if (n.hijos) {
                   <span class="text-[11.5px] text-tenue num">{{ n.hijos }}</span>
+                }
+                @if (!filtro()) {
+                  <app-icono n="agarre" [tam]="15" class="agarre shrink-0 text-tenue opacity-0 transition-opacity group-hover:opacity-100" title="Arrastra para cambiar el orden" />
                 }
               </div>
             </li>
@@ -544,6 +611,14 @@ const TONO_NIVEL: Record<Nivel, string> = {
                   <div class="mt-4 flex flex-wrap gap-2">
                     @if (i.nivel !== 'app') {
                       <button type="button" class="btn btn-sm" (click)="editar()"><app-icono n="ajustes" [tam]="15" /> Editar</button>
+                      @if (posicion(); as p) {
+                        @if (p.total > 1) {
+                          <span class="inline-flex overflow-hidden rounded-lg border border-linea" role="group" aria-label="Cambiar el orden">
+                            <button type="button" class="inline-flex items-center gap-1 px-2.5 text-[13px] hover:bg-slate-50 disabled:opacity-40" [disabled]="p.i === 0" (click)="moverUno(-1)" aria-label="Subir"><app-icono n="flecha-arriba" [tam]="14" /> Subir</button>
+                            <button type="button" class="inline-flex items-center gap-1 border-l border-linea px-2.5 text-[13px] hover:bg-slate-50 disabled:opacity-40" [disabled]="p.i === p.total - 1" (click)="moverUno(1)" aria-label="Bajar"><app-icono n="flecha-abajo" [tam]="14" /> Bajar</button>
+                          </span>
+                        }
+                      }
                       <button type="button" class="btn btn-sm" (click)="alternarEstado()"><app-icono [n]="i.estado === 'activo' ? 'pausa' : 'play'" [tam]="15" /> {{ i.estado === 'activo' ? 'Desactivar' : 'Activar' }}</button>
                       <button type="button" class="btn-peligro-suave btn-sm" (click)="borrando.set(true)"><app-icono n="papelera" [tam]="15" /> Eliminar</button>
                     }
@@ -665,6 +740,15 @@ export class PestanaEstructura {
 
   protected readonly mods = computed(() => this.ed.estructura(this.app()));
   protected readonly cambios = computed(() => this.ed.cambios(this.app()));
+  protected readonly arr = new Arrastre();
+  /** Lugar del elemento elegido entre sus hermanos (para subir y bajar). */
+  protected readonly posicion = computed(() => {
+    const r = this.sel();
+    if (!r) return null;
+    const l = this.hermanosDe(this.mods(), r);
+    const i = l.findIndex((x) => x.codigo === r.split('/').pop());
+    return i < 0 ? null : { i, total: l.length };
+  });
   protected readonly totales = computed(() => cifras(this.mods()));
   protected readonly nombreApp = computed(() => this.idp.cliente(this.app())?.nombre ?? this.app());
 
@@ -800,6 +884,50 @@ export class PestanaEstructura {
   }
   protected hijosTitulo(n: Nivel): string {
     return n === 'app' ? 'Módulos' : n === 'modulo' ? 'Opciones' : 'Acciones';
+  }
+
+  /** Solo se ordena dentro del mismo nivel y del mismo padre. */
+  protected hermanos(ruta: string): boolean {
+    const o = this.arr.origen();
+    if (!o) return false;
+    const padre = (r: string) => r.split('/').slice(0, -1).join('/');
+    return o.split('/').length === ruta.split('/').length && padre(o) === padre(ruta);
+  }
+  private hermanosDe(mods: ModuloApp[], ruta: string): { codigo: string; nombre: string }[] {
+    const [m, o] = ruta.split('/');
+    const n = ruta.split('/').length;
+    if (n === 1) return mods;
+    const mod = mods.find((x) => x.codigo === m);
+    if (n === 2) return mod?.opciones ?? [];
+    return mod?.opciones.find((x) => x.codigo === o)?.acciones ?? [];
+  }
+  protected soltar(e: DragEvent): void {
+    const r = this.arr.soltar(e);
+    if (r) this.moverA(r.origen, r.destino, r.antes);
+  }
+  protected moverUno(d: -1 | 1): void {
+    const r = this.sel();
+    const l = this.hermanosDe(this.mods(), r);
+    const i = l.findIndex((x) => x.codigo === r.split('/').pop());
+    const j = i + d;
+    if (i < 0 || j < 0 || j >= l.length) return;
+    this.moverA(r, [...r.split('/').slice(0, -1), l[j].codigo].join('/'), d < 0);
+  }
+  private moverA(origen: string, destino: string, antes: boolean): void {
+    const actual = this.hermanosDe(this.mods(), origen);
+    const i = actual.findIndex((x) => x.codigo === origen.split('/').pop());
+    const j = actual.findIndex((x) => x.codigo === destino.split('/').pop());
+    if (i < 0 || j < 0) return;
+    const nueva = reordenar(actual, i, j, antes);
+    if (nueva.every((x, k) => x === actual[k])) return;
+    const n = origen.split('/').length;
+    const nivel: Nivel = n === 1 ? 'modulo' : n === 2 ? 'opcion' : 'accion';
+    this.ed.modificar(this.app(), `movió ${NOMBRE_NIVEL[nivel].toLowerCase()} ${actual[i].nombre} ${antes ? 'antes de' : 'después de'} ${actual[j].nombre}`, (mods) => {
+      const l = this.hermanosDe(mods, origen) as unknown[];
+      const r = reordenar(l, i, j, antes);
+      l.splice(0, l.length, ...r);
+    });
+    this.sel.set(origen);
   }
 
   protected elegir(ruta: string): void {
