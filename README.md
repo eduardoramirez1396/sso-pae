@@ -190,8 +190,10 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   `fecha_nacimiento` en dd/mm/aaaa (como sale de Excel) y el celular con +51; cada fila con error dice cuál y por qué.
   El alta **solo crea la cuenta**: los accesos se dan después, en el paso 6 (Asignación de accesos), y al
   confirmar se llega a su ficha con el botón Dar acceso. El usuario y el correo **no se llenan solos**: se sugiere uno
-  libre (para el personal interno, `nombre.apellido@pae.gob.pe`; a los externos no se les sugiere correo) y se usa con
-  un toque. En el alta, la unidad que no existe se crea sin perder lo escrito, y se ve qué
+  libre y se usa con un toque. El usuario sigue la regla del PAE: inicial del nombre y primer apellido (`rquispe`); si
+  ya existe, se agrega la inicial del segundo nombre o, si no tiene, la segunda letra del primero (`requispe`,
+  `roquispe`); luego la inicial del segundo apellido y al final un número. El correo sugerido al personal interno es
+  `usuario@pae.gob.pe`; a los externos no se les sugiere correo. En el alta, la unidad que no existe se crea sin perder lo escrito, y se ve qué
   accesos le llegarán solos por su grupo. La **ficha** dice en palabras simples lo que puede usar (con Dar acceso y
   sugerencias de aplicativos que aún no tiene), cómo ingresa, dónde tiene sesión abierta, lo último que pasó y su
   actividad de 30 días. Los perfiles de la consola (permisos altos) se dan solo desde la ficha, uno por uno.

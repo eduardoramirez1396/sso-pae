@@ -219,3 +219,33 @@ function modalidadDemo(i: Identidad): string {
   const h = [...i.sub].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1_000_003, 7);
   return ['presencial', 'presencial', 'teletrabajo', 'mixta'][h % 4];
 }
+
+/**
+ * Usuario sugerido como se usa en el PAE: inicial del primer nombre y primer apellido (rquispe).
+ * Si ya existe, se agrega la inicial del segundo nombre (Rocío Elena → requispe) o, si no tiene segundo
+ * nombre, la segunda letra del primero (Rocío → roquispe). Después, la inicial del segundo
+ * apellido al final (rquispel) y, si todo está tomado, un número (rquispe2).
+ */
+export function sugerirUsuario(d: Pick<DatosPersona, 'nombres' | 'apellidoPaterno' | 'apellidoMaterno'>, existe: (u: string) => boolean): string {
+  const partes = (t: string) =>
+    (t ?? '')
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+  const [n1 = '', n2 = ''] = partes(d.nombres);
+  // Apellidos compuestos van juntos: De la Cruz → delacruz.
+  const paterno = partes(d.apellidoPaterno).join('');
+  const materno = partes(d.apellidoMaterno)[0] ?? '';
+  if (!n1 || !paterno) return '';
+  const base = n1[0] + paterno;
+  const candidatos = [base, n2 ? n1[0] + n2[0] + paterno : n1.slice(0, 2) + paterno, ...(n2 ? [n1.slice(0, 2) + paterno] : []), ...(materno ? [base + materno[0]] : [])];
+  const libre = candidatos.find((u) => u.length >= 3 && !existe(u));
+  if (libre) return libre;
+  let n = 2;
+  while (existe(`${base}${n}`)) n++;
+  return `${base}${n}`;
+}

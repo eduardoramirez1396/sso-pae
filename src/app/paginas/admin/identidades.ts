@@ -18,7 +18,7 @@ import { UnidadRapida } from './unidades';
 import { DatosPersonaCampos } from '../../ui/datos-persona';
 import { Catalogos, sinTildes as sinTildesCat, TipoCatalogo } from '../../nucleo/catalogos';
 import { CampoFecha } from '../../ui/fecha';
-import { celularTexto, DatosPersona, datosDe, documentoTexto, edad, fechaIso, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
+import { celularTexto, DatosPersona, datosDe, documentoTexto, edad, fechaIso, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, sugerirUsuario, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
 import { cambiosPersona } from '../../nucleo/idp';
 import { Identidad, PermisosDelegados, Sesion, TipoUsuarioId } from '../../nucleo/modelo';
 
@@ -201,7 +201,7 @@ export class Identidades implements OnInit {
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
           <label class="etiqueta requerido" for="usuario">Usuario</label>
-          <input id="usuario" name="usuario" class="campo mono" [ngModel]="usuarioFinal()" (ngModelChange)="escribirUsuario($event)" placeholder="nombre.apellido" maxlength="40" autocomplete="off" [attr.aria-invalid]="!!errUsuario()" />
+          <input id="usuario" name="usuario" class="campo mono" [ngModel]="usuarioFinal()" (ngModelChange)="escribirUsuario($event)" placeholder="Ej.: rquispe" maxlength="40" autocomplete="off" [attr.aria-invalid]="!!errUsuario()" />
           @if (errUsuario(); as e) {
             <p class="error-campo">{{ e }}
               @if (usuarioDuplicado()) {
@@ -211,7 +211,7 @@ export class Identidades implements OnInit {
           } @else if (usuarioSugerido() && usuarioSugerido() !== usuarioFinal()) {
             <p class="animar-aparecer mt-1 text-[12px] text-tenue">Sugerencia libre: <button type="button" class="mono font-semibold text-marca-700 underline-offset-2 hover:underline" (click)="usuario.set(usuarioSugerido())">Usar {{ usuarioSugerido() }}</button></p>
           } @else if (!usuarioFinal()) {
-            <p class="mt-1 text-[12px] text-tenue">Escríbelo tú o, al poner nombres y apellidos, te sugerimos uno libre.</p>
+            <p class="mt-1 text-[12px] text-tenue">Escríbelo tú o, al poner nombres y apellidos, te sugerimos uno libre: inicial del nombre y primer apellido.</p>
           }
         </div>
         <div>
@@ -402,14 +402,8 @@ export class IdentidadNueva implements OnInit {
     for (let n = 2; this.idp.porUsuario(u); n++) u = `${base}${n}`;
     return u;
   }
-  /** Usuario sugerido: primer nombre y apellido paterno. */
-  private readonly baseUsuario = computed(() => {
-    const limpio = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean)[0] ?? '';
-    const n = limpio(this.persona().nombres);
-    const a = limpio(this.persona().apellidoPaterno);
-    return n && a ? `${n}.${a}` : '';
-  });
-  protected readonly usuarioSugerido = computed(() => this.libre(this.baseUsuario()));
+  /** Inicial del nombre y primer apellido (rquispe); si ya existe, se agrega una letra más (ver sugerirUsuario). */
+  protected readonly usuarioSugerido = computed(() => sugerirUsuario(this.persona(), (u) => !!this.idp.porUsuario(u)));
   protected readonly usuarioFinal = computed(() => this.usuario().trim().toLowerCase());
   protected readonly esExternoSel = computed(() => !!TIPOS_USUARIO.find((t) => t.id === this.tipoSig())?.externo);
   /** Correo institucional sugerido para el personal interno, solo si nadie lo usa. A los externos no se les sugiere. */

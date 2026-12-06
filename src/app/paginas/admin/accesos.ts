@@ -261,6 +261,9 @@ const MOTIVOS = [
             <div>
               <label class="etiqueta requerido" for="d-app">Aplicativo</label>
               <app-selector idCampo="d-app" placeholder="Elige el aplicativo" [opciones]="apps()" [valor]="app()" (valorChange)="elegirApp($event)" [invalido]="intento() && !app()" />
+              @if (personaUna(); as pu) {
+                <p class="mt-2 text-[12px] text-tenue">Solo aparecen los aplicativos con perfiles para <b class="font-medium text-tinta-2">{{ nombreTipo(pu.tipo) }}</b>.@if (otrasApps().length) { {{ otrasApps().join(', ').replace(ultimaComa, ' y ') }} {{ otrasApps().length === 1 ? 'tiene' : 'tienen' }} perfiles para otros tipos de usuario.}</p>
+              }
               <p class="mt-2 text-[12px] text-tenue">¿Es un aplicativo nuevo? Primero regístralo en <a routerLink="/admin/aplicativos/nuevo" class="enlace">Aplicativos</a> con sus perfiles.</p>
             </div>
             <div>
@@ -540,6 +543,14 @@ export class DarAcceso implements OnInit {
       .clientes()
       .filter((c) => ids.has(c.clientId) && c.estado === 'activo')
       .map((c) => ({ valor: c.clientId, etiqueta: c.nombre, detalle: `${this.dables().filter((p) => p.app === c.clientId).length} perfiles` }));
+  });
+  protected readonly nombreTipo = nombreTipo;
+  protected readonly ultimaComa = /, (?=[^,]*$)/;
+  /** Aplicativos activos que no salen en la lista porque sus perfiles son para otros tipos de usuario. */
+  protected readonly otrasApps = computed(() => {
+    const salen = new Set(this.dables().map((p) => p.app));
+    const conPerfiles = new Set(this.seg.catalogo().filter((p) => !p.privilegiado).map((p) => p.app));
+    return this.idp.clientes().filter((c) => c.estado === 'activo' && !salen.has(c.clientId) && conPerfiles.has(c.clientId)).map((c) => c.nombre);
   });
   protected readonly perfiles = computed(() => this.dables().filter((p) => p.app === this.app()));
   protected readonly hayPrivilegiados = computed(() => this.seg.catalogo().some((p) => p.app === this.app() && p.privilegiado));
