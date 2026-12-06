@@ -532,8 +532,8 @@ export class Acciones {
           confirmar: sigue ? 'Crear y elegir accesos' : 'Crear usuario',
           tono: 'primario',
           icono: 'usuario-mas',
-          migas: [{ t: 'Administración', url: '/admin' }, this.MIGA_ID, { t: 'Nueva', url: '/admin/identidades/nueva' }, { t: 'Confirmar' }],
-          volver: '/admin/identidades/nueva',
+          migas: [{ t: 'Administración', url: '/admin' }, this.MIGA_ID, { t: 'Nuevo usuario', url: `/admin/identidades/nueva?b=${id}` }, { t: 'Confirmar' }],
+          volver: `/admin/identidades/nueva?b=${id}`,
         };
       },
       autorizado: (id, a) => {

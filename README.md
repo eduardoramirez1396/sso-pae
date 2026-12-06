@@ -186,6 +186,9 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   pegar con guiones o espacios se limpian sin perder cifras. Menú ⋮ con **Desbloquear**, **Reiniciar contraseña** y
   **Editar datos** (si cambia el correo, se avisa al anterior y al nuevo). La **importación CSV** acepta
   `fecha_nacimiento` en dd/mm/aaaa (como sale de Excel) y el celular con +51; cada fila con error dice cuál y por qué.
+  El alta empieza por el **documento**: si la persona ya tiene cuenta se muestra la suya (ver, dar acceso o reactivar) y
+  no se registra otra; si no, se abre el resto del formulario. Con un DNI y la conexión Consulta de RENIEC activa
+  (Aplicativos, Conexiones), los nombres, el sexo y la fecha de nacimiento llegan solos (respuesta de ejemplo).
   El alta **solo crea la cuenta**: los accesos se dan después, en el paso 6 (Asignación de accesos), y al
   confirmar se llega a su ficha con el botón Dar acceso. El usuario y el correo **no se llenan solos**: se sugiere uno
   libre y se usa con un toque. El usuario sigue la regla del PAE: inicial del nombre y primer apellido (`rquispe`); si

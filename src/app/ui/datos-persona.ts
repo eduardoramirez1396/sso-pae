@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, signal } from '@angular/core';
 import { Idp } from '../nucleo/idp';
 import { Reloj } from '../nucleo/reloj';
-import { CampoPersona, DatosPersona, edad, erroresPersona, SEXOS, TIPOS_DOCUMENTO, tituloNombre } from '../nucleo/persona';
+import { CampoPersona, DatosPersona, edad, errorDocumento, erroresPersona, SEXOS, TIPOS_DOCUMENTO, tituloNombre } from '../nucleo/persona';
 import { OpcionSelector, Selector } from './selector';
 import { TipoDocumento } from '../nucleo/modelo';
 import { CampoFecha } from './fecha';
@@ -10,7 +10,7 @@ import { Vigilante } from '../nucleo/vigilante';
 import { Interfaz } from '../nucleo/ui-estado';
 
 /**
- * Campos de la persona: nombres, apellidos, documento, sexo y datos de contacto.
+ * Campos de la persona: documento, nombres, apellidos, sexo y datos de contacto.
  * El documento repetido se avisa al momento; el formato, al salir del campo.
  */
 @Component({
@@ -20,6 +20,23 @@ import { Interfaz } from '../nucleo/ui-estado';
   template: `
     @let d = datos();
     <div class="grid gap-x-4 gap-y-4 sm:grid-cols-6">
+      @if (parte() !== 'datos') {
+      <div class="sm:col-span-3 lg:col-span-2">
+        <label class="etiqueta requerido" for="dp-tdoc">Tipo de documento</label>
+        <app-selector idCampo="dp-tdoc" [requerido]="true" placeholder="Elige el tipo" [opciones]="opcionesDoc" [valor]="d.tipoDocumento" (valorChange)="cambiarTipoDoc($event)" />
+      </div>
+      <div class="sm:col-span-3 lg:col-span-2">
+        <label class="etiqueta requerido" for="dp-ndoc">Número de documento</label>
+        <input id="dp-ndoc" name="dp-ndoc" class="campo mono" [value]="d.numeroDocumento" (input)="escribirDoc($event)" (blur)="ver('numeroDocumento')" [attr.inputmode]="tipoDoc()?.soloNumeros ? 'numeric' : 'text'" autocomplete="off" [attr.aria-invalid]="!!error('numeroDocumento')" />
+        @if (error('numeroDocumento'); as e) {
+          <p class="error-campo">{{ e }}</p>
+        } @else if (tipoDoc(); as t) {
+          <p class="mt-1 text-[12px] text-tenue">{{ t.ayuda }}{{ d.numeroDocumento ? ' · ' + d.numeroDocumento.length + ' de ' + (t.soloNumeros ? t.largo : '6 a 12') : '' }}</p>
+        }
+      </div>
+      <ng-content />
+      }
+      @if (parte() !== 'documento') {
       <div class="sm:col-span-6 lg:col-span-2">
         <label class="etiqueta requerido" for="dp-nombres">Nombres</label>
         <input id="dp-nombres" name="dp-nombres" class="campo" [value]="d.nombres" (input)="fijar('nombres', $any($event.target).value)" (blur)="ver('nombres')" maxlength="60" autocomplete="off" [attr.aria-invalid]="!!error('nombres')" />
@@ -41,20 +58,6 @@ import { Interfaz } from '../nucleo/ui-estado';
           <p class="error-campo">{{ e }}</p>
         } @else {
           <p class="mt-1 text-[12px] text-tenue">Déjalo vacío si no tiene.</p>
-        }
-      </div>
-
-      <div class="sm:col-span-3 lg:col-span-2">
-        <label class="etiqueta requerido" for="dp-tdoc">Tipo de documento</label>
-        <app-selector idCampo="dp-tdoc" [requerido]="true" placeholder="Elige el tipo" [opciones]="opcionesDoc" [valor]="d.tipoDocumento" (valorChange)="cambiarTipoDoc($event)" />
-      </div>
-      <div class="sm:col-span-3 lg:col-span-2">
-        <label class="etiqueta requerido" for="dp-ndoc">Número de documento</label>
-        <input id="dp-ndoc" name="dp-ndoc" class="campo mono" [value]="d.numeroDocumento" (input)="escribirDoc($event)" (blur)="ver('numeroDocumento')" [attr.inputmode]="tipoDoc()?.soloNumeros ? 'numeric' : 'text'" autocomplete="off" [attr.aria-invalid]="!!error('numeroDocumento')" />
-        @if (error('numeroDocumento'); as e) {
-          <p class="error-campo">{{ e }}</p>
-        } @else if (tipoDoc(); as t) {
-          <p class="mt-1 text-[12px] text-tenue">{{ t.ayuda }}{{ d.numeroDocumento ? ' · ' + d.numeroDocumento.length + ' de ' + (t.soloNumeros ? t.largo : '6 a 12') : '' }}</p>
         }
       </div>
       <fieldset class="sm:col-span-6 lg:col-span-2">
@@ -92,6 +95,7 @@ import { Interfaz } from '../nucleo/ui-estado';
           <p class="mt-1 text-[12px] text-tenue">¿No está? Escríbelo y elige Agregar.</p>
         }
       </div>
+      }
     </div>
   `,
 })
@@ -101,6 +105,8 @@ export class DatosPersonaCampos {
   readonly datos = model.required<DatosPersona>();
   /** La cuenta que se está editando: su propio documento no cuenta como repetido. */
   readonly excluir = input('');
+  /** Al registrar, primero se pide el documento y después el resto. */
+  readonly parte = input<'todo' | 'documento' | 'datos'>('todo');
   protected readonly SEXOS = SEXOS;
   private readonly catalogos = inject(Catalogos);
   private readonly vig = inject(Vigilante);
@@ -125,6 +131,8 @@ export class DatosPersonaCampos {
   protected error(c: CampoPersona): string {
     const e = this.errores()[c] ?? '';
     if (!e) return '';
+    // Al registrar, quien ya tiene ese documento se muestra en su propia tarjeta.
+    if (c === 'numeroDocumento' && this.parte() === 'documento' && !errorDocumento(this.datos().tipoDocumento, this.datos().numeroDocumento)) return '';
     if (c === 'numeroDocumento' && e.startsWith('Ese documento')) return e;
     if (c === 'numeroDocumento' && this.datos().numeroDocumento.length >= (this.tipoDoc()?.largo ?? 99)) return e;
     return this.vistos().has(c) ? e : '';

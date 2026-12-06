@@ -240,6 +240,27 @@ export function completarDemo(i: Identidad): Identidad {
   };
 }
 
+const RENIEC_DEMO = {
+  F: ['María Elena', 'Rosa Amelia', 'Juana Beatriz', 'Carla Sofía', 'Milagros', 'Yesenia', 'Flor de María', 'Nélida'],
+  M: ['José Antonio', 'Luis Alberto', 'Pedro Pablo', 'Juan Diego', 'Wilmer', 'Percy', 'Carlos Enrique', 'Hernán'],
+  apellidos: ['Huamán', 'Chávez', 'Mamani', 'Torres', 'Ccori', 'Vilca', 'Paredes', 'Salinas', 'Yupanqui', 'Rojas', 'Arce', 'Medina', 'Tello'],
+};
+
+/** Lo que respondería RENIEC para un DNI: siempre lo mismo para el mismo número. Los que empiezan con 00 no figuran. */
+export function reniecDemo(dni: string): Pick<DatosPersona, 'nombres' | 'apellidoPaterno' | 'apellidoMaterno' | 'sexo' | 'nacimiento'> | null {
+  if (!/^\d{8}$/.test(dni) || dni.startsWith('00')) return null;
+  const h = [...dni].reduce((a, c) => (a * 31 + Number(c) + 7) % 1_000_003, 11);
+  const sexo: Sexo = h % 2 ? 'F' : 'M';
+  const ap = RENIEC_DEMO.apellidos;
+  return {
+    nombres: RENIEC_DEMO[sexo][h % 8],
+    apellidoPaterno: ap[h % ap.length],
+    apellidoMaterno: ap[(h * 7 + 3) % ap.length],
+    sexo,
+    nacimiento: `${1964 + (h % 38)}-${String(1 + (h % 12)).padStart(2, '0')}-${String(1 + (h % 28)).padStart(2, '0')}`,
+  };
+}
+
 function modalidadDemo(i: Identidad): string {
   if (i.tipo === 'personal_campo') return 'presencial';
   const h = [...i.sub].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1_000_003, 7);

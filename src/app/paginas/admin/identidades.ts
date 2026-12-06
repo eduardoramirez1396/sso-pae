@@ -20,7 +20,7 @@ import { PasosAlta } from '../../ui/pasos-alta';
 import { FotoPerfil } from '../../ui/foto-perfil';
 import { Catalogos, sinTildes as sinTildesCat, TipoCatalogo } from '../../nucleo/catalogos';
 import { CampoFecha } from '../../ui/fecha';
-import { celularTexto, DatosPersona, datosDe, documentoTexto, DOMINIO_PAE, edad, errorCorreoPersonal, fechaIso, FORMA_CORREO, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, sugerirUsuario, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
+import { celularTexto, DatosPersona, datosDe, documentoTexto, DOMINIO_PAE, edad, errorCorreoPersonal, errorDocumento, fechaIso, FORMA_CORREO, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, sugerirUsuario, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
 import { cambiosCuenta, cambiosPersona, CuentaPersona } from '../../nucleo/idp';
 import { Identidad, PermisosDelegados, Sesion, TipoUsuarioId } from '../../nucleo/modelo';
 import { Origenes } from '../../nucleo/origen';
@@ -194,34 +194,73 @@ export class Identidades implements OnInit {
     @if (puedeAsignar()) {
       <app-pasos-alta class="mt-3 block" [paso]="1" />
     }
-    <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-    <form class="tarjeta tarjeta-cuerpo" (ngSubmit)="continuar()" novalidate>
-      <h2 class="seccion-titulo">Datos de la persona</h2>
-      <p class="mb-4 text-[12.5px] text-tenue">Como figuran en su documento. Sirven también a los demás sistemas que se conecten.</p>
-      <div class="mb-5"><app-foto-perfil [(foto)]="foto" [nombre]="nombre()" idCampo="dp-foto" /></div>
-      <app-datos-persona [(datos)]="persona" />
-      @if (deBaja(); as x) {
-        <div class="animar-aparecer mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-[13px]">
-          <app-avatar [nombre]="x.i.nombre" [foto]="x.i.foto" [tam]="40" />
+    <section class="tarjeta tarjeta-cuerpo mt-4" aria-label="Documento">
+      <app-datos-persona parte="documento" [datos]="persona()" (datosChange)="cambiarDocumento($event)" (keydown.enter)="buscar()">
+        @if (persona().tipoDocumento === 'PAS' && paso() !== 'existe') {
+          <div class="flex items-start sm:col-span-6 lg:col-span-2 lg:pt-[26px]">
+            <button type="button" class="btn" [disabled]="!claveDoc() || paso() !== 'documento'" (click)="buscar()"><app-icono n="buscar" [tam]="16" /> Buscar</button>
+          </div>
+        }
+      </app-datos-persona>
+      <div aria-live="polite">
+      @if (paso() === 'buscando') {
+        <p class="animar-aparecer mt-4 flex items-center gap-2 text-[13px] text-tinta-2"><app-icono n="refrescar" [tam]="15" class="animate-spin" /> Consultando RENIEC…</p>
+      }
+      @if (paso() === 'nueva') {
+        @switch (origen()) {
+          @case ('reniec') {
+            <p class="animar-aparecer mt-4 flex items-center gap-2 text-[13px] text-emerald-800"><app-icono n="check" [tam]="15" /> Datos traídos de RENIEC. Completa lo que falta.</p>
+          }
+          @case ('no_figura') {
+            <p class="animar-aparecer mt-4 flex items-center gap-2 text-[13px] text-amber-900"><app-icono n="alerta" [tam]="15" /> Ese DNI no figura en RENIEC. Revisa el número o escribe los datos.</p>
+          }
+          @case ('falla') {
+            <p class="animar-aparecer mt-4 flex items-center gap-2 text-[13px] text-amber-900"><app-icono n="alerta" [tam]="15" /> <span>RENIEC no responde. Escribe los datos. @if (enlaceConexion(); as u) { <a class="enlace" [routerLink]="u">Ver la conexión</a> }</span></p>
+          }
+          @case ('sin_conexion') {
+            <p class="animar-aparecer mt-4 text-[13px] text-tinta-2">No está registrada. Escribe sus datos. @if (enlaceConexion(); as u) { <a class="enlace" [routerLink]="u">Conectar con RENIEC</a> }</p>
+          }
+          @default {
+            <p class="animar-aparecer mt-4 text-[13px] text-tinta-2">No está registrada. Escribe sus datos.</p>
+          }
+        }
+      }
+      @if (existente(); as x) {
+        <div class="animar-aparecer mt-4 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center" [class]="x.i.estado === 'baja' ? 'border-amber-200 bg-amber-50' : 'border-marca-200 bg-marca-50/60'">
+          <app-avatar [nombre]="x.i.nombre" [foto]="x.i.foto" [tam]="44" />
           <div class="min-w-0 flex-1">
-            <p class="font-semibold text-amber-950">{{ x.i.nombre }} ya tuvo una cuenta</p>
-            <p class="mt-0.5 text-amber-900">Usuario <span class="mono">{{ x.i.usuario }}</span> · {{ x.i.unidad }} · dada de baja. Si volvió, reactiva esa misma cuenta: conserva su usuario y su historial, y no queda duplicada.</p>
-            <div class="mt-2.5 flex flex-wrap gap-2">
-              @if (x.reactivar) {
-                <a class="btn-primario btn-sm" [routerLink]="x.reactivar"><app-icono n="play" [tam]="14" /> Reactivar su cuenta</a>
-              } @else {
-                <p class="text-amber-900">Pídele a un administrador de accesos que la reactive.</p>
-              }
-              @if (x.ver) {
-                <a class="btn btn-sm" [routerLink]="x.ver">Ver su cuenta</a>
-              }
-            </div>
+            <p class="text-[12.5px] text-tinta-2">{{ x.i.estado === 'baja' ? 'Ya tuvo una cuenta' : 'Ya tiene una cuenta' }}</p>
+            <p class="flex flex-wrap items-center gap-2 text-[15px] font-semibold">{{ x.i.nombre }} <span [class]="'i-' + estadoTono(x.i)">{{ estadoTexto(x.i) }}</span></p>
+            <p class="mt-0.5 text-[13px] text-tinta-2"><span class="mono">{{ x.i.usuario }}</span> · {{ x.i.cargo ? x.i.cargo + ' · ' : '' }}{{ x.i.unidad }}</p>
+            @if (x.nota) {
+              <p class="mt-1 text-[13px] text-tinta-2">{{ x.nota }}</p>
+            }
+          </div>
+          <div class="flex flex-wrap gap-2">
+            @if (x.ver) {
+              <a class="btn" [routerLink]="x.ver">Ver su cuenta</a>
+            }
+            @if (x.reactivar) {
+              <a class="btn-primario" [routerLink]="x.reactivar"><app-icono n="play" [tam]="16" /> Reactivar su cuenta</a>
+            } @else if (x.dar) {
+              <a class="btn-primario" routerLink="/admin/accesos/dar" [queryParams]="{ modo: 'una', persona: x.dar }"><app-icono n="llave" [tam]="16" /> Dar acceso</a>
+            }
           </div>
         </div>
       }
+      </div>
+      @if (paso() !== 'nueva') {
+        <div class="mt-5 flex justify-end border-t border-linea pt-4"><a [routerLink]="volver() || '/admin/identidades'" class="btn">Cancelar</a></div>
+      }
+    </section>
+    @if (paso() === 'nueva') {
+    <div class="animar-aparecer mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <form class="tarjeta tarjeta-cuerpo" (ngSubmit)="continuar()" novalidate>
+      <h2 class="seccion-titulo mb-4">Datos de la persona</h2>
+      <div class="mb-5"><app-foto-perfil [(foto)]="foto" [nombre]="nombre()" idCampo="dp-foto" /></div>
+      <app-datos-persona parte="datos" [(datos)]="persona" />
 
-      <h2 class="seccion-titulo mt-6 border-t border-linea pt-5">Su cuenta</h2>
-      <p class="mb-4 text-[12.5px] text-tenue">Con qué ingresa, de qué tipo es y dónde trabaja.</p>
+      <h2 class="seccion-titulo mt-6 mb-4 border-t border-linea pt-5">Su cuenta</h2>
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
           <label class="etiqueta requerido" for="usuario">Usuario</label>
@@ -235,7 +274,7 @@ export class Identidades implements OnInit {
           } @else if (usuarioSugerido() && usuarioSugerido() !== usuarioFinal()) {
             <p class="animar-aparecer mt-1 text-[12px] text-tenue">Sugerencia libre: <button type="button" class="mono font-semibold text-marca-700 underline-offset-2 hover:underline" (click)="usuario.set(usuarioSugerido())">Usar {{ usuarioSugerido() }}</button></p>
           } @else if (!usuarioFinal()) {
-            <p class="mt-1 text-[12px] text-tenue">Escríbelo tú o, al poner nombres y apellidos, te sugerimos uno libre: inicial del nombre y primer apellido.</p>
+            <p class="mt-1 text-[12px] text-tenue">Inicial del nombre y primer apellido.</p>
           }
         </div>
         <div>
@@ -276,17 +315,12 @@ export class Identidades implements OnInit {
         <div>
           <label class="etiqueta" for="modalidad">Modalidad de trabajo</label>
           <app-selector idCampo="modalidad" placeholder="Busca o elige" [opciones]="opcionesModalidad()" [valor]="modalidad()" (valorChange)="modalidad.set($event)" [crear]="puedeCatalogo() ? 'la modalidad' : null" verboCrear="Agregar" [creaFuera]="true" (creado)="agregarModalidad($event)" />
-          <p class="mt-1 text-[12px] text-tenue">Las opciones salen de Catálogos generales.</p>
         </div>
       </div>
 
+      @if (automaticos().length || choque()) {
       <section class="mt-6 border-t border-linea pt-5" aria-labelledby="t-accesos">
         <h2 id="t-accesos" class="seccion-titulo flex items-center gap-1.5">Accesos <app-ayuda titulo="Acceso" [texto]="AYUDA.acceso" /></h2>
-        @if (puedeAsignar()) {
-          <p class="mt-1 flex items-start gap-2 text-[13px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0 text-tenue" /><span>Aquí solo se crea la cuenta. Al confirmar pasas directo al paso 2, <b class="font-medium text-tinta">Qué podrá usar</b>, con esta persona ya elegida y con sugerencias según su cargo.</span></p>
-        } @else {
-          <p class="mt-1 flex items-start gap-2 text-[13px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0 text-tenue" /><span>Aquí solo se crea la cuenta. Qué podrá usar lo decide quien tenga permiso para dar accesos.</span></p>
-        }
         @if (automaticos().length) {
           <div class="animar-aparecer mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-[13px]">
             <p class="flex items-center gap-1.5 font-medium text-emerald-800"><app-icono n="check" [tam]="15" /> Le llegará solo por su cargo o su grupo</p>
@@ -301,6 +335,7 @@ export class Identidades implements OnInit {
           <p class="animar-aparecer mt-3 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-[13px] text-red-800" role="alert"><app-icono n="prohibido" [tam]="16" class="mt-0.5 shrink-0" />{{ c }}</p>
         }
       </section>
+      }
       @if (error()) {
         <p class="aviso-peligro mt-4"><app-icono n="alerta" />{{ error() }}</p>
       }
@@ -320,7 +355,7 @@ export class Identidades implements OnInit {
         <app-avatar [nombre]="nombre() || '?'" [foto]="foto() || undefined" [tam]="44" />
         <div class="min-w-0 leading-tight">
           <b class="block truncate text-[15px]">{{ nombre() || 'Nombre de la persona' }}</b>
-          <small class="block truncate text-tinta-2">{{ b.cargo || 'Sin cargo' }} · {{ unidad() }}</small>
+          <small class="block truncate text-tinta-2">{{ b.cargo || 'Sin cargo' }}{{ unidad() ? ' · ' + unidad() : '' }}</small>
         </div>
       </div>
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
@@ -361,6 +396,7 @@ export class Identidades implements OnInit {
     </div>
 </aside>
     </div>
+    }
     @if (unidadNueva(); as t) {
       <app-unidad-rapida [texto]="t" (creada)="unidadCreada($event)" (cancelar)="cancelarUnidad()" />
     }
@@ -424,6 +460,7 @@ export class IdentidadNueva implements OnInit {
 
   /** Datos que llegan desde otra pantalla (por ejemplo, Nombrar responsable de accesos) y adónde volver al terminar. */
   readonly desde = input<string>();
+  readonly borrador = input<string | undefined>(undefined, { alias: 'b' });
   protected readonly volver = signal('');
   // Datos de la persona, usuario y correo se revisan mientras se escribe.
   protected readonly persona = signal<DatosPersona>(personaVacia());
@@ -433,18 +470,58 @@ export class IdentidadNueva implements OnInit {
   private readonly reloj = inject(Reloj);
   private readonly problemaDatos = computed(() => problemaPersona(this.persona(), this.reloj.ahora(), (t, n) => this.idp.porDocumento(t, n)));
   private readonly refs = inject(Refs);
-  /** Si el documento es de alguien que ya tuvo cuenta y está de baja: se le ofrece reactivarla en vez de crear otra. */
-  protected readonly deBaja = computed(() => {
+  protected readonly estadoTexto = estadoTexto;
+  protected readonly estadoTono = estadoTono;
+  /** Tipo y número ya completos y con buena forma; vacío si aún falta. */
+  protected readonly claveDoc = computed(() => {
     const d = this.persona();
-    const x = d.tipoDocumento && d.numeroDocumento ? this.idp.porDocumento(d.tipoDocumento, d.numeroDocumento) : undefined;
-    if (!x || x.estado !== 'baja') return null;
-    const yo = this.vig.actor()?.sub ?? '';
-    return {
-      i: x,
-      ver: this.seg.puede(yo, 'identidades.ver', x) ? `/admin/identidades/${this.refs.de('identidad', x.sub)}` : null,
-      reactivar: this.seg.sePuedeReactivar(x) && this.seg.puede(yo, 'identidades.reactivar', x) ? this.acc.url('reactivar', x.sub) : null,
-    };
+    return d.tipoDocumento && d.numeroDocumento && !errorDocumento(d.tipoDocumento, d.numeroDocumento) ? `${d.tipoDocumento}|${d.numeroDocumento}` : '';
   });
+  /** El documento que ya se buscó. El resto del formulario solo se abre si no es de nadie. */
+  private readonly buscado = signal('');
+  private readonly buscando = signal(false);
+  protected readonly origen = signal<'reniec' | 'sin_conexion' | 'falla' | 'no_figura' | 'no_aplica'>('no_aplica');
+  protected readonly existente = computed(() => {
+    const d = this.persona();
+    const x = this.claveDoc() && this.claveDoc() === this.buscado() && d.tipoDocumento ? this.idp.porDocumento(d.tipoDocumento, d.numeroDocumento) : undefined;
+    if (!x) return null;
+    const yo = this.vig.actor()?.sub ?? '';
+    const ver = this.seg.puede(yo, 'identidades.ver', x) ? `/admin/identidades/${this.refs.de('identidad', x.sub)}` : null;
+    const reactivar = this.seg.sePuedeReactivar(x) && this.seg.puede(yo, 'identidades.reactivar', x) ? this.acc.url('reactivar', x.sub) : null;
+    const dar = x.estado === 'activa' && this.seg.puede(yo, 'accesos.asignar', x) ? this.refs.de('identidad', x.sub) : null;
+    const nota = !ver ? 'Es de otra unidad. Un administrador de accesos puede pasarla a la tuya.' : this.seg.sePuedeReactivar(x) && !reactivar ? 'Pide a un administrador de accesos que la reactive.' : '';
+    return { i: x, ver, reactivar, dar, nota };
+  });
+  protected readonly paso = computed<'documento' | 'buscando' | 'existe' | 'nueva'>(() => (!this.claveDoc() ? 'documento' : this.buscando() ? 'buscando' : this.claveDoc() !== this.buscado() ? 'documento' : this.existente() ? 'existe' : 'nueva'));
+  protected readonly enlaceConexion = computed(() => {
+    const c = this.idp.conexionPersonas();
+    if (!this.ctx().permisos.has('cuentas')) return null;
+    return c ? `/admin/aplicativos/conexiones/${this.refs.de('cuenta', c.id)}` : '/admin/aplicativos/conexiones/nueva';
+  });
+  protected cambiarDocumento(d: DatosPersona): void {
+    this.persona.set(d);
+    this.buscando.set(false);
+    // El pasaporte no tiene un largo fijo: se busca con el botón o con Enter.
+    if (d.tipoDocumento !== 'PAS') void this.buscar();
+  }
+  protected async buscar(): Promise<void> {
+    const clave = this.claveDoc();
+    if (!clave || clave === this.buscado()) return;
+    const d = this.persona();
+    // Lo que trajo RENIEC era de otro documento: no se mezcla con el nuevo.
+    if (this.origen() === 'reniec') this.persona.update((x) => ({ ...x, nombres: '', apellidoPaterno: '', apellidoMaterno: '', sexo: '', nacimiento: '' }));
+    this.origen.set('no_aplica');
+    if (d.tipoDocumento === 'DNI' && !this.idp.porDocumento('DNI', d.numeroDocumento)) {
+      this.buscando.set(true);
+      const r = await this.seg.consultarPersona(d.numeroDocumento, this.vig.actor()!).catch(() => ({ ok: false, motivo: 'falla' }) as const);
+      if (this.claveDoc() !== clave) return;
+      this.buscando.set(false);
+      if (r.ok) this.persona.update((x) => ({ ...x, ...r.datos }));
+      this.origen.set(r.ok ? 'reniec' : r.motivo);
+    }
+    this.buscando.set(false);
+    this.buscado.set(clave);
+  }
   /** Lo que escribe la persona: nunca se rellena solo; la sugerencia se usa con un toque. */
   protected readonly usuario = signal('');
   protected readonly correo = signal('');
@@ -515,6 +592,8 @@ export class IdentidadNueva implements OnInit {
     this.b.tipo = this.tipos()[0]?.id ?? 'personal_pae';
     this.tipoSig.set(this.b.tipo);
     if (this.esOrg()) this.cambiarUnidad(this.ctx().unidad!);
+    const antes = this.borrador() ? this.borradores.leer<BorradorIdentidad>(this.borrador()!, 'identidad') : null;
+    if (antes) return this.retomar(antes);
     const previo = this.desde() ? this.borradores.leer<{ nombre?: string; unidad?: string; volver?: string }>(this.desde()!, 'identidad-previa') : null;
     if (previo) {
       if (previo.nombre) this.persona.update((d) => ({ ...d, ...separarNombre(previo.nombre!) }));
@@ -522,6 +601,21 @@ export class IdentidadNueva implements OnInit {
       // Solo se vuelve a pantallas de la propia consola.
       if (previo.volver?.startsWith('/admin/')) this.volver.set(previo.volver);
     }
+  }
+  /** Vuelve de la confirmación con todo lo que ya se había escrito. */
+  private retomar(b: BorradorIdentidad): void {
+    this.persona.set(b.persona);
+    this.buscado.set(this.claveDoc());
+    this.usuario.set(b.usuario);
+    this.correo.set(b.correo);
+    this.correoPersonal.set(b.correoPersonal ?? '');
+    this.foto.set(b.foto ?? '');
+    this.modalidad.set(b.modalidad ?? '');
+    this.cambiarTipo(b.tipo);
+    this.cambiarUnidad(b.unidad);
+    this.b.cargo = b.cargo;
+    this.cargoSig.set(b.cargo);
+    if (b.volver?.startsWith('/admin/')) this.volver.set(b.volver);
   }
   protected escribirUsuario(v: string): void {
     this.usuario.set(v.toLowerCase().replace(/\s+/g, ''));

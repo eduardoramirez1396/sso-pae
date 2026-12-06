@@ -2,7 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from './persistencia';
 import { DIA as DIA_MS, Reloj } from './reloj';
 import { Bitacora, Buzon, Notificaciones } from './externos';
-import { Actor, CambioCuenta, cambiosCuenta, CuentaPersona, exigeFactor, Idp, IP_LOCAL } from './idp';
+import { Actor, CambioCuenta, cambiosCuenta, CuentaPersona, exigeFactor, Idp, IP_LOCAL, RespuestaPersona } from './idp';
 import { decodificarJwt, Jwk, verificarFirmaJwt } from './cripto';
 import { AccionApp, Asignacion, CanalAviso, DecisionRevision, EventoAviso, OrigenAcceso, Restriccion, Tono, Delegacion, EstadoSeg, ItemRevision, RevisionAccesos, Identidad, ModuloApp, OpcionApp, OpcionPerfil, PerfilCatalogo, PermisosDelegados, ReglaAcceso, SolicitudAcceso, TipoUnidad, TipoUnidadDef, TipoUsuarioId, Unidad } from './modelo';
 import { ambitoDe, asignacionesSemilla, AUDIENCIA_API, conAbreviaturas, conectarTiposUnidad, conProvincias, delegacionesSemilla, EMISOR, ESTRUCTURAS_SEMILLA, nombreTipo, nombreTipoUnidad, PERFILES, rutasDe, siglaUnidad, solicitudesSemilla, TIPOS_USUARIO, tipoUnidadDef, todosTiposUnidad, unidadesSemilla } from './semilla';
@@ -1317,6 +1317,15 @@ export class SegApi {
       l.push({ perfil: r.perfil, ambito: amb });
     }
     return l;
+  }
+
+  /** Solo quien registra usuarios puede consultar los datos de una persona. */
+  async consultarPersona(dni: string, actor: Actor): Promise<RespuestaPersona> {
+    if (!this.puede(actor.sub, 'identidades.crear')) {
+      this.denegar(actor, 'consultar los datos de una persona');
+      throw new Error('No puedes consultar los datos de una persona.');
+    }
+    return this.idp.consultarPersona(dni, actor);
   }
 
   /** Se puede reactivar una cuenta suspendida o dada de baja (no un alta que se rechazó). */

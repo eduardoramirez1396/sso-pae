@@ -33,7 +33,7 @@ import {
   TipoUsuarioId,
   TxIngreso,
 } from './modelo';
-import { camposPersona, completarDemo, DatosPersona, VERSION_DATOS_PERSONA, datosDe, errorCorreoPersonal, errorFoto, limpiarPersona, problemaPersona } from './persona';
+import { camposPersona, completarDemo, DatosPersona, VERSION_DATOS_PERSONA, datosDe, errorCorreoPersonal, errorFoto, limpiarPersona, problemaPersona, reniecDemo } from './persona';
 import {
   AUDIENCIA_API,
   CLAVE_DEMO,
@@ -71,6 +71,8 @@ export interface DatosConexion {
 }
 
 /** De la consola o de un aplicativo registrado. */
+export type RespuestaPersona = { ok: true; datos: NonNullable<ReturnType<typeof reniecDemo>> } | { ok: false; motivo: 'sin_conexion' | 'falla' | 'no_figura' };
+
 export const APP_CONSOLA = { clientId: 'consola', nombre: 'Consola de seguridad' };
 
 export interface EstadoConexion {
@@ -913,6 +915,26 @@ export class Idp {
     if (c.estado === 'activa') this.almacen.mutar((x) => (x.cuentas.find((y) => y.id === id)!.prueba = { t: this.reloj.ahora(), ...r }));
     this.bitacora.registrar({ tipo: 'cuenta_servicio', actor: actor.nombre, actorSub: actor.sub, sujeto: `${c.id} · ${c.nombre}`, aplicativo: c.aplicativo, detalle: r.ok ? `Probó la conexión con ${c.destino ?? c.nombre}: respondió bien.` : `Probó la conexión con ${c.destino ?? c.nombre} y falló. ${r.detalle}`, resultado: r.ok ? 'ok' : 'fallido' });
     return r;
+  }
+
+  /** La conexión que trae los datos de una persona por su DNI, si hay una. */
+  conexionPersonas(): CuentaServicio | undefined {
+    const l = this.estado().cuentas.filter((c) => c.aplicativo === APP_CONSOLA.clientId && (c.consulta === 'personas' || /reniec/i.test(c.destino ?? '')));
+    return l.find((c) => c.estado === 'activa') ?? l[0];
+  }
+
+  /** Pregunta a RENIEC, por la conexión configurada, los datos de un DNI. */
+  async consultarPersona(dni: string, actor: Actor): Promise<RespuestaPersona> {
+    const c = this.conexionPersonas();
+    const e = c && this.estadoConexion(c);
+    if (!c || !e || e.id === 'desactivada') return { ok: false, motivo: 'sin_conexion' };
+    await new Promise((r) => setTimeout(r, 700));
+    const secreto = this.boveda.valor()[c.id];
+    const responde = e.id !== 'falla' && !!secreto && (await this.huella(secreto)) === c.huella;
+    const datos = responde ? reniecDemo(dni) : null;
+    const doc = `${dni.slice(0, 2)}••••${dni.slice(-2)}`;
+    this.bitacora.registrar({ tipo: 'cuenta_servicio', actor: actor.nombre, actorSub: actor.sub, sujeto: `${c.id} · ${c.nombre}`, aplicativo: c.aplicativo, detalle: `Consultó el DNI ${doc} para registrar un usuario: ${!responde ? 'no respondió' : datos ? 'trajo los datos' : 'no figura'}.`, resultado: responde ? 'ok' : 'fallido' });
+    return datos ? { ok: true, datos } : { ok: false, motivo: responde ? 'no_figura' : 'falla' };
   }
 
   // =====================================================================
