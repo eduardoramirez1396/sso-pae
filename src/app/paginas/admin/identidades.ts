@@ -1099,6 +1099,18 @@ export class IdentidadEditar implements OnInit {
               <a routerLink="/admin/accesos/dar" [queryParams]="conOrigen({ modo: 'una', persona: ref() })" class="btn-primario btn-sm"><app-icono n="llave" [tam]="15" /> Dar acceso</a>
             }
           </div>
+          @if (guiaResponsable(); as g) {
+            @if (g.listo) {
+              <div class="animar-aparecer mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-marca-200 bg-marca-50 p-3 text-[13px] text-marca-800">
+                <span><b>Ya no tiene permisos altos.</b> Ahora puedes nombrarla responsable de accesos de {{ g.unidad }}.</span>
+                <a [routerLink]="g.url.split('?')[0]" [queryParams]="consulta(g.url)" class="btn-primario btn-sm">Volver y nombrarla <app-icono n="chevron-der" [tam]="15" /></a>
+              </div>
+            } @else {
+              <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-900">
+                <b>Para nombrarla responsable de accesos:</b> toca <b>Quitar</b> en {{ g.altos.length > 1 ? 'los perfiles' : 'el perfil' }} {{ g.altos.join(' y ') }}, marcados con Permisos altos. Cuando ya no tenga ninguno, aquí te aparece el botón para volver y nombrarla.
+              </div>
+            }
+          }
           <ul class="mt-3 space-y-2">
             @for (a of asignaciones(); track a.id) {
               <li class="acceso-item">
@@ -1403,6 +1415,17 @@ export class IdentidadDetalle implements OnInit {
     const o = this.origen();
     this.ui.fijar(i.nombre, o ? [MIGA_ADMIN, ...o.migas, { t: i.nombre }] : [MIGA_ADMIN, MIGA_ID, { t: i.nombre }]);
   }
+
+  /** Si vino de Responsables de accesos: qué perfiles le impiden serlo o, si ya no tiene ninguno, el botón para volver y nombrarla. */
+  protected readonly guiaResponsable = computed(() => {
+    const o = this.origen();
+    const p = this.persona();
+    if (!o || !p || !o.url.startsWith('/admin/organizadores')) return null;
+    const altos = [...new Set(this.asignaciones().map((a) => this.seg.perfil(a.perfil)).filter((x) => x?.privilegiado).map((x) => x!.nombre))];
+    if (altos.length) return { listo: false, altos, unidad: p.unidad, url: '' };
+    if (this.seg.motivoNoOrganizador(p.sub, p.unidad)) return null;
+    return { listo: true, altos, unidad: p.unidad, url: `${o.url}${o.url.includes('?') ? '&' : '?'}nuevo=${this.ref()}` };
+  });
 
   /** Esta misma ficha, con su origen: las pantallas que se abren desde aquí vuelven a ella. */
   protected aqui(): string {
@@ -1807,7 +1830,13 @@ export class Delegar implements OnInit {
           <app-selector idCampo="o-per" [placeholder]="oficina() ? 'Busca por nombre o usuario' : 'Primero elige la unidad'" [opciones]="opcionesPersona()" [valor]="persona()" (valorChange)="persona.set($event)" [deshabilitado]="!oficina()" [invalido]="intento() && !!oficina() && !persona()" [agregar]="'Como usuario nuevo de ' + oficina() + '. Luego vuelves aquí.'" (agregado)="registrar($event)" />
           @if (oficina()) {
             @if (!candidatos().length) {
-              <p class="mt-1 text-[12px] text-amber-800">{{ sinCandidatos() }} <button type="button" class="font-semibold underline underline-offset-2" (click)="registrar('')">Registrar a alguien en {{ oficina() }}</button></p>
+              <p class="mt-1 text-[12px] text-amber-800">
+                {{ sinCandidatos() }}
+                @if (opcionesPersona().length === 1 && opcionesPersona()[0].enlace; as e) {
+                  <a class="font-semibold underline underline-offset-2" [routerLink]="e.url.split('?')[0]" [queryParams]="consultaDe(e.url)">{{ e.t }}</a> o
+                }
+                <button type="button" class="font-semibold underline underline-offset-2" (click)="registrar('')">Registrar a alguien en {{ oficina() }}</button>
+              </p>
             } @else if (intento() && !persona()) {
               <p class="error-campo">Elige a la persona.</p>
             } @else if (candidatos().length === 1) {
@@ -1898,7 +1927,7 @@ export class Organizadores implements OnInit {
     if (this.seg.esPrivilegiada(i.sub)) {
       // El cargo no cuenta: lo que bloquea son sus perfiles de seguridad, y se dicen por su nombre.
       const altos = [...new Set(this.seg.asignacionesDe(i.sub).map((a) => this.seg.perfil(a.perfil)).filter((p) => p?.privilegiado).map((p) => p!.nombre))];
-      return `Tiene permisos altos (${altos.join(' y ')}): ya administra todo. Para nombrarla, primero quítale ${altos.length > 1 ? 'esos perfiles' : 'ese perfil'} en su ficha.`;
+      return `Tiene permisos altos (${altos.join(' y ')}): ya administra todo. Para nombrarla, primero hay que quitarle ${altos.length > 1 ? 'esos perfiles' : 'ese perfil'}.`;
     }
     const d = this.seg.delegacionDe(i.sub);
     if (d && d.unidad !== this.oficina()) return `Ya es responsable de accesos de ${d.unidad}.`;
@@ -1918,9 +1947,18 @@ export class Organizadores implements OnInit {
       valor: i.sub,
       etiqueta: i.nombre,
       detalle: [i.cargo, i.usuario].filter(Boolean).join(' · '),
-      ...(no ? { bloqueo: no, grupo: hay ? 'No pueden serlo' : undefined } : {}),
+      ...(no ? { bloqueo: no, grupo: hay ? 'No pueden serlo' : undefined, ...(this.seg.esPrivilegiada(i.sub) ? { enlace: this.enlaceFicha(i.sub) } : {}) } : {}),
     }));
   });
+  /** Su ficha, con el botón para volver aquí con la misma unidad elegida. */
+  private enlaceFicha(sub: string): { t: string; url: string } {
+    const vuelta = `/admin/organizadores?unidad=${encodeURIComponent(this.oficina())}`;
+    return { t: 'Ir a su ficha para quitarlos', url: `/admin/identidades/${this.refs.de('identidad', sub)}?origen=${encodeURIComponent(vuelta)}` };
+  }
+  protected consultaDe(url: string): Record<string, string> | null {
+    const q = url.split('?')[1];
+    return q ? Object.fromEntries(new URLSearchParams(q)) : null;
+  }
   /** Solo quienes sí pueden serlo. */
   protected readonly candidatos = computed(() => this.opcionesPersona().filter((o) => !o.bloqueo));
   /** El botón se enciende solo con una unidad y una persona válida de esa unidad. */

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, model, output, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Icono } from './icono';
 
 export interface OpcionSelector {
@@ -8,6 +9,8 @@ export interface OpcionSelector {
   grupo?: string;
   /** Se ve en la lista pero no se puede elegir: es el motivo, para que nadie piense que falta. */
   bloqueo?: string;
+  /** Adónde ir para resolver el bloqueo (ruta con su consulta). */
+  enlace?: { t: string; url: string };
 }
 
 let secuencia = 0;
@@ -18,7 +21,7 @@ let secuencia = 0;
  */
 @Component({
   selector: 'app-selector',
-  imports: [Icono],
+  imports: [Icono, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'relative block', '(document:pointerdown)': 'fuera($event)' },
   template: `
@@ -105,6 +108,9 @@ let secuencia = 0;
                 }
                 @if (o.op.bloqueo) {
                   <small class="block text-[11.5px] text-amber-800">{{ o.op.bloqueo }}</small>
+                }
+                @if (o.op.enlace; as e) {
+                  <a class="mt-1 inline-flex cursor-pointer items-center gap-1 text-[12px] font-semibold text-marca-700 underline underline-offset-2 hover:text-marca-800" [routerLink]="e.url.split('?')[0]" [queryParams]="consultaDe(e.url)" (click)="$event.stopPropagation(); cerrar()">{{ e.t }} <app-icono n="chevron-der" [tam]="13" /></a>
                 }
               </span>
             </li>
@@ -226,6 +232,10 @@ export class Selector {
       { t: etiqueta.slice(i, i + t.length), m: true },
       { t: etiqueta.slice(i + t.length), m: false },
     ].filter((p) => p.t);
+  }
+  protected consultaDe(url: string): Record<string, string> | null {
+    const q = url.split('?')[1];
+    return q ? Object.fromEntries(new URLSearchParams(q)) : null;
   }
   protected esElegida(v: string): boolean {
     return this.multiple() ? this.valores().includes(v) : this.valor() === v;
