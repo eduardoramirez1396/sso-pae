@@ -276,14 +276,71 @@ queda en la bitácora.
 - El correo es un **buzón simulado** y el teléfono una **app autenticadora simulada**.
 - El reloj se puede adelantar para ver vencimientos.
 - Fuera de alcance: Clave SOL, ID Gob.pe, RENIEC, SUNAT y autorregistro.
-- Los colores (verde y naranja) están en `src/styles.css` (`--color-marca-*`, `--color-acento-*`) para cambiarlos
+- Los colores (verde y naranja) están en `src/styles/tema.css` (`--color-marca-*`, `--color-acento-*`) para cambiarlos
   por los colores oficiales del PAE.
 
 ## Estructura
 
+Cada módulo es una carpeta de `src/app/features` con todo lo suyo adentro: pantallas, piezas, modelos, servicios y
+datos. Para trabajar en Usuarios basta abrir `features/usuarios`.
+
 ```
-src/app/
-  nucleo/    idp, seg-api, OIDC cliente, cripto, bitácora, acciones con confirmación, vigilante de sesión
-  ui/        marco, tabla reutilizable, menú contextual, avisos, iconos, componentes comunes
-  paginas/   sso (ingreso), portal, apps (clientes de ejemplo), admin (consola)
+src/
+  app/
+    core/        lo que usa todo el sistema y no es de ningún módulo
+                 (almacenamiento, estado, bitácora, cripto, correo y avisos, navegación, reloj)
+    shared/      piezas de pantalla reutilizables (ui/), el dibujo del cielo y los escolares (escena/) y utilidades (utils/)
+    layout/      el marco de la consola: menú, cabecera, buscador de páginas, barra del celular y fondo
+    features/    un módulo por carpeta
+    app.routes.ts              rutas generales
+    administracion.routes.ts   rutas de la consola (/admin)
+  styles/        estilos por tema (botones, formularios, escena…); los colores, en tema.css
 ```
+
+| Módulo (`features/`) | Qué tiene |
+|---|---|
+| `autenticacion` | Ingreso, doble factor, recuperar y cambiar la contraseña, autorización OIDC y salida |
+| `sistemas` | Tus sistemas, con el comedor al pie, y elegir perfil |
+| `portal` | Mi cuenta, acceso denegado y salida |
+| `app-cliente` | Los aplicativos de ejemplo y su cliente OIDC |
+| `panel` | El Resumen de la consola |
+| `unidades` | Unidades, tipos de unidad y ubigeo |
+| `catalogos` | Catálogos generales |
+| `politicas` | Tipos de usuario y su política de ingreso, con sus versiones |
+| `aplicativos` | Aplicativos, estructura, perfiles y conexiones |
+| `usuarios` | Lista, alta, edición, importación y ficha |
+| `responsables` | Responsables de accesos y sus límites |
+| `accesos` | Lista de accesos, Dar acceso, accesos automáticos y perfiles por cargo |
+| `reemplazos` | Delegaciones temporales |
+| `solicitudes` | Solicitar acceso y Por aprobar |
+| `revisiones` | Revisión periódica de accesos |
+| `sesiones` | Sesiones activas, vigilante de la sesión y avisos de cierre |
+| `permisos` | Qué puede hacer cada persona (lo que sería el seg-api) y el guard de rutas |
+| `confirmaciones` | La pantalla de confirmación por la que pasa toda acción |
+| `bitacora`, `reportes`, `avisos` | Auditoría y notificaciones |
+| `demo` | Herramientas del prototipo (ruta oculta `/demo`) |
+
+Dentro de un módulo:
+
+```
+features/usuarios/
+  pages/         una carpeta por pantalla; lo que solo usa esa pantalla va en su misma carpeta
+  components/    piezas que usan dos o más pantallas
+  models/        tipos e interfaces (*.model.ts)
+  services/      lógica y datos (*.service.ts)
+  data/          listas fijas (*.data.ts) y datos de ejemplo (*.semilla.ts)
+  utils/         funciones puras (*.util.ts)
+  usuarios.routes.ts
+```
+
+**Reglas del código**
+- Un componente por archivo, con su plantilla en un `.html` al lado (las muy cortas van en el mismo archivo). Todos son
+  standalone y `OnPush`.
+- Estado con signals (`signal`, `computed`, `linkedSignal`), `input()` y `output()`, e `inject()` en lugar del constructor.
+  Las pantallas grandes tienen su propio `*.store.ts`, que nace y muere con la pantalla.
+- TypeScript estricto y sin `any`. Los tipos van en `models/`, no mezclados con la lógica.
+- `core` y `shared` no dependen de los módulos; solo `core/estado` usa sus tipos para describir lo que se guarda.
+- Cada pantalla se carga recién cuando se abre (`loadComponent` y `loadChildren`).
+- Importaciones con alias: `@core`, `@shared`, `@layout` y `@features`. Dentro del mismo módulo, rutas relativas.
+- Lo que cambia datos se valida dos veces: en el formulario, mientras se escribe, y en el servicio.
+- Formato con Prettier: `npm run format`.
