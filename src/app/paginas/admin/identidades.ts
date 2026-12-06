@@ -1054,6 +1054,29 @@ export class IdentidadEditar implements OnInit {
         <p class="aviso-peligro mt-4"><app-icono n="candado" /><span>Bloqueada {{ i.bloqueadaEn ? rel(i.bloqueadaEn) : '' }} porque escribió mal su contraseña varias veces. La desbloquea el oficial de seguridad. Si además la olvidó, puede crear una nueva desde el ingreso, o usa Reiniciar contraseña.</span></p>
       }
 
+      @if (guia(); as g) {
+        @if (g.listo) {
+          <div class="animar-aparecer mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-marca-200 bg-marca-50 p-3 text-[13px] text-marca-800">
+            <span><b>Listo.</b> {{ g.texto }}</span>
+            <a [routerLink]="g.url.split('?')[0]" [queryParams]="consulta(g.url)" class="btn-primario btn-sm">{{ g.boton }} <app-icono n="chevron-der" [tam]="15" /></a>
+          </div>
+        } @else {
+          <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-900">
+            <b>Para {{ g.meta }}:</b>
+            @if (g.pasos.length === 1) {
+              {{ g.pasos[0] }}
+            } @else {
+              <ol class="mt-1 list-decimal space-y-0.5 pl-5">
+                @for (p of g.pasos; track p) {
+                  <li>{{ p }}</li>
+                }
+              </ol>
+            }
+            <span class="mt-1 block text-[12px] text-amber-800">Cuando esté resuelto, aquí te aparece el botón para volver.</span>
+          </div>
+        }
+      }
+
       <!-- Sus datos: una franja que usa todo el ancho -->
       <section class="tarjeta mt-5 flex flex-col gap-4 p-4 md:flex-row md:items-center" aria-label="Datos de la cuenta">
         <div class="flex items-center gap-3 md:w-60 md:shrink-0 md:self-start">
@@ -1099,18 +1122,6 @@ export class IdentidadEditar implements OnInit {
               <a routerLink="/admin/accesos/dar" [queryParams]="conOrigen({ modo: 'una', persona: ref() })" class="btn-primario btn-sm"><app-icono n="llave" [tam]="15" /> Dar acceso</a>
             }
           </div>
-          @if (guiaResponsable(); as g) {
-            @if (g.listo) {
-              <div class="animar-aparecer mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-marca-200 bg-marca-50 p-3 text-[13px] text-marca-800">
-                <span><b>Ya no tiene permisos altos.</b> Ahora puedes nombrarla responsable de accesos de {{ g.unidad }}.</span>
-                <a [routerLink]="g.url.split('?')[0]" [queryParams]="consulta(g.url)" class="btn-primario btn-sm">Volver y nombrarla <app-icono n="chevron-der" [tam]="15" /></a>
-              </div>
-            } @else {
-              <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-900">
-                <b>Para nombrarla responsable de accesos:</b> toca <b>Quitar</b> en {{ g.altos.length > 1 ? 'los perfiles' : 'el perfil' }} {{ g.altos.join(' y ') }}, marcados con Permisos altos. Cuando ya no tenga ninguno, aquí te aparece el botón para volver y nombrarla.
-              </div>
-            }
-          }
           <ul class="mt-3 space-y-2">
             @for (a of asignaciones(); track a.id) {
               <li class="acceso-item">
@@ -1416,15 +1427,37 @@ export class IdentidadDetalle implements OnInit {
     this.ui.fijar(i.nombre, o ? [MIGA_ADMIN, ...o.migas, { t: i.nombre }] : [MIGA_ADMIN, MIGA_ID, { t: i.nombre }]);
   }
 
-  /** Si vino de Responsables de accesos: qué perfiles le impiden serlo o, si ya no tiene ninguno, el botón para volver y nombrarla. */
-  protected readonly guiaResponsable = computed(() => {
+  /**
+   * Si se llegó aquí desde un selector para resolver lo que bloquea a esta persona (la pantalla de origen la lleva
+   * elegida), qué falta hacer o, si ya está resuelto, el botón para volver.
+   */
+  protected readonly guia = computed(() => {
     const o = this.origen();
     const p = this.persona();
-    if (!o || !p || !o.url.startsWith('/admin/organizadores')) return null;
-    const altos = [...new Set(this.asignaciones().map((a) => this.seg.perfil(a.perfil)).filter((x) => x?.privilegiado).map((x) => x!.nombre))];
-    if (altos.length) return { listo: false, altos, unidad: p.unidad, url: '' };
-    if (this.seg.motivoNoOrganizador(p.sub, p.unidad)) return null;
-    return { listo: true, altos, unidad: p.unidad, url: `${o.url}${o.url.includes('?') ? '&' : '?'}nuevo=${this.ref()}` };
+    if (!o || !p) return null;
+    const q = this.consulta(o.url) ?? {};
+    if (!Object.values(q).includes(this.ref())) return null;
+    const ruta = o.url.split('?')[0];
+    const resp = ruta === '/admin/organizadores';
+    const suplente = ruta === '/admin/accesos/reemplazos' && q['suplente'] === this.ref();
+    const titular = ruta === '/admin/accesos/reemplazos' && !suplente;
+    if (!resp && !suplente && !titular) return null;
+    const meta = resp ? 'nombrarla responsable de accesos' : suplente ? 'que haga el reemplazo' : 'que preste sus accesos en un reemplazo';
+    const puede = (x: Permiso) => this.seg.puede(this.actor(), x, p);
+    const pasos: string[] = [];
+    if (p.estado === 'suspendida') pasos.push(puede('identidades.reactivar') ? 'Toca Reactivar, arriba a la derecha.' : 'Pídele al oficial de seguridad que reactive su cuenta.');
+    if (p.estado === 'pendiente') pasos.push(puede('identidades.aprobar') ? 'Toca Aprobar alta, arriba a la derecha.' : 'Pídele a un administrador de accesos que apruebe su alta.');
+    if (resp) {
+      const altos = [...new Set(this.asignaciones().map((a) => this.seg.perfil(a.perfil)).filter((x) => x?.privilegiado).map((x) => x!.nombre))];
+      if (altos.length) pasos.push(this.puedeAcceso() ? `Toca Quitar en ${altos.length > 1 ? 'los perfiles' : 'el perfil'} ${altos.join(' y ')}, marcados con Permisos altos.` : `Pídele al oficial de seguridad que le quite ${altos.join(' y ')}.`);
+      const d = this.delegacion();
+      if (d && d.unidad !== p.unidad) pasos.push(`Toca Revocar en el recuadro Responsable de accesos de la unidad: hoy lo es de ${d.unidad}.`);
+    }
+    if (pasos.length) return { listo: false, meta, pasos, url: o.url, texto: '', boton: '' };
+    if (resp && (this.seg.motivoNoOrganizador(p.sub, p.unidad) || this.delegacion())) return null;
+    if (titular && !this.seg.prestables(p.sub).length) return null;
+    const texto = resp ? `Ya puedes nombrarla responsable de accesos de ${p.unidad}.` : 'Su cuenta ya está activa: vuelve y queda elegida en el reemplazo.';
+    return { listo: true, meta, pasos, url: o.url, texto, boton: resp ? 'Volver y nombrarla' : 'Volver al reemplazo' };
   });
 
   /** Esta misma ficha, con su origen: las pantallas que se abren desde aquí vuelven a ella. */
@@ -1920,23 +1953,33 @@ export class Organizadores implements OnInit {
   /** Personal del PAE de la unidad elegida (sin las cuentas dadas de baja). */
   private readonly deLaUnidad = computed(() => this.idp.identidades().filter((i) => i.tipo === 'personal_pae' && i.estado !== 'baja' && !!this.oficina() && i.unidad === this.oficina()));
   /** Por qué alguien de la unidad no puede ser responsable de accesos; null si puede. */
-  private porQueNo(i: Identidad, ya: Set<string>): string | null {
+  /** Por qué alguien de la unidad no puede ser responsable de accesos y, si tiene arreglo, adónde ir; null si puede. */
+  private porQueNo(i: Identidad, ya: Set<string>): { no: string; enlace?: { t: string; url: string } } | null {
+    const u = this.oficina();
+    // Al volver de su ficha, la persona queda elegida si ya puede serlo.
+    const vuelta = `/admin/organizadores?unidad=${encodeURIComponent(u)}&nuevo=${this.origenes.ref(i.sub)}`;
     const c = cuentaNoActiva(i);
-    if (c) return c;
-    if (ya.has(i.sub)) return 'Ya es responsable de accesos de esta unidad: usa Cambiar abajo.';
+    if (c) return { no: c, enlace: this.origenes.enlaceCuenta(i, vuelta) };
+    if (ya.has(i.sub)) {
+      const aqui = `/admin/organizadores?unidad=${encodeURIComponent(u)}`;
+      return { no: 'Ya es responsable de accesos de esta unidad.', enlace: { t: 'Cambiar sus límites', url: `${this.origenes.ficha(i.sub)}/delegar?unidad=${encodeURIComponent(u)}&origen=${encodeURIComponent(aqui)}` } };
+    }
     if (this.seg.esPrivilegiada(i.sub)) {
       // El cargo no cuenta: lo que bloquea son sus perfiles de seguridad, y se dicen por su nombre.
       const altos = [...new Set(this.seg.asignacionesDe(i.sub).map((a) => this.seg.perfil(a.perfil)).filter((p) => p?.privilegiado).map((p) => p!.nombre))];
-      return `Tiene permisos altos (${altos.join(' y ')}): ya administra todo. Para nombrarla, primero hay que quitarle ${altos.length > 1 ? 'esos perfiles' : 'ese perfil'}.`;
+      return {
+        no: `Tiene permisos altos (${altos.join(' y ')}): ya administra todo. Para nombrarla, primero hay que quitarle ${altos.length > 1 ? 'esos perfiles' : 'ese perfil'}.`,
+        enlace: this.origenes.resolverEnFicha(i.sub, `Ir a su ficha para ${altos.length > 1 ? 'quitarlos' : 'quitarlo'}`, vuelta),
+      };
     }
     const d = this.seg.delegacionDe(i.sub);
-    if (d && d.unidad !== this.oficina()) return `Ya es responsable de accesos de ${d.unidad}.`;
-    const m = this.seg.motivoNoOrganizador(i.sub, this.oficina());
-    if (m) return m;
-    if (!this.seg.puede(this.actor(), 'delegaciones', i)) return 'No tienes permiso para nombrarla.';
+    if (d && d.unidad !== u) return { no: `Ya es responsable de accesos de ${d.unidad}.`, enlace: this.origenes.resolverEnFicha(i.sub, 'Ir a su ficha para revocar esa', vuelta) };
+    const m = this.seg.motivoNoOrganizador(i.sub, u);
+    if (m) return { no: m };
+    if (!this.seg.puede(this.actor(), 'delegaciones', i)) return { no: 'No tienes permiso para nombrarla.' };
     return null;
   }
-  /** Todos los de la unidad: quienes pueden serlo primero; los demás se ven apagados con su motivo. */
+  /** Todos los de la unidad: quienes pueden serlo primero; los demás se ven apagados con su motivo y, si lo hay, el camino para resolverlo. */
   protected readonly opcionesPersona = computed<OpcionSelector[]>(() => {
     const ya = new Set(this.vigentes().map((d) => d.sub));
     const l = this.deLaUnidad()
@@ -1947,14 +1990,9 @@ export class Organizadores implements OnInit {
       valor: i.sub,
       etiqueta: i.nombre,
       detalle: [i.cargo, i.usuario].filter(Boolean).join(' · '),
-      ...(no ? { bloqueo: no, grupo: hay ? 'No pueden serlo' : undefined, ...(this.seg.esPrivilegiada(i.sub) ? { enlace: this.enlaceFicha(i.sub) } : {}) } : {}),
+      ...(no ? { bloqueo: no.no, grupo: hay ? 'No pueden serlo' : undefined, ...(no.enlace ? { enlace: no.enlace } : {}) } : {}),
     }));
   });
-  /** Su ficha, con el botón para volver aquí con la misma unidad elegida. */
-  private enlaceFicha(sub: string): { t: string; url: string } {
-    const vuelta = `/admin/organizadores?unidad=${encodeURIComponent(this.oficina())}`;
-    return { t: 'Ir a su ficha para quitarlos', url: `/admin/identidades/${this.refs.de('identidad', sub)}?origen=${encodeURIComponent(vuelta)}` };
-  }
   protected consultaDe(url: string): Record<string, string> | null {
     const q = url.split('?')[1];
     return q ? Object.fromEntries(new URLSearchParams(q)) : null;

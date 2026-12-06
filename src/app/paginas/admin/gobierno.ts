@@ -526,6 +526,9 @@ type FilaReemplazo = Asignacion & { vigencia: 'vigente' | 'por_vencer' | 'vencid
   `,
 })
 export class ReemplazosPagina extends Base implements OnInit {
+  /** Al volver de la ficha de alguien: el formulario se abre con quien ya se puede elegir. */
+  readonly titularQ = input<string | undefined>(undefined, { alias: 'titular' });
+  readonly suplenteQ = input<string | undefined>(undefined, { alias: 'suplente' });
   protected readonly PLAZOS = [7, 15, 30];
   protected readonly IDEAS = ['Vacaciones del titular.', 'Licencia por salud del titular.', 'Comisión de servicio fuera de la unidad.', 'Capacitación del titular durante la semana.', 'Encargatura de funciones por memorando de la jefatura.'];
   protected readonly vista = signal<'vigentes' | 'vencidas'>('vigentes');
@@ -574,7 +577,10 @@ export class ReemplazosPagina extends Base implements OnInit {
       })
       .sort((a, b) => Number(!!a.no) - Number(!!b.no));
     const hay = l.some((x) => !x.no);
-    return l.map(({ i, no }) => ({ valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.unidad].filter(Boolean).join(' · '), ...(no ? { bloqueo: no, grupo: hay ? 'No pueden prestar' : undefined } : {}) }));
+    return l.map(({ i, no }) => {
+      const enlace = no ? this.origenes.enlaceCuenta(i, `/admin/accesos/reemplazos?titular=${this.origenes.ref(i.sub)}`) : undefined;
+      return { valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.unidad].filter(Boolean).join(' · '), ...(no ? { bloqueo: no, grupo: hay ? 'No pueden prestar' : undefined, ...(enlace ? { enlace } : {}) } : {}) };
+    });
   });
   protected readonly opcionesSuplente = computed<OpcionSelector[]>(() => {
     const t = this.idp.identidad(this.titular());
@@ -585,7 +591,8 @@ export class ReemplazosPagina extends Base implements OnInit {
       .map((i) => {
         const no = i.sub === this.yo() ? 'Eres tú: no puedes prestarte accesos; lo hace otro administrador.' : cuentaNoActiva(i);
         const grupo = no ? 'No pueden reemplazarlo' : t && i.unidad === t.unidad ? `De ${t.unidad}` : 'Otras unidades';
-        return { valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.unidad].filter(Boolean).join(' · '), grupo, ...(no ? { bloqueo: no } : {}) };
+        const enlace = no && i.sub !== this.yo() ? this.origenes.enlaceCuenta(i, `/admin/accesos/reemplazos?titular=${this.origenes.ref(this.titular())}&suplente=${this.origenes.ref(i.sub)}`) : undefined;
+        return { valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.unidad].filter(Boolean).join(' · '), grupo, ...(no ? { bloqueo: no, ...(enlace ? { enlace } : {}) } : {}) };
       })
       .sort((x, y) => orden(x.grupo) - orden(y.grupo));
   });
@@ -596,6 +603,16 @@ export class ReemplazosPagina extends Base implements OnInit {
 
   ngOnInit(): void {
     this.ui.fijar('Accesos · Reemplazos', [MIGA_ADMIN, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Reemplazos' }]);
+    if (!this.puedeCrear() || (!this.titularQ() && !this.suplenteQ())) return;
+    this.abierto.set(true);
+    const elegible = (l: OpcionSelector[], ref?: string) => {
+      const sub = this.refs.resolver('identidad', ref);
+      return sub && l.some((o) => o.valor === sub && !o.bloqueo) ? sub : '';
+    };
+    const t = elegible(this.opcionesTitular(), this.titularQ());
+    if (t) this.elegirTitular(t);
+    const s = t ? elegible(this.opcionesSuplente(), this.suplenteQ()) : '';
+    if (s) this.suplente.set(s);
   }
   protected estadoDe(aid: string) {
     return this.revision().find((x) => x.aid === aid);

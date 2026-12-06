@@ -90,6 +90,28 @@ export class Origenes {
     return `${url}${url.includes('?') ? '&' : '?'}volver=${encodeURIComponent(this.aqui())}`;
   }
 
+  /** Ruta de la ficha de una persona. */
+  ficha(sub: string): string {
+    return `/admin/identidades/${this.refs.de('identidad', sub)}`;
+  }
+  /** Su referencia corta, para dejarla elegida al volver. */
+  ref(sub: string): string {
+    return this.refs.de('identidad', sub);
+  }
+  /**
+   * Enlace a la ficha para resolver lo que bloquea a una persona en un selector. `vuelta` es la pantalla de
+   * origen con la persona ya elegida: la ficha la usa para su botón Volver y, cuando ya no hay bloqueo, para su guía.
+   */
+  resolverEnFicha(sub: string, t: string, vuelta: string): { t: string; url: string } {
+    return { t, url: `${this.ficha(sub)}?origen=${encodeURIComponent(vuelta)}` };
+  }
+  /** Si la cuenta no está activa, el enlace para reactivarla o aprobar su alta. */
+  enlaceCuenta(i: { sub: string; estado: string }, vuelta: string): { t: string; url: string } | undefined {
+    if (i.estado === 'suspendida') return this.resolverEnFicha(i.sub, 'Ir a su ficha para reactivarla', vuelta);
+    if (i.estado === 'pendiente') return this.resolverEnFicha(i.sub, 'Ir a su ficha para aprobar su alta', vuelta);
+    return undefined;
+  }
+
   /** Abre la ficha de una persona recordando de dónde se vino. */
   verPersona(sub: string): void {
     void this.router.navigate(['/admin/identidades', this.refs.de('identidad', sub)], { queryParams: { origen: this.lateral() } });
