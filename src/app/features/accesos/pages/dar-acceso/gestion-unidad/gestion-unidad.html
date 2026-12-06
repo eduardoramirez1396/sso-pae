@@ -1,11 +1,11 @@
 @let p = acceso.personaUna()!;
 <section class="tarjeta tarjeta-cuerpo" aria-labelledby="gu-t">
   <h2 id="gu-t" class="seccion-titulo flex items-center gap-2">
-    <span class="paso-num">{{ acceso.paraUna() ? 3 : 4 }}</span> ¿Será responsable de accesos de su unidad?
+    <span class="paso-num">{{ acceso.respArriba() ? 1 : 4 }}</span> ¿Será responsable de accesos de su unidad?
   </h2>
   <p class="mt-1 text-[12.5px] text-tenue">
     Opcional. Si marcas algo, {{ p.nombre }} podrá atender a sus compañeros de {{ p.unidad }} sin esperar a tecnología, solo con lo que
-    marques aquí. Si no marcas nada, solo recibe el acceso de arriba.
+    marques aquí. Si no marcas nada, solo recibe los perfiles que elijas {{ acceso.respArriba() ? 'abajo' : 'arriba' }}.
   </p>
 
   @if (acceso.bloqueoResp(); as m) {

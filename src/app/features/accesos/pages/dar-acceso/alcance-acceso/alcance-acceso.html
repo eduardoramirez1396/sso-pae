@@ -1,6 +1,6 @@
 <section class="tarjeta tarjeta-cuerpo">
   <h2 class="seccion-titulo flex items-center gap-2">
-    <span class="paso-num">{{ acceso.paraUna() ? 2 : 3 }}</span> ¿Dónde aplica y hasta cuándo?
+    <span class="paso-num">{{ acceso.paraUna() ? (acceso.respArriba() ? 3 : 2) : 3 }}</span> ¿Dónde aplica y hasta cuándo?
   </h2>
   <div class="mt-3 grid gap-4 md:grid-cols-2">
     <div>

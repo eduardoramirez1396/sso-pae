@@ -7,7 +7,11 @@
   } @else {
     <app-encabezado
       [titulo]="'Dar acceso a ' + i.nombre"
-      sub="Dos preguntas: qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar." />
+      [sub]="
+        acceso.respArriba()
+          ? 'Tres preguntas: qué podrá hacer con su gente, qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar.'
+          : 'Dos preguntas: qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar.'
+      " />
   }
 } @else {
   <app-encabezado
@@ -27,6 +31,9 @@
     @if (acceso.paraUna()) {
       <app-persona-elegida />
     }
+    @if (acceso.respArriba()) {
+      <app-gestion-unidad />
+    }
     <app-elegir-perfiles />
 
     @if (!acceso.paraUna()) {
@@ -35,7 +42,7 @@
 
     <app-alcance-acceso />
 
-    @if (acceso.puedeNombrar()) {
+    @if (acceso.puedeNombrar() && !acceso.respArriba()) {
       <app-gestion-unidad />
     }
   </div>

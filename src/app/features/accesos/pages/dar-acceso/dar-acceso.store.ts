@@ -75,6 +75,8 @@ export class DarAccesoStore {
     const p = this.personaUna();
     return !!p && !this.esOrg() && this.permisosService.puede(this.yo(), 'delegaciones', p);
   });
+  /** Con la persona ya elegida, lo que podrá hacer se pregunta primero, antes de los aplicativos. */
+  readonly respArriba = computed(() => this.puedeNombrar() && !!this.paraUna());
   readonly delegacionPrevia = computed(() => {
     const p = this.personaUna();
     return p ? this.responsablesService.delegacionDe(p.sub) : undefined;
