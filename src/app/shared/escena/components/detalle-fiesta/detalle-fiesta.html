@@ -1,0 +1,29 @@
+<svg:g>
+  @if (fiesta() === 'patrias') {
+    <g transform="translate(-22 -32)">
+      <path d="M-4 4 L-8 19 L-3 16 L0 20 L2 5Z" fill="#e01020" />
+      <path d="M4 4 L8 19 L3 16 L0 20 L-2 5Z" fill="#fff" stroke="#e3c9cb" />
+      <circle r="8" fill="#e01020" />
+      <circle r="5.4" fill="#fff" />
+      <circle r="2.7" fill="#e01020" />
+    </g>
+  }
+  @if (flor(); as color) {
+    <g [attr.transform]="alReves() ? 'scale(-1 1)' : null">
+      <path d="M36 -20 Q52 -26 48 -50" class="manga" [attr.stroke]="manga()" />
+      <path d="M47 -58 Q45 -72 46 -84" fill="none" stroke="#2f9e5c" stroke-width="3" stroke-linecap="round" />
+      <path d="M46 -70 q9 -2 11 -10 q-10 0 -11 10Z" fill="#2f9e5c" />
+      <circle cx="47" cy="-57" r="7.6" [attr.fill]="piel()" />
+      <g transform="translate(46 -90)">
+        <g [attr.fill]="color">
+          <circle cy="-7" r="6" />
+          <circle cx="7" cy="-2" r="6" />
+          <circle cx="4" cy="6" r="6" />
+          <circle cx="-4" cy="6" r="6" />
+          <circle cx="-7" cy="-2" r="6" />
+        </g>
+        <circle r="4.2" fill="#ffd45c" />
+      </g>
+    </g>
+  }
+</svg:g>

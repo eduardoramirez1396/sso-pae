@@ -1,6 +1,6 @@
 export type Traje = 'sierra' | 'cusco' | 'selva' | 'marinera' | 'chalan' | 'puno';
 
-export type Brazo = 'abajo' | 'saluda' | 'senala';
+export type Brazo = 'abajo' | 'saluda' | 'senala' | 'festeja';
 
 export interface Personaje {
   piel: string;
@@ -17,5 +17,6 @@ export interface Personaje {
 export interface Escolar extends Personaje {
   x: number;
   come: boolean;
+  manga?: string;
   plato: 'arroz' | 'sopa' | 'fruta';
 }

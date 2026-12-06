@@ -18,7 +18,7 @@
     class="vt-contenido sobre-escena relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 pt-24 pb-8 sm:px-6 sm:pt-10 sm:pb-10">
     <ng-content />
   </main>
-  <app-comedor [luces]="oscuro()" [lluvia]="lluvia()" />
+  <app-comedor [luces]="oscuro()" [lluvia]="lluvia()" [saluda]="saluda()" />
   @if (lluvia()) {
     <app-lluvia animate.leave="se-va" />
   }

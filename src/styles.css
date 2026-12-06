@@ -13,6 +13,7 @@
 @import './styles/escena/personajes.css';
 @import './styles/escena/cielo.css';
 @import './styles/escena/fondo-consola.css';
+@import './styles/escena/momentos.css';
 @import './styles/disposicion.css';
 @import './styles/ficha-usuario.css';
 @import './styles/marco.css';

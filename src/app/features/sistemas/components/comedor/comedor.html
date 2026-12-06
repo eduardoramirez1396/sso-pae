@@ -6,6 +6,9 @@
     d="M352 66 L312 96 L334 92 L350 102 L368 90 L392 94Z M860 92 L824 120 L846 114 L862 124 L880 112 L896 114Z M1330 88 L1292 118 L1314 112 L1332 122 L1350 110 L1364 115Z"
     class="p-nieve" />
   <path d="M0 220 Q200 150 430 204 T880 196 T1290 204 T1600 182 V300 H0Z" class="p-colina" />
+  @if (visitasStore.actual() === 'llama') {
+    <g app-llama (termino)="visitasStore.terminar()"></g>
+  }
 
   <g transform="translate(150 132)">
     <path d="M128 -42 V36" stroke="#8b93a7" stroke-width="3" stroke-linecap="round" />
@@ -26,6 +29,18 @@
     <circle cy="-70" r="34" class="p-copa1" />
     <circle cx="24" cy="-54" r="22" class="p-copa1" />
     <circle cx="-24" cy="-52" r="20" class="p-copa1" />
+    @if (fiesta() === 'navidad') {
+      @for (b of bolas; track b.x; let i = $index) {
+        <circle
+          class="foco-navidad"
+          [attr.cx]="b.x"
+          [attr.cy]="b.y"
+          r="4.6"
+          [attr.fill]="colores[i % colores.length]"
+          [style.animation-delay]="-i * 0.9 + 's'" />
+      }
+      <path d="M0 -124 L4.6 -113 L16 -112 L7 -104.6 L10 -93 L0 -99.4 L-10 -93 L-7 -104.6 L-16 -112 L-4.6 -113Z" fill="#ffc83d" />
+    }
   </g>
   <g transform="translate(1432 244)">
     <rect x="-4" y="-34" width="8" height="34" rx="3" class="p-tronco" />
@@ -42,27 +57,17 @@
 
   <path d="M0 246 Q400 226 800 238 T1600 236 V300 H0Z" class="p-suelo" />
 
-  @if (luces()) {
-    <g class="guirnalda">
-      <defs>
-        <radialGradient id="luz-foco">
-          <stop offset=".1" stop-color="#ffd977" stop-opacity=".75" />
-          <stop offset="1" stop-color="#ffd977" stop-opacity="0" />
-        </radialGradient>
-      </defs>
-      <path d="M338 252 V34 M1262 252 V34" stroke="#8a6a4c" stroke-width="6" stroke-linecap="round" />
-      <path d="M338 38 Q800 92 1262 38" fill="none" stroke="#77729a" stroke-width="2" />
-      @for (f of focos; track f.x; let i = $index) {
-        <g [attr.transform]="'translate(' + f.x + ' ' + f.y + ')'">
-          <circle class="resplandor" cy="7" r="30" fill="url(#luz-foco)" [style.animation-delay]="-i * 0.6 + 's'" />
-          <path d="M-2.5 -2 h5 v4 h-5z" fill="#2b2f4d" />
-          <circle cy="7" r="5" fill="#ffe9a8" />
-        </g>
-      }
-    </g>
+  @if (conGuirnalda()) {
+    <g app-guirnalda [luces]="luces()" [fiesta]="fiesta()"></g>
   }
 
   <g app-mesa [paraguas]="lluvia()"></g>
+  @if (saludando()) {
+    <g app-saludo (termino)="saludando.set(false)"></g>
+  }
+  @if (visitasStore.actual() === 'colibri') {
+    <g app-colibri (termino)="visitasStore.terminar()"></g>
+  }
   <path d="M0 294 Q800 286 1600 294 V300 H0Z" class="p-suelo" />
   @if (luces()) {
     @for (l of luciernagas; track l.x; let i = $index) {

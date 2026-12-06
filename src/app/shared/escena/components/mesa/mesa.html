@@ -1,4 +1,10 @@
 <svg:g>
+  @if (fiesta() === 'maestro') {
+    <g transform="translate(800 168)">
+      <path d="M-38 0 H38 V64 H-38Z" [attr.fill]="maestra.ropa" />
+      <g app-busto [persona]="maestra"></g>
+    </g>
+  }
   @for (n of escolares; track n.x; let i = $index) {
     <g [attr.transform]="'translate(' + n.x + ' 222)'">
       <g class="tocable" [attr.data-n]="i" (click)="alegrar(i)">
@@ -13,6 +19,15 @@
           </g>
         </g>
         <g app-busto [persona]="n"></g>
+        @if (fiesta(); as f) {
+          <g
+            app-detalle-fiesta
+            [fiesta]="f"
+            [piel]="n.piel"
+            [manga]="mangas[i]"
+            [flor]="f === 'maestro' ? flores[i] : undefined"
+            [alReves]="i > 2"></g>
+        }
         <g class="paraguas mano" [class.abierto]="paraguas()" [style.--i]="i">
           <circle cx="-34" cy="-9" r="7.4" [attr.fill]="n.piel" />
         </g>
@@ -27,7 +42,10 @@
   @for (n of escolares; track n.x; let i = $index) {
     <g [attr.transform]="'translate(' + n.x + ' 222)'">
       <ellipse cy="24" rx="31" ry="8" fill="#000" opacity=".07" />
-      @switch (n.plato) {
+      @switch (fiesta() === 'navidad' ? 'paneton' : n.plato) {
+        @case ('paneton') {
+          <g app-paneton></g>
+        }
         @case ('arroz') {
           <ellipse cy="20" rx="31" ry="8.5" fill="#fff" />
           <path d="M-22 19 Q-16 3 -2 6 Q4 10 4 20 Q-10 24 -22 19Z" fill="#fff6dc" />
@@ -53,14 +71,23 @@
         }
       }
       <g transform="translate(56 0)">
-        <path d="M-9 -4 H9 L7 24 H-7Z" fill="#dff0fa" />
-        <path d="M-8.4 3 H8.4 L7 24 H-7Z" fill="#fff" />
+        @if (fiesta() !== 'navidad') {
+          <path d="M-9 -4 H9 L7 24 H-7Z" fill="#dff0fa" />
+          <path d="M-8.4 3 H8.4 L7 24 H-7Z" fill="#fff" />
+        } @else if (!n.come) {
+          <g app-taza></g>
+          <path class="vapor" [style.animation-delay]="i * 0.6 + 's'" d="M0 -6 q-5 -7 0 -13 q5 -6 0 -13" />
+        }
       </g>
-      @if (n.come) {
+      @if (n.come && !(fiesta() === 'maestro' && flores[i])) {
         <g [attr.data-n]="i">
           <g class="cuchara" [style.animation-delay]="i * 0.7 + 's'">
-            <path d="M14 -42 L5 -62" stroke="#9aa3b5" stroke-width="3" stroke-linecap="round" />
-            <ellipse cx="4" cy="-65" rx="4.4" ry="3.4" fill="#9aa3b5" />
+            @if (fiesta() === 'navidad') {
+              <g transform="translate(3 -64)"><g app-taza></g></g>
+            } @else {
+              <path d="M14 -42 L5 -62" stroke="#9aa3b5" stroke-width="3" stroke-linecap="round" />
+              <ellipse cx="4" cy="-65" rx="4.4" ry="3.4" fill="#9aa3b5" />
+            }
             <path
               d="M34 -18 Q50 4 34 -4 L17 -34"
               fill="none"

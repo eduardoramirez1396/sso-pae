@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
-import { COLORES_MANGA, COLORES_PARAGUAS, ESCOLARES } from '../../data/mesa.data';
+import { COLORES_MANGA, COLORES_PARAGUAS, ESCOLARES, FLORES_MAESTRA, MAESTRA } from '../../data/mesa.data';
+import { fiestaActual } from '../../utils/fiesta.util';
 import { mecer } from '../../utils/mecer.util';
 import { Busto } from '../busto/busto';
+import { DetalleFiesta } from '../detalle-fiesta/detalle-fiesta';
+import { Paneton } from '../paneton/paneton';
+import { Taza } from '../taza/taza';
 
 @Component({
   selector: '[app-mesa]',
-  imports: [Busto],
+  imports: [Busto, DetalleFiesta, Paneton, Taza],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mesa.html',
 })
@@ -17,6 +21,9 @@ export class Mesa {
   protected readonly telas = COLORES_PARAGUAS;
   protected readonly mangas = COLORES_MANGA;
   protected readonly escolares = ESCOLARES;
+  protected readonly maestra = MAESTRA;
+  protected readonly flores = FLORES_MAESTRA;
+  protected readonly fiesta = fiestaActual();
 
   protected alegrar(i: number): void {
     this.el.querySelectorAll(`[data-n="${i}"]`).forEach((g) => mecer(g, 3, 1500));

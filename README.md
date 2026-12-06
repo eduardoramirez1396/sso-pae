@@ -93,6 +93,18 @@ factor obligatorio, firmada por Sistema.
   perfiles en cada uno; la consola de seguridad es uno más. También dice cuándo y desde dónde fue su ingreso anterior.
   Solo salen los activos: uno desactivado no se muestra hasta que se vuelva a activar. El que se usa solo en el celular
   se ve, pero no se abre.
+  Al entrar, los niños levantan la mano una vez. Cada dos minutos y medio pasa una visita, nunca dos a la vez: una llama por
+  la colina o un colibrí que llega a la flor (de noche y con lluvia, solo la llama). Para verlas sin esperar:
+  `/sistemas?visita=llama` o `colibri`.
+- **Fechas especiales**: el dibujo cambia solo, también en el fondo de la consola. Las fechas están en
+  `shared/escena/data/fiestas.data.ts`. Para ver una antes: `/sistemas?fiesta=navidad` (o `maestro`, `patrias`, `ninguna`).
+
+  | Fiesta | Cuándo | Qué cambia |
+  |---|---|---|
+  | Día del Maestro | 1 al 7 de julio | Llega la maestra y le dan flores |
+  | Fiestas Patrias | 15 al 31 de julio | Banderines y escarapelas |
+  | Navidad | 8 al 26 de diciembre | Chocolate, panetón, luces y árbol con adornos |
+
 - **Elegir perfil** (`/perfil?sistema=…`): el perfil va con el sistema. Se pide recién al entrar a uno y solo si la
   persona tiene varios en él. Para cambiar de perfil o de sistema se vuelve a Sistemas, desde la barra superior.
 - **Solicitar acceso** (`/solicitudes`): quien ya tiene cuenta pide un perfil (aplicativo, perfil, ámbito y para qué)
@@ -177,7 +189,8 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Por aprobar**: accesos pedidos, altas por aprobar e historial. La lista, el detalle y la confirmación dicen el
   **sistema**, los **módulos**, el perfil, el ámbito y qué podrá hacer en cada opción. El oficial ve las de todos los
   sistemas y unidades; el responsable de una unidad, solo las de la suya. El resto no entra a la consola: solo pide. Aprobar da el perfil al instante; rechazar pide motivo.
-  Separación de funciones: ni quien pide ni quien recibe el acceso pueden aprobarlo. El responsable solo decide los de su unidad.
+  Separación de funciones: ni quien pide ni quien recibe el acceso pueden aprobarlo. El responsable solo decide los de su unidad. Cuando no
+  queda nada por aprobar, en lugar de la lista vacía sale un niño contento.
 - **Responsables**: primero se elige la **unidad** y después solo aparecen las personas que trabajan en ella (un
   responsable solo administra su propia unidad). Si la persona no está, se la **registra desde el mismo buscador** y, al
   crear su cuenta, se vuelve con ella ya elegida. Lo mismo en Dar acceso a una persona. Se nombra con lo que puede hacer

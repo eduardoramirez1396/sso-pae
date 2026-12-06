@@ -20,6 +20,7 @@ import { VigilanteService } from '@features/sesiones/services/vigilante.service'
 import { Identidad } from '@features/usuarios/models/identidad.model';
 import { ConsultaUsuariosService } from '@features/usuarios/services/consulta-usuarios.service';
 import { TiposUsuarioService } from '@features/usuarios/services/tipos-usuario.service';
+import { TodoListo } from '@shared/escena/components/todo-listo/todo-listo';
 import { Tono } from '@shared/models/tono.model';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
@@ -34,7 +35,7 @@ import { SolicitudesService } from '../../services/solicitudes.service';
 
 @Component({
   selector: 'app-solicitudes',
-  imports: [Encabezado, Tabla, Icono, Secciones, Selector, NgTemplateOutlet],
+  imports: [Encabezado, Tabla, Icono, Secciones, Selector, TodoListo, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './por-aprobar.html',
 })
@@ -67,6 +68,7 @@ export class SolicitudesPagina implements OnInit {
   protected readonly pendientes = computed(() => this.visibles().filter((s) => s.estado === 'pendiente'));
   protected readonly historial = computed(() => this.visibles().filter((s) => s.estado !== 'pendiente'));
   protected readonly altas = computed(() => this.permisosService.visiblesPara(this.yo()).filter((i) => i.estado === 'pendiente'));
+  protected readonly nadaPorAprobar = computed(() => !this.pendientes().length && !this.altas().length);
   protected readonly appSel = signal('');
   protected readonly unidadSel = signal('');
   protected readonly opcionesApp = computed<OpcionSelector[]>(() =>

@@ -1,0 +1,24 @@
+<svg viewBox="0 0 320 210" focusable="false" aria-hidden="true">
+  <ellipse cx="160" cy="192" rx="112" ry="13" fill="#d9f0e0" />
+  <g transform="translate(160 190)">
+    <g class="salta-contento">
+      <g app-de-pie [persona]="nino" [falda]="falda" brazo="festeja"></g>
+    </g>
+  </g>
+  @for (p of papelitos; track p.x) {
+    <rect
+      class="papelito"
+      x="157"
+      y="76"
+      width="7"
+      height="10"
+      rx="1.5"
+      [attr.fill]="p.color"
+      [style.--x.px]="p.x"
+      [style.--y.px]="p.y"
+      [style.--giro.deg]="p.giro"
+      [style.animation-delay]="p.espera + 's'" />
+  }
+</svg>
+<p class="text-[17px] font-semibold">{{ titulo() }}</p>
+<p class="mt-0.5 text-[13.5px] text-tinta-2">{{ detalle() }}</p>

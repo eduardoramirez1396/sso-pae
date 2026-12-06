@@ -16,47 +16,51 @@
 </div>
 
 <div class="mt-4">
-  @switch (pestana()) {
-    @case ('accesos') {
-      <app-tabla
-        [filas]="filtrar(pendientes())"
-        [columnas]="colAccesos"
-        [idFila]="idSol"
-        [acciones]="accAccesos"
-        buscador="Buscar persona, sistema o módulo"
-        ordenInicial="fecha"
-        [descendente]="true"
-        vacio="No hay solicitudes pendientes."
-        (accion)="alAccion($event)"
-        (abrir)="ver($event)">
-        <ng-container filtros [ngTemplateOutlet]="filtros" />
-      </app-tabla>
-    }
-    @case ('altas') {
-      <app-tabla
-        [filas]="altas()"
-        [columnas]="colAltas"
-        [idFila]="idIdentidad"
-        [acciones]="accAltas"
-        buscador="Buscar por persona o unidad"
-        ordenInicial="fecha"
-        [descendente]="true"
-        vacio="No hay altas por aprobar."
-        (accion)="alAccionAlta($event)"
-        (abrir)="verPersona($event.sub)" />
-    }
-    @case ('historial') {
-      <app-tabla
-        [filas]="filtrar(historial())"
-        [columnas]="colHistorial"
-        [idFila]="idSol"
-        buscador="Buscar persona, sistema o quién decidió"
-        ordenInicial="decidida"
-        [descendente]="true"
-        vacio="Todavía no hay solicitudes decididas."
-        (abrir)="ver($event)">
-        <ng-container filtros [ngTemplateOutlet]="filtros" />
-      </app-tabla>
+  @if (nadaPorAprobar() && pestana() !== 'historial') {
+    <app-todo-listo titulo="Todo al día" detalle="No queda nada por aprobar." />
+  } @else {
+    @switch (pestana()) {
+      @case ('accesos') {
+        <app-tabla
+          [filas]="filtrar(pendientes())"
+          [columnas]="colAccesos"
+          [idFila]="idSol"
+          [acciones]="accAccesos"
+          buscador="Buscar persona, sistema o módulo"
+          ordenInicial="fecha"
+          [descendente]="true"
+          vacio="No hay solicitudes pendientes."
+          (accion)="alAccion($event)"
+          (abrir)="ver($event)">
+          <ng-container filtros [ngTemplateOutlet]="filtros" />
+        </app-tabla>
+      }
+      @case ('altas') {
+        <app-tabla
+          [filas]="altas()"
+          [columnas]="colAltas"
+          [idFila]="idIdentidad"
+          [acciones]="accAltas"
+          buscador="Buscar por persona o unidad"
+          ordenInicial="fecha"
+          [descendente]="true"
+          vacio="No hay altas por aprobar."
+          (accion)="alAccionAlta($event)"
+          (abrir)="verPersona($event.sub)" />
+      }
+      @case ('historial') {
+        <app-tabla
+          [filas]="filtrar(historial())"
+          [columnas]="colHistorial"
+          [idFila]="idSol"
+          buscador="Buscar persona, sistema o quién decidió"
+          ordenInicial="decidida"
+          [descendente]="true"
+          vacio="Todavía no hay solicitudes decididas."
+          (abrir)="ver($event)">
+          <ng-container filtros [ngTemplateOutlet]="filtros" />
+        </app-tabla>
+      }
     }
   }
 </div>

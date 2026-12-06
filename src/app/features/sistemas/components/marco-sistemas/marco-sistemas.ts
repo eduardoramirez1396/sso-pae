@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Campana } from '@features/avisos/components/campana/campana';
 import { AvisosSesion } from '@features/sesiones/components/avisos-sesion/avisos-sesion';
@@ -21,6 +21,8 @@ import { Profundidad } from './profundidad';
 export class MarcoSistemas {
   private readonly sesionesService = inject(SesionesService);
   private readonly tiposUsuarioService = inject(TiposUsuarioService);
+
+  readonly saluda = input(false);
 
   protected readonly momento = momentoActual();
   protected readonly oscuro = computed(() => esOscuro(this.momento()));

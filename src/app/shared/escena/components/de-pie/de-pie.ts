@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Brazo, Personaje } from '../../models/personaje.model';
 import { Busto } from '../busto/busto';
 
@@ -14,4 +14,6 @@ export class DePie {
   readonly adulto = input(false);
   readonly falda = input(false);
   readonly mochila = input('');
+
+  protected readonly brazoIzquierdo = computed(() => this.brazo() !== 'senala' && this.brazo() !== 'festeja');
 }

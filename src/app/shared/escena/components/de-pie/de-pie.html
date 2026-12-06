@@ -19,8 +19,10 @@
     <ellipse cx="-17" cy="53" rx="13" ry="5.5" fill="#39312f" />
     <ellipse cx="17" cy="53" rx="13" ry="5.5" fill="#39312f" />
   }
-  <path d="M-35 -20 Q-47 -4 -43 12" class="manga" [attr.stroke]="p.ropa" [attr.opacity]="brazo() === 'senala' ? 0 : 1" />
-  <circle cx="-43" cy="18" r="7" [attr.fill]="p.piel" [attr.opacity]="brazo() === 'senala' ? 0 : 1" />
+  @if (brazoIzquierdo()) {
+    <path d="M-35 -20 Q-47 -4 -43 12" class="manga" [attr.stroke]="p.ropa" />
+    <circle cx="-43" cy="18" r="7" [attr.fill]="p.piel" />
+  }
   <g app-busto [persona]="p"></g>
   @if (mochila(); as m) {
     <path d="M-24 -50 V4 M24 -50 V4" [attr.stroke]="m" stroke-width="7" />
@@ -31,6 +33,11 @@
         <path d="M34 -24 Q52 -34 55 -62" class="manga" [attr.stroke]="p.ropa" />
         <circle cx="56" cy="-71" r="8" [attr.fill]="p.piel" />
       </g>
+    }
+    @case ('festeja') {
+      <path d="M34 -24 Q54 -36 58 -66 M-34 -24 Q-54 -36 -58 -66" class="manga" [attr.stroke]="p.ropa" />
+      <circle cx="59" cy="-75" r="8" [attr.fill]="p.piel" />
+      <circle cx="-59" cy="-75" r="8" [attr.fill]="p.piel" />
     }
     @case ('senala') {
       <g class="senala">

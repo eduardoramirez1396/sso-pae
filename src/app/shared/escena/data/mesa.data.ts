@@ -1,4 +1,4 @@
-import { Escolar } from '../models/personaje.model';
+import { Escolar, Personaje } from '../models/personaje.model';
 import { oscurecer } from '../utils/oscurecer.util';
 
 export const COLORES_PARAGUAS = ['#f4b53d', '#3f8de0', '#e8584f', '#8a63d2', '#34a56f', '#ef7fb0'];
@@ -20,6 +20,7 @@ export const ESCOLARES: Escolar[] = [
     piel: '#b97a50',
     pelo: '#1f1a1c',
     ropa: '#2d2a4a',
+    manga: '#d42f3a',
     peinado: 'trenzas',
     traje: 'cusco',
     come: false,
@@ -72,4 +73,8 @@ export const ESCOLARES: Escolar[] = [
   },
 ];
 
-export const COLORES_MANGA = ESCOLARES.map((e) => oscurecer(e.ropa, 0.93));
+export const COLORES_MANGA = ESCOLARES.map((e) => e.manga ?? oscurecer(e.ropa, 0.93));
+
+export const MAESTRA: Personaje = { piel: '#dba47a', pelo: '#3a2823', ropa: '#0c9546', peinado: 'largo', ojos: 'felices' };
+
+export const FLORES_MAESTRA: Record<number, string> = { 2: '#f0526a', 3: '#f6a63c' };
