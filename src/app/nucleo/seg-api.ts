@@ -1025,6 +1025,38 @@ export class SegApi {
       this.bitacora.registrar({ tipo: 'regla_acceso', actor: actor.nombre + (actor.comoOrganizador ? ` (como organizador de ${actor.comoOrganizador})` : ''), actorSub: actor.sub, aplicativo: p.app, ip: IP_LOCAL, detalle: `Dio el perfil ${p.nombre} de ${app} a ${destinos.length} personas a la vez (${quien}).${regla ? ` Acceso a un grupo ${regla}${d.grupo?.automatica ? ', también para quienes lleguen después' : ''}.` : ''}${d.hasta ? ` Vence el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta)}.` : ''} Motivo: ${d.motivo}`, resultado: 'ok' });
     return { dados: destinos.length, regla };
   }
+  /**
+   * Da varios perfiles de una vez a las mismas personas. Revisa todo otra vez aunque la pantalla ya lo
+   * haya hecho: perfiles que existan, ninguno del sistema de seguridad, que la delegación los permita y
+   * que no haya dos que nadie puede tener juntos.
+   */
+  darVariosAccesos(d: { perfiles: string[]; subs: string[]; ambito: string; hasta?: number; motivo: string; grupo?: { tipos: TipoUsuarioId[]; unidades: string[]; automatica: boolean } }, actor: Actor): { dados: number; personas: number; reglas: string[] } {
+    const perfiles = [...new Set(d.perfiles)];
+    if (!perfiles.length) throw new Error('Elige al menos un perfil.');
+    const c = this.contexto(actor.sub);
+    if (!c.permisos.has('accesos.asignar')) throw new Error('No tienes permiso para dar accesos.');
+    for (const id of perfiles) {
+      const p = this.perfil(id);
+      if (!p) throw new Error('Uno de los perfiles ya no existe.');
+      if (p.privilegiado) throw new Error('Los perfiles del sistema de seguridad se dan uno por uno.');
+      if (c.rol === 'organizador' && !this.delegable(c.delegacion, id)) throw new Error(`Tu delegación no te permite dar ${p.nombre}.`);
+    }
+    const choque = this.choqueEntre(perfiles);
+    if (choque) {
+      this.bitacora.registrar({ tipo: 'restriccion', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Se negó dar varios perfiles a la vez: ${this.textoCombinacion(choque)}`, resultado: 'denegado' });
+      throw new Error(`No se pueden dar juntos: ${this.textoCombinacion(choque)}`);
+    }
+    const reciben = new Set(perfiles.flatMap((id) => this.revisarDestinos(id, d.subs, d.ambito, actor.sub).filter((x) => x.estado === 'dar').map((x) => x.sub)));
+    let dados = 0;
+    const reglas: string[] = [];
+    for (const id of perfiles) {
+      const r = this.darAccesos({ ...d, perfil: id }, actor);
+      dados += r.dados;
+      if (r.regla) reglas.push(r.regla);
+    }
+    return { dados, personas: reciben.size, reglas };
+  }
+
   /** Al crear o aprobar una cuenta: le da los accesos de los grupos automáticos a los que pertenece. */
   aplicarReglas(sub: string, actor: Actor): number {
     const i = this.idp.identidad(sub);

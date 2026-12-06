@@ -110,7 +110,8 @@ export interface BorradorUnidad {
 
 /** Dar un perfil a varias personas o a un grupo de una sola vez. */
 export interface BorradorAccesos {
-  perfil: string;
+  /** Uno o varios perfiles, que pueden ser de distintos aplicativos. */
+  perfiles: string[];
   subs: string[];
   ambito: string; // propia = la unidad de cada persona
   hasta?: number;
@@ -764,25 +765,48 @@ export class Acciones {
       permiso: 'accesos.asignar',
       vista: (id) => {
         const b = this.borradores.leer<BorradorAccesos>(id, 'accesos');
-        const p = b ? this.seg.perfil(b.perfil) : undefined;
-        if (!b || !p) return null;
+        const ps = (b?.perfiles ?? []).map((x) => this.seg.perfil(x)).filter((x): x is NonNullable<typeof x> => !!x);
+        if (!b || !ps.length || ps.length !== b.perfiles.length) return null;
         const actor = this.idp.personaActual()?.sub ?? '';
-        const r = this.seg.revisarDestinos(b.perfil, b.subs, b.ambito, actor);
-        const dar = r.filter((x) => x.estado === 'dar').length;
-        const app = this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO';
-        const quien = b.modo === 'grupo' && b.grupo ? `${b.grupo.tipos.map(nombreTipo).join(', ') || 'Todos los tipos'} · ${b.grupo.unidades.join(', ') || 'todas las unidades'}` : b.modo === 'una' ? (this.idp.identidad(b.subs[0])?.nombre ?? '—') : `${b.subs.length} personas elegidas`;
+        const porPerfil = ps.map((p) => this.seg.revisarDestinos(p.id, b.subs, b.ambito, actor));
+        const estadoDe = (k: number) => (porPerfil.some((r) => r[k]?.estado === 'dar') ? 'dar' : porPerfil.some((r) => r[k]?.estado === 'no') ? 'no' : 'ya');
+        const estados = b.subs.map((_, k) => estadoDe(k));
+        const dar = estados.filter((x) => x === 'dar').length;
+        const accesos = porPerfil.reduce((n, r) => n + r.filter((x) => x.estado === 'dar').length, 0);
+        const appDe = (clientId: string) => this.idp.cliente(clientId)?.nombre ?? 'Consola del SSO';
+        const apps = [...new Set(ps.map((p) => appDe(p.app)))];
+        const y = (l: string[]) => l.join(', ').replace(/, (?=[^,]*$)/, ' y ');
+        const nombres = y(ps.map((p) => p.nombre));
+        const varios = ps.length > 1;
+        const persona = this.idp.identidad(b.subs[0])?.nombre ?? 'la persona';
+        const quien = b.modo === 'grupo' && b.grupo ? `${b.grupo.tipos.map(nombreTipo).join(', ') || 'Todos los tipos'} · ${b.grupo.unidades.join(', ') || 'todas las unidades'}` : b.modo === 'una' ? persona : `${b.subs.length} personas elegidas`;
         return {
-          titulo: b.modo === 'una' ? `Dar ${p.nombre} a ${this.idp.identidad(b.subs[0])?.nombre ?? 'la persona'}` : `Dar ${p.nombre} a ${dar} ${dar === 1 ? 'persona' : 'personas'}`,
-          descripcion: `Aplicativo ${app}. Todo queda en la bitácora, persona por persona.`,
-          objeto: { titulo: `${app} · ${p.nombre}`, subtitulo: p.descripcion, datos: [['A quién', quien], ['Recibirán el acceso', String(dar)], ['Ya lo tenían (se omiten)', String(r.filter((x) => x.estado === 'ya').length)], ['No pueden recibirlo', String(r.filter((x) => x.estado === 'no').length)], ['Ámbito', b.ambito === 'propia' ? 'La unidad de cada persona' : b.ambito], ['Vence', b.hasta ? fecha(b.hasta) : 'Sin fecha de fin'], ['Motivo', b.motivo]] },
+          titulo: b.modo === 'una' ? `Dar ${varios ? `${ps.length} perfiles` : ps[0].nombre} a ${persona}` : `Dar ${varios ? `${ps.length} perfiles` : ps[0].nombre} a ${dar} ${dar === 1 ? 'persona' : 'personas'}`,
+          descripcion: `${apps.length === 1 ? 'Aplicativo' : 'Aplicativos'} ${y(apps)}. Todo queda en la bitácora, persona por persona.`,
+          objeto: {
+            titulo: varios ? nombres : `${apps[0]} · ${ps[0].nombre}`,
+            subtitulo: varios ? `En ${y(apps)}` : ps[0].descripcion,
+            datos: [
+              ['A quién', quien],
+              ...(varios ? ([['Perfiles', apps.length === 1 ? nombres : ps.map((p) => `${p.nombre} (${appDe(p.app)})`).join(', ')]] as [string, string][]) : []),
+              ['Recibirán acceso', String(dar)],
+              ...(varios ? ([['Accesos en total', String(accesos)]] as [string, string][]) : []),
+              [varios ? 'Ya los tenían (se omiten)' : 'Ya lo tenían (se omiten)', String(estados.filter((x) => x === 'ya').length)],
+              ['No pueden recibirlo', String(estados.filter((x) => x === 'no').length)],
+              ['Ámbito', b.ambito === 'propia' ? (b.modo === 'una' ? ambitoDe(this.idp.identidad(b.subs[0])?.unidad ?? '') || 'Su unidad' : 'La unidad de cada persona') : b.ambito],
+              ['Vence', b.hasta ? fecha(b.hasta) : 'Sin fecha de fin'],
+              ['Motivo', b.motivo],
+            ],
+          },
           consecuencias: [
-            'El aplicativo aparecerá en su lanzador la próxima vez que entren.',
-            ...(b.grupo?.automatica ? ['Quien se registre después en este grupo lo recibirá solo, sin que nadie lo haga a mano.'] : []),
+            ...(this.seg.choqueEntre(b.perfiles) ? [`No se puede guardar: no se pueden dar juntos ${this.seg.textoCombinacion(this.seg.choqueEntre(b.perfiles)!)}`] : []),
+            apps.length === 1 ? 'El aplicativo aparecerá en su lanzador la próxima vez que entren.' : 'Los aplicativos aparecerán en su lanzador la próxima vez que entren.',
+            ...(b.grupo?.automatica ? [`Quien se registre después en este grupo ${varios ? 'los recibirá solos' : 'lo recibirá solo'}, sin que nadie lo haga a mano.`] : []),
             ...(b.hasta ? [`El ${fecha(b.hasta)} el acceso deja de valer solo. Antes, se puede renovar.`] : []),
             'Si te equivocas, puedes quitarlo a todos de una vez desde Accesos.',
           ],
           motivo: false,
-          confirmar: b.modo === 'una' ? 'Dar acceso' : `Dar acceso a ${dar}`,
+          confirmar: b.modo === 'una' ? (varios ? 'Dar accesos' : 'Dar acceso') : `Dar acceso a ${dar}`,
           tono: 'primario',
           icono: 'llave',
           migas: [{ t: 'Administración', url: '/admin' }, { t: 'Accesos', url: '/admin/accesos' }, { t: 'Dar acceso', url: '/admin/accesos/dar' }, { t: 'Confirmar' }],
@@ -791,17 +815,23 @@ export class Acciones {
       },
       autorizado: (id, a) => {
         const b = this.borradores.leer<BorradorAccesos>(id, 'accesos');
-        const p = b ? this.seg.perfil(b.perfil) : undefined;
         const c = this.seg.contexto(a);
-        if (!b || !p || p.privilegiado || !c.permisos.has('accesos.asignar')) return false;
-        if (c.rol === 'organizador') return this.seg.delegable(c.delegacion, p.id);
-        return true;
+        if (!b || !b.perfiles?.length || !c.permisos.has('accesos.asignar')) return false;
+        return b.perfiles.every((x) => {
+          const p = this.seg.perfil(x);
+          return !!p && !p.privilegiado && (c.rol !== 'organizador' || this.seg.delegable(c.delegacion, p.id));
+        });
       },
       ejecutar: async (id, _m, actor) => {
         const b = this.borradores.leer<BorradorAccesos>(id, 'accesos')!;
-        const r = this.seg.darAccesos(b, actor);
+        const r = this.seg.darVariosAccesos(b, actor);
         this.borradores.borrar(id);
-        return { mensaje: b.ficha && b.modo === 'una' ? `Listo: ${this.idp.identidad(b.subs[0])?.nombre ?? 'la persona'} ya tiene el acceso.` : `Se dio el acceso a ${r.dados} ${r.dados === 1 ? 'persona' : 'personas'}${r.regla ? ` (grupo ${r.regla})` : ''}.`, ir: b.ficha ?? '/admin/accesos' };
+        const varios = b.perfiles.length > 1;
+        const reglas = r.reglas.length ? ` (${r.reglas.length === 1 ? 'grupo' : 'grupos'} ${r.reglas.join(', ')})` : '';
+        return {
+          mensaje: b.ficha && b.modo === 'una' ? `Listo: ${this.idp.identidad(b.subs[0])?.nombre ?? 'la persona'} ya tiene ${varios ? `${r.dados === 1 ? 'el acceso nuevo' : `los ${r.dados} accesos nuevos`}` : 'el acceso'}.` : `Se dio acceso a ${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}${varios ? `: ${r.dados} accesos en total` : ''}${reglas}.`,
+          ir: b.ficha ?? '/admin/accesos',
+        };
       },
     },
     'renovar-acceso': {
