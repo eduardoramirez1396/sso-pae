@@ -1,0 +1,96 @@
+@layer components {
+  .tarjeta {
+    @apply rounded-xl border border-linea bg-white;
+  }
+  .tarjeta-cuerpo {
+    @apply p-3.5 sm:p-4;
+  }
+  .tarjeta-baja {
+    @apply border-red-300 bg-red-50;
+  }
+  .tarjeta-falla {
+    @apply border-red-300;
+  }
+  .tarjeta-apagada {
+    @apply border-dashed border-slate-300 bg-slate-50;
+  }
+  .seccion-titulo {
+    @apply text-[15px] font-semibold text-tinta;
+  }
+  .ey {
+    @apply text-[11.5px] font-semibold uppercase tracking-wide text-tenue;
+  }
+
+  .i-neutra,
+  .i-ok,
+  .i-aviso,
+  .i-peligro,
+  .i-info,
+  .i-marca {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium whitespace-nowrap;
+  }
+  .i-neutra {
+    @apply border-slate-200 bg-slate-50 text-slate-700;
+  }
+  .i-ok {
+    @apply border-emerald-200 bg-emerald-50 text-emerald-800;
+  }
+  .i-aviso {
+    @apply border-amber-200 bg-amber-50 text-amber-800;
+  }
+  .i-peligro {
+    @apply border-red-200 bg-red-50 text-red-700;
+  }
+  .i-baja {
+    @apply inline-flex items-center gap-1 rounded-full border border-red-600 bg-red-600 px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-white;
+  }
+  .i-info {
+    @apply border-sky-200 bg-sky-50 text-sky-800;
+  }
+  .i-marca {
+    @apply border-marca-200 bg-marca-50 text-marca-700;
+  }
+
+  .aviso-info,
+  .aviso-ok,
+  .aviso-alerta,
+  .aviso-peligro {
+    @apply flex gap-3 rounded-lg border p-3 text-[13.5px];
+  }
+  .aviso-info {
+    @apply border-sky-200 bg-sky-50 text-sky-900;
+  }
+  .aviso-ok {
+    @apply border-emerald-200 bg-emerald-50 text-emerald-900;
+  }
+  .aviso-alerta {
+    @apply border-amber-200 bg-amber-50 text-amber-900;
+  }
+  .aviso-peligro {
+    @apply border-red-200 bg-red-50 text-red-900;
+  }
+
+  .enlace {
+    @apply font-medium text-marca-700 underline-offset-2;
+  }
+  .enlace:hover {
+    @apply underline;
+  }
+  .mono {
+    @apply font-mono text-[12.5px];
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .solo-lector {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}

@@ -1,0 +1,50 @@
+@layer base {
+  html {
+    background: var(--color-fondo);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply font-sans text-[14px] leading-[1.5] text-tinta antialiased;
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-marca-500);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--color-marca-100);
+  }
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-marca-600);
+    width: 16px;
+    height: 16px;
+  }
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+  }
+  a,
+  button,
+  .tarjeta,
+  .campo {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 220ms;
+    transition-timing-function: var(--suave);
+  }
+}

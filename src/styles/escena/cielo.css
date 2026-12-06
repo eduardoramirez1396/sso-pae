@@ -1,0 +1,497 @@
+.cielo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cielo-fondo {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.cielo-fondo.activo {
+  opacity: 1;
+}
+.cielo-fondo.madrugada {
+  background: linear-gradient(#070924, #17153f 42%, #352b6c 76%, #64478c);
+}
+.cielo-fondo.amanecer {
+  background: linear-gradient(#a8c4ec, #f0ccd6 44%, #ffdfb8 72%, #fff0cd);
+}
+.cielo-fondo.dia {
+  background: linear-gradient(#a5d9f6, #cdeaf8 40%, #eaf6f4 74%, #f4faf0);
+}
+.cielo-fondo.atardecer {
+  background: linear-gradient(#95a0da, #e7a6b4 42%, #fdbb88 72%, #ffdca2);
+}
+.cielo-fondo.noche {
+  background: linear-gradient(#0a1238, #18265d 44%, #2e4285 78%, #475ba2);
+}
+.astro {
+  position: absolute;
+  overflow: visible;
+  animation: salir-astro 1.8s var(--suave) both;
+}
+.sol {
+  top: 5rem;
+  left: 84%;
+  width: 10.5rem;
+  margin-left: -5.25rem;
+  transition:
+    top 4s ease-in-out,
+    left 4s ease-in-out,
+    width 4s ease-in-out;
+}
+.sol .disco {
+  fill: #ffcf4d;
+  transition: fill 3s ease;
+}
+.sol .rayos {
+  fill: #ffc531;
+  transform-origin: 80px 80px;
+  animation: girar-rayos 70s linear infinite;
+  transition: opacity 2s ease;
+}
+.amanecer .sol,
+.atardecer .sol {
+  top: calc(100% - var(--alto-comedor) - 7.5rem);
+  width: 14rem;
+  margin-left: -7rem;
+}
+.amanecer .sol {
+  left: 31.5%;
+}
+.atardecer .sol {
+  left: 78%;
+}
+.amanecer .sol .rayos,
+.atardecer .sol .rayos {
+  opacity: 0;
+}
+.amanecer .sol .disco {
+  fill: #ffbe62;
+}
+.atardecer .sol .disco {
+  fill: #ff8f55;
+}
+.luna {
+  top: 5rem;
+  left: 84%;
+  width: 11rem;
+  margin-left: -5.5rem;
+}
+.madrugada .luna {
+  top: 6rem;
+  left: 15%;
+}
+.lado-oscuro {
+  fill: #1c1946;
+}
+.halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: halo 6s ease-in-out infinite;
+}
+.nube {
+  position: absolute;
+  top: var(--y);
+  left: 0;
+  width: var(--ancho);
+  fill: var(--nube);
+  opacity: 0.92;
+  transition: fill 1.6s ease;
+  animation: nube linear infinite;
+}
+.nube.lejana {
+  opacity: 0.6;
+}
+.noche .nube,
+.madrugada .nube {
+  opacity: 0.2;
+}
+.noche .nube.lejana,
+.madrugada .nube.lejana {
+  opacity: 0.12;
+}
+.bandada {
+  --arco: 4.5rem;
+  position: absolute;
+  top: 4.4rem;
+  left: 0;
+  width: 10rem;
+  height: 5rem;
+  transform-origin: 0 0;
+  animation: bandada linear infinite;
+}
+.ave {
+  position: absolute;
+  fill: var(--ave);
+  transform-origin: 50% 70%;
+  animation: aletear 0.9s ease-in-out infinite alternate;
+}
+.estrellas {
+  position: absolute;
+  inset: 4rem 0 var(--alto-comedor);
+  max-height: 46rem;
+  animation: aparecer-cielo 2s ease both;
+}
+.constelacion,
+.constelacion > svg:first-child {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.estrella {
+  position: absolute;
+  fill: #fffbe6;
+  animation: titilar ease-in-out infinite;
+}
+.fugaz {
+  --vuelo: -25rem;
+  --giro: -32deg;
+  position: absolute;
+  top: 4%;
+  left: 75%;
+  width: 11rem;
+  height: 3px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #fff, rgb(255 255 255 / 0.6) 18%, transparent);
+  opacity: 0;
+  filter: drop-shadow(0 0 6px #fff);
+  animation: fugaz 13s ease-out 1.8s infinite;
+}
+.fugaz.dos {
+  top: 2%;
+  left: 34%;
+  width: 8rem;
+  animation-duration: 17s;
+  animation-delay: 7s;
+}
+.fugaz.tres {
+  top: 24%;
+  left: 97%;
+  width: 9rem;
+  animation-duration: 21s;
+  animation-delay: 12s;
+}
+@keyframes salir-astro {
+  from {
+    opacity: 0;
+    transform: translateY(5rem);
+  }
+}
+@keyframes aparecer-cielo {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes girar-rayos {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes halo {
+  50% {
+    transform: scale(1.12);
+    opacity: 0.75;
+  }
+}
+@keyframes nube {
+  from {
+    transform: translateX(calc(-1 * var(--ancho)));
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+@keyframes bandada {
+  0% {
+    transform: translate(-11rem, var(--arco));
+  }
+  32% {
+    transform: translate(28vw, 0);
+  }
+  62% {
+    transform: translate(64vw, 0);
+  }
+  100% {
+    transform: translate(106vw, var(--arco));
+  }
+}
+@keyframes aletear {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.28);
+  }
+}
+@keyframes titilar {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@keyframes fugaz {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--giro)) translateX(0) scaleX(0.15);
+  }
+  1.5% {
+    opacity: 1;
+  }
+  6% {
+    opacity: 1;
+  }
+  10%,
+  100% {
+    opacity: 0;
+    transform: rotate(var(--giro)) translateX(var(--vuelo)) scaleX(1);
+  }
+}
+.escena :is(.nube > svg, .astro, .tocable) {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.nube > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  transition: scale 0.35s var(--suave);
+}
+.escena .nube > svg:hover {
+  scale: 1.06;
+}
+.nube > i {
+  position: absolute;
+  top: 88%;
+  left: 18%;
+  width: 3px;
+  height: 11px;
+  border-radius: 9px;
+  background: #5f9fd8;
+  opacity: 0;
+}
+.nube > i:nth-of-type(2) {
+  left: 31%;
+}
+.nube > i:nth-of-type(3) {
+  left: 44%;
+}
+.nube > i:nth-of-type(4) {
+  left: 57%;
+}
+.nube > i:nth-of-type(5) {
+  left: 69%;
+}
+.nube > i:nth-of-type(6) {
+  left: 81%;
+}
+.carita {
+  opacity: 0;
+}
+.velo {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#5c6f8c, rgb(92 111 140 / 0.35));
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+.lloviendo .velo {
+  opacity: 0.5;
+}
+.lloviendo .nube {
+  fill: #8593aa;
+}
+.escena:is(.noche, .madrugada) .lloviendo .nube {
+  fill: #7483b8;
+  opacity: 0.55;
+}
+.arcoiris {
+  position: absolute;
+  bottom: calc(var(--alto-comedor) * 0.55);
+  left: 50%;
+  width: min(64rem, 120vw);
+  margin-left: calc(min(64rem, 120vw) / -2);
+  opacity: 0.55;
+  animation: arcoiris 12s ease both;
+}
+.arcoiris path {
+  stroke-dasharray: 1;
+  animation: pintar 2.6s ease-out both;
+}
+.fugaz.rapida {
+  --vuelo: -30rem;
+  animation: fugaz-rapida 1.3s ease-out both;
+}
+.lluvia {
+  position: absolute;
+  inset: 4rem 0 0;
+  z-index: 5;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+  animation: aparecer-cielo 1s ease both;
+}
+.lluvia.se-va {
+  animation: irse-lluvia 1.2s ease both;
+}
+.lluvia i {
+  position: absolute;
+  top: -2rem;
+  width: 2px;
+  border-radius: 9px;
+  background: linear-gradient(transparent, #4f8fcb);
+  animation: gota linear infinite;
+}
+.escena:is(.noche, .madrugada) .lluvia i {
+  background: linear-gradient(transparent, #b9d3ff);
+}
+.nube {
+  transform-origin: 50% 20%;
+}
+@media (hover: hover) {
+  .escena :is(.astro, .nube, .p-monte, .p-nieve, .constelacion) {
+    transition:
+      translate 0.5s ease-out,
+      fill 1.6s ease,
+      top 4s ease-in-out,
+      left 4s ease-in-out,
+      width 4s ease-in-out;
+  }
+  .escena .astro {
+    translate: calc(var(--mx, 0) * -34px) calc(var(--my, 0) * -20px);
+  }
+  .escena .constelacion {
+    translate: calc(var(--mx, 0) * -16px) calc(var(--my, 0) * -10px);
+  }
+  .escena .nube {
+    translate: calc(var(--mx, 0) * 60px) calc(var(--my, 0) * 18px);
+  }
+  .escena .nube.lejana {
+    translate: calc(var(--mx, 0) * 28px) calc(var(--my, 0) * 8px);
+  }
+}
+@keyframes gota {
+  from {
+    transform: translate(0, 0) rotate(6deg);
+  }
+  to {
+    transform: translate(-4rem, calc(100cqh + 3rem)) rotate(6deg);
+  }
+}
+@keyframes irse-lluvia {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes arcoiris {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  76% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pintar {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fugaz-rapida {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--giro)) translateX(0) scaleX(0.15);
+  }
+  15%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--giro)) translateX(var(--vuelo)) scaleX(1);
+  }
+}
+@media (max-width: 639px), (max-height: 500px) {
+  .sol {
+    top: 4.25rem;
+    width: 7rem;
+    margin-left: -3.5rem;
+  }
+  .luna {
+    top: 4.25rem;
+    width: 7.5rem;
+    margin-left: -3.75rem;
+  }
+  .madrugada .luna {
+    top: 4.25rem;
+  }
+  .amanecer .sol,
+  .atardecer .sol {
+    top: calc(100% - var(--alto-comedor) - 5.5rem);
+    width: 10rem;
+    margin-left: -5rem;
+  }
+  .nube {
+    top: min(var(--y), 7.2rem);
+    width: calc(var(--ancho) * 0.7);
+  }
+  .nube.baja {
+    display: none;
+  }
+  .bandada {
+    --arco: 0.8rem;
+    scale: 0.72;
+  }
+  .fugaz {
+    --vuelo: -17rem;
+    --giro: -11deg;
+    width: 7rem;
+  }
+  .constelacion {
+    mask-image: linear-gradient(#000 5rem, transparent 6rem 9.5rem, #000 10.5rem);
+  }
+}
+@media (max-width: 639px) {
+  .sol,
+  .luna {
+    left: 81%;
+  }
+  .madrugada .luna {
+    left: 19%;
+  }
+}
+@media (max-height: 500px) {
+  .bandada {
+    --arco: 1.5rem;
+    top: 4.1rem;
+    scale: 0.6;
+  }
+  .constelacion {
+    mask-image: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nube {
+    left: var(--x);
+  }
+  .bandada {
+    left: 12%;
+  }
+}

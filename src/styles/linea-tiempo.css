@@ -1,0 +1,43 @@
+.versiones {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.versiones::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-linea);
+}
+.version {
+  position: relative;
+  padding-left: 26px;
+}
+.version-punto {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid #cbd5e1;
+}
+.version.vigente .version-punto {
+  border-color: var(--color-marca-600);
+  background: var(--color-marca-600);
+  box-shadow: 0 0 0 4px var(--color-marca-100);
+}
+.evento-tl {
+  animation: aparecer-suave 0.35s var(--suave, ease) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .evento-tl {
+    animation: none;
+  }
+}

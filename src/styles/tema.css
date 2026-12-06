@@ -1,0 +1,25 @@
+@theme {
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --color-marca-50: #ebf7ef;
+  --color-marca-100: #d3eedc;
+  --color-marca-200: #a6dcb8;
+  --color-marca-300: #69c28d;
+  --color-marca-400: #3aab69;
+  --color-marca-500: #0c9546;
+  --color-marca-600: #00883a;
+  --color-marca-700: #006b2e;
+  --color-marca-800: #00561f;
+  --color-acento-50: #eef2fb;
+  --color-acento-100: #dbe4f6;
+  --color-acento-300: #93a9de;
+  --color-acento-500: #3562c0;
+  --color-acento-700: #204898;
+  --color-peru: #e01020;
+  --color-fondo: #f5f8f6;
+  --color-linea: #e6e8ef;
+  --color-tinta: #1e2333;
+  --color-tinta-2: #4b5268;
+  --color-tenue: #6b7186;
+}

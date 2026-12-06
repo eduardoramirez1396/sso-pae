@@ -1,0 +1,130 @@
+.escena {
+  --alto-comedor: clamp(8.5rem, 27vh, 17rem);
+  --texto: #1e2333;
+  --texto-2: #3d4459;
+  --enlace: #00561f;
+  --ave: #51617d;
+  --nube: #fff;
+  --monte: #cfe8dc;
+  --nieve: #fff;
+  --colina: #bde2ca;
+  --suelo: #a6dcb8;
+  --copa1: #69c28d;
+  --copa2: #3aab69;
+  --tronco: #a5764d;
+  --muro: #fff;
+  --techo: #d9674e;
+  --ventana: #bfe0f5;
+  --pie: #00561f;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  overflow-x: clip;
+}
+.escena.amanecer {
+  --texto-2: #43394f;
+  --ave: #6a5573;
+  --nube: #fff4ee;
+  --monte: #dcc3d2;
+  --nieve: #fff6ee;
+  --colina: #c4dcb8;
+  --suelo: #a9d6a8;
+  --ventana: #ffe6a6;
+}
+.escena.atardecer {
+  --texto: #2a1c38;
+  --texto-2: #38294a;
+  --enlace: #0b3d1f;
+  --ave: #4b3459;
+  --nube: #ffd9cd;
+  --monte: #bb8fae;
+  --nieve: #ffe4d6;
+  --colina: #a8bb93;
+  --suelo: #8fc093;
+  --copa1: #5da678;
+  --copa2: #35895a;
+  --muro: #ffeadb;
+  --techo: #bd5346;
+  --ventana: #ffdb85;
+  --pie: #0b3d1f;
+}
+.escena.noche {
+  --texto: #fff;
+  --texto-2: #d8e0f8;
+  --enlace: #a5ebbe;
+  --nube: #93a5e0;
+  --monte: #263873;
+  --nieve: #a9b9e8;
+  --colina: #20505e;
+  --suelo: #1f5f50;
+  --copa1: #2c7660;
+  --copa2: #215f4e;
+  --tronco: #4c3c3f;
+  --muro: #aab5dc;
+  --techo: #7f4558;
+  --ventana: #ffdc80;
+  --pie: #d3f0df;
+}
+.escena.madrugada {
+  --texto: #fff;
+  --texto-2: #dcd8f6;
+  --enlace: #a5ebbe;
+  --nube: #8f86cf;
+  --monte: #2c2660;
+  --nieve: #a39fd6;
+  --colina: #263f5c;
+  --suelo: #1e4d50;
+  --copa1: #28615c;
+  --copa2: #1e4e4d;
+  --tronco: #43363f;
+  --muro: #948fc4;
+  --techo: #693b58;
+  --ventana: #ffd26e;
+  --pie: #d3e9ea;
+}
+.sobre-cielo,
+.sobre-cielo-2,
+.enlace-cielo {
+  transition: color 1.6s ease;
+}
+.sobre-cielo {
+  color: var(--texto);
+}
+.sobre-cielo-2 {
+  color: var(--texto-2);
+}
+.enlace-cielo {
+  color: var(--enlace);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.enlace-cielo:hover {
+  text-decoration: underline;
+}
+.escena-pie {
+  position: relative;
+  flex-shrink: 0;
+  background: var(--suelo);
+  padding: 0.25rem 1rem 0.75rem;
+  text-align: center;
+  font-size: 12px;
+  color: var(--pie);
+  transition:
+    background-color 1.6s ease,
+    color 1.6s ease;
+}
+.sobre-escena {
+  pointer-events: none;
+}
+.sobre-escena :is(a, button, .tarjeta, .tarjeta-sistema, input) {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .escena,
+  .escena * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

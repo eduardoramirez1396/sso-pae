@@ -1,0 +1,64 @@
+/* Con una ventana abierta, el contenido pasa por encima de la barra y del menú: así el fondo oscuro cubre toda la pantalla. */
+.vt-contenido:has(.modal-fondo) {
+  position: relative;
+  z-index: 70;
+}
+.modal-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgb(15 23 42 / 0.32);
+  backdrop-filter: blur(2px);
+  animation: modal-fondo 0.32s var(--suave, ease) both;
+}
+.modal-caja {
+  position: fixed;
+  inset: 0;
+  z-index: 71;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  .modal-caja {
+    align-items: center;
+  }
+}
+.modal-panel {
+  pointer-events: auto;
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border-radius: 18px;
+  border: 1px solid var(--color-linea);
+  background: #fff;
+  padding: 20px;
+  box-shadow: 0 24px 60px -20px rgb(15 23 42 / 0.35);
+  animation: modal-panel 0.38s var(--suave, ease) backwards;
+}
+@keyframes modal-fondo {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes modal-panel {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-fondo,
+  .modal-panel {
+    animation: none;
+  }
+}

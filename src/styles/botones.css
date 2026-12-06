@@ -1,0 +1,106 @@
+@layer components {
+  .btn,
+  .btn-primario,
+  .btn-suave,
+  .btn-peligro,
+  .btn-peligro-suave,
+  .btn-aviso,
+  .btn-fantasma {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-linea bg-white px-3.5 py-2 text-sm font-medium text-tinta transition-colors min-h-10 whitespace-nowrap disabled:opacity-50;
+  }
+  .btn:hover {
+    @apply bg-slate-50;
+  }
+  .btn-primario {
+    @apply border-marca-600 bg-marca-600 text-white;
+  }
+  .btn-primario:hover:not(:disabled) {
+    @apply border-marca-700 bg-marca-700;
+  }
+  .btn-suave {
+    @apply border-marca-100 bg-marca-50 text-marca-700;
+  }
+  .btn-suave:hover:not(:disabled) {
+    @apply bg-marca-100;
+  }
+  .btn-peligro {
+    @apply border-red-600 bg-red-600 text-white;
+  }
+  .btn-peligro:hover:not(:disabled) {
+    @apply bg-red-700;
+  }
+  .btn-peligro-suave {
+    @apply border-red-200 bg-red-50 text-red-700;
+  }
+  .btn-peligro-suave:hover:not(:disabled) {
+    @apply bg-red-100;
+  }
+  .btn-aviso {
+    @apply border-amber-600 bg-amber-600 text-white;
+  }
+  .btn-aviso:hover:not(:disabled) {
+    @apply bg-amber-700;
+  }
+  .btn-fantasma {
+    @apply border-transparent bg-transparent;
+  }
+  .btn-fantasma:hover:not(:disabled) {
+    @apply bg-slate-100;
+  }
+  .btn-sm {
+    @apply min-h-8 px-2.5 py-1 text-[13px];
+  }
+  .btn-icono {
+    @apply inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-tinta-2 transition-colors;
+  }
+  .btn-icono:hover {
+    @apply bg-slate-100 text-tinta;
+  }
+}
+
+.btn-cargando {
+  position: relative;
+  pointer-events: none;
+  color: transparent !important;
+}
+.btn-cargando > * {
+  visibility: hidden;
+}
+.btn-cargando::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-marca-600);
+  border-right-color: transparent;
+  animation: girar 0.7s linear infinite;
+}
+.btn-primario.btn-cargando::after,
+.btn-peligro.btn-cargando::after,
+.btn-aviso.btn-cargando::after {
+  border-color: #fff;
+  border-right-color: transparent;
+}
+.btn-peligro-suave.btn-cargando::after {
+  border-color: #b91c1c;
+  border-right-color: transparent;
+}
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn:active:not(:disabled),
+.btn-primario:active:not(:disabled),
+.btn-suave:active:not(:disabled),
+.btn-peligro:active:not(:disabled),
+.btn-peligro-suave:active:not(:disabled),
+.btn-aviso:active:not(:disabled),
+.btn-fantasma:active:not(:disabled),
+.btn-icono:active {
+  transform: scale(0.97);
+}

@@ -1,0 +1,94 @@
+.comedor {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  height: var(--alto-comedor);
+  overflow-x: clip;
+  overflow-y: visible;
+  pointer-events: none;
+}
+.comedor svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+:is(.comedor, .fondo-patio) [class^='p-'],
+:is(.comedor, .fondo-patio) [class^='p-'] * {
+  transition: fill 1.6s ease;
+}
+.p-monte {
+  fill: var(--monte);
+}
+.p-nieve {
+  fill: var(--nieve);
+}
+.p-colina {
+  fill: var(--colina);
+}
+.p-suelo {
+  fill: var(--suelo);
+}
+.p-copa1 {
+  fill: var(--copa1);
+}
+.p-copa2 {
+  fill: var(--copa2);
+}
+.p-tronco {
+  fill: var(--tronco);
+}
+.p-muro {
+  fill: var(--muro);
+}
+.p-techo {
+  fill: var(--techo);
+}
+.p-ventana {
+  fill: var(--ventana);
+}
+.guirnalda {
+  animation: aparecer-cielo 1.6s ease both;
+}
+.resplandor {
+  opacity: 0.7;
+  animation: resplandor 3.6s ease-in-out infinite;
+}
+.luciernaga {
+  fill: #f6ff9e;
+  filter: drop-shadow(0 0 4px #eaff7a);
+  animation: luciernaga 8s ease-in-out infinite;
+}
+@keyframes resplandor {
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes luciernaga {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  20% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.2;
+    transform: translate(16px, -20px);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-8px, -32px);
+  }
+}
+@media (hover: hover) {
+  .escena :is(.p-monte, .p-nieve) {
+    translate: calc(var(--mx, 0) * -14px) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .luciernaga {
+    opacity: 0.8;
+  }
+}

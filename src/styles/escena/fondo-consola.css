@@ -1,0 +1,278 @@
+.fondo-consola {
+  --alto-comedor: clamp(8rem, 21vh, 12rem);
+  --abajo: 3.75rem;
+  --ave: #8fa3b8;
+  --nube: #fff;
+  --monte: #cfe8dc;
+  --colina: #bde2ca;
+  --suelo: #a6dcb8;
+  --copa1: #69c28d;
+  --copa2: #3aab69;
+  --tronco: #a5764d;
+  --muro: #fff;
+  --techo: #d9674e;
+  --ventana: #bfe0f5;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.fondo-consola.amanecer {
+  --ave: #ad97ab;
+  --monte: #ead2dc;
+  --colina: #cfe2c2;
+  --suelo: #b2dab0;
+  --ventana: #ffe6a6;
+}
+.fondo-consola.atardecer {
+  --ave: #a98a9c;
+  --nube: #fff3ee;
+  --monte: #e2c0cf;
+  --colina: #c3d3ae;
+  --suelo: #aad0a6;
+  --ventana: #ffdb85;
+}
+.fondo-consola.noche {
+  --monte: #b9c5ea;
+  --colina: #abcbd2;
+  --suelo: #a0cbc0;
+  --copa1: #7db3a5;
+  --copa2: #5f9c8d;
+  --ventana: #ffdc80;
+}
+.fondo-consola.madrugada {
+  --monte: #c5bfe8;
+  --colina: #b3c6da;
+  --suelo: #a5c6c8;
+  --copa1: #86aeb0;
+  --copa2: #6a9599;
+  --ventana: #ffd26e;
+}
+.fondo-lienzo {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: hidden;
+}
+.fondo-consola .cielo-fondo.dia {
+  background: linear-gradient(#d9eefa, #eef6f8 34%, transparent 70%);
+}
+.fondo-consola .cielo-fondo.amanecer {
+  background: linear-gradient(#dfe7f7, #fbeae6 34%, transparent 75%);
+}
+.fondo-consola .cielo-fondo.atardecer {
+  background: linear-gradient(#e2e1f3, #fbe6dd 38%, transparent 80%);
+}
+.fondo-consola .cielo-fondo.noche {
+  background: linear-gradient(#d3dbf3, #e6ebf8 40%, transparent 85%);
+}
+.fondo-consola .cielo-fondo.madrugada {
+  background: linear-gradient(#d8d4f0, #e9e7f7 40%, transparent 85%);
+}
+.fondo-consola .sol,
+.fondo-consola .luna {
+  top: 3.6rem;
+  width: 8rem;
+  margin-left: -4rem;
+  opacity: 0.55;
+}
+.fondo-consola.amanecer .sol,
+.fondo-consola.atardecer .sol {
+  top: calc(100% - var(--alto-comedor) - var(--abajo) - 4rem);
+  width: 11rem;
+  margin-left: -5.5rem;
+}
+.fondo-consola.amanecer .sol {
+  left: 13%;
+}
+.fondo-consola.atardecer .sol {
+  left: 88%;
+}
+.fondo-consola.madrugada .luna {
+  left: 84%;
+}
+.fondo-consola .lado-oscuro {
+  fill: #cdc7ee;
+}
+.fondo-consola .luna g circle:first-child {
+  fill: #fbe08c;
+}
+.fondo-consola .bandada {
+  top: 4.1rem;
+  scale: 0.72;
+  animation-name: bandada-consola;
+}
+.fondo-consola .constelacion {
+  mask-image: linear-gradient(90deg, transparent 45%, #000 60%), linear-gradient(transparent 8rem, #000 11rem);
+}
+.fondo-consola .constelacion circle,
+.fondo-consola .estrella {
+  fill: #93a1d6;
+}
+.fondo-consola .fugaz {
+  background: linear-gradient(90deg, #8b9ad6, rgb(139 154 214 / 0.5) 18%, transparent);
+  filter: none;
+}
+.fondo-consola.noche .nube,
+.fondo-consola.madrugada .nube {
+  opacity: 0.55;
+}
+.fondo-patio {
+  position: absolute;
+  inset: auto 0 var(--abajo);
+  width: 100%;
+  height: var(--alto-comedor);
+  overflow: visible;
+  opacity: 0.42;
+}
+.fondo-lienzo::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--abajo) + 1px);
+  background: var(--suelo);
+  opacity: 0.42;
+  transition: background-color 1.6s ease;
+}
+.con-fondo {
+  padding-bottom: calc(clamp(8rem, 21vh, 12rem) + 3rem);
+}
+@media (min-width: 1024px) {
+  .fondo-consola {
+    --abajo: 3rem;
+  }
+  .con-fondo {
+    padding-bottom: clamp(8rem, 21vh, 12rem);
+  }
+}
+.turno {
+  animation: turno 75s linear infinite;
+}
+.turno.dos {
+  animation-delay: -50s;
+}
+.turno.tres {
+  animation-delay: -25s;
+}
+.salto {
+  animation: salto 1.5s ease-in-out infinite;
+}
+.salto.tarde {
+  animation-duration: 1.8s;
+  animation-delay: -0.6s;
+}
+.pelota {
+  animation: pelota 1.2s ease-in-out infinite alternate;
+}
+.bandera {
+  transform-origin: -44px -28px;
+  animation: bandera 2.6s ease-in-out infinite alternate;
+}
+.copa {
+  transform-origin: 0 -20px;
+  animation: copa 5s ease-in-out infinite alternate;
+}
+.tiza {
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  fill: #fff;
+}
+.trazo {
+  stroke-dasharray: 420;
+  animation: trazo 12s ease-in-out infinite;
+}
+@keyframes bandada-consola {
+  0% {
+    opacity: 0;
+    transform: translate(52vw, 1.4rem);
+  }
+  12% {
+    opacity: 0.7;
+  }
+  55% {
+    transform: translate(80vw, 0);
+  }
+  100% {
+    opacity: 0.7;
+    transform: translate(118vw, 1rem);
+  }
+}
+@keyframes turno {
+  0% {
+    opacity: 0;
+    visibility: visible;
+  }
+  2.5%,
+  32.5% {
+    opacity: 1;
+    visibility: visible;
+  }
+  35%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes salto {
+  0%,
+  45%,
+  100% {
+    transform: translateY(0);
+  }
+  22% {
+    transform: translateY(-20px);
+  }
+}
+@keyframes pelota {
+  from {
+    transform: translate(-34px, 0) rotate(-120deg);
+  }
+  to {
+    transform: translate(34px, 0) rotate(120deg);
+  }
+}
+@keyframes bandera {
+  from {
+    transform: skewY(-4deg);
+  }
+  to {
+    transform: skewY(6deg) scaleX(0.94);
+  }
+}
+@keyframes copa {
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+@keyframes trazo {
+  0% {
+    stroke-dashoffset: 420;
+  }
+  35%,
+  90% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 420;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fondo-consola * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .turno.dos,
+  .turno.tres {
+    display: none;
+  }
+  .trazo {
+    stroke-dasharray: none;
+  }
+  .fondo-consola .bandada {
+    left: 58%;
+  }
+}
