@@ -74,7 +74,7 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
         claves: 'perfiles dar quitar renovar vencer automaticos grupo cargo reemplazo vacaciones licencia',
         tambien: ['/admin/accesos'],
         alterno: { url: '/admin/accesos/reemplazos', permiso: 'reemplazos' },
-        paso: 6,
+        paso: 5,
       },
       {
         t: 'Por aprobar',
@@ -85,7 +85,7 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
         tambien: ['/admin/revisiones'],
         alterno: { url: '/admin/revisiones', permiso: 'revisiones.revisar' },
         contador: 'aprobar',
-        paso: 7,
+        paso: 6,
       },
     ],
   },

@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { IdpStore } from '@core/estado/idp.store';
+import { RefsService } from '@core/navegacion/refs.service';
 import { DIA } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { sinTildes } from '@shared/utils/texto.util';
@@ -13,8 +14,20 @@ export class ConsultaConexionesService {
   private readonly idpStore = inject(IdpStore);
   private readonly relojService = inject(RelojService);
   private readonly consultaAplicativosService = inject(ConsultaAplicativosService);
+  private readonly refsService = inject(RefsService);
 
   readonly conexiones = computed(() => this.idpStore.valor().cuentas);
+
+  /** Dónde se ven las conexiones de un aplicativo: la pestaña Conexiones de su ficha. Las de la consola, en la lista de aplicativos. */
+  ruta(app: string | undefined): string {
+    return app && this.consultaAplicativosService.cliente(app)
+      ? `/admin/aplicativos/${this.refsService.de('cliente', app)}?pestana=conexiones`
+      : '/admin/aplicativos';
+  }
+
+  conFallaDe(app: string): number {
+    return this.conexiones().filter((c) => c.aplicativo === app && this.estado(c).id === 'falla').length;
+  }
 
   conexion(id: string): CuentaServicio | undefined {
     return this.idpStore.valor().cuentas.find((c) => c.id === id);

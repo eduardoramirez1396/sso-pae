@@ -1,6 +1,14 @@
-<p class="max-w-3xl text-[13.5px] text-tinta-2">
-  Sistemas que se consultan entre sí, sin que nadie entre. Por ejemplo, cada noche el SGI-PAE le pregunta al SIAF qué pagos ya se hicieron.
-</p>
+<div class="flex flex-wrap items-start gap-3">
+  <p class="max-w-3xl min-w-0 flex-1 text-[13.5px] text-tinta-2">
+    Otros sistemas con los que {{ nombre() }} se consulta solo, sin que nadie entre. Por ejemplo, cada noche le pregunta al SIAF qué pagos
+    ya se hicieron.
+  </p>
+  @if (conBoton() && puede() && !deBaja()) {
+    <a routerLink="/admin/aplicativos/conexiones/nueva" [queryParams]="{ app: app() }" class="btn-primario btn-sm"
+      ><app-icono n="mas" [tam]="15" /> Nueva conexión</a
+    >
+  }
+</div>
 
 <div class="mt-4 mb-3 flex flex-wrap items-center gap-2">
   <label class="relative min-w-0 flex-1 sm:max-w-sm">
@@ -87,6 +95,8 @@
       </div>
     </article>
   } @empty {
-    <p class="tarjeta tarjeta-cuerpo text-tenue lg:col-span-2">No hay conexiones con ese filtro.</p>
+    <p class="tarjeta tarjeta-cuerpo text-tenue lg:col-span-2">
+      {{ todasVacia() ? nombre() + ' aún no se conecta con otros sistemas.' : 'No hay conexiones con ese filtro.' }}
+    </p>
   }
 </div>

@@ -80,11 +80,7 @@ export class PerfilEditorStore {
   }
 
   nombreAccion(c: string): string {
-    return (
-      ACCIONES_BASE[c] ??
-      accionesDe(this.mods()).find((a) => a.codigo === c)?.nombre ??
-      c
-    );
+    return ACCIONES_BASE[c] ?? accionesDe(this.mods()).find((a) => a.codigo === c)?.nombre ?? c;
   }
 
   cambiar(c: Partial<BorradorPerfil>): void {

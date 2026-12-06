@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { RefsService } from '@core/navegacion/refs.service';
@@ -8,19 +8,20 @@ import { AccionesService } from '@features/confirmaciones/services/acciones.serv
 import { VigilanteService } from '@features/sesiones/services/vigilante.service';
 import { Icono } from '@shared/ui/icono/icono';
 import { esperar } from '@shared/utils/esperar.util';
-import { CLASE_CONEXION } from '../../../data/conexion.data';
-import { CuentaServicio } from '../../../models/cuenta-servicio.model';
-import { ConexionesService } from '../../../services/conexiones.service';
-import { ConsultaAplicativosService } from '../../../services/consulta-aplicativos.service';
-import { ConsultaConexionesService } from '../../../services/consulta-conexiones.service';
+import { CLASE_CONEXION } from '../../data/conexion.data';
+import { CuentaServicio } from '../../models/cuenta-servicio.model';
+import { ConexionesService } from '../../services/conexiones.service';
+import { ConsultaAplicativosService } from '../../services/consulta-aplicativos.service';
+import { ConsultaConexionesService } from '../../services/consulta-conexiones.service';
 
 @Component({
-  selector: 'app-conexiones',
+  selector: 'app-pestana-conexiones',
   imports: [Icono, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './conexiones.html',
+  templateUrl: './pestana-conexiones.html',
 })
-export class Conexiones {
+/** Conexiones del aplicativo elegido con otros sistemas (SIAF, SEACE, RENIEC…). */
+export class PestanaConexiones {
   private readonly consultaConexionesService = inject(ConsultaConexionesService);
   private readonly consultaAplicativosService = inject(ConsultaAplicativosService);
   private readonly conexionesService = inject(ConexionesService);
@@ -31,13 +32,23 @@ export class Conexiones {
   private readonly relojService = inject(RelojService);
   private readonly refsService = inject(RefsService);
 
+  readonly app = input.required<string>();
+  /** Si es false, solo se listan (para un resumen dentro de otra página). */
+  readonly conBoton = input(true);
+
   protected readonly CLASE_CONEXION = CLASE_CONEXION;
+  protected readonly puede = computed(() => this.vigilanteService.contexto().permisos.has('cuentas'));
+  protected readonly nombre = computed(() => this.consultaAplicativosService.nombreApp(this.app()));
+  protected readonly deBaja = computed(() => this.consultaAplicativosService.cliente(this.app())?.estado === 'inactivo');
   protected readonly texto = signal('');
   protected readonly filtro = signal<'todas' | 'falla' | 'desactivada'>('todas');
   protected readonly probando = signal<string | null>(null);
   private readonly todas = computed(() => {
     this.relojService.ahoraSig();
-    return this.consultaConexionesService.conexiones().map((c) => ({ c, e: this.consultaConexionesService.estado(c) }));
+    return this.consultaConexionesService
+      .conexiones()
+      .filter((c) => c.aplicativo === this.app())
+      .map((c) => ({ c, e: this.consultaConexionesService.estado(c) }));
   });
   protected readonly filtros = computed(() => {
     const n = (id: string) => this.todas().filter((x) => x.e.id === id).length;
@@ -47,12 +58,11 @@ export class Conexiones {
       { id: 'desactivada' as const, t: 'Desactivadas', n: n('desactivada') },
     ];
   });
+  protected readonly todasVacia = computed(() => !this.todas().length);
   protected readonly lista = computed(() => {
     const t = this.texto().trim().toLowerCase();
     return this.todas().filter(
-      (x) =>
-        (this.filtro() === 'todas' || x.e.id === this.filtro()) &&
-        (!t || `${x.c.nombre} ${x.c.destino} ${this.nombreApp(x.c)}`.toLowerCase().includes(t)),
+      (x) => (this.filtro() === 'todas' || x.e.id === this.filtro()) && (!t || `${x.c.nombre} ${x.c.destino}`.toLowerCase().includes(t)),
     );
   });
 

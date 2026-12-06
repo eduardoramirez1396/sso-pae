@@ -136,7 +136,9 @@
       @if (falta()) {
         <p class="mr-auto text-[12.5px] text-tenue">{{ falta() }}</p>
       }
-      <a routerLink="/admin/aplicativos" [queryParams]="{ ver: 'cuentas' }" class="btn">Cancelar</a>
+      <a [routerLink]="volver().split('?')[0]" [queryParams]="{ pestana: volver().includes('?') ? 'conexiones' : null }" class="btn"
+        >Cancelar</a
+      >
       <button type="submit" class="btn-primario" [disabled]="!!problema() || !cambio()">
         {{ previa() ? 'Revisar y guardar' : 'Revisar y crear' }} <app-icono n="chevron-der" [tam]="16" />
       </button>

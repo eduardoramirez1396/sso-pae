@@ -49,7 +49,13 @@ export class EstructuraEditorStore {
       nivel === 'app'
         ? mods.map((x) => ({ ruta: x.codigo, codigo: x.codigo, nombre: x.nombre, estado: x.estado, tipo: 'modulo' as const }))
         : nivel === 'modulo'
-          ? mod!.opciones.map((x) => ({ ruta: `${r}/${x.codigo}`, codigo: x.codigo, nombre: x.nombre, estado: x.estado, tipo: 'opcion' as const }))
+          ? mod!.opciones.map((x) => ({
+              ruta: `${r}/${x.codigo}`,
+              codigo: x.codigo,
+              nombre: x.nombre,
+              estado: x.estado,
+              tipo: 'opcion' as const,
+            }))
           : nivel === 'opcion'
             ? [
                 ...subopciones(op!).map((x) => ({
@@ -85,7 +91,8 @@ export class EstructuraEditorStore {
       .filter((p) => p.app === this.app() && (p.permisos ?? []).some((x) => !base || x === base || x.startsWith(base + '/')))
       .map((p) => p.nombre);
     const cadena = ok ? res!.cadena : [];
-    const padresApagados = mod?.estado === 'inactivo' || cadena.slice(0, nivel === 'accion' ? undefined : -1).some((o) => o.estado === 'inactivo');
+    const padresApagados =
+      mod?.estado === 'inactivo' || cadena.slice(0, nivel === 'accion' ? undefined : -1).some((o) => o.estado === 'inactivo');
     return {
       nivel,
       nombre: item?.nombre ?? this.nombreApp(),

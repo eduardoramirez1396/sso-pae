@@ -13,7 +13,15 @@ export interface ReglaDocumento {
 export const TIPOS_DOCUMENTO: ReglaDocumento[] = [
   { id: 'DNI', nombre: 'DNI', corto: 'DNI', ayuda: '8 dígitos', minimo: 8, largo: 8, soloNumeros: true },
   { id: 'CE', nombre: 'Carné de extranjería', corto: 'CE', ayuda: '9 dígitos', minimo: 9, largo: 9, soloNumeros: true },
-  { id: 'CPP', nombre: 'Carné de permiso temporal de permanencia', corto: 'CPP', ayuda: '9 dígitos', minimo: 9, largo: 9, soloNumeros: true },
+  {
+    id: 'CPP',
+    nombre: 'Carné de permiso temporal de permanencia',
+    corto: 'CPP',
+    ayuda: '9 dígitos',
+    minimo: 9,
+    largo: 9,
+    soloNumeros: true,
+  },
   { id: 'PAS', nombre: 'Pasaporte', corto: 'Pasaporte', ayuda: 'De 6 a 12 letras o números', minimo: 6, largo: 12, soloNumeros: false },
 ];
 

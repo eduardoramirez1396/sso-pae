@@ -11,6 +11,7 @@ import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Esqueleto } from '@shared/ui/esqueleto/esqueleto';
 import { Icono } from '@shared/ui/icono/icono';
 import { cargaInicial } from '@shared/utils/carga-inicial.util';
+import { PestanaConexiones } from '../../components/pestana-conexiones/pestana-conexiones';
 import { PestanaEstructura } from '../../components/pestana-estructura/pestana-estructura';
 import { PestanaPerfiles } from '../../components/pestana-perfiles/pestana-perfiles';
 import { PestanaPersonas } from '../../components/pestana-personas/pestana-personas';
@@ -19,6 +20,7 @@ import { PestanaResumen } from '../../components/pestana-resumen/pestana-resumen
 import { TONO_APP } from '../../data/aspecto-aplicativo.data';
 import { ClienteOidc } from '../../models/cliente-oidc.model';
 import { ConsultaAplicativosService } from '../../services/consulta-aplicativos.service';
+import { ConsultaConexionesService } from '../../services/consulta-conexiones.service';
 
 const PESTANAS = [
   { id: 'resumen', t: 'Resumen', icono: 'apps' },
@@ -26,11 +28,23 @@ const PESTANAS = [
   { id: 'perfiles', t: 'Perfiles y permisos', icono: 'rejilla' },
   { id: 'personas', t: 'Personas', icono: 'usuarios' },
   { id: 'probar', t: 'Probar permiso', icono: 'escudo-check' },
+  { id: 'conexiones', t: 'Conexiones', icono: 'servidor' },
 ];
 
 @Component({
   selector: 'app-aplicativo-detalle',
-  imports: [Encabezado, Icono, RouterLink, Esqueleto, PestanaResumen, PestanaEstructura, PestanaPerfiles, PestanaPersonas, PestanaProbar],
+  imports: [
+    Encabezado,
+    Icono,
+    RouterLink,
+    Esqueleto,
+    PestanaConexiones,
+    PestanaResumen,
+    PestanaEstructura,
+    PestanaPerfiles,
+    PestanaPersonas,
+    PestanaProbar,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './aplicativo-detalle.html',
 })
@@ -42,19 +56,27 @@ export class AplicativoDetalle implements OnInit {
   private readonly vigilanteService = inject(VigilanteService);
   private readonly accionesService = inject(AccionesService);
   private readonly router = inject(Router);
+  private readonly consultaConexionesService = inject(ConsultaConexionesService);
 
   readonly ref = input.required<string>();
   readonly pestana = input<string>();
   readonly perfil = input<string>();
 
-  protected readonly PESTANAS = PESTANAS;
+  /** Conexiones con otros sistemas: solo para quien las administra (permiso cuentas). */
+  protected readonly pestanas = computed(() =>
+    PESTANAS.filter((t) => t.id !== 'conexiones' || this.vigilanteService.contexto().permisos.has('cuentas')),
+  );
+  protected readonly fallan = computed(() => {
+    const c = this.cliente();
+    return c ? this.consultaConexionesService.conFallaDe(c.clientId) : 0;
+  });
   protected readonly fecha = fecha;
   protected readonly listo = cargaInicial();
   protected readonly cliente = computed(() => {
     const id = this.refsService.resolver('cliente', this.ref());
     return id ? this.consultaAplicativosService.cliente(id) : undefined;
   });
-  protected readonly actual = computed(() => (PESTANAS.some((t) => t.id === this.pestana()) ? this.pestana()! : 'resumen'));
+  protected readonly actual = computed(() => (this.pestanas().some((t) => t.id === this.pestana()) ? this.pestana()! : 'resumen'));
 
   ngOnInit(): void {
     const c = this.cliente();

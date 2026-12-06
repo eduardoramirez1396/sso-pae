@@ -160,7 +160,7 @@ export class Resumen implements OnInit {
         l.push({
           t: `${fallan} ${fallan === 1 ? 'conexión entre sistemas falla' : 'conexiones entre sistemas fallan'}`,
           url: '/admin/aplicativos',
-          q: { ver: 'cuentas' },
+          q: {},
           icono: 'servidor',
           clase: 'bg-red-50 text-red-700',
         });
@@ -225,24 +225,15 @@ export class Resumen implements OnInit {
       },
       {
         n: 4,
-        t: 'Usuarios',
-        d: 'Registrar a cada persona con sus datos y su cuenta: una por una o desde un archivo.',
-        quien: 'Responsables de accesos y administradores',
-        estado: `${cuentas} cuentas activas`,
+        t: 'Usuarios y responsables de accesos',
+        d: 'Registrar a cada persona con su cuenta y, en cada unidad, nombrar desde su ficha a quien registra a sus compañeros.',
+        quien: 'Oficial, administradores y responsables de accesos',
+        estado: `${cuentas} cuentas activas · responsables en ${conOrg} de ${conGente.length} unidades`,
         ok: cuentas > 1,
         url: '/admin/identidades',
       },
       {
         n: 5,
-        t: 'Responsables de accesos',
-        d: 'En la ficha de un usuario: qué podrá hacer y a quiénes de su unidad, para que registre a sus compañeros sin esperar a tecnología.',
-        quien: 'Oficial o administrador',
-        estado: `${conOrg} de ${conGente.length} unidades`,
-        ok: conGente.length > 0 && conOrg === conGente.length,
-        url: '/admin/organizadores',
-      },
-      {
-        n: 6,
         t: 'Accesos',
         d: 'Dar a cada persona el perfil que necesita, en su ámbito y con vigencia: a una, a varias o a un grupo.',
         quien: 'Responsables de accesos y administradores',
@@ -251,7 +242,7 @@ export class Resumen implements OnInit {
         url: '/admin/accesos/dar',
       },
       {
-        n: 7,
+        n: 6,
         t: 'Revisión periódica',
         d: 'Cada responsable confirma los accesos de su gente; lo que no se necesita, se quita. Cada 6 meses.',
         quien: 'Oficial de seguridad',

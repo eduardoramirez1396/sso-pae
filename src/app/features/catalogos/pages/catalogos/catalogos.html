@@ -54,7 +54,10 @@
               </select>
             </div>
           }
-          <button type="submit" class="btn-primario shrink-0" [disabled]="!nuevo().trim() || !!problemaNuevo() || (esUsuario() && !parecido())">
+          <button
+            type="submit"
+            class="btn-primario shrink-0"
+            [disabled]="!nuevo().trim() || !!problemaNuevo() || (esUsuario() && !parecido())">
             <app-icono n="mas" [tam]="16" /> Agregar
           </button>
         </form>
@@ -95,8 +98,8 @@
                   >{{ usos(it.id) }} {{ usos(it.id) === 1 ? 'persona' : 'personas' }}
                   @if (it.creado) {
                     · desde el {{ f(it.creado) }} · {{ it.creadoPor }}
-                  }</span
-                >
+                  }
+                </span>
               </div>
               <span [class]="it.activo ? 'i-ok' : 'i-neutra'">{{ it.activo ? 'Activa' : 'Desactivada' }}</span>
               @if (puedeEditar()) {

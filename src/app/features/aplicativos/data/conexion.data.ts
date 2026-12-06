@@ -4,8 +4,6 @@ export const PLAZOS_CLAVE = [30, 60, 90, 180];
 
 export const APP_CONSOLA = { clientId: 'consola', nombre: 'Consola de seguridad' };
 
-export const RUTA_CONEXIONES = '/admin/aplicativos?ver=cuentas';
-
 export const DESTINOS_CONEXION = [
   'SEACE',
   'SIAF',

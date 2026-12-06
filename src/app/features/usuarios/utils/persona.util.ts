@@ -56,9 +56,7 @@ const LETRAS = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$/;
 export function errorDocumento(tipo: TipoDocumento | '', numero: string): string {
   const t = reglaDocumento(tipo);
   if (!t || !numero) return '';
-  const ok = t.soloNumeros
-    ? new RegExp(`^\\d{${t.largo}}$`).test(numero)
-    : new RegExp(`^[A-Z0-9]{${t.minimo},${t.largo}}$`).test(numero);
+  const ok = t.soloNumeros ? new RegExp(`^\\d{${t.largo}}$`).test(numero) : new RegExp(`^[A-Z0-9]{${t.minimo},${t.largo}}$`).test(numero);
   if (ok) return '';
   if (t.soloNumeros) return `El ${t.corto} tiene ${t.largo} dígitos.`;
   return `El ${t.id === 'PAS' ? 'pasaporte' : 'documento'} tiene de ${t.minimo} a ${t.largo} letras o números.`;

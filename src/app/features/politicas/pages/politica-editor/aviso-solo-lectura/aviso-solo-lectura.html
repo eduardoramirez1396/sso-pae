@@ -4,10 +4,7 @@
     Estás como <b>{{ rolNombre() }}</b>: puedes ver la política y su historial, pero <b>solo el Oficial de seguridad publica cambios</b>.
   </p>
   @if (puedeSerOficial()) {
-    <a
-      routerLink="/perfil"
-      [queryParams]="{ sistema: 'consola', continuar: '/admin/politicas/' + tipo() }"
-      class="btn shrink-0 !bg-white"
+    <a routerLink="/perfil" [queryParams]="{ sistema: 'consola', continuar: '/admin/politicas/' + tipo() }" class="btn shrink-0 !bg-white"
       ><app-icono n="cambiar" [tam]="16" />Entrar como Oficial de seguridad</a
     >
   } @else {

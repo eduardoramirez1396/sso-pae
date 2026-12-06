@@ -71,7 +71,6 @@ export class DatosPersonaCampos {
     }
   }
 
-
   private haceAnios(n: number): string {
     const h = new Date();
     return `${h.getFullYear() - n}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;

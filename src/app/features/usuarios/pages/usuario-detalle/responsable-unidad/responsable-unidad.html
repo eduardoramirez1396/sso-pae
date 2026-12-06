@@ -38,8 +38,8 @@
     <p class="mt-1 text-[12.5px] text-tenue">{{ m }}</p>
   } @else {
     <p class="mt-1 text-[12.5px] text-tenue">
-      Si lo nombras, podrá registrar a sus compañeros de {{ ficha.persona()?.unidad }} y darles accesos sin esperar a tecnología. Tú
-      eliges qué podrá hacer, a quiénes y hasta cuándo.
+      Si lo nombras, podrá registrar a sus compañeros de {{ ficha.persona()?.unidad }} y darles accesos sin esperar a tecnología. Tú eliges
+      qué podrá hacer, a quiénes y hasta cuándo.
     </p>
     <a [routerLink]="['/admin/identidades', ficha.ref(), 'delegar']" [queryParams]="ficha.conOrigen()" class="btn-suave btn-sm mt-3"
       ><app-icono n="usuario-mas" [tam]="15" /> Nombrarlo responsable de accesos</a

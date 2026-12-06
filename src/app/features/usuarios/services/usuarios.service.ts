@@ -240,12 +240,12 @@ export class UsuariosService {
     const antes = id.correo;
     this.idpStore.mutar((e) => {
       const x = e.identidades.find((i) => i.sub === sub)!;
-      Object.assign(
-        x,
-        { apellidoMaterno: undefined, nacimiento: undefined, celular: undefined },
-        camposPersona(d.persona),
-        { correo, correoPersonal, foto, modalidad: d.modalidad || undefined },
-      );
+      Object.assign(x, { apellidoMaterno: undefined, nacimiento: undefined, celular: undefined }, camposPersona(d.persona), {
+        correo,
+        correoPersonal,
+        foto,
+        modalidad: d.modalidad || undefined,
+      });
     });
     this.bitacoraService.registrarAdmin(
       'datos_persona',
