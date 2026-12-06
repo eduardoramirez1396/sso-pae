@@ -999,7 +999,7 @@ export class SegApi {
       if (!i || !p) return { sub, ambito: amb, estado: 'no' as const, motivo: 'No existe' };
       if (i.estado === 'baja') return { sub, ambito: amb, estado: 'no' as const, motivo: 'Dada de baja' };
       if (i.estado === 'suspendida') return { sub, ambito: amb, estado: 'no' as const, motivo: 'Cuenta suspendida' };
-      if (!p.tipos.includes(i.tipo)) return { sub, ambito: amb, estado: 'no' as const, motivo: `El perfil no es para ${nombreTipo(i.tipo).toLowerCase()}` };
+      if (!p.tipos.includes(i.tipo)) return { sub, ambito: amb, estado: 'no' as const, motivo: `El perfil no es para ${nombreTipo(i.tipo)}` };
       if (c.rol === 'organizador' && (!this.alcanza(actorSub, i) || amb !== c.unidad)) return { sub, ambito: amb, estado: 'no' as const, motivo: 'Fuera de tu unidad' };
       if (sub === actorSub) return { sub, ambito: amb, estado: 'no' as const, motivo: 'No puedes darte acceso a ti' };
       if (this.asignacionesDe(sub).some((a) => a.perfil === perfilId && a.ambito === amb)) return { sub, ambito: amb, estado: 'ya' as const };

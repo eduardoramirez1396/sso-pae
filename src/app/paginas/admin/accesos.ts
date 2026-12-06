@@ -262,8 +262,8 @@ const MOTIVOS = [
           <h2 class="seccion-titulo flex items-center gap-2"><span class="paso-num">1</span> ¿Qué acceso vas a dar?</h2>
           <div class="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <div>
-              <label class="etiqueta requerido" for="d-app">Aplicativo</label>
-              <app-selector idCampo="d-app" placeholder="Elige el aplicativo" [opciones]="apps()" [valor]="app()" (valorChange)="elegirApp($event)" [invalido]="intento() && !app()" />
+              <label class="etiqueta requerido" for="d-app">Aplicativos</label>
+              <app-selector idCampo="d-app" [multiple]="true" placeholder="Elige uno o varios" [opciones]="apps()" [valores]="appsSel()" (valoresChange)="elegirApps($event)" [invalido]="intento() && !appsSel().length" />
               @if (personaUna(); as pu) {
                 <p class="mt-2 text-[12px] text-tenue">Solo aparecen los aplicativos con perfiles para <b class="font-medium text-tinta-2">{{ nombreTipo(pu.tipo) }}</b>.@if (otrasApps().length) { {{ otrasApps().join(', ').replace(ultimaComa, ' y ') }} {{ otrasApps().length === 1 ? 'tiene' : 'tienen' }} perfiles para otros tipos de usuario.}</p>
               }
@@ -271,12 +271,16 @@ const MOTIVOS = [
             </div>
             <div>
               <span class="etiqueta requerido">Perfiles</span>
-              @if (!app()) {
-                <p class="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-[13px] text-tenue">Elige primero el aplicativo.</p>
+              @if (!appsSel().length) {
+                <p class="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-[13px] text-tenue">Elige primero uno o varios aplicativos.</p>
               } @else {
-                <p class="-mt-0.5 mb-2 text-[12px] text-tenue">Marca uno o varios. Para sumar perfiles de otro aplicativo, cámbialo arriba y marca más.</p>
-                <div class="grid gap-2" role="group" aria-label="Perfiles">
-                  @for (p of perfiles(); track p.id) {
+                <p class="-mt-0.5 mb-2 text-[12px] text-tenue">Marca uno o varios perfiles de cada aplicativo. Todo se da de una vez.</p>
+                @for (g of gruposPerfiles(); track g.app) {
+                @if (appsSel().length > 1) {
+                  <p class="mt-3 mb-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-tinta-2 first:mt-0"><app-icono n="capas" [tam]="14" class="text-tenue" />{{ g.nombre }}<span class="font-normal text-tenue">· {{ g.marcados }} de {{ g.perfiles.length }}</span></p>
+                }
+                <div class="grid gap-2" role="group" [attr.aria-label]="'Perfiles de ' + g.nombre">
+                  @for (p of g.perfiles; track p.id) {
                     @let marcado = sel().includes(p.id);
                     <button type="button" role="checkbox" [attr.aria-checked]="marcado" class="flex items-start gap-3 rounded-xl border p-2.5 text-left transition-colors" [class.border-marca-400]="marcado" [class.bg-marca-50]="marcado" [class.border-linea]="!marcado" [class.hover:bg-slate-50]="!marcado" (click)="alternarPerfil(p.id)">
                       <span class="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded border text-white" [class.border-marca-600]="marcado" [class.bg-marca-600]="marcado" [class.border-slate-300]="!marcado">@if (marcado) {<app-icono n="check" [tam]="12" />}</span>
@@ -286,13 +290,6 @@ const MOTIVOS = [
                     <p class="text-[13px] text-tenue">Este aplicativo no tiene perfiles que puedas dar.</p>
                   }
                 </div>
-                @if (deOtrasApps().length) {
-                  <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
-                    <span class="text-tenue">También elegiste:</span>
-                    @for (p of deOtrasApps(); track p.id) {
-                      <span class="i-marca inline-flex items-center gap-1">{{ p.nombre }} · {{ nombreApp(p.app) }}<button type="button" class="-mr-1 inline-flex size-4 items-center justify-center rounded hover:bg-marca-100" (click)="alternarPerfil(p.id)" [attr.aria-label]="'Quitar ' + p.nombre"><app-icono n="x" [tam]="11" /></button></span>
-                    }
-                  </div>
                 }
                 @if (choque()) {
                   <p class="aviso-peligro mt-2 animar-aparecer"><app-icono n="alerta" /><span>{{ choque() }}</span></p>
@@ -537,11 +534,12 @@ export class DarAcceso implements OnInit {
     return !!i && this.seg.puede(this.yo(), 'identidades.editar', i) && this.ctx().permisos.has('accesos.asignar');
   });
   protected readonly corregirQ = computed(() => {
-    const q = new URLSearchParams({ modo: 'una', persona: this.refPersona() ?? '', ...(this.app() ? { app: this.app() } : {}) });
+    const q = new URLSearchParams({ modo: 'una', persona: this.refPersona() ?? '', ...(this.appsSel().length ? { app: this.appsSel().join(',') } : {}) });
     return { volver: `/admin/accesos/dar?${q}` };
   });
 
-  protected readonly app = linkedSignal(() => this.appQ() ?? '');
+  /** Aplicativos elegidos: se pueden dar perfiles de varios a la vez. */
+  protected readonly appsSel = linkedSignal<string[]>(() => (this.appQ() ?? '').split(',').filter(Boolean));
   /** Perfiles elegidos: pueden ser de varios aplicativos. */
   protected readonly sel = signal<string[]>([]);
   protected readonly modo = linkedSignal<Modo>(() => (this.fija() ? 'una' : ['grupo', 'varias', 'una'].includes(this.modoQ() ?? '') ? (this.modoQ() as Modo) : 'grupo'));
@@ -581,11 +579,15 @@ export class DarAcceso implements OnInit {
     const conPerfiles = new Set(this.seg.catalogo().filter((p) => !p.privilegiado).map((p) => p.app));
     return this.idp.clientes().filter((c) => c.estado === 'activo' && !salen.has(c.clientId) && conPerfiles.has(c.clientId)).map((c) => c.nombre);
   });
-  protected readonly perfiles = computed(() => this.dables().filter((p) => p.app === this.app()));
-  protected readonly hayPrivilegiados = computed(() => this.seg.catalogo().some((p) => p.app === this.app() && p.privilegiado));
+  /** Perfiles que se pueden dar, agrupados por cada aplicativo elegido. */
+  protected readonly gruposPerfiles = computed(() =>
+    this.appsSel().map((app) => {
+      const perfiles = this.dables().filter((p) => p.app === app);
+      return { app, nombre: this.nombreApp(app), perfiles, marcados: perfiles.filter((p) => this.sel().includes(p.id)).length };
+    }),
+  );
+  protected readonly hayPrivilegiados = computed(() => this.seg.catalogo().some((p) => this.appsSel().includes(p.app) && p.privilegiado));
   protected readonly perfilesSel = computed(() => this.sel().map((id) => this.seg.perfil(id)).filter((p): p is NonNullable<typeof p> => !!p));
-  /** Elegidos en otros aplicativos (no se ven en la lista de arriba). */
-  protected readonly deOtrasApps = computed(() => this.perfilesSel().filter((p) => p.app !== this.app()));
   protected readonly nombresSel = computed(() => this.perfilesSel().map((p) => p.nombre).join(', ').replace(this.ultimaComa, ' y '));
   protected readonly appSel = computed(() => [...new Set(this.perfilesSel().map((p) => this.nombreApp(p.app)))].join(', ').replace(this.ultimaComa, ' y '));
   /** Perfiles elegidos que nadie puede tener juntos. */
@@ -604,7 +606,7 @@ export class DarAcceso implements OnInit {
   private readonly visibles = computed(() => this.seg.visiblesPara(this.yo()).filter((i) => i.estado !== 'baja'));
   protected readonly candidatos = computed<OpcionSelector[]>(() => {
     return this.visibles()
-      .filter((i) => i.sub !== this.yo() && this.admite(i.tipo))
+      .filter((i) => i.sub !== this.yo() && (this.admite(i.tipo) || this.subs().includes(i.sub) || this.una() === i.sub))
       .sort((a, b) => a.nombre.localeCompare(b.nombre))
       .map((i) => ({ valor: i.sub, etiqueta: i.nombre, detalle: `${nombreTipo(i.tipo)} · ${i.unidad}`, grupo: i.unidad }));
   });
@@ -652,7 +654,7 @@ export class DarAcceso implements OnInit {
         if (items.length === 1) texto = estado === 'dar' ? `Ámbito: ${ambito}` : estado === 'ya' ? 'Ya lo tiene' : (no[0].motivo ?? 'No puede recibirlo');
         else if (estado === 'dar') texto = dar.length === items.length ? `Recibe los ${items.length} · ${ambito}` : `Recibe ${dar.map((x) => nombreP(x.perfil)).join(', ')}${no.length ? ` · ${nombreP(no[0].perfil)}: ${no[0].motivo}` : ''}`;
         else if (estado === 'ya') texto = 'Ya los tiene';
-        else texto = `${ya.length ? `Ya tiene ${ya.map((x) => nombreP(x.perfil)).join(', ')} · ` : ''}${no[0].motivo}`;
+        else texto = `${ya.length ? `Ya tiene ${ya.map((x) => nombreP(x.perfil)).join(', ')} · ` : ''}${items.length > 1 ? `${nombreP(no[0].perfil)}: ` : ''}${no[0].motivo}`;
         return { sub, ambito, estado, texto, dar: dar.length };
       })
       .sort((a, b) => orden[a.estado] - orden[b.estado] || this.nombre(a.sub).localeCompare(this.nombre(b.sub)));
@@ -677,14 +679,14 @@ export class DarAcceso implements OnInit {
   protected readonly puedeRegistrar = computed(() => this.vig.contexto().permisos.has('identidades.crear'));
   /** Lleva a Nuevo usuario con el nombre puesto; al crear la cuenta vuelve aquí con la persona elegida. */
   protected registrar(nombre: string): void {
-    const q = new URLSearchParams({ modo: 'una', ...(this.app() ? { app: this.app() } : {}) });
+    const q = new URLSearchParams({ modo: 'una', ...(this.appsSel().length ? { app: this.appsSel().join(',') } : {}) });
     const id = this.borradores.guardar('identidad-previa', { nombre, volver: `/admin/accesos/dar?${q}` });
     void this.router.navigate(['/admin/identidades/nueva'], { queryParams: { desde: id } });
   }
   ngOnInit(): void {
     const f = this.fija();
     this.ui.fijar('Dar acceso', f ? [MIGA_ADMIN, { t: 'Usuarios', url: '/admin/identidades' }, { t: f.nombre, url: this.ficha()! }, { t: 'Dar acceso' }] : [MIGA_ADMIN, MIGA_ACC, { t: 'Dar acceso' }]);
-    if (this.app() && this.perfiles().length === 1) this.sel.set([this.perfiles()[0].id]);
+    this.sel.set(this.gruposPerfiles().flatMap((g) => (g.perfiles.length === 1 ? [g.perfiles[0].id] : [])));
   }
   protected nombreApp(clientId: string): string {
     return this.idp.cliente(clientId)?.nombre ?? 'Consola del SSO';
@@ -702,11 +704,16 @@ export class DarAcceso implements OnInit {
   protected tiposTexto(t: TipoUsuarioId[]): string {
     return t.map((x) => nombreTipo(x)).join(', ');
   }
-  /** Cambiar de aplicativo no borra lo ya marcado en otro: así se dan perfiles de varios a la vez. */
-  protected elegirApp(id: string): void {
-    this.app.set(id);
-    const enEsta = this.perfiles();
-    if (enEsta.length === 1 && !this.sel().includes(enEsta[0].id)) this.sel.update((l) => [...l, enEsta[0].id]);
+  /** Al sumar un aplicativo con un solo perfil, se marca solo; al quitarlo, se desmarcan sus perfiles. */
+  protected elegirApps(ids: string[]): void {
+    const antes = this.appsSel();
+    this.appsSel.set(ids);
+    const nuevos = ids.filter((a) => !antes.includes(a));
+    const solos = nuevos.flatMap((a) => {
+      const l = this.dables().filter((p) => p.app === a);
+      return l.length === 1 ? [l[0].id] : [];
+    });
+    this.sel.update((l) => [...l.filter((id) => ids.includes(this.seg.perfil(id)?.app ?? '')), ...solos.filter((id) => !l.includes(id))]);
     this.ajustarTipos();
   }
   /** Deja solo los tipos de usuario que el perfil admite. */
