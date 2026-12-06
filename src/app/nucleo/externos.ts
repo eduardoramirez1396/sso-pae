@@ -97,7 +97,9 @@ export class Bitacora {
   readonly eventos = computed(() => [...this.almacen.valor()].sort((a, b) => b.t - a.t));
 
   registrar(e: Omit<Evento, 'id' | 't'> & { t?: number }): Evento {
-    const evento: Evento = { id: uuid(), t: e.t ?? this.reloj.ahora(), ...e } as Evento;
+    // El motivo escrito con punto final no deja dos puntos seguidos en el texto.
+    const detalle = e.detalle?.replace(/(?<!\.)\.\.(?!\.)/g, '.');
+    const evento: Evento = { id: uuid(), t: e.t ?? this.reloj.ahora(), ...e, ...(detalle !== undefined ? { detalle } : {}) } as Evento;
     this.almacen.mutar((l) => l.push(evento));
     return evento;
   }

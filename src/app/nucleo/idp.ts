@@ -126,6 +126,11 @@ export function dispositivoActual(): { nombre: string; tipo: Sesion['tipoDisposi
   return { nombre: `${nav} · ${so} (este navegador)`, tipo: movil ? 'movil' : 'escritorio' };
 }
 
+/** Texto para la bitácora: cuántas sesiones se anularon. */
+function sesionesAnuladas(n: number): string {
+  return n ? ` ${n === 1 ? 'Se anuló 1 sesión' : `Se anularon ${n} sesiones`}.` : '';
+}
+
 /**
  * El servicio de identidad (idp) simulado. Responde quién eres: cuentas, contraseña,
  * doble factor, sesiones y emisión de la credencial OIDC. No sabe de perfiles ni permisos.
@@ -292,10 +297,13 @@ export class Idp {
     return this.estado().identidades.find((i) => i.sub !== salvo && (i.usuario === t || i.correo.toLowerCase() === t || i.correoPersonal?.toLowerCase() === t));
   }
 
-  /** Quién tiene ya ese documento (el documento identifica a la persona: no puede haber dos cuentas con el mismo). */
+  /**
+   * Quién tiene ya ese documento (el documento identifica a la persona: no puede haber dos cuentas con el mismo).
+   * Una cuenta dada de baja también cuenta: si la persona vuelve, se reactiva la suya. Solo un alta rechazada lo deja libre.
+   */
   porDocumento(tipo: TipoDocumento, numero: string): Identidad | undefined {
     const n = numero.replace(/\s+/g, '').toUpperCase();
-    return n ? this.estado().identidades.find((i) => i.tipoDocumento === tipo && i.numeroDocumento === n && i.estado !== 'baja') : undefined;
+    return n ? this.estado().identidades.find((i) => i.tipoDocumento === tipo && i.numeroDocumento === n && !(i.estado === 'baja' && i.rechazada)) : undefined;
   }
 
   /** Por dónde ingresa: con su cuenta de red (la contraseña la gestiona la UTI) o con su cuenta del SGI-PAE. */
@@ -1069,7 +1077,10 @@ export class Idp {
   }
 
   rechazarAlta(sub: string, motivo: string, actor: Actor): void {
-    const id = this.cambiarEstado(sub, (x) => (x.estado = 'baja'));
+    const id = this.cambiarEstado(sub, (x) => {
+      x.estado = 'baja';
+      x.rechazada = true;
+    });
     this.registrarAdmin('baja', actor, `Rechazó el alta de ${id.nombre}. Motivo: ${motivo}.`, { ...this.sujeto(id), antes: 'por aprobar', despues: 'rechazada' });
     if (id.solicitadoPor) this.notificaciones.avisar(id.solicitadoPor, 'Alta rechazada', `${actor.nombre} rechazó la cuenta de ${id.nombre}. Motivo: ${motivo}.`, 'aviso');
   }
@@ -1088,12 +1099,13 @@ export class Idp {
   suspender(sub: string, motivo: string, actor: Actor): void {
     const id = this.cambiarEstado(sub, (x) => (x.estado = 'suspendida'));
     const n = this.anularTodas(sub, `Cuenta suspendida: ${motivo}`, actor);
-    this.registrarAdmin('suspension', actor, `Suspendida. Motivo: ${motivo}.${n ? ` Se anularon ${n} sesiones.` : ''}`, { ...this.sujeto(id), antes: 'activa', despues: 'suspendida' });
+    this.registrarAdmin('suspension', actor, `Suspendida. Motivo: ${motivo}.${sesionesAnuladas(n)}`, { ...this.sujeto(id), antes: 'activa', despues: 'suspendida' });
   }
 
   reactivar(sub: string, motivo: string, actor: Actor): void {
+    const antes = this.identidad(sub)!.estado;
     const id = this.cambiarEstado(sub, (x) => (x.estado = 'activa'));
-    this.registrarAdmin('reactivacion', actor, `Reactivada. Motivo: ${motivo}.`, { ...this.sujeto(id), antes: 'suspendida', despues: 'activa' });
+    this.registrarAdmin('reactivacion', actor, antes === 'baja' ? `Volvió a tener cuenta: se reactivó la misma, con su usuario y su historial, sin accesos. Motivo: ${motivo}.` : `Reactivada. Motivo: ${motivo}.`, { ...this.sujeto(id), antes, despues: 'activa' });
     this.buzon.enviar({ para: id.correo, asunto: 'Tu cuenta del SGI-PAE se reactivó', cuerpo: `Hola, ${id.nombre}.\n\nTu cuenta volvió a estar activa.` });
   }
 
@@ -1101,7 +1113,7 @@ export class Idp {
     const antes = this.identidad(sub)!.estado;
     const id = this.cambiarEstado(sub, (x) => (x.estado = 'baja'));
     const n = this.anularTodas(sub, `Baja de la cuenta: ${motivo}`, actor);
-    this.registrarAdmin('baja', actor, `Baja lógica: la cuenta deja de ingresar y se conserva su historial. Motivo: ${motivo}.${n ? ` Se anularon ${n} sesiones.` : ''}`, { ...this.sujeto(id), antes, despues: 'baja' });
+    this.registrarAdmin('baja', actor, `Baja lógica: la cuenta deja de ingresar y se conserva su historial. Motivo: ${motivo}.${sesionesAnuladas(n)}`, { ...this.sujeto(id), antes, despues: 'baja' });
   }
 
   desbloquear(sub: string, motivo: string, actor: Actor): void {
@@ -1203,7 +1215,7 @@ export class Idp {
     });
     const n = this.anularTodas(sub, `Contraseña reiniciada: ${motivo}`, actor);
     const como = documento ? `volvió a ser su número de documento, como contraseña temporal que debe cambiar al ingresar (vence en ${PARAMETROS.claveTemporalHoras} h)` : `se envió un enlace de un solo uso a ${enmascararCorreo(id.correo)} (vence en ${PARAMETROS.enlaceActivarHoras} h)`;
-    this.registrarAdmin('reinicio_clave', actor, `Reinició la contraseña: la anterior dejó de servir y ${como}. Motivo: ${motivo}.${n ? ` Se anularon ${n} sesiones.` : ''}`, this.sujeto(id));
+    this.registrarAdmin('reinicio_clave', actor, `Reinició la contraseña: la anterior dejó de servir y ${como}. Motivo: ${motivo}.${sesionesAnuladas(n)}`, this.sujeto(id));
     if (desbloquear && estabaBloqueada) this.registrarAdmin('desbloqueo', actor, `Cuenta desbloqueada al reiniciar la contraseña. Motivo: ${motivo}.`, { ...this.sujeto(id), antes: 'bloqueada', despues: 'desbloqueada' });
     if (documento) {
       this.buzon.enviar({ para: id.correo, asunto: 'Se reinició tu contraseña del SGI-PAE', cuerpo: `Hola, ${id.nombre}.\n\nSe reinició tu contraseña a tu pedido. Ingresa con tu número de documento como contraseña temporal: al ingresar te pediremos crear una nueva. Vence en ${PARAMETROS.claveTemporalHoras} horas.\n\nSi no lo pediste, avisa al oficial de seguridad.` });
@@ -1232,7 +1244,7 @@ export class Idp {
       x.totpUltimoPaso = undefined;
     });
     const n = this.anularTodas(sub, `Doble factor reiniciado: ${motivo}`, actor);
-    this.registrarAdmin('reinicio_factor', actor, `Reinició la aplicación autenticadora: la anterior deja de servir y al ingresar registrará la nueva. Motivo: ${motivo}.${n ? ` Se anularon ${n} sesiones.` : ''}`, this.sujeto(id));
+    this.registrarAdmin('reinicio_factor', actor, `Reinició la aplicación autenticadora: la anterior deja de servir y al ingresar registrará la nueva. Motivo: ${motivo}.${sesionesAnuladas(n)}`, this.sujeto(id));
     this.buzon.enviar({ para: id.correo, asunto: 'Registra de nuevo tu aplicación autenticadora', cuerpo: `Hola, ${id.nombre}.\n\nSe reinició tu doble factor. Los códigos de tu celular anterior ya no sirven. La próxima vez que ingreses te pediremos registrar la aplicación en tu celular nuevo. Si no lo pediste, avisa al oficial de seguridad.` });
   }
 

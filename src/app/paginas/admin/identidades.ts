@@ -66,7 +66,7 @@ function accionesDe(i: Identidad, puede: (p: Permiso, i: Identidad) => boolean, 
   if (ac) l.push(ac);
   if (i.estado !== 'baja' && puede('identidades.editar', i)) l.push({ id: 'editar', etiqueta: 'Editar datos', icono: 'usuario' });
   if (i.estado === 'activa' && puede('identidades.suspender', i)) l.push({ id: 'suspender', etiqueta: 'Suspender', icono: 'pausa' });
-  if (i.estado === 'suspendida' && puede('identidades.reactivar', i)) l.push({ id: 'reactivar', etiqueta: 'Reactivar', icono: 'play' });
+  if ((i.estado === 'suspendida' || (i.estado === 'baja' && !i.rechazada)) && puede('identidades.reactivar', i)) l.push({ id: 'reactivar', etiqueta: i.estado === 'baja' ? 'Reactivar su cuenta' : 'Reactivar', icono: 'play' });
   if (i.estado === 'activa' && puede('identidades.sesiones', i)) l.push({ id: 'cerrar-sesiones', etiqueta: 'Cerrar sus sesiones', icono: 'salir' });
   if (i.estado !== 'baja' && puede('identidades.baja', i)) l.push({ id: 'baja', etiqueta: 'Dar de baja', icono: 'papelera', tono: 'peligro' });
   return l;
@@ -199,6 +199,25 @@ export class Identidades implements OnInit {
       <p class="mb-4 text-[12.5px] text-tenue">Como figuran en su documento. Sirven también a los demás sistemas que se conecten.</p>
       <div class="mb-5"><app-foto-perfil [(foto)]="foto" [nombre]="nombre()" idCampo="dp-foto" /></div>
       <app-datos-persona [(datos)]="persona" />
+      @if (deBaja(); as x) {
+        <div class="animar-aparecer mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-[13px]">
+          <app-avatar [nombre]="x.i.nombre" [foto]="x.i.foto" [tam]="40" />
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold text-amber-950">{{ x.i.nombre }} ya tuvo una cuenta</p>
+            <p class="mt-0.5 text-amber-900">Usuario <span class="mono">{{ x.i.usuario }}</span> · {{ x.i.unidad }} · dada de baja. Si volvió, reactiva esa misma cuenta: conserva su usuario y su historial, y no queda duplicada.</p>
+            <div class="mt-2.5 flex flex-wrap gap-2">
+              @if (x.reactivar) {
+                <a class="btn-primario btn-sm" [routerLink]="x.reactivar"><app-icono n="play" [tam]="14" /> Reactivar su cuenta</a>
+              } @else {
+                <p class="text-amber-900">Pídele al oficial de seguridad que la reactive.</p>
+              }
+              @if (x.ver) {
+                <a class="btn btn-sm" [routerLink]="x.ver">Ver su cuenta</a>
+              }
+            </div>
+          </div>
+        </div>
+      }
 
       <h2 class="seccion-titulo mt-6 border-t border-linea pt-5">Su cuenta</h2>
       <p class="mb-4 text-[12.5px] text-tenue">Con qué ingresa, de qué tipo es y dónde trabaja.</p>
@@ -412,6 +431,19 @@ export class IdentidadNueva implements OnInit {
   protected readonly documento = computed(() => documentoTexto({ tipoDocumento: this.persona().tipoDocumento || undefined, numeroDocumento: this.persona().numeroDocumento }));
   private readonly reloj = inject(Reloj);
   private readonly problemaDatos = computed(() => problemaPersona(this.persona(), this.reloj.ahora(), (t, n) => this.idp.porDocumento(t, n)));
+  private readonly refs = inject(Refs);
+  /** Si el documento es de alguien que ya tuvo cuenta y está de baja: se le ofrece reactivarla en vez de crear otra. */
+  protected readonly deBaja = computed(() => {
+    const d = this.persona();
+    const x = d.tipoDocumento && d.numeroDocumento ? this.idp.porDocumento(d.tipoDocumento, d.numeroDocumento) : undefined;
+    if (!x || x.estado !== 'baja') return null;
+    const yo = this.vig.actor()?.sub ?? '';
+    return {
+      i: x,
+      ver: this.seg.puede(yo, 'identidades.ver', x) ? `/admin/identidades/${this.refs.de('identidad', x.sub)}` : null,
+      reactivar: this.seg.sePuedeReactivar(x) && this.seg.puede(yo, 'identidades.reactivar', x) ? this.acc.url('reactivar', x.sub) : null,
+    };
+  });
   /** Lo que escribe la persona: nunca se rellena solo; la sugerencia se usa con un toque. */
   protected readonly usuario = signal('');
   protected readonly correo = signal('');
@@ -795,10 +827,19 @@ export class IdentidadesImportar implements OnInit {
                   @for (q of efecto().llegan; track q.perfil + q.ambito) {
                     <li class="flex items-start gap-2"><app-icono n="check" [tam]="14" class="mt-0.5 shrink-0 text-emerald-700" /><span>Le llega solo <b class="font-medium">{{ perfilNombre(q.perfil) }}</b> de {{ appNombre(q.perfil) }} en {{ q.ambito }}, <span class="text-tenue">{{ q.motivo }}.</span></span></li>
                   }
+                  @if (efecto().dejaDeSer; as u) {
+                    <li class="flex items-start gap-2"><app-icono n="usuarios" [tam]="14" class="mt-0.5 shrink-0 text-amber-700" /><span>Deja de ser <b class="font-medium">responsable de accesos de {{ u }}</b>: solo se atiende la unidad donde uno trabaja. {{ u }} se queda sin responsable hasta que nombres a otra persona.</span></li>
+                  }
+                  @if (efecto().revisiones; as n) {
+                    <li class="flex items-start gap-2"><app-icono n="lista" [tam]="14" class="mt-0.5 shrink-0 text-tenue" /><span>{{ n === 1 ? '1 acceso que tenía por revisar pasa' : n + ' accesos que tenía por revisar pasan' }} a otra persona.</span></li>
+                  }
+                  @for (q of efecto().pedidos; track q.id) {
+                    <li class="flex items-start gap-2"><app-icono n="x" [tam]="14" class="mt-0.5 shrink-0 text-red-700" /><span>Se cancela su pedido de <b class="font-medium">{{ perfilNombre(q.perfil) }}</b> en {{ q.ambito }}. {{ q.motivo }}.</span></li>
+                  }
                   @if (tipo() !== i.tipo) {
                     <li class="flex items-start gap-2"><app-icono n="escudo" [tam]="14" class="mt-0.5 shrink-0 text-tenue" /><span>Rige la política de {{ nombreTipo(tipo()) }}.@if (efecto().sesiones) { Se cierran sus {{ efecto().sesiones === 1 ? 'sesión abierta' : efecto().sesiones + ' sesiones abiertas' }}.}</span></li>
                   }
-                  @if (!efecto().quitar.length && !efecto().llegan.length) {
+                  @if (!efecto().quitar.length && !efecto().llegan.length && !efecto().dejaDeSer && !efecto().pedidos.length) {
                     <li class="flex items-start gap-2"><app-icono n="info" [tam]="14" class="mt-0.5 shrink-0 text-tenue" /><span>Sus accesos no cambian.</span></li>
                   }
                 </ul>

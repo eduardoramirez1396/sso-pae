@@ -133,7 +133,7 @@ export function erroresPersona(d0: DatosPersona, ahora: number, dueno?: (tipo: T
   if (d.tipoDocumento && d.numeroDocumento) {
     const f = errorDocumento(d.tipoDocumento, d.numeroDocumento);
     const x = f ? undefined : dueno?.(d.tipoDocumento, d.numeroDocumento);
-    if (f || x) e.numeroDocumento = f || `Ese documento ya lo tiene ${x!.nombre}.`;
+    if (f || x) e.numeroDocumento = f || (x!.estado === 'baja' ? `${x!.nombre} ya tuvo una cuenta con ese documento y está dada de baja: reactívala en vez de crear otra.` : `Ese documento ya lo tiene ${x!.nombre}.`);
   }
   if (d.nacimiento) {
     const a = edad(d.nacimiento, ahora);

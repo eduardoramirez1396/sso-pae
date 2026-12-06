@@ -55,6 +55,22 @@ export interface EfectoCambioCuenta {
   llegan: { perfil: string; ambito: string; motivo: string }[];
   /** Sesiones abiertas que se cierran (solo si cambia el tipo). */
   sesiones: number;
+  /** Si era responsable de accesos y cambia de unidad: la unidad que se queda sin responsable. */
+  dejaDeSer: string | null;
+  /** Accesos que tenía por revisar y que pasan a otra persona. */
+  revisiones: number;
+  /** Sus pedidos de acceso pendientes que ya no sirven y se cancelan. */
+  pedidos: { id: string; perfil: string; ambito: string; motivo: string }[];
+}
+
+/** Lo que pasa al dar de baja una cuenta. */
+export interface EfectoBaja {
+  accesos: number;
+  /** Accesos que había prestado como reemplazo y que se quitan con los suyos. */
+  prestados: number;
+  dejaDeSer: string | null;
+  revisiones: number;
+  pedidos: number;
 }
 
 export type Rol = 'oficial' | 'admin' | 'organizador';
@@ -1159,7 +1175,7 @@ export class SegApi {
    * Después le llegan solos los de su cargo y grupo nuevos.
    */
   efectoCambioCuenta(sub: string, d: CuentaPersona, actorSub: string): EfectoCambioCuenta {
-    const vacio: EfectoCambioCuenta = { problema: null, cambios: [], quitar: [], llegan: [], sesiones: 0 };
+    const vacio: EfectoCambioCuenta = { problema: null, cambios: [], quitar: [], llegan: [], sesiones: 0, dejaDeSer: null, revisiones: 0, pedidos: [] };
     const i = this.idp.identidad(sub);
     if (!i) return { ...vacio, problema: 'La cuenta ya no existe.' };
     if (i.estado === 'baja') return { ...vacio, problema: 'La cuenta está dada de baja.' };
@@ -1171,8 +1187,6 @@ export class SegApi {
     if (!TIPOS_USUARIO.some((t) => t.id === nueva.tipo)) return { ...vacio, cambios, problema: 'Ese tipo de usuario no existe.' };
     if (!nueva.unidad) return { ...vacio, cambios, problema: 'Elige la unidad.' };
     if (nueva.unidad !== i.unidad && this.unidad(nueva.unidad)?.estado !== 'activa') return { ...vacio, cambios, problema: 'Esa unidad no existe o está inactiva.' };
-    const del = this.delegacionDe(sub);
-    if (del && nueva.unidad !== i.unidad) return { ...vacio, cambios, problema: `Es responsable de accesos de ${del.unidad}: primero quítale la organización y luego cámbiala de unidad.` };
     const persona: Identidad = { ...i, ...nueva };
     if (c.rol === 'organizador' && !this.alcanza(actorSub, persona)) return { ...vacio, cambios, problema: `Solo puedes dejarla en ${c.unidad} y con los tipos de usuario que te delegaron.` };
     const quitar: EfectoCambioCuenta['quitar'] = [];
@@ -1200,11 +1214,20 @@ export class SegApi {
       llegan.push({ perfil: r.perfil, ambito: amb, motivo: r.cargos?.length ? `por ser ${r.cargos.join(', ')}` : `por su grupo ${r.id}` });
     }
     const sesiones = nueva.tipo !== i.tipo ? this.idp.sesionesDe(sub).filter((s) => s.estado === 'activa').length : 0;
-    return { problema: null, cambios, quitar, llegan, sesiones };
+    // Si es responsable de accesos y se va a otra unidad, deja de serlo en el mismo paso: solo atiende la unidad donde trabaja.
+    const del = this.delegacionDe(sub);
+    const dejaDeSer = del && nueva.unidad !== i.unidad ? del.unidad : null;
+    const revisiones = dejaDeSer ? this.porRevisarDe(sub).reduce((n, x) => n + x.items.length, 0) : 0;
+    const pedidos: EfectoCambioCuenta['pedidos'] = [];
+    for (const s of this.solicitudes().filter((x) => x.estado === 'pendiente' && x.sub === sub)) {
+      const motivo = !this.perfil(s.perfil)?.tipos.includes(nueva.tipo) ? `El perfil no es para ${nombreTipo(nueva.tipo)}` : ambNuevo !== ambAntes && s.ambito === ambAntes ? 'Era para su unidad anterior' : '';
+      if (motivo) pedidos.push({ id: s.id, perfil: s.perfil, ambito: s.ambito, motivo });
+    }
+    return { problema: null, cambios, quitar, llegan, sesiones, dejaDeSer, revisiones, pedidos };
   }
 
   /** Guarda el cambio de tipo, unidad o cargo y ajusta sus accesos. Revisa todo otra vez aunque la pantalla ya lo haya hecho. */
-  cambiarCuenta(sub: string, d: CuentaPersona, motivo: string, actor: Actor): { cambios: CambioCuenta[]; quitados: number; dados: number; sesiones: number } {
+  cambiarCuenta(sub: string, d: CuentaPersona, motivo: string, actor: Actor): { cambios: CambioCuenta[]; quitados: number; dados: number; sesiones: number; dejaDeSer: string | null; revisiones: number; pedidos: number } {
     const i = this.idp.identidad(sub);
     if (!i || !this.puede(actor.sub, 'identidades.editar', i)) {
       if (i) this.denegar(actor, 'cambiar el tipo, la unidad o el cargo de un usuario fuera de su alcance', i);
@@ -1215,12 +1238,127 @@ export class SegApi {
       this.bitacora.registrar({ tipo: 'datos_persona', actor: actor.nombre, actorSub: actor.sub, sujeto: i.nombre, sujetoSub: sub, unidad: i.unidad, ip: IP_LOCAL, detalle: `Se negó el cambio de tipo, unidad o cargo: ${ef.problema}`, resultado: 'denegado' });
       throw new Error(ef.problema);
     }
-    if (!ef.cambios.length) return { cambios: [], quitados: 0, dados: 0, sesiones: 0 };
+    if (!ef.cambios.length) return { cambios: [], quitados: 0, dados: 0, sesiones: 0, dejaDeSer: null, revisiones: 0, pedidos: 0 };
     const r = this.idp.moverCuenta(sub, d, motivo, actor);
     const que = r.cambios.map((c) => `su ${c.campo}`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
+    const del = ef.dejaDeSer ? this.delegacionDe(sub) : undefined;
+    if (del) this.revocarDelegacion(del.id, `Se trasladó a ${d.unidad.trim()}`, actor);
     for (const q of ef.quitar) this.quitar(q.id, actor, `${q.motivo}: cambió ${que}.`);
+    for (const p of ef.pedidos) this.anularSolicitud(p.id, `${p.motivo}: cambió ${que}`, actor);
+    // Lo que revisaba pasa a otro; y si su propio responsable era el de su unidad anterior, su revisión pasa al de la nueva.
+    const revisiones = this.reasignarRevisiones(sub, actor, del ? `${i.nombre} dejó de ser responsable de accesos de ${del.unidad}` : `${i.nombre} se trasladó a ${d.unidad.trim()}`, { comoRevisor: !!del, comoPersona: r.cambios.some((c) => c.campo === 'unidad') });
     const dados = this.aplicarReglas(sub, actor);
-    return { cambios: r.cambios, quitados: ef.quitar.length, dados, sesiones: r.sesiones };
+    return { cambios: r.cambios, quitados: ef.quitar.length, dados, sesiones: r.sesiones, dejaDeSer: del?.unidad ?? null, revisiones, pedidos: ef.pedidos.length };
+  }
+
+  /** Lo que pasa si se da de baja esta cuenta. La pantalla lo muestra antes y darDeBaja() lo hace. */
+  efectoBaja(sub: string): EfectoBaja {
+    const suyos = this.estado().asignaciones.filter((a) => a.sub === sub);
+    const ids = new Set(suyos.map((a) => a.id));
+    return {
+      accesos: suyos.length,
+      prestados: this.estado().asignaciones.filter((a) => a.reemplazo && ids.has(a.reemplazo.aid)).length,
+      dejaDeSer: this.delegacionDe(sub)?.unidad ?? null,
+      revisiones: this.porRevisarDe(sub).reduce((n, x) => n + x.items.length, 0),
+      pedidos: this.solicitudes().filter((s) => s.estado === 'pendiente' && s.sub === sub).length,
+    };
+  }
+
+  /**
+   * Baja completa: la cuenta deja de ingresar, se le quitan todos sus accesos (y los que prestó), deja de ser responsable,
+   * lo que tenía por revisar pasa a otra persona y sus pedidos pendientes se cancelan. El historial se conserva.
+   */
+  darDeBaja(sub: string, motivo: string, actor: Actor): EfectoBaja {
+    const i = this.idp.identidad(sub);
+    if (!i || i.estado === 'baja') throw new Error('La cuenta ya está dada de baja.');
+    if (!this.puede(actor.sub, 'identidades.baja', i)) {
+      this.denegar(actor, 'dar de baja una cuenta fuera de su alcance', i);
+      throw new Error('No puedes dar de baja esta cuenta.');
+    }
+    const ef = this.efectoBaja(sub);
+    this.idp.baja(sub, motivo, actor);
+    const del = this.delegacionDe(sub);
+    if (del) this.revocarDelegacion(del.id, 'Se dio de baja su cuenta', actor);
+    for (const id of this.estado().asignaciones.filter((a) => a.sub === sub).map((a) => a.id)) this.quitar(id, actor, 'Se dio de baja su cuenta.');
+    for (const s of this.solicitudes().filter((x) => x.estado === 'pendiente' && x.sub === sub)) this.anularSolicitud(s.id, 'Se dio de baja su cuenta', actor);
+    this.reasignarRevisiones(sub, actor, `se dio de baja la cuenta de ${i.nombre}`, { comoRevisor: true, comoPersona: false });
+    return ef;
+  }
+
+  /** Accesos automáticos (por su cargo o grupo) que le llegarían hoy a esta persona. */
+  reglasQueLlegan(sub: string): { perfil: string; ambito: string }[] {
+    const i = this.idp.identidad(sub);
+    if (!i) return [];
+    const ahora = this.reloj.ahora();
+    const tiene = this.asignacionesDe(sub);
+    const l: { perfil: string; ambito: string }[] = [];
+    for (const r of this.reglas().filter((x) => x.estado === 'vigente' && x.automatica && (!x.hasta || x.hasta > ahora))) {
+      if (!this.enGrupo(i, r.tipos, r.unidades, r.cargos) || !this.perfil(r.perfil)?.tipos.includes(i.tipo)) continue;
+      const amb = r.ambito === 'propia' ? ambitoDe(i.unidad) : r.ambito;
+      if (tiene.some((a) => a.perfil === r.perfil && a.ambito === amb) || l.some((x) => x.perfil === r.perfil && x.ambito === amb)) continue;
+      if (this.combinacionProhibida(sub, r.perfil, l.map((x) => x.perfil))) continue;
+      l.push({ perfil: r.perfil, ambito: amb });
+    }
+    return l;
+  }
+
+  /** Se puede reactivar una cuenta suspendida o dada de baja (no un alta que se rechazó). */
+  sePuedeReactivar(i: Identidad): boolean {
+    return i.estado === 'suspendida' || (i.estado === 'baja' && !i.rechazada);
+  }
+
+  /**
+   * Reactiva la cuenta. Si estaba de baja vuelve la misma cuenta, con su usuario y su historial, pero sin accesos:
+   * solo le llegan los automáticos de su cargo o grupo, y crea una contraseña nueva.
+   */
+  async reactivar(sub: string, motivo: string, actor: Actor): Promise<{ deBaja: boolean; dados: number }> {
+    const i = this.idp.identidad(sub);
+    if (!i || !this.sePuedeReactivar(i)) throw new Error('Esta cuenta no se puede reactivar.');
+    if (!this.puede(actor.sub, 'identidades.reactivar', i)) {
+      this.denegar(actor, 'reactivar una cuenta fuera de su alcance', i);
+      throw new Error('No puedes reactivar esta cuenta.');
+    }
+    const deBaja = i.estado === 'baja';
+    this.idp.reactivar(sub, motivo, actor);
+    if (!deBaja) return { deBaja, dados: 0 };
+    const dados = this.aplicarReglas(sub, actor);
+    if (this.idp.viaIngreso(i) !== 'directorio') await this.idp.reiniciarClave(sub, `Volvió a tener cuenta. ${motivo}`, actor, true);
+    return { deBaja, dados };
+  }
+
+  /**
+   * Pasa a otra persona los accesos pendientes de revisar cuando quien revisaba ya no puede (comoRevisor) o cuando la
+   * persona revisada cambió de unidad y su revisor era el responsable de la anterior (comoPersona).
+   */
+  private reasignarRevisiones(sub: string, actor: Actor, porque: string, o: { comoRevisor: boolean; comoPersona: boolean }): number {
+    const persona = this.idp.identidad(sub);
+    const plan: { rev: string; aid: string; antes: string; revisor: string }[] = [];
+    for (const r of this.revisiones().filter((x) => x.estado === 'abierta')) {
+      for (const it of r.items) {
+        const a = this.asignacion(it.aid);
+        if (!a || it.decision) continue;
+        let nuevo: string | undefined;
+        if (o.comoRevisor && it.revisor === sub) nuevo = this.revisorDe(a, r.creadaPorSub, sub);
+        else if (o.comoPersona && it.sub === sub && persona) {
+          const d = this.delegacionDe(it.revisor);
+          if (d && d.unidad !== persona.unidad) nuevo = this.revisorDe(a, r.creadaPorSub);
+        }
+        if (nuevo && nuevo !== it.revisor) plan.push({ rev: r.id, aid: it.aid, antes: it.revisor, revisor: nuevo });
+      }
+    }
+    if (!plan.length) return 0;
+    this.almacen.mutar((e) => {
+      for (const x of plan) {
+        const it = e.revisiones?.find((r) => r.id === x.rev)?.items.find((y) => y.aid === x.aid);
+        if (it) it.revisor = x.revisor;
+      }
+    });
+    const porRevisor = new Map<string, number>();
+    for (const x of plan) porRevisor.set(x.revisor, (porRevisor.get(x.revisor) ?? 0) + 1);
+    for (const [s, n] of porRevisor) this.avisarEvento('revision', [s], `Te pasaron ${n} ${n === 1 ? 'acceso' : 'accesos'} por revisar`, `Porque ${porque}.`, 'info', '/admin/revisiones');
+    const a = [...porRevisor].map(([s, n]) => `${n} a ${this.idp.identidad(s)?.nombre ?? s}`).join(', ');
+    this.bitacora.registrar({ tipo: 'revision_accesos', actor: actor.nombre, actorSub: actor.sub, sujeto: persona?.nombre, sujetoSub: sub, unidad: persona?.unidad, ip: IP_LOCAL, detalle: `Pasaron a otra persona ${plan.length === 1 ? '1 acceso' : `${plan.length} accesos`} por revisar (${a}) porque ${porque}.`, resultado: 'ok' });
+    return plan.length;
   }
 
   quitar(asignacionId: string, actor: Actor, motivo?: string): void {
@@ -1248,18 +1386,19 @@ export class SegApi {
   }
 
   /** Quién revisa un acceso: el responsable de accesos de la unidad de la persona; si no hay, o el perfil es privilegiado, un administrador. Nunca la propia persona. */
-  revisorDe(a: Asignacion, creadorSub: string): string | undefined {
+  revisorDe(a: Asignacion, creadorSub: string, excluir?: string): string | undefined {
     const i = this.idp.identidad(a.sub);
     const p = this.perfil(a.perfil);
     if (!i || !p) return undefined;
     const oficiales = this.conPerfil('p-seg-oficial');
     const admins = this.conPerfil('p-seg-admin');
-    if (p.privilegiado || p.app === 'consola') return [creadorSub, ...oficiales, ...admins].find((s) => s !== a.sub);
+    const sirve = (s: string) => s !== a.sub && s !== excluir && this.idp.identidad(s)?.estado === 'activa';
+    if (p.privilegiado || p.app === 'consola') return [creadorSub, ...oficiales, ...admins].find(sirve);
     const ahora = this.reloj.ahora();
-    const org = this.estado().delegaciones.find((d) => d.estado === 'vigente' && d.hasta > ahora && d.unidad === i.unidad && d.permisos.asignarAccesos && d.sub !== a.sub && this.delegable(d, a.perfil));
+    const org = this.estado().delegaciones.find((d) => d.estado === 'vigente' && d.hasta > ahora && d.unidad === i.unidad && d.permisos.asignarAccesos && sirve(d.sub) && this.delegable(d, a.perfil));
     if (org) return org.sub;
     // Primero otro administrador de accesos: así quien abre la revisión no carga con todo.
-    return [...admins.filter((s) => s !== creadorSub), creadorSub, ...oficiales].find((s) => s !== a.sub);
+    return [...admins.filter((s) => s !== creadorSub), creadorSub, ...oficiales].find(sirve);
   }
 
   /** Cómo se presenta a quien revisa: su papel en el SSO. */
@@ -1310,7 +1449,7 @@ export class SegApi {
     for (const it of items) porRevisor.set(it.revisor, (porRevisor.get(it.revisor) ?? 0) + 1);
     for (const [sub, n] of porRevisor) this.avisarEvento('revision', [sub], `Tienes ${n} ${n === 1 ? 'acceso' : 'accesos'} por revisar`, `${d.nombre} (${id}). Plazo: ${f}. Confirma si tu gente aún los necesita.`, 'info', '/admin/revisiones');
     const alcance = `${d.unidades.join(', ') || 'todas las unidades'}; ${d.apps.length ? d.apps.map((x) => this.idp.cliente(x)?.nombre ?? (x === 'consola' ? 'Consola del SSO' : x)).join(', ') : 'todos los aplicativos'}`;
-    this.bitacora.registrar({ tipo: 'revision_accesos', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Abrió la revisión de accesos ${id} ${d.nombre}: ${items.length} accesos a cargo de ${porRevisor.size} responsables (${alcance}). Plazo: ${f}. Si nadie responde, el acceso ${d.siNoResponde === 'quitar' ? 'se quita' : 'se mantiene'}.`, antes: '—', despues: 'abierta', resultado: 'ok' });
+    this.bitacora.registrar({ tipo: 'revision_accesos', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle: `Abrió la revisión de accesos ${id} ${d.nombre}: ${items.length === 1 ? '1 acceso' : `${items.length} accesos`} a cargo de ${porRevisor.size === 1 ? '1 persona' : `${porRevisor.size} personas`} (${alcance}). Plazo: ${f}. Si nadie responde, el acceso ${d.siNoResponde === 'quitar' ? 'se quita' : 'se mantiene'}.`, antes: '—', despues: 'abierta', resultado: 'ok' });
     return r;
   }
 
@@ -1444,6 +1583,18 @@ export class SegApi {
     this.bitacora.registrar({ tipo: 'solicitud_acceso', actor: actor.nombre, actorSub: actor.sub, sujeto: i?.nombre, sujetoSub: s.sub, unidad: i?.unidad, aplicativo: this.perfil(s.perfil)?.app, ip: IP_LOCAL, detalle: `Canceló la solicitud ${s.id}.`, antes: 'pendiente', despues: 'cancelada', resultado: 'ok' });
   }
 
+  /** Cancela un pedido pendiente que ya no sirve (la persona cambió de unidad o de tipo, o se dio de baja). */
+  private anularSolicitud(id: string, motivo: string, actor: Actor): void {
+    const s = this.solicitud(id);
+    if (!s || s.estado !== 'pendiente') return;
+    this.cerrarSolicitud(id, { estado: 'cancelada', comentario: `${motivo}.` }, actor);
+    const i = this.idp.identidad(s.sub);
+    const p = this.perfil(s.perfil);
+    this.bitacora.registrar({ tipo: 'solicitud_acceso', actor: actor.nombre, actorSub: actor.sub, sujeto: i?.nombre, sujetoSub: s.sub, unidad: i?.unidad, aplicativo: p?.app, ip: IP_LOCAL, detalle: `Se canceló la solicitud ${s.id} (${p?.nombre} en ${s.ambito}). Motivo: ${motivo}.`, antes: 'pendiente', despues: 'cancelada', resultado: 'ok' });
+    const avisar = [...new Set([s.sub, s.solicitante])].filter((x) => x !== actor.sub && this.idp.identidad(x)?.estado === 'activa');
+    this.avisarEvento('solicitud_resultado', avisar, 'Se canceló una solicitud de acceso', `${p?.nombre} en ${s.ambito}. Motivo: ${motivo}.`, 'aviso', '/solicitudes');
+  }
+
   private cerrarSolicitud(id: string, cambios: Partial<SolicitudAcceso>, actor: Actor): void {
     const como = actor.comoOrganizador ? ` (como responsable de accesos de ${actor.comoOrganizador})` : '';
     this.almacen.mutar((e) => {
@@ -1504,7 +1655,7 @@ export class SegApi {
       sujetoSub: id.sub,
       unidad: d.unidad,
       ip: IP_LOCAL,
-      detalle: `${existente ? 'Actualizó' : 'Otorgó'} la administración delegada de ${d.unidad} hasta el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta)}. Puede: ${permisos.join(', ') || 'solo ver'}. Tipos: ${d.tipos.map(nombreTipo).join(', ')}.${d.perfiles?.length ? ` Perfiles que puede dar: ${d.perfiles.map((x) => this.perfil(x)?.nombre ?? x).join(', ')}.` : ''}`,
+      detalle: `${existente ? 'Actualizó los límites de' : 'Nombró a'} ${id.nombre} como responsable de accesos de ${d.unidad} hasta el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta)}. Puede: ${permisos.join(', ') || 'solo ver'}. Tipos: ${d.tipos.map(nombreTipo).join(', ')}.${d.perfiles?.length ? ` Perfiles que puede dar: ${d.perfiles.map((x) => this.perfil(x)?.nombre ?? x).join(', ')}.` : ''}`,
       antes: existente ? `${existente.unidad} · ${existente.tipos.map(nombreTipo).join(', ')}` : '—',
       despues: `${d.unidad} · ${d.tipos.map(nombreTipo).join(', ')}`,
       resultado: 'ok',
@@ -1516,6 +1667,6 @@ export class SegApi {
     const d = this.delegacion(delegacionId)!;
     const id = this.idp.identidad(d.sub);
     this.almacen.mutar((e) => (e.delegaciones.find((x) => x.id === delegacionId)!.estado = 'revocada'));
-    this.bitacora.registrar({ tipo: 'delegacion', actor: actor.nombre, actorSub: actor.sub, sujeto: id?.nombre, sujetoSub: d.sub, unidad: d.unidad, ip: IP_LOCAL, detalle: `Revocó la administración delegada de ${d.unidad}. Motivo: ${motivo}.`, antes: 'vigente', despues: 'revocada', resultado: 'ok' });
+    this.bitacora.registrar({ tipo: 'delegacion', actor: actor.nombre, actorSub: actor.sub, sujeto: id?.nombre, sujetoSub: d.sub, unidad: d.unidad, ip: IP_LOCAL, detalle: `${id?.nombre ?? 'La persona'} dejó de ser responsable de accesos de ${d.unidad}. Motivo: ${motivo}.`, antes: 'vigente', despues: 'revocada', resultado: 'ok' });
   }
 }

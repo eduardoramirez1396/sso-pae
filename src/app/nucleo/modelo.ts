@@ -61,6 +61,8 @@ export interface Identidad {
   creado: number;
   creadoPor: string;
   solicitadoPor?: string; // sub del responsable de accesos que pidió el alta
+  /** Su alta se rechazó: quedó de baja sin haber tenido cuenta, así que no se reactiva y su documento queda libre. */
+  rechazada?: boolean;
 }
 
 export interface Politica {

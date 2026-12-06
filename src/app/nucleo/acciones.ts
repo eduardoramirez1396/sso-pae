@@ -264,11 +264,25 @@ export class Acciones {
       permiso: 'identidades.reactivar',
       vista: (sub) => {
         const p = this.persona(sub);
-        if (!p || p.i.estado !== 'suspendida') return null;
+        if (!p || !this.seg.sePuedeReactivar(p.i)) return null;
+        if (p.i.estado === 'baja') {
+          const llegan = this.seg.reglasQueLlegan(sub).map((x) => `${this.seg.perfil(x.perfil)?.nombre ?? x.perfil} en ${x.ambito}`);
+          const consecuencias = [
+            'Vuelve la misma cuenta, con su usuario y todo su historial. No se crea otra.',
+            llegan.length ? `Vuelve sin accesos. Solo le llegan los automáticos de su cargo o grupo: ${llegan.join(', ')}.` : 'Vuelve sin accesos: después le das lo que necesita.',
+            this.idp.viaIngreso(p.i) === 'directorio' ? 'Ingresa otra vez con su cuenta de red.' : 'Le llega un enlace para crear una contraseña nueva. La anterior ya no sirve.',
+            `Vuelve a ${p.i.unidad} como ${p.i.cargo}. Si ahora trabaja en otra unidad o cargo, corrígelo después.`,
+          ];
+          return { titulo: `Reactivar a ${p.i.nombre}`, descripcion: 'Estaba dada de baja. Si la persona volvió, se reactiva su cuenta de siempre.', objeto: p.objeto, consecuencias, motivo: true, confirmar: 'Sí, reactivar su cuenta', tono: 'primario', icono: 'usuario-check', migas: [...p.migas, { t: 'Reactivar' }], volver: p.volver };
+        }
         return { titulo: `Reactivar a ${p.i.nombre}`, descripcion: 'La cuenta vuelve a poder ingresar con su contraseña y su segundo factor.', objeto: p.objeto, consecuencias: ['Recupera el acceso a los aplicativos donde tiene perfiles vigentes.', 'Se le avisa por correo.'], motivo: true, confirmar: 'Sí, reactivar', tono: 'primario', icono: 'usuario-check', migas: [...p.migas, { t: 'Reactivar' }], volver: p.volver };
       },
       autorizado: (sub, a) => this.sobreIdentidad('identidades.reactivar', sub, a),
-      ejecutar: async (sub, motivo, actor) => (this.idp.reactivar(sub, motivo, actor), { mensaje: 'Cuenta reactivada.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),
+      ejecutar: async (sub, motivo, actor) => {
+        const r = await this.seg.reactivar(sub, motivo, actor);
+        const llegaron = r.dados ? ` Le ${r.dados === 1 ? 'llegó 1 acceso automático' : `llegaron ${r.dados} accesos automáticos`}.` : '';
+        return { mensaje: r.deBaja ? `Volvió a tener su cuenta.${llegaron} Ahora dale lo que necesita.` : 'Cuenta reactivada.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` };
+      },
     },
     baja: {
       tipoRef: 'identidad',
@@ -276,10 +290,24 @@ export class Acciones {
       vista: (sub) => {
         const p = this.persona(sub);
         if (!p || p.i.estado === 'baja') return null;
-        return { titulo: `Dar de baja a ${p.i.nombre}`, descripcion: 'Es una baja lógica: la cuenta no vuelve a ingresar, pero su historial se conserva para auditoría.', objeto: p.objeto, consecuencias: ['Se anulan sus sesiones abiertas.', 'No se puede revertir desde la consola.', 'Queda en la bitácora con tu nombre y el motivo.'], motivo: true, confirmar: 'Sí, dar de baja', tono: 'peligro', casilla: 'Entiendo que la baja no se puede deshacer.', icono: 'papelera', migas: [...p.migas, { t: 'Dar de baja' }], volver: p.volver };
+        const ef = this.seg.efectoBaja(sub);
+        const n = (k: number, uno: string, varios: string) => (k === 1 ? uno : varios.replace('#', String(k)));
+        const consecuencias = [
+          'Deja de ingresar: se anulan sus sesiones abiertas.',
+          ef.accesos ? `Se le ${n(ef.accesos, 'quita su acceso', 'quitan sus # accesos')}${ef.prestados ? ` y ${n(ef.prestados, 'el que prestó', 'los # que prestó')} como reemplazo` : ''}.` : 'No tiene accesos que quitar.',
+          ...(ef.dejaDeSer ? [`Deja de ser responsable de accesos de ${ef.dejaDeSer}. Esa unidad se queda sin responsable hasta que nombres a otra persona.`] : []),
+          ...(ef.revisiones ? [`${n(ef.revisiones, '1 acceso que tenía por revisar pasa', '# accesos que tenía por revisar pasan')} a otra persona.`] : []),
+          ...(ef.pedidos ? [`Se ${n(ef.pedidos, 'cancela su pedido de acceso pendiente', 'cancelan sus # pedidos de acceso pendientes')}.`] : []),
+          'Su historial se conserva. Si vuelve, se reactiva esta misma cuenta: no se crea otra.',
+        ];
+        return { titulo: `Dar de baja a ${p.i.nombre}`, descripcion: 'La persona deja la institución o ya no debe tener cuenta. Revisa lo que pasa al confirmar.', objeto: p.objeto, consecuencias, motivo: true, confirmar: 'Sí, dar de baja', tono: 'peligro', casilla: 'Entiendo que pierde todos sus accesos.', icono: 'papelera', migas: [...p.migas, { t: 'Dar de baja' }], volver: p.volver };
       },
       autorizado: (sub, a) => this.sobreIdentidad('identidades.baja', sub, a),
-      ejecutar: async (sub, motivo, actor) => (this.idp.baja(sub, motivo, actor), { mensaje: 'Cuenta dada de baja.', ir: `/admin/identidades/${this.refs.de('identidad', sub)}` }),
+      ejecutar: async (sub, motivo, actor) => {
+        const ef = this.seg.darDeBaja(sub, motivo, actor);
+        const partes = [ef.accesos ? `se ${ef.accesos === 1 ? 'quitó 1 acceso' : `quitaron ${ef.accesos} accesos`}` : '', ef.revisiones ? `${ef.revisiones === 1 ? '1 revisión pasó' : `${ef.revisiones} revisiones pasaron`} a otra persona` : '', ef.dejaDeSer ? `${ef.dejaDeSer} se quedó sin responsable de accesos` : ''].filter(Boolean);
+        return { mensaje: `Cuenta dada de baja${partes.length ? `: ${partes.join(', ').replace(/, (?=[^,]*$)/, ' y ')}` : ''}.`, ir: `/admin/identidades/${this.refs.de('identidad', sub)}` };
+      },
     },
     desbloquear: {
       tipoRef: 'identidad',
@@ -398,9 +426,12 @@ export class Acciones {
               ...(ef.problema ? [`No se puede guardar: ${ef.problema}`] : []),
               ...ef.quitar.map((q) => `Se le quita ${nombreP(q.perfil)} en ${q.ambito}. ${q.motivo}.`),
               ...ef.llegan.map((q) => `Le llega solo ${nombreP(q.perfil)} en ${q.ambito}, ${q.motivo}.`),
+              ...(ef.dejaDeSer ? [`Deja de ser responsable de accesos de ${ef.dejaDeSer}: solo se atiende la unidad donde uno trabaja. Esa unidad se queda sin responsable hasta que nombres a otra persona.`] : []),
+              ...(ef.revisiones ? [`${ef.revisiones === 1 ? '1 acceso que tenía por revisar pasa' : `${ef.revisiones} accesos que tenía por revisar pasan`} a otra persona.`] : []),
+              ...ef.pedidos.map((q) => `Se cancela su pedido de ${nombreP(q.perfil)} en ${q.ambito}. ${q.motivo}.`),
               ...(b.cuenta!.tipo !== i.tipo ? [`Desde ahora rige la política de ${nombreTipo(b.cuenta!.tipo)}.${ef.sesiones ? ` Se cierran sus ${ef.sesiones === 1 ? 'sesión abierta' : ef.sesiones + ' sesiones abiertas'}.` : ''}`] : []),
               ...(pasaACuenta ? [this.idp.modoClave({ ...i, ...b.cuenta! }) === 'documento' ? 'Ya no entra con su cuenta de red: su primera contraseña será su número de documento y deberá cambiarla.' : 'Ya no entra con su cuenta de red: le llega un enlace para crear su contraseña.'] : []),
-              ...(!ef.quitar.length && !ef.llegan.length && !ef.problema ? ['Sus accesos no cambian.'] : []),
+              ...(!ef.quitar.length && !ef.llegan.length && !ef.problema && !ef.dejaDeSer && !ef.pedidos.length ? ['Sus accesos no cambian.'] : []),
             ]
           : [];
         return {
@@ -455,7 +486,7 @@ export class Acciones {
         if (cuenta.length) {
           const r = this.seg.cambiarCuenta(b.sub, b.cuenta!, motivo, actor);
           hechos.push(...r.cambios.map((c) => c.campo));
-          extra = [r.quitados ? `Se ${r.quitados === 1 ? 'quitó 1 acceso' : `quitaron ${r.quitados} accesos`}` : '', r.dados ? `le ${r.dados === 1 ? 'llegó 1 acceso' : `llegaron ${r.dados} accesos`} por su cargo o grupo` : ''].filter(Boolean).join(' y ');
+          extra = [r.dejaDeSer ? `dejó de ser responsable de accesos de ${r.dejaDeSer}` : '', r.quitados ? `se ${r.quitados === 1 ? 'quitó 1 acceso' : `quitaron ${r.quitados} accesos`}` : '', r.dados ? `le ${r.dados === 1 ? 'llegó 1 acceso' : `llegaron ${r.dados} accesos`} por su cargo o grupo` : '', r.revisiones ? `${r.revisiones === 1 ? '1 revisión pasó' : `${r.revisiones} revisiones pasaron`} a otra persona` : '', r.pedidos ? `se ${r.pedidos === 1 ? 'canceló 1 pedido' : `cancelaron ${r.pedidos} pedidos`}` : ''].filter(Boolean).join(', ').replace(/, (?=[^,]*$)/, ' y ');
           if (pasaACuenta && this.idp.identidad(b.sub)?.estado === 'activa') await this.idp.reiniciarClave(b.sub, `Ya no entra con su cuenta de red. ${motivo}`, actor, false);
         }
         this.borradores.borrar(id);
