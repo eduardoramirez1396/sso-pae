@@ -17,14 +17,13 @@ import { Ayuda, AYUDA } from '../../ui/ayuda';
 import { UnidadRapida } from './unidades';
 import { DatosPersonaCampos } from '../../ui/datos-persona';
 import { PasosAlta } from '../../ui/pasos-alta';
+import { FotoPerfil } from '../../ui/foto-perfil';
 import { Catalogos, sinTildes as sinTildesCat, TipoCatalogo } from '../../nucleo/catalogos';
 import { CampoFecha } from '../../ui/fecha';
-import { celularTexto, DatosPersona, datosDe, documentoTexto, edad, fechaIso, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, sugerirUsuario, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
+import { celularTexto, DatosPersona, datosDe, documentoTexto, DOMINIO_PAE, edad, errorCorreoPersonal, fechaIso, FORMA_CORREO, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, sugerirUsuario, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
 import { cambiosCuenta, cambiosPersona, CuentaPersona } from '../../nucleo/idp';
 import { Identidad, PermisosDelegados, Sesion, TipoUsuarioId } from '../../nucleo/modelo';
 
-/** Dominio del correo institucional que se sugiere al personal interno. */
-const DOMINIO_PAE = 'pae.gob.pe';
 
 const MIGA_ADMIN = { t: 'Administración', url: '/admin' };
 const MIGA_ID = { t: 'Usuarios', url: '/admin/identidades' };
@@ -187,7 +186,7 @@ export class Identidades implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-identidad-nueva',
-  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, Avatar, Ayuda, UnidadRapida, DatosPersonaCampos, PasosAlta],
+  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, Avatar, Ayuda, UnidadRapida, DatosPersonaCampos, PasosAlta, FotoPerfil],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Nuevo usuario" [sub]="puedeAsignar() ? 'Primero su cuenta; al confirmar pasas directo a elegir qué podrá usar.' : ''" />
@@ -198,6 +197,7 @@ export class Identidades implements OnInit {
     <form class="tarjeta tarjeta-cuerpo" (ngSubmit)="continuar()" novalidate>
       <h2 class="seccion-titulo">Datos de la persona</h2>
       <p class="mb-4 text-[12.5px] text-tenue">Como figuran en su documento. Sirven también a los demás sistemas que se conecten.</p>
+      <div class="mb-5"><app-foto-perfil [(foto)]="foto" [nombre]="nombre()" idCampo="dp-foto" /></div>
       <app-datos-persona [(datos)]="persona" />
 
       <h2 class="seccion-titulo mt-6 border-t border-linea pt-5">Su cuenta</h2>
@@ -219,14 +219,23 @@ export class Identidades implements OnInit {
           }
         </div>
         <div>
-          <label class="etiqueta requerido" for="correo">Correo</label>
+          <label class="etiqueta requerido flex items-center gap-1.5" for="correo">{{ etiquetaCorreo() }} <app-ayuda [titulo]="etiquetaCorreo()" texto="Aquí le llegan los avisos, los códigos de ingreso y los enlaces de contraseña." /></label>
           <input id="correo" name="correo" type="email" class="campo" [ngModel]="correoFinal()" (ngModelChange)="correo.set($event)" (blur)="correoVisto.set(true)" [placeholder]="esExternoSel() ? 'nombre@empresa.com' : 'nombre@' + DOMINIO_PAE" maxlength="80" autocomplete="off" [attr.aria-invalid]="!!errCorreo()" />
           @if (errCorreo(); as e) {
             <p class="error-campo">{{ e }}</p>
           } @else if (correoSugerido() && correoSugerido() !== correoFinal()) {
             <p class="animar-aparecer mt-1 text-[12px] text-tenue">Sugerencia libre: <button type="button" class="font-semibold text-marca-700 underline-offset-2 hover:underline" (click)="correo.set(correoSugerido())">Usar {{ correoSugerido() }}</button></p>
           } @else if (esExternoSel() && !correoFinal()) {
-            <p class="mt-1 text-[12px] text-tenue">Escribe su correo personal o el de su empresa.</p>
+            <p class="mt-1 text-[12px] text-tenue">El de su empresa o, si no tiene, el personal.</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta" for="correo-personal">Correo personal <span class="font-normal text-tenue">(opcional)</span></label>
+          <input id="correo-personal" name="correo-personal" type="email" class="campo" [ngModel]="correoPersonal()" (ngModelChange)="correoPersonal.set($event)" (blur)="correoPersonalVisto.set(true)" placeholder="nombre@correo.com" maxlength="80" autocomplete="off" [attr.aria-invalid]="!!errCorreoPersonal()" />
+          @if (errCorreoPersonal(); as e) {
+            <p class="error-campo">{{ e }}</p>
+          } @else {
+            <p class="mt-1 text-[12px] text-tenue">Solo para contactarle. No sirve para ingresar.</p>
           }
         </div>
         <div>
@@ -288,7 +297,7 @@ export class Identidades implements OnInit {
 <div class="space-y-4 xl:sticky xl:top-20">
       <p class="ey">Vista previa</p>
       <div class="flex items-center gap-3">
-        <app-avatar [nombre]="nombre() || '?'" [tam]="44" />
+        <app-avatar [nombre]="nombre() || '?'" [foto]="foto() || undefined" [tam]="44" />
         <div class="min-w-0 leading-tight">
           <b class="block truncate text-[15px]">{{ nombre() || 'Nombre de la persona' }}</b>
           <small class="block truncate text-tinta-2">{{ b.cargo || 'Sin cargo' }} · {{ unidad() }}</small>
@@ -297,7 +306,10 @@ export class Identidades implements OnInit {
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
         <dt class="text-tenue">Documento</dt><dd class="mono truncate">{{ documento() || '—' }}</dd>
         <dt class="text-tenue">Usuario</dt><dd class="mono truncate">{{ usuarioFinal() || '—' }}</dd>
-        <dt class="text-tenue">Correo</dt><dd class="truncate">{{ correoFinal() || '—' }}</dd>
+        <dt class="text-tenue">{{ esExternoSel() ? 'Correo' : 'Institucional' }}</dt><dd class="truncate">{{ correoFinal() || '—' }}</dd>
+        @if (correoPersonalFinal()) {
+          <dt class="text-tenue">Personal</dt><dd class="truncate">{{ correoPersonalFinal() }}</dd>
+        }
         <dt class="text-tenue">Tipo</dt><dd>{{ nombreTipoSel() }}</dd>
         @if (modalidad()) {
           <dt class="text-tenue">Modalidad</dt><dd>{{ catalogos.nombre('modalidad', modalidad()) }}</dd>
@@ -404,6 +416,9 @@ export class IdentidadNueva implements OnInit {
   protected readonly usuario = signal('');
   protected readonly correo = signal('');
   protected readonly correoVisto = signal(false);
+  protected readonly correoPersonal = signal('');
+  protected readonly correoPersonalVisto = signal(false);
+  protected readonly foto = signal('');
   protected readonly DOMINIO_PAE = DOMINIO_PAE;
   /** Primer usuario libre a partir de una base: ana.ruiz, ana.ruiz2, ana.ruiz3… */
   private libre(base: string): string {
@@ -421,9 +436,18 @@ export class IdentidadNueva implements OnInit {
     if (this.esExternoSel()) return '';
     const u = /^[a-z0-9._-]{3,}$/.test(this.usuarioFinal()) ? this.usuarioFinal() : this.usuarioSugerido();
     const c = u ? `${u}@${DOMINIO_PAE}` : '';
-    return c && !this.idp.porUsuario(c) ? c : '';
+    return c && !this.idp.duenoCorreo(c) ? c : '';
   });
   protected readonly correoFinal = computed(() => this.correo().trim().toLowerCase());
+  protected readonly etiquetaCorreo = computed(() => (this.esExternoSel() ? 'Correo principal' : 'Correo institucional'));
+  protected readonly correoPersonalFinal = computed(() => this.correoPersonal().trim().toLowerCase());
+  /** Todo lo del correo personal, también la forma (para decidir si se puede continuar). */
+  private readonly problemaCorreoPersonal = computed(() => errorCorreoPersonal(this.correoPersonalFinal(), this.correoFinal(), this.idp.duenoCorreo(this.correoPersonalFinal())));
+  /** Repetido, igual al institucional o del PAE se avisa al momento; la forma, al salir del campo. */
+  protected readonly errCorreoPersonal = computed(() => {
+    const e = this.problemaCorreoPersonal();
+    return e.startsWith('Revisa') && !this.correoPersonalVisto() ? '' : e;
+  });
   /** Quién usa ya el usuario escrito (por usuario o por correo). */
   protected readonly usuarioDuplicado = computed(() => (this.usuarioFinal() ? this.idp.porUsuario(this.usuarioFinal()) : undefined));
   protected readonly usuarioLibre = computed(() => this.libre(this.usuarioFinal().replace(/\d+$/, '')));
@@ -437,7 +461,7 @@ export class IdentidadNueva implements OnInit {
   protected readonly errCorreo = computed(() => {
     const c = this.correoFinal();
     if (!c) return '';
-    const d = this.idp.porUsuario(c);
+    const d = this.idp.duenoCorreo(c);
     if (d) return `Ese correo ya lo usa ${d.nombre}.`;
     return this.correoVisto() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c) ? 'Revisa el correo: debe tener la forma nombre@dominio.pe.' : '';
   });
@@ -448,6 +472,7 @@ export class IdentidadNueva implements OnInit {
     const falta = [!this.usuarioFinal() && 'el usuario', !this.correoFinal() && 'el correo', !this.unidad() && 'la unidad'].filter((x): x is string => !!x);
     if (falta.length) return `Para continuar, completa ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`;
     if (this.errUsuario() || this.errCorreo() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correoFinal())) return 'Para continuar, corrige lo marcado en rojo.';
+    if (this.problemaCorreoPersonal()) return 'Para continuar, revisa el correo personal.';
     if (this.choque()) return 'Para continuar, quita uno de los perfiles que no pueden ir juntos.';
     return '';
   });
@@ -509,13 +534,14 @@ export class IdentidadNueva implements OnInit {
     const ambitos = {};
     // Se revisa otra vez aunque el botón esté apagado: alguien pudo quitarle el disabled.
     if (this.pendiente()) return this.error.set(this.pendiente());
-    const b: BorradorIdentidad = { ...this.b, perfiles: [], nombre: this.nombre(), persona: limpiarPersona(this.persona()), modalidad: this.modalidad() || undefined, usuario: this.usuarioFinal(), correo: this.correoFinal(), cargo: this.b.cargo.trim(), ambitos, automaticos: this.automaticos().map((r) => `${this.perfilNombre(r.perfil)} en ${this.app(this.appDe(r.perfil))}`), volver: this.volver() || undefined };
+    const b: BorradorIdentidad = { ...this.b, perfiles: [], nombre: this.nombre(), persona: limpiarPersona(this.persona()), modalidad: this.modalidad() || undefined, usuario: this.usuarioFinal(), correo: this.correoFinal(), correoPersonal: this.correoPersonalFinal() || undefined, foto: this.foto() || undefined, cargo: this.b.cargo.trim(), ambitos, automaticos: this.automaticos().map((r) => `${this.perfilNombre(r.perfil)} en ${this.app(this.appDe(r.perfil))}`), volver: this.volver() || undefined };
     if (this.problemaDatos()) return this.error.set(this.problemaDatos());
     if (!b.nombre || !b.usuario || !b.correo) return this.error.set('Completa nombres, usuario y correo.');
     if (!/^[a-z0-9._-]{3,}$/.test(b.usuario)) return this.error.set('El usuario solo admite letras, números, punto y guion.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.correo)) return this.error.set('El correo no tiene un formato válido.');
     if (!b.unidad) return this.error.set('Elige o crea la unidad.');
-    if (this.idp.porUsuario(b.usuario) || this.idp.porUsuario(b.correo)) return this.error.set('Ya existe un usuario con ese usuario o correo.');
+    if (this.idp.porUsuario(b.usuario) || this.idp.duenoCorreo(b.correo)) return this.error.set('Ya existe un usuario con ese usuario o correo.');
+    if (this.problemaCorreoPersonal()) return this.error.set(`Correo personal: ${this.problemaCorreoPersonal()}`);
     const id = this.borradores.guardar('identidad', b);
     void this.router.navigateByUrl(this.acc.url('crear-identidad', id));
   }
@@ -547,7 +573,7 @@ const COLUMNAS_CSV = ['nombres', 'apellido_paterno', 'apellido_materno', 'tipo_d
     <div class="mt-5 grid gap-4 xl:grid-cols-[1fr_1.4fr]">
       <section class="tarjeta tarjeta-cuerpo">
         <p class="seccion-titulo">1. Tu archivo</p>
-        <p class="mt-1 text-[12.5px] text-tenue">Columnas: <code class="mono">nombres, apellido_paterno, apellido_materno, tipo_documento, numero_documento, sexo, usuario, correo, tipo, unidad, cargo</code>. Opcionales: <code class="mono">celular, fecha_nacimiento</code> (dd/mm/aaaa), <code class="mono">grado, modalidad</code>. Sin contraseñas: cada persona crea la suya.</p>
+        <p class="mt-1 text-[12.5px] text-tenue">Columnas: <code class="mono">nombres, apellido_paterno, apellido_materno, tipo_documento, numero_documento, sexo, usuario, correo, tipo, unidad, cargo</code>. Opcionales: <code class="mono">correo_personal, celular, fecha_nacimiento</code> (dd/mm/aaaa), <code class="mono">grado, modalidad</code>. Sin contraseñas: cada persona crea la suya.</p>
         <textarea class="campo mono mt-3 !h-56 py-2 text-[12px]" [ngModel]="texto()" (ngModelChange)="texto.set($event)" aria-label="Contenido del CSV" placeholder="Pega aquí el CSV"></textarea>
         <p class="mt-1 flex text-[12px] text-tenue"><span class="num ml-auto">{{ filasCsv() }} {{ filasCsv() === 1 ? 'persona' : 'personas' }} · {{ texto().length }} caracteres</span></p>
         <div class="mt-3 flex flex-wrap gap-2">
@@ -661,7 +687,7 @@ export class IdentidadesImportar implements OnInit {
         grado: this.deCatalogo('grado', get('grado')) ?? '',
       });
       const modalidad = this.deCatalogo('modalidad', get('modalidad'));
-      const d: BorradorIdentidad = { nombre: nombreCompleto(persona), persona, modalidad: modalidad || undefined, usuario: get('usuario').trim().toLowerCase(), correo: get('correo').toLowerCase(), tipo: get('tipo') as TipoUsuarioId, unidad: get('unidad'), cargo: get('cargo'), perfiles: [] };
+      const d: BorradorIdentidad = { nombre: nombreCompleto(persona), persona, modalidad: modalidad || undefined, usuario: get('usuario').trim().toLowerCase(), correo: get('correo').toLowerCase(), correoPersonal: get('correo_personal').toLowerCase() || undefined, tipo: get('tipo') as TipoUsuarioId, unidad: get('unidad'), cargo: get('cargo'), perfiles: [] };
       const claveDoc = `${persona.tipoDocumento}:${persona.numeroDocumento}`;
       let error = '';
       if (get('tipo_documento') && !persona.tipoDocumento) error = `Tipo de documento desconocido: ${get('tipo_documento')}. Usa DNI, CE, CPP o PAS.`;
@@ -673,12 +699,14 @@ export class IdentidadesImportar implements OnInit {
       else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo)) error = 'El correo no es válido.';
       else if (!TIPOS_USUARIO.some((t) => t.id === d.tipo)) error = `Tipo desconocido: ${d.tipo}.`;
       else if (this.seg.unidad(d.unidad)?.estado !== 'activa') error = `Unidad desconocida o inactiva: ${d.unidad}. Créala primero en Unidades.`;
-      else if (this.idp.porUsuario(d.usuario) || this.idp.porUsuario(d.correo)) error = 'Ya existe un usuario con ese usuario o correo.';
-      else if (vistos.has(d.usuario) || vistos.has(d.correo) || vistos.has(claveDoc)) error = 'Repetida dentro del archivo.';
+      else if (this.idp.porUsuario(d.usuario) || this.idp.duenoCorreo(d.correo)) error = 'Ya existe un usuario con ese usuario o correo.';
+      else if (d.correoPersonal && errorCorreoPersonal(d.correoPersonal, d.correo, this.idp.duenoCorreo(d.correoPersonal))) error = `Correo personal: ${errorCorreoPersonal(d.correoPersonal, d.correo, this.idp.duenoCorreo(d.correoPersonal))}`;
+      else if (vistos.has(d.usuario) || vistos.has(d.correo) || vistos.has(claveDoc) || (!!d.correoPersonal && vistos.has(d.correoPersonal))) error = 'Repetida dentro del archivo.';
       else if (c.rol === 'organizador' && d.unidad !== c.unidad) error = `Solo puedes importar en ${c.unidad}.`;
       else if (c.rol === 'organizador' && !c.delegacion?.tipos.includes(d.tipo)) error = 'No administras ese tipo de usuario.';
       vistos.add(d.usuario);
       vistos.add(d.correo);
+      if (d.correoPersonal) vistos.add(d.correoPersonal);
       vistos.add(claveDoc);
       return { n: k + (tieneCab ? 2 : 1), datos: d, error };
     });
@@ -696,7 +724,7 @@ export class IdentidadesImportar implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-identidad-editar',
-  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, DatosPersonaCampos, Ayuda],
+  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, DatosPersonaCampos, Ayuda, FotoPerfil],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (persona(); as i) {
@@ -704,18 +732,28 @@ export class IdentidadesImportar implements OnInit {
       <form class="tarjeta tarjeta-cuerpo mt-4" (ngSubmit)="continuar()" novalidate>
         <h2 class="seccion-titulo">Datos de la persona</h2>
         <p class="mb-4 text-[12.5px] text-tenue">Como figuran en su documento.</p>
+        <div class="mb-5"><app-foto-perfil [(foto)]="foto" [nombre]="i.nombre" idCampo="ed-foto" /></div>
         <app-datos-persona [(datos)]="datos" [excluir]="i.sub" />
 
         <h2 class="seccion-titulo mt-6 border-t border-linea pt-5">Contacto y trabajo</h2>
-        <p class="mb-4 text-[12.5px] text-tenue">Al correo le llegan los avisos y los enlaces de contraseña.</p>
+        <p class="mb-4 text-[12.5px] text-tenue">Al {{ etiquetaCorreo().toLowerCase() }} le llegan los avisos, los códigos y los enlaces de contraseña. El personal es solo para contactarle.</p>
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="etiqueta requerido" for="ed-correo">Correo</label>
+            <label class="etiqueta requerido" for="ed-correo">{{ etiquetaCorreo() }}</label>
             <input id="ed-correo" name="ed-correo" type="email" class="campo" [value]="correo()" (input)="correo.set($any($event.target).value)" (blur)="correoVisto.set(true)" maxlength="80" autocomplete="off" [attr.aria-invalid]="!!errCorreo()" />
             @if (errCorreo(); as e) {
               <p class="error-campo">{{ e }}</p>
             } @else if (correoCambia()) {
               <p class="mt-1 text-[12px] text-tenue">Se avisará al correo anterior y al nuevo.</p>
+            }
+          </div>
+          <div>
+            <label class="etiqueta" for="ed-correo-personal">Correo personal <span class="font-normal text-tenue">(opcional)</span></label>
+            <input id="ed-correo-personal" name="ed-correo-personal" type="email" class="campo" [value]="correoPersonal()" (input)="correoPersonal.set($any($event.target).value)" (blur)="correoPersonalVisto.set(true)" placeholder="nombre@correo.com" maxlength="80" autocomplete="off" [attr.aria-invalid]="!!errCorreoPersonal()" />
+            @if (errCorreoPersonal(); as e) {
+              <p class="error-campo">{{ e }}</p>
+            } @else {
+              <p class="mt-1 text-[12px] text-tenue">Solo para contactarle. No sirve para ingresar.</p>
             }
           </div>
           <div>
@@ -815,6 +853,9 @@ export class IdentidadEditar implements OnInit {
   protected readonly datos = signal<DatosPersona>(personaVacia());
   protected readonly correo = signal('');
   protected readonly correoVisto = signal(false);
+  protected readonly correoPersonal = signal('');
+  protected readonly correoPersonalVisto = signal(false);
+  protected readonly foto = signal('');
   protected readonly modalidad = signal('');
   protected readonly error = signal('');
   protected readonly puedeCatalogo = computed(() => this.vig.contexto().permisos.has('catalogos'));
@@ -824,13 +865,21 @@ export class IdentidadEditar implements OnInit {
   protected readonly errCorreo = computed(() => {
     const c = this.correoLimpio();
     if (!c) return this.correoVisto() ? 'Escribe el correo.' : '';
-    const d = this.idp.porUsuario(c);
-    if (d && d.sub !== this.sub()) return `Ese correo ya lo usa ${d.nombre}.`;
-    return this.correoVisto() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c) ? 'Revisa el correo: debe tener la forma nombre@dominio.pe.' : '';
+    const d = this.idp.duenoCorreo(c, this.sub() ?? undefined);
+    if (d) return `Ese correo ya lo usa ${d.nombre}.`;
+    return this.correoVisto() && !FORMA_CORREO.test(c) ? 'Revisa el correo: debe tener la forma nombre@dominio.pe.' : '';
+  });
+  protected readonly etiquetaCorreo = computed(() => (TIPOS_USUARIO.find((t) => t.id === this.tipo())?.externo ? 'Correo principal' : 'Correo institucional'));
+  private readonly correoPersonalLimpio = computed(() => this.correoPersonal().trim().toLowerCase());
+  private readonly problemaCorreoPersonal = computed(() => errorCorreoPersonal(this.correoPersonalLimpio(), this.correoLimpio(), this.idp.duenoCorreo(this.correoPersonalLimpio(), this.sub() ?? undefined)));
+  /** Repetido, igual al institucional o del PAE se avisa al momento; la forma, al salir del campo. */
+  protected readonly errCorreoPersonal = computed(() => {
+    const e = this.problemaCorreoPersonal();
+    return e.startsWith('Revisa') && !this.correoPersonalVisto() ? '' : e;
   });
   protected readonly cambios = computed(() => {
     const i = this.persona();
-    return i ? cambiosPersona(i, this.datos(), this.correoLimpio(), this.modalidad() || undefined) : [];
+    return i ? cambiosPersona(i, this.datos(), this.correoLimpio(), this.modalidad() || undefined, { correoPersonal: this.correoPersonalLimpio(), foto: this.foto() }) : [];
   });
   // Tipo de usuario, unidad y cargo: mueven sus accesos.
   protected readonly AYUDA = AYUDA;
@@ -871,7 +920,8 @@ export class IdentidadEditar implements OnInit {
     });
     if (p) return `Para continuar: ${p.charAt(0).toLowerCase()}${p.slice(1)}`;
     if (!this.correoLimpio()) return 'Para continuar, escribe el correo.';
-    if (this.errCorreo() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correoLimpio())) return 'Para continuar, revisa el correo.';
+    if (this.errCorreo() || !FORMA_CORREO.test(this.correoLimpio())) return 'Para continuar, revisa el correo.';
+    if (this.problemaCorreoPersonal()) return 'Para continuar, revisa el correo personal.';
     if (this.cambiosC().length && this.efecto().problema) return 'Para continuar, revisa el tipo, la unidad o el cargo.';
     if (!this.todos().length) return 'Todavía no cambiaste ningún dato.';
     return '';
@@ -891,10 +941,14 @@ export class IdentidadEditar implements OnInit {
     if (previo && previo.sub === sub) {
       this.datos.set(previo.persona);
       this.correo.set(previo.correo);
+      this.correoPersonal.set(previo.correoPersonal ?? '');
+      this.foto.set(previo.foto ?? '');
       this.modalidad.set(previo.modalidad ?? '');
     } else {
       this.datos.set(datosDe(i));
       this.correo.set(i.correo);
+      this.correoPersonal.set(i.correoPersonal ?? '');
+      this.foto.set(i.foto ?? '');
       this.modalidad.set(i.modalidad ?? '');
     }
     const c = previo && previo.sub === sub && previo.cuenta ? previo.cuenta : i;
@@ -922,6 +976,8 @@ export class IdentidadEditar implements OnInit {
       sub: this.sub()!,
       persona: limpiarPersona(this.datos()),
       correo: this.correoLimpio(),
+      correoPersonal: this.correoPersonalLimpio() || undefined,
+      foto: this.foto() || undefined,
       modalidad: this.modalidad() || undefined,
       ...(this.cambiosC().length ? { cuenta: { tipo: this.tipo(), unidad: this.unidad().trim(), cargo: this.cargo().trim() } } : {}),
       ...(this.volverA() ? { volver: this.volverA() } : {}),
@@ -956,7 +1012,7 @@ export class IdentidadEditar implements OnInit {
       <!-- Sus datos: una franja que usa todo el ancho -->
       <section class="tarjeta mt-5 flex flex-col gap-4 p-4 md:flex-row md:items-center" aria-label="Datos de la cuenta">
         <div class="flex items-center gap-3 md:w-60 md:shrink-0 md:self-start">
-          <app-avatar [nombre]="i.nombre" [tam]="48" />
+          <app-avatar [nombre]="i.nombre" [foto]="i.foto" [tam]="56" />
           <div class="min-w-0">
             <span [class]="'i-' + tono(i)">{{ estado(i) }}</span>
             <p class="mono mt-1 truncate text-[12.5px] text-tenue">{{ i.usuario }}</p>
@@ -967,7 +1023,15 @@ export class IdentidadEditar implements OnInit {
         </div>
         <dl class="datos-franja grid flex-1 grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 xl:grid-cols-5 md:border-l md:border-linea md:pl-5">
           <div><dt>Documento</dt><dd class="mono">{{ documento(i) || '—' }}</dd></div>
-          <div class="col-span-2 sm:col-span-1"><dt>Correo</dt><dd class="break-all">{{ i.correo }}</dd></div>
+          <div class="col-span-2 min-w-0">
+            <dt>Correos</dt>
+            <dd class="space-y-0.5">
+              <span class="flex min-w-0 items-baseline gap-1.5"><span class="truncate" [title]="i.correo">{{ i.correo }}</span><small class="shrink-0 text-[11.5px] font-normal text-tenue">{{ esExterno(i) ? 'principal' : 'institucional' }}</small></span>
+              @if (i.correoPersonal) {
+                <span class="flex min-w-0 items-baseline gap-1.5"><span class="truncate" [title]="i.correoPersonal">{{ i.correoPersonal }}</span><small class="shrink-0 text-[11.5px] font-normal text-tenue">personal</small></span>
+              }
+            </dd>
+          </div>
           <div><dt>Celular</dt><dd class="mono">{{ celular(i.celular) || '—' }}</dd></div>
           <div><dt>Sexo y edad</dt><dd>{{ sexoEdad(i) || '—' }}</dd></div>
           <div><dt>Grado académico</dt><dd>{{ catalogos.nombre('grado', i.grado) || '—' }}</dd></div>
@@ -1297,6 +1361,9 @@ export class IdentidadDetalle implements OnInit {
   protected tono(i: Identidad): string {
     return estadoTono(i);
   }
+  protected esExterno(i: Identidad): boolean {
+    return !!TIPOS_USUARIO.find((t) => t.id === i.tipo)?.externo;
+  }
   protected tipoNombre(t: TipoUsuarioId): string {
     return nombreTipo(t);
   }
@@ -1382,7 +1449,7 @@ export class IdentidadDetalle implements OnInit {
       <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <form class="tarjeta tarjeta-cuerpo space-y-5" (ngSubmit)="continuar()">
         <div class="flex items-center gap-3 rounded-xl bg-marca-50/60 p-3">
-          <app-avatar [nombre]="i.nombre" [tam]="40" />
+          <app-avatar [nombre]="i.nombre" [foto]="i.foto" [tam]="40" />
           <div class="min-w-0"><b class="block truncate">{{ i.nombre }}</b><small class="block truncate text-tinta-2">@if (i.cargo) { {{ i.cargo }} · }{{ i.unidad }}</small></div>
         </div>
         @if (bloqueo(); as m) {

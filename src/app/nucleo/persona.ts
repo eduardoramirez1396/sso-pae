@@ -1,5 +1,31 @@
 import { GradoAcademico, Identidad, Sexo, TipoDocumento } from './modelo';
 
+/** Dominio del correo institucional del personal interno. */
+export const DOMINIO_PAE = 'pae.gob.pe';
+export const FORMA_CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/**
+ * Correo personal: opcional, con forma válida, distinto del institucional, fuera del dominio del PAE
+ * y sin otra persona que ya lo use (como institucional, usuario o personal).
+ */
+export function errorCorreoPersonal(personal: string, institucional: string, dueno?: Identidad): string {
+  const c = personal.trim().toLowerCase();
+  if (!c) return '';
+  if (c === institucional.trim().toLowerCase()) return 'Debe ser distinto del correo institucional.';
+  if (c.endsWith('@' + DOMINIO_PAE)) return 'Un correo del PAE va en el institucional. Aquí va uno personal.';
+  if (dueno) return `Ese correo ya lo usa ${dueno.nombre}.`;
+  if (!FORMA_CORREO.test(c)) return 'Revisa el correo: debe tener la forma nombre@dominio.com.';
+  return '';
+}
+
+/** La foto llega ya reducida desde la pantalla; aquí se revisa otra vez por si alguien la cambió a mano. */
+export function errorFoto(f?: string): string {
+  if (!f) return '';
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f)) return 'La foto no es una imagen válida.';
+  if (f.length > 300_000) return 'La foto pesa demasiado. Elige otra.';
+  return '';
+}
+
 /**
  * Datos de la persona: quién es, más allá de su cuenta. Las mismas reglas se usan al escribir
  * (para avisar en vivo) y al guardar (por si alguien quitó el disabled del botón).

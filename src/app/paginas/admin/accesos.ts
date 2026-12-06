@@ -251,7 +251,7 @@ const MOTIVOS = [
       <div class="columna space-y-4">
         @if (paraUna(); as i) {
           <section class="tarjeta flex flex-wrap items-center gap-3 p-4 animar-aparecer" aria-label="Persona elegida">
-            <app-avatar [nombre]="i.nombre" [tam]="40" />
+            <app-avatar [nombre]="i.nombre" [foto]="i.foto" [tam]="40" />
             <div class="min-w-0 flex-1">
               <p class="text-[12px] text-tenue">Para</p>
               <b class="block truncate text-[15px]">{{ i.nombre }}</b>

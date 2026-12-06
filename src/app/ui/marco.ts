@@ -222,7 +222,7 @@ const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
             <div class="relative shrink-0">
               <button type="button" class="flex items-center gap-2.5 rounded-full p-1 transition-colors hover:bg-slate-50 md:pr-3" [class.bg-slate-50]="panel() === 'cuenta'" [attr.aria-expanded]="panel() === 'cuenta'" aria-label="Menú de tu cuenta" (click)="alternar('cuenta')">
                 <span class="relative inline-flex rounded-full ring-2 ring-marca-100">
-                  <app-avatar [nombre]="p.nombre" [tam]="34" />
+                  <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="34" />
                   <span class="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden="true"></span>
                 </span>
                 <span class="hidden max-w-44 text-left leading-tight md:block"><b class="block truncate text-[13px]">{{ p.nombre }}</b><small class="block truncate text-[11.5px] text-tenue">{{ rol() }}</small></span>
@@ -232,7 +232,7 @@ const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
                 <div class="animar-aparecer absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-linea bg-white">
                   @if (!confirmando()) {
                     <div class="flex items-center gap-3 border-b border-linea bg-linear-to-br from-marca-50 to-acento-50 px-4 py-3.5">
-                      <app-avatar [nombre]="p.nombre" [tam]="40" />
+                      <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="40" />
                       <div class="min-w-0"><b class="block truncate text-[13.5px]">{{ p.nombre }}</b><small class="block truncate text-tinta-2">{{ rol() }}</small><small class="block truncate text-[11.5px] text-tenue">{{ p.unidad }}</small></div>
                     </div>
                     <div class="p-1.5">
@@ -313,7 +313,7 @@ const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
       </div>
       @if (idp.personaActual(); as p) {
         <div class="cajon-item mx-3 mt-3 flex items-center gap-3 rounded-2xl bg-linear-to-br from-marca-50 to-acento-50 p-3">
-          <app-avatar [nombre]="p.nombre" [tam]="40" />
+          <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="40" />
           <span class="min-w-0 leading-tight"><b class="block truncate text-[14px]">{{ p.nombre }}</b><small class="block truncate text-[12px] text-tinta-2">{{ rol() }}</small></span>
         </div>
       }

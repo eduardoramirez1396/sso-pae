@@ -33,7 +33,11 @@ export interface Identidad {
   nacimiento?: string; // AAAA-MM-DD
   celular?: string;
   grado?: GradoAcademico;
-  correo: string; // verificado
+  correo: string; // institucional y verificado: aquí llegan códigos, avisos y enlaces
+  /** Opcional, solo para contactarle. No sirve para ingresar ni recibe códigos. */
+  correoPersonal?: string;
+  /** Foto cuadrada ya reducida (data URL JPEG de 256 px). */
+  foto?: string;
   tipo: TipoUsuarioId;
   unidad: string;
   cargo: string;

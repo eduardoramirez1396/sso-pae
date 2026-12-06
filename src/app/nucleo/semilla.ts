@@ -146,6 +146,7 @@ interface DefPersona {
   usuario: string;
   nombre: string;
   correo: string;
+  correoPersonal?: string;
   tipo: TipoUsuarioId;
   unidad: string;
   cargo: string;
@@ -160,10 +161,10 @@ interface DefPersona {
 const PERSONAS: DefPersona[] = [
   { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0001', codigo: 'u01', usuario: 'lucia.ferrer', nombre: 'Lucía Ferrer Salas', correo: 'lucia.ferrer@pae.example', tipo: 'personal_pae', unidad: 'Sede central · Oficina de seguridad', cargo: 'Oficial de seguridad de la información', factor: 'app', exigeAutenticador: true, directorio: true, diasSinIngreso: 1 },
   { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0002', codigo: 'u02', usuario: 'martin.rojas', nombre: 'Martín Rojas Vela', correo: 'martin.rojas@pae.example', tipo: 'personal_pae', unidad: 'Sede central · UTI', cargo: 'Administrador de accesos', factor: 'app', exigeAutenticador: true, directorio: true, diasSinIngreso: 0 },
-  { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0015', codigo: 'u15', usuario: 'carmen.aliaga', nombre: 'Carmen Aliaga Torres', correo: 'carmen.aliaga@pae.example', tipo: 'personal_pae', unidad: 'UT Amazonas', cargo: 'Jefa de la unidad territorial', factor: 'correo', directorio: true, diasSinIngreso: 0 },
+  { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0015', codigo: 'u15', usuario: 'carmen.aliaga', nombre: 'Carmen Aliaga Torres', correo: 'carmen.aliaga@pae.example', correoPersonal: 'carmen.aliaga.t@correo.example', tipo: 'personal_pae', unidad: 'UT Amazonas', cargo: 'Jefa de la unidad territorial', factor: 'correo', directorio: true, diasSinIngreso: 0 },
   { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0020', codigo: 'u20', usuario: 'jorge.paredes', nombre: 'Jorge Paredes Lino', correo: 'jorge.paredes@cgc.example', tipo: 'miembro_cgc', unidad: 'CGC Amazonas 1', cargo: 'Miembro del comité de compra', factor: null, diasSinIngreso: 3 },
   { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0012', codigo: 'u12', usuario: 'elena.campos', nombre: 'Elena Campos Ríos', correo: 'elena.campos@empresa-a.example', tipo: 'proveedor', unidad: 'Empresa A · RUC 20•••••4512', cargo: 'Representante de la empresa', factor: 'correo', diasSinIngreso: 0 },
-  { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0022', codigo: 'u22', usuario: 'raul.mendoza', nombre: 'Raúl Mendoza Cáceres', correo: 'raul.mendoza@pae.example', tipo: 'personal_campo', unidad: 'UT Cusco', cargo: 'Supervisor de plantas', factor: 'app', diasSinIngreso: 0 },
+  { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0022', codigo: 'u22', usuario: 'raul.mendoza', nombre: 'Raúl Mendoza Cáceres', correo: 'raul.mendoza@pae.example', correoPersonal: 'raulmendozac@correo.example', tipo: 'personal_campo', unidad: 'UT Cusco', cargo: 'Supervisor de plantas', factor: 'app', diasSinIngreso: 0 },
   { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0018', codigo: 'u18', usuario: 'pedro.salinas', nombre: 'Pedro Salinas Vega', correo: 'pedro.salinas@pae.example', tipo: 'personal_pae', unidad: 'UT Amazonas', cargo: 'Gestor de compras', factor: 'correo', directorio: true, diasSinIngreso: 95 },
   { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0030', codigo: 'u30', usuario: 'sofia.nunez', nombre: 'Sofía Núñez Arce', correo: 'sofia.nunez@pae.example', tipo: 'personal_pae', unidad: 'UT Cusco', cargo: 'Coordinadora técnica territorial', factor: 'correo', bloqueada: true, directorio: true, diasSinIngreso: 2 },
   { sub: '0b5e6f3a-7c1d-4f2a-9e10-01a1c0de0031', codigo: 'u31', usuario: 'ivan.prado', nombre: 'Iván Prado Ruiz', correo: 'ivan.prado@pae.example', tipo: 'personal_pae', unidad: 'UT Amazonas', cargo: 'Asistente administrativo', factor: 'correo', estado: 'suspendida', directorio: true, diasSinIngreso: 40 },
@@ -189,6 +190,7 @@ export function personasSemilla(ahora: number): Identidad[] {
     usuario: d.usuario,
     nombre: d.nombre,
     correo: d.correo,
+    correoPersonal: d.correoPersonal,
     tipo: d.tipo,
     unidad: d.unidad,
     cargo: d.cargo,

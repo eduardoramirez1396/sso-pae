@@ -748,7 +748,7 @@ export class Salir implements OnInit {
       @if (persona(); as p) {
         <div class="animar-aparecer">
           <div class="flex items-center gap-3">
-            <app-avatar [nombre]="p.nombre" [tam]="44" />
+            <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="44" />
             <div class="min-w-0"><p class="text-[13px] text-tenue">Hola,</p><p class="truncate text-[16px] font-semibold">{{ p.nombre }}</p></div>
           </div>
           <h1 class="mt-5 text-[24px] leading-tight font-semibold tracking-tight">¿Con qué perfil vas a trabajar?</h1>

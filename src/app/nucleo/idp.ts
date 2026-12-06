@@ -33,7 +33,7 @@ import {
   TipoUsuarioId,
   TxIngreso,
 } from './modelo';
-import { camposPersona, completarDemo, DatosPersona, VERSION_DATOS_PERSONA, datosDe, limpiarPersona, problemaPersona } from './persona';
+import { camposPersona, completarDemo, DatosPersona, VERSION_DATOS_PERSONA, datosDe, errorCorreoPersonal, errorFoto, limpiarPersona, problemaPersona } from './persona';
 import {
   AUDIENCIA_API,
   CLAVE_DEMO,
@@ -283,6 +283,13 @@ export class Idp {
   porUsuario(identificador: string): Identidad | undefined {
     const t = identificador.trim().toLowerCase();
     return this.estado().identidades.find((i) => i.usuario === t || i.correo.toLowerCase() === t);
+  }
+
+  /** Quién usa ya un correo: como usuario, como institucional o como personal. Para avisar duplicados. */
+  duenoCorreo(correo: string, salvo?: string): Identidad | undefined {
+    const t = correo.trim().toLowerCase();
+    if (!t) return undefined;
+    return this.estado().identidades.find((i) => i.sub !== salvo && (i.usuario === t || i.correo.toLowerCase() === t || i.correoPersonal?.toLowerCase() === t));
   }
 
   /** Quién tiene ya ese documento (el documento identifica a la persona: no puede haber dos cuentas con el mismo). */
@@ -967,7 +974,7 @@ export class Idp {
     return { sujeto: id.nombre, sujetoSub: id.sub, unidad: id.unidad };
   }
 
-  async altaIdentidad(d: { persona: DatosPersona; modalidad?: string; usuario: string; correo: string; tipo: TipoUsuarioId; unidad: string; cargo: string }, actor: Actor, pendiente = false): Promise<{ ok: true; identidad: Identidad } | { ok: false; mensaje: string }> {
+  async altaIdentidad(d: { persona: DatosPersona; modalidad?: string; usuario: string; correo: string; correoPersonal?: string; foto?: string; tipo: TipoUsuarioId; unidad: string; cargo: string }, actor: Actor, pendiente = false): Promise<{ ok: true; identidad: Identidad } | { ok: false; mensaje: string }> {
     const usuario = d.usuario.trim().toLowerCase();
     const correo = d.correo.trim().toLowerCase();
     // Se revisa otra vez aquí aunque la pantalla ya lo haya hecho: el botón se puede encender a mano.
@@ -978,7 +985,11 @@ export class Idp {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) return { ok: false, mensaje: 'El correo no tiene un formato válido.' };
     if (!d.unidad) return { ok: false, mensaje: 'Falta la unidad.' };
     if (this.estado().identidades.some((i) => i.usuario === usuario || i.correo.toLowerCase() === usuario)) return { ok: false, mensaje: 'Ese nombre de usuario ya está en uso.' };
-    if (this.estado().identidades.some((i) => i.correo.toLowerCase() === correo)) return { ok: false, mensaje: 'Ya existe un usuario con ese correo.' };
+    if (this.duenoCorreo(correo)) return { ok: false, mensaje: 'Ya existe un usuario con ese correo.' };
+    const correoPersonal = d.correoPersonal?.trim().toLowerCase() || undefined;
+    const errPersonal = errorCorreoPersonal(correoPersonal ?? '', correo, correoPersonal ? this.duenoCorreo(correoPersonal) : undefined);
+    if (errPersonal) return { ok: false, mensaje: `Correo personal: ${errPersonal}` };
+    if (errorFoto(d.foto)) return { ok: false, mensaje: errorFoto(d.foto) };
     const ahora = this.reloj.ahora();
     const numero = Math.max(...this.estado().identidades.map((i) => Number(i.codigo.slice(1)) || 0)) + 1;
     const id: Identidad = {
@@ -989,6 +1000,8 @@ export class Idp {
       nombre: persona.nombre!,
       modalidad: d.modalidad || undefined,
       correo,
+      correoPersonal,
+      foto: d.foto || undefined,
       tipo: d.tipo,
       unidad: d.unidad,
       cargo: d.cargo.trim().replace(/\s+/g, ' '),
@@ -1103,7 +1116,7 @@ export class Idp {
   }
 
   /** Corrige los datos de la persona y su correo. El usuario no cambia. */
-  editarPersona(sub: string, d: { persona: DatosPersona; correo: string; modalidad?: string }, motivo: string, actor: Actor): string[] {
+  editarPersona(sub: string, d: { persona: DatosPersona; correo: string; correoPersonal?: string; foto?: string; modalidad?: string }, motivo: string, actor: Actor): string[] {
     const id = this.identidad(sub);
     if (!id) throw new Error('La cuenta ya no existe.');
     const problema = problemaPersona(d.persona, this.reloj.ahora(), (t, n) => {
@@ -1113,13 +1126,18 @@ export class Idp {
     if (problema) throw new Error(problema);
     const correo = d.correo.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) throw new Error('El correo no tiene un formato válido.');
-    if (this.estado().identidades.some((i) => i.sub !== sub && (i.correo.toLowerCase() === correo || i.usuario === correo))) throw new Error('Ese correo ya lo usa otra persona.');
-    const cambios = cambiosPersona(id, d.persona, correo, d.modalidad);
+    if (this.duenoCorreo(correo, sub)) throw new Error('Ese correo ya lo usa otra persona.');
+    const correoPersonal = d.correoPersonal?.trim().toLowerCase() || undefined;
+    const errPersonal = errorCorreoPersonal(correoPersonal ?? '', correo, correoPersonal ? this.duenoCorreo(correoPersonal, sub) : undefined);
+    if (errPersonal) throw new Error(`Correo personal: ${errPersonal}`);
+    if (errorFoto(d.foto)) throw new Error(errorFoto(d.foto));
+    const foto = d.foto || undefined;
+    const cambios = cambiosPersona(id, d.persona, correo, d.modalidad, { correoPersonal, foto });
     if (!cambios.length) throw new Error('No cambiaste ningún dato.');
     const antes = id.correo;
     this.almacen.mutar((e) => {
       const x = e.identidades.find((i) => i.sub === sub)!;
-      Object.assign(x, { apellidoMaterno: undefined, nacimiento: undefined, celular: undefined, grado: undefined }, camposPersona(d.persona), { correo, modalidad: d.modalidad || undefined });
+      Object.assign(x, { apellidoMaterno: undefined, nacimiento: undefined, celular: undefined, grado: undefined }, camposPersona(d.persona), { correo, correoPersonal, foto, modalidad: d.modalidad || undefined });
     });
     this.registrarAdmin('datos_persona', actor, `Corrigió ${cambios.join(', ')}. Motivo: ${motivo}.`, this.sujeto(this.identidad(sub)!));
     if (antes !== correo) {
@@ -1450,7 +1468,7 @@ export function cambiosCuenta(i: Identidad, d: CuentaPersona): CambioCuenta[] {
   return l;
 }
 
-export function cambiosPersona(i: Identidad, d0: DatosPersona, correo: string, modalidad?: string): string[] {
+export function cambiosPersona(i: Identidad, d0: DatosPersona, correo: string, modalidad?: string, extra?: { correoPersonal?: string; foto?: string }): string[] {
   const a = datosDe(i);
   const d = limpiarPersona(d0);
   const l: string[] = [];
@@ -1461,6 +1479,8 @@ export function cambiosPersona(i: Identidad, d0: DatosPersona, correo: string, m
   if (a.celular !== d.celular) l.push('celular');
   if (a.grado !== d.grado) l.push('grado académico');
   if ((i.modalidad ?? '') !== (modalidad ?? '')) l.push('modalidad de trabajo');
-  if (i.correo !== correo) l.push('correo');
+  if (i.correo !== correo) l.push('correo institucional');
+  if (extra && (i.correoPersonal ?? '') !== (extra.correoPersonal?.trim().toLowerCase() ?? '')) l.push('correo personal');
+  if (extra && (i.foto ?? '') !== (extra.foto ?? '')) l.push('foto');
   return l;
 }

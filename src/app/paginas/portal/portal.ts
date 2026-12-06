@@ -44,7 +44,7 @@ const COLOR_APP: Record<string, string> = {
         <span class="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-marca-100/60" aria-hidden="true"></span>
         <span class="pointer-events-none absolute -bottom-20 right-24 size-40 rounded-full bg-sky-100/60" aria-hidden="true"></span>
         <div class="relative flex items-center gap-4">
-          <app-avatar [nombre]="p.nombre" [tam]="54" />
+          <app-avatar [nombre]="p.nombre" [foto]="p.foto" [tam]="54" />
           <div class="min-w-0">
             <p class="text-[13px] font-medium text-marca-700">{{ saludo() }}</p>
             <h1 class="text-[22px] leading-tight font-semibold tracking-tight sm:text-[26px]">{{ p.nombre }}</h1>
@@ -443,7 +443,10 @@ export class Credencial implements OnInit {
           <h2 id="cuenta-t" class="seccion-titulo flex items-center gap-2"><app-icono n="credencial" [tam]="17" class="text-marca-600" />Tu cuenta</h2>
           <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13.5px]">
             <dt class="text-tenue">Usuario</dt><dd class="mono">{{ p.usuario }}</dd>
-            <dt class="text-tenue">Correo</dt><dd class="break-all">{{ p.correo }}</dd>
+            <dt class="text-tenue">Correo institucional</dt><dd class="break-all">{{ p.correo }}</dd>
+            @if (p.correoPersonal) {
+              <dt class="text-tenue">Correo personal</dt><dd class="break-all">{{ p.correoPersonal }}</dd>
+            }
             <dt class="text-tenue">Tipo</dt><dd>{{ tipo() }}</dd>
             <dt class="text-tenue">Unidad</dt><dd>{{ p.unidad }}{{ p.cargo ? ' · ' + p.cargo : '' }}</dd>
             <dt class="text-tenue">Modalidad</dt><dd>{{ modalidad() || '—' }}</dd>

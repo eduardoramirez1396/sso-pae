@@ -43,6 +43,8 @@ export interface BorradorIdentidad {
   modalidad?: string;
   usuario: string;
   correo: string;
+  correoPersonal?: string;
+  foto?: string;
   tipo: TipoUsuarioId;
   unidad: string;
   cargo: string;
@@ -60,6 +62,8 @@ export interface BorradorPersona {
   sub: string;
   persona: DatosPersona;
   correo: string;
+  correoPersonal?: string;
+  foto?: string;
   modalidad?: string;
   /** Tipo de usuario, unidad y cargo (mueven sus accesos). */
   cuenta?: CuentaPersona;
@@ -413,7 +417,9 @@ export class Acciones {
               ...fila('Celular', celularTexto(a.celular), celularTexto(d.celular)),
               ...fila('Grado académico', this.catalogos.nombre('grado', a.grado), this.catalogos.nombre('grado', d.grado)),
               ...fila('Modalidad de trabajo', this.catalogos.nombre('modalidad', i.modalidad), this.catalogos.nombre('modalidad', b.modalidad)),
-              ...fila('Correo', i.correo, b.correo.trim().toLowerCase()),
+              ...fila('Correo institucional', i.correo, b.correo.trim().toLowerCase()),
+              ...fila('Correo personal', i.correoPersonal ?? '', b.correoPersonal?.trim().toLowerCase() ?? ''),
+              ...((i.foto ?? '') !== (b.foto ?? '') ? [['Foto', !b.foto ? 'Se quita' : i.foto ? 'Cambia por la nueva' : 'Se agrega'] as [string, string]] : []),
               ...cuenta.map((c): [string, string] => [c.campo.charAt(0).toUpperCase() + c.campo.slice(1), `${c.antes || '—'} → ${c.despues || '—'}`]),
             ],
           },
@@ -434,7 +440,7 @@ export class Acciones {
         const b = this.borradores.leer<BorradorPersona>(id, 'persona')!;
         const i = this.idp.identidad(b.sub);
         if (!i) throw new Error('La cuenta ya no existe.');
-        const persona = cambiosPersona(i, b.persona, b.correo.trim().toLowerCase(), b.modalidad);
+        const persona = cambiosPersona(i, b.persona, b.correo.trim().toLowerCase(), b.modalidad, { correoPersonal: b.correoPersonal, foto: b.foto });
         const cuenta = b.cuenta ? cambiosCuenta(i, b.cuenta) : [];
         if (!persona.length && !cuenta.length) throw new Error('No cambiaste ningún dato.');
         // Todo se revisa antes de escribir: así no queda guardada solo una parte.
@@ -483,7 +489,7 @@ export class Acciones {
         return {
           titulo: 'Confirmar el nuevo usuario',
           descripcion: sigue ? 'Paso 1 de 2. Revisa los datos. Al confirmar se crea la cuenta y pasas a elegir qué podrá usar.' : 'Revisa los datos. Al confirmar, se crea la cuenta y se le avisa a su correo cómo ingresar.',
-          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Documento', documentoTexto({ tipoDocumento: b.persona.tipoDocumento || undefined, numeroDocumento: b.persona.numeroDocumento })], ['Usuario', b.usuario], ['Correo', b.correo], ['Tipo de usuario', nombreTipo(b.tipo)], ...(b.modalidad ? [['Modalidad de trabajo', this.catalogos.nombre('modalidad', b.modalidad)] as [string, string]] : []), ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || (sigue ? 'Los eliges en el paso 2' : 'Se dan después, en Asignación de accesos')]] },
+          objeto: { titulo: b.nombre, subtitulo: [b.cargo, b.unidad].filter(Boolean).join(' · '), datos: [['Documento', documentoTexto({ tipoDocumento: b.persona.tipoDocumento || undefined, numeroDocumento: b.persona.numeroDocumento })], ['Usuario', b.usuario], ['Correo institucional', b.correo], ...(b.correoPersonal ? [['Correo personal', b.correoPersonal] as [string, string]] : []), ...(b.foto ? [['Foto', 'Sí'] as [string, string]] : []), ['Tipo de usuario', nombreTipo(b.tipo)], ...(b.modalidad ? [['Modalidad de trabajo', this.catalogos.nombre('modalidad', b.modalidad)] as [string, string]] : []), ['Accesos', [...b.perfiles.map((p) => `${this.seg.perfil(p)?.nombre ?? p} (${b.ambitos?.[p] ?? ambitoDe(b.unidad)})`), ...(b.automaticos ?? []).map((t) => `${t} (por su grupo)`)].join(', ') || (sigue ? 'Los eliges en el paso 2' : 'Se dan después, en Asignación de accesos')]] },
           consecuencias: [`Su política: doble factor ${pol.dobleFactor}, sesión de ${pol.sesionMin / 60} h, bloqueo a los ${pol.intentos} intentos.`, pol.metodoIngreso === 'directorio' && !esExternoTipo(b.tipo) ? 'Ingresa con su usuario y contraseña de red.' : pol.primeraClave === 'documento' && b.persona.numeroDocumento ? 'Su primera contraseña es su número de documento: debe cambiarla al ingresar (vence en 72 h).' : 'Crea su contraseña con el enlace (vence en 24 h). Nadie más la conoce.', 'La credencial no llevará sus perfiles: se consultan aparte.'],
           motivo: false,
           confirmar: sigue ? 'Crear y elegir accesos' : 'Crear usuario',
