@@ -269,7 +269,7 @@
   transition: scale 0.35s var(--suave);
 }
 .escena .nube > svg:hover {
-  scale: 1.06;
+  scale: 1.03;
 }
 .nube > i {
   position: absolute;
@@ -356,9 +356,6 @@
 .escena:is(.noche, .madrugada) .lluvia i {
   background: linear-gradient(transparent, #b9d3ff);
 }
-.nube {
-  transform-origin: 50% 20%;
-}
 @media (hover: hover) {
   .escena :is(.astro, .nube, .p-monte, .p-nieve, .constelacion) {
     transition:
@@ -375,10 +372,10 @@
     translate: calc(var(--mx, 0) * -16px) calc(var(--my, 0) * -10px);
   }
   .escena .nube {
-    translate: calc(var(--mx, 0) * 60px) calc(var(--my, 0) * 18px);
+    translate: calc(var(--mx, 0) * 30px) 0;
   }
   .escena .nube.lejana {
-    translate: calc(var(--mx, 0) * 28px) calc(var(--my, 0) * 8px);
+    translate: calc(var(--mx, 0) * 14px) 0;
   }
 }
 @keyframes gota {

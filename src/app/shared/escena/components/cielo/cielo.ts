@@ -12,6 +12,7 @@ import {
 import { Momento } from '../../models/momento.model';
 import { mecer } from '../../utils/mecer.util';
 import { esOscuro } from '../../utils/momento.util';
+import { vibrar } from '../../utils/vibrar.util';
 
 const TOQUES_PARA_LLOVER = 3;
 const MS_ENTRE_TOQUES = 2_500;
@@ -48,8 +49,8 @@ export class Cielo {
     inject(DestroyRef).onDestroy(() => this.temporizadores.forEach(clearTimeout));
   }
 
-  protected tocarNube(nube: HTMLElement): void {
-    mecer(nube, 4, 1900, 0.12);
+  protected tocarNube(nube: HTMLElement, dibujo: Element): void {
+    vibrar(dibujo, 3, 1400);
     this.soltarGotas(nube);
     const ahora = performance.now();
     this.toques = ahora - this.ultimoToque < MS_ENTRE_TOQUES ? this.toques + 1 : 1;

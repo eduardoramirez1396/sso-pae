@@ -112,7 +112,7 @@
     [style.--ancho.rem]="n.w"
     [style.animation-duration]="n.s + 's'"
     [style.animation-delay]="-n.s * n.x + 's'">
-    <svg viewBox="0 0 200 80" focusable="false" (click)="tocarNube(nube)">
+    <svg #dibujo viewBox="0 0 200 80" focusable="false" (click)="tocarNube(nube, dibujo)">
       <path d="M36 78 Q4 78 6 56 Q8 38 30 40 Q34 14 64 16 Q78 0 102 8 Q122 14 124 32 Q146 22 160 38 Q194 36 194 60 Q194 78 166 78Z" />
     </svg>
     <i></i>
