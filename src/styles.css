@@ -87,6 +87,8 @@
   .opcion-selector.activa { @apply bg-marca-50; }
   .opcion-selector.crear { @apply mt-1 text-marca-800; }
   .opcion-selector.crear.activa { @apply bg-marca-100; }
+  .opcion-selector.bloqueada { @apply cursor-not-allowed text-tenue; }
+  .opcion-selector.bloqueada.activa { @apply bg-slate-50; }
 
   /* Filtros en forma de chip */
   .chip-filtro { @apply inline-flex shrink-0 items-center gap-1.5 rounded-full border border-linea bg-white px-3 py-1.5 text-[13px] text-tinta-2 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40; }

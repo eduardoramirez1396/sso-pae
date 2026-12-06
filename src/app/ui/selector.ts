@@ -6,6 +6,8 @@ export interface OpcionSelector {
   etiqueta: string;
   detalle?: string;
   grupo?: string;
+  /** Se ve en la lista pero no se puede elegir: es el motivo, para que nadie piense que falta. */
+  bloqueo?: string;
 }
 
 let secuencia = 0;
@@ -76,6 +78,8 @@ let secuencia = 0;
               role="option"
               class="opcion-selector"
               [class.activa]="o.i === activa()"
+              [class.bloqueada]="!!o.op.bloqueo"
+              [attr.aria-disabled]="o.op.bloqueo ? true : null"
               [attr.aria-selected]="esElegida(o.op.valor)"
               (mousedown)="$event.preventDefault()"
               (mouseenter)="activa.set(o.i)"
@@ -98,6 +102,9 @@ let secuencia = 0;
                 </span>
                 @if (o.op.detalle) {
                   <small class="block truncate text-[11.5px] text-tenue">{{ o.op.detalle }}</small>
+                }
+                @if (o.op.bloqueo) {
+                  <small class="block text-[11.5px] text-amber-800">{{ o.op.bloqueo }}</small>
                 }
               </span>
             </li>
@@ -299,6 +306,7 @@ export class Selector {
     setTimeout(() => document.getElementById(`${this.uid}-${this.activa()}`)?.scrollIntoView({ block: 'nearest' }));
   }
   protected elegir(o: OpcionSelector): void {
+    if (o.bloqueo) return;
     if (this.multiple()) {
       const v = this.valores();
       this.valores.set(v.includes(o.valor) ? v.filter((x) => x !== o.valor) : [...v, o.valor]);

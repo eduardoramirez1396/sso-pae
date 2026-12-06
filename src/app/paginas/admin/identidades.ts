@@ -1804,7 +1804,7 @@ export class Delegar implements OnInit {
         </div>
         <div>
           <label class="etiqueta requerido" for="o-per"><span class="paso-num" [class.apagado]="!oficina()">2</span>Persona de esa unidad</label>
-          <app-selector idCampo="o-per" [placeholder]="oficina() ? 'Busca por nombre o usuario' : 'Primero elige la unidad'" [opciones]="candidatos()" [valor]="persona()" (valorChange)="persona.set($event)" [deshabilitado]="!oficina()" [invalido]="intento() && !!oficina() && !persona()" [agregar]="'Como usuario nuevo de ' + oficina() + '. Luego vuelves aquí.'" (agregado)="registrar($event)" />
+          <app-selector idCampo="o-per" [placeholder]="oficina() ? 'Busca por nombre o usuario' : 'Primero elige la unidad'" [opciones]="opcionesPersona()" [valor]="persona()" (valorChange)="persona.set($event)" [deshabilitado]="!oficina()" [invalido]="intento() && !!oficina() && !persona()" [agregar]="'Como usuario nuevo de ' + oficina() + '. Luego vuelves aquí.'" (agregado)="registrar($event)" />
           @if (oficina()) {
             @if (!candidatos().length) {
               <p class="mt-1 text-[12px] text-amber-800">{{ sinCandidatos() }} <button type="button" class="font-semibold underline underline-offset-2" (click)="registrar('')">Registrar a alguien en {{ oficina() }}</button></p>
@@ -1888,23 +1888,45 @@ export class Organizadores implements OnInit {
   private readonly actor = computed(() => this.idp.personaActual()?.sub ?? '');
 
   protected readonly vigentes = computed(() => this.seg.delegaciones().filter((d) => d.estado === 'vigente' && d.hasta > this.ahora()));
-  /** Personal del PAE activo que trabaja en la unidad elegida. */
-  private readonly deLaUnidad = computed(() => this.idp.identidades().filter((i) => i.tipo === 'personal_pae' && i.estado === 'activa' && !!this.oficina() && i.unidad === this.oficina()));
-  /** Solo quienes trabajan en esa unidad, aún no son responsables de accesos y no tienen permisos altos. */
-  protected readonly candidatos = computed<OpcionSelector[]>(() => {
+  /** Personal del PAE de la unidad elegida (sin las cuentas dadas de baja). */
+  private readonly deLaUnidad = computed(() => this.idp.identidades().filter((i) => i.tipo === 'personal_pae' && i.estado !== 'baja' && !!this.oficina() && i.unidad === this.oficina()));
+  /** Por qué alguien de la unidad no puede ser responsable de accesos; null si puede. */
+  private porQueNo(i: Identidad, ya: Set<string>): string | null {
+    if (i.estado === 'suspendida') return 'Su cuenta está suspendida.';
+    if (i.estado !== 'activa') return 'Su cuenta aún no está aprobada.';
+    if (ya.has(i.sub)) return 'Ya es responsable de accesos de esta unidad: usa Cambiar abajo.';
+    if (this.seg.esPrivilegiada(i.sub)) return 'Tiene permisos altos de seguridad: no puede ser responsable de accesos.';
+    const d = this.seg.delegacionDe(i.sub);
+    if (d && d.unidad !== this.oficina()) return `Ya es responsable de accesos de ${d.unidad}.`;
+    const m = this.seg.motivoNoOrganizador(i.sub, this.oficina());
+    if (m) return m;
+    if (!this.seg.puede(this.actor(), 'delegaciones', i)) return 'No tienes permiso para nombrarla.';
+    return null;
+  }
+  /** Todos los de la unidad: quienes pueden serlo primero; los demás se ven apagados con su motivo. */
+  protected readonly opcionesPersona = computed<OpcionSelector[]>(() => {
     const ya = new Set(this.vigentes().map((d) => d.sub));
-    return this.deLaUnidad()
-      .filter((i) => !ya.has(i.sub) && !this.seg.motivoNoOrganizador(i.sub, this.oficina()) && this.seg.puede(this.actor(), 'delegaciones', i))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre))
-      .map((i) => ({ valor: i.sub, etiqueta: i.nombre, detalle: [i.cargo, i.usuario].filter(Boolean).join(' · ') }));
+    const l = this.deLaUnidad()
+      .map((i) => ({ i, no: this.porQueNo(i, ya) }))
+      .sort((a, b) => Number(!!a.no) - Number(!!b.no) || a.i.nombre.localeCompare(b.i.nombre));
+    const hay = l.some((x) => !x.no);
+    return l.map(({ i, no }) => ({
+      valor: i.sub,
+      etiqueta: i.nombre,
+      detalle: [i.cargo, i.usuario].filter(Boolean).join(' · '),
+      ...(no ? { bloqueo: no, grupo: hay ? 'No pueden serlo' : undefined } : {}),
+    }));
   });
+  /** Solo quienes sí pueden serlo. */
+  protected readonly candidatos = computed(() => this.opcionesPersona().filter((o) => !o.bloqueo));
   /** El botón se enciende solo con una unidad y una persona válida de esa unidad. */
   protected readonly listo = computed(() => !!this.oficina() && this.candidatos().some((o) => o.valor === this.persona()));
   protected readonly sinCandidatos = computed(() => {
-    const n = this.deLaUnidad().length;
+    const l = this.opcionesPersona();
     const u = this.oficina();
-    if (!n) return `Aún no hay personal del PAE registrado en ${u}.`;
-    return n === 1 ? `La única persona de ${u} ya es responsable de accesos o tiene permisos altos.` : `Las ${n} personas de ${u} ya son responsables de accesos o tienen permisos altos.`;
+    if (!l.length) return `Aún no hay personal del PAE registrado en ${u}.`;
+    if (l.length === 1) return `${l[0].etiqueta} es la única persona de ${u} y no puede serlo. ${l[0].bloqueo}`;
+    return `Ninguna de las ${l.length} personas de ${u} puede serlo. En la lista ves por qué.`;
   });
   protected readonly oficinas = computed<OpcionSelector[]>(() =>
     opcionesDe(this.seg.unidadesActivas().filter((u) => !this.seg.esExterna(u)).map((u) => u.nombre)).map((o) => {
