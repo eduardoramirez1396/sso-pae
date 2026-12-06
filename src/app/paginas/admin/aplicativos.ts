@@ -1101,120 +1101,228 @@ export class PestanaEstructura {
 // =====================================================================
 // Pestaña: perfiles y permisos (matriz)
 // =====================================================================
+interface Falta {
+  t: string;
+  id: string;
+}
+
 @Component({
   selector: 'app-pestana-perfiles',
-  imports: [Icono],
+  imports: [Icono, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .paso-n { display: inline-flex; width: 24px; height: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: #f1f5f9; color: var(--color-tinta-2); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--color-linea); transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease; }
+    .paso-n.listo { background: var(--color-marca-600); color: #fff; box-shadow: inset 0 0 0 1px var(--color-marca-600); }
+    .inicio-op { display: flex; height: 100%; width: 100%; flex-direction: column; align-items: flex-start; gap: 4px; border: 1px solid var(--color-linea); border-radius: 12px; background: #fff; padding: 12px; text-align: left; transition: border-color 0.2s ease, background-color 0.2s ease; }
+    button.inicio-op:hover { border-color: var(--color-marca-300); background: color-mix(in srgb, var(--color-marca-50) 60%, white); }
+    .col-accion { border-radius: 6px; padding: 2px 6px; text-decoration: underline dotted #cbd5e1; text-underline-offset: 4px; transition: color 0.2s ease, background-color 0.2s ease; }
+    .col-accion:hover { background: #fff; color: var(--color-marca-700); text-decoration-color: var(--color-marca-400); }
+    /* Opaco: la primera columna queda fija al desplazar a los lados. */
+    .celda-marcada { background: color-mix(in srgb, var(--color-marca-50) 45%, white); }
+  `,
   template: `
     <div class="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
       <!-- Lista de perfiles -->
       <section class="tarjeta overflow-clip" aria-labelledby="perf-t">
-<div class="lg:sticky lg:top-20">
-        <div class="flex items-center justify-between gap-2 border-b border-linea px-3 py-2.5">
-          <h2 id="perf-t" class="seccion-titulo">Perfiles <span class="text-tenue num">({{ perfiles().length }})</span></h2>
-          <button type="button" class="btn-primario btn-sm" (click)="pedir('nuevo')"><app-icono n="mas" [tam]="15" /> Nuevo</button>
+        <div class="lg:sticky lg:top-20">
+          <div class="flex items-center justify-between gap-2 border-b border-linea px-3 py-2.5">
+            <h2 id="perf-t" class="seccion-titulo">Perfiles <span class="text-tenue num">({{ perfiles().length }})</span></h2>
+            <button type="button" class="btn-primario btn-sm" [disabled]="seleccion() === 'nuevo'" (click)="pedir('nuevo')"><app-icono n="mas" [tam]="15" /> Nuevo</button>
+          </div>
+          <ul class="escalonar max-h-[60vh] space-y-1 overflow-y-auto p-1.5">
+            @if (seleccion() === 'nuevo') {
+              <li>
+                <div class="flex items-center gap-2.5 rounded-xl bg-marca-50 px-2.5 py-2 ring-1 ring-marca-200">
+                  <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-marca-700"><app-icono n="mas" [tam]="16" /></span>
+                  <span class="min-w-0 flex-1 leading-tight"><b class="block truncate text-[13px]">{{ borrador()?.nombre?.trim() || 'Sin nombre' }}</b><small class="text-[11.5px] text-amber-700">Creando · sin guardar</small></span>
+                </div>
+              </li>
+            }
+            @for (p of perfiles(); track p.id) {
+              <li>
+                <button type="button" class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-slate-50" [class.bg-marca-50]="seleccion() === p.id" [class.ring-1]="seleccion() === p.id" [class.ring-marca-200]="seleccion() === p.id" (click)="pedir(p.id)">
+                  <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg" [class]="p.privilegiado ? 'bg-acento-50 text-acento-700' : 'bg-slate-100 text-tinta-2'"><app-icono n="credencial" [tam]="16" /></span>
+                  <span class="min-w-0 flex-1 leading-tight"><b class="block truncate text-[13px]">{{ p.nombre }}</b><small class="text-[11.5px] text-tenue num">{{ (p.permisos ?? []).length }} permisos · {{ personas(p.id) }} {{ personas(p.id) === 1 ? 'persona' : 'personas' }}</small></span>
+                  @if (seleccion() === p.id && sucio()) {
+                    <span class="size-2 shrink-0 rounded-full bg-amber-500" title="Sin guardar"></span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
         </div>
-        <ul class="escalonar max-h-[60vh] space-y-1 overflow-y-auto p-1.5">
-          @if (seleccion() === 'nuevo') {
-            <li><div class="flex items-center gap-2.5 rounded-xl bg-marca-50 px-2.5 py-2 ring-1 ring-marca-200"><span class="inline-flex size-8 items-center justify-center rounded-lg bg-white text-marca-700"><app-icono n="mas" [tam]="16" /></span><b class="truncate text-[13px]">{{ borrador()?.nombre || 'Perfil nuevo' }}</b></div></li>
-          }
-          @for (p of perfiles(); track p.id) {
-            <li>
-              <button type="button" class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-slate-50" [class.bg-marca-50]="seleccion() === p.id" [class.ring-1]="seleccion() === p.id" [class.ring-marca-200]="seleccion() === p.id" (click)="pedir(p.id)">
-                <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg" [class]="p.privilegiado ? 'bg-acento-50 text-acento-700' : 'bg-slate-100 text-tinta-2'"><app-icono n="credencial" [tam]="16" /></span>
-                <span class="min-w-0 flex-1 leading-tight"><b class="block truncate text-[13px]">{{ p.nombre }}</b><small class="text-[11.5px] text-tenue num">{{ (p.permisos ?? []).length }} permisos · {{ personas(p.id) }} {{ personas(p.id) === 1 ? 'persona' : 'personas' }}</small></span>
-                @if (seleccion() === p.id && sucio()) {
-                  <span class="size-2 shrink-0 rounded-full bg-amber-500" title="Sin guardar"></span>
-                }
-              </button>
-            </li>
-          }
-        </ul>
-      </div>
-</section>
+      </section>
 
       <!-- Editor -->
       @if (borrador(); as b) {
         <section class="tarjeta animar-aparecer min-w-0" aria-labelledby="ed-t">
           @if (pendiente()) {
             <div class="animar-aparecer flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900" role="alert">
-              <app-icono n="alerta" [tam]="16" /><span class="flex-1">Tienes cambios sin guardar en {{ b.nombre || 'Perfil nuevo' }}.</span>
+              <app-icono n="alerta" [tam]="16" /><span class="flex-1">Tienes cambios sin guardar en {{ b.nombre || 'el perfil nuevo' }}.</span>
               <button type="button" class="btn btn-sm" (click)="pendiente.set(null)">Seguir editando</button>
               <button type="button" class="btn-peligro-suave btn-sm" (click)="descartarYCambiar()">Descartar</button>
             </div>
           }
-          <div class="border-b border-linea px-4 py-3"><h2 id="ed-t" class="seccion-titulo">{{ b.id ? 'Perfil: ' + nombreOriginal() : 'Nuevo perfil' }}</h2></div>
-          <div class="space-y-4 p-4">
-            <div class="grid gap-4 md:grid-cols-2">
-              <div>
-                <label class="etiqueta requerido" for="p-nom">Nombre</label>
-                <input id="p-nom" class="campo" maxlength="60" autocomplete="off" [value]="b.nombre" (input)="cambiar({ nombre: $any($event.target).value })" [attr.aria-invalid]="intento() && !!errNombre()" aria-describedby="p-nom-e" />
-                @if (intento() && errNombre()) {
-                  <p id="p-nom-e" class="error-campo">{{ errNombre() }}</p>
-                }
-              </div>
-              <div>
-                <label class="etiqueta" for="p-des">Descripción</label>
-                <input id="p-des" class="campo" maxlength="120" autocomplete="off" [value]="b.descripcion" (input)="cambiar({ descripcion: $any($event.target).value })" />
-              </div>
+          <div class="flex flex-wrap items-start gap-3 border-b border-linea px-4 py-3">
+            <div class="min-w-0 flex-1">
+              <h2 id="ed-t" class="seccion-titulo">{{ b.id ? 'Perfil: ' + nombreOriginal() : 'Nuevo perfil' }}</h2>
+              @if (b.id) {
+                <p class="mt-0.5 text-[12.5px] text-tenue">
+                  @if (personas(b.id); as n) {
+                    {{ n }} {{ n === 1 ? 'persona lo tiene' : 'personas lo tienen' }}. Lo que cambies les llega al guardar.
+                  } @else {
+                    Nadie lo tiene todavía.
+                  }
+                </p>
+              } @else {
+                <p class="mt-0.5 text-[12.5px] text-tenue">Un perfil junta lo que alguien puede hacer en este aplicativo. Después se lo das a las personas.</p>
+              }
             </div>
-            <fieldset>
-              <legend class="etiqueta requerido">Tipos de usuario</legend>
-              <div class="flex flex-wrap gap-1.5">
+            @if (b.id && !sucio() && puedeDar()) {
+              <a routerLink="/admin/accesos/dar" [queryParams]="{ app: app(), perfil: refPerfil(b.id) }" class="btn btn-sm"><app-icono n="llave" [tam]="14" /> Dar este perfil</a>
+            }
+          </div>
+
+          <div class="space-y-6 p-4">
+            @if (mostrarInicio()) {
+              <div class="animar-aparecer">
+                <p class="etiqueta mb-2">Empieza más rápido</p>
+                <div class="grid gap-2 sm:grid-cols-3">
+                  <div class="inicio-op">
+                    <span class="flex items-center gap-1.5 text-[13px] font-semibold"><app-icono n="copiar" [tam]="15" /> Copiar un perfil</span>
+                    <small class="text-[12px] text-tenue">Parte de uno parecido y cambia lo que haga falta.</small>
+                    @if (perfiles().length) {
+                      <div class="mt-1.5 w-full">
+                        <app-selector idCampo="p-copiar" etiqueta="Perfil a copiar" placeholder="Busca un perfil" [compacto]="true" [opciones]="opcionesCopiar()" [valor]="''" (valorChange)="copiar($event)" />
+                      </div>
+                    } @else {
+                      <small class="mt-1 text-[12px] text-tenue">Aún no hay perfiles para copiar.</small>
+                    }
+                  </div>
+                  <button type="button" class="inicio-op" (click)="empezarConsulta()">
+                    <span class="flex items-center gap-1.5 text-[13px] font-semibold"><app-icono n="ojo" [tam]="15" /> Solo consultar</span>
+                    <small class="text-[12px] text-tenue">Marca Consultar en todas las opciones. Útil para quien solo revisa.</small>
+                  </button>
+                  <button type="button" class="inicio-op" (click)="empezado.set(true)">
+                    <span class="flex items-center gap-1.5 text-[13px] font-semibold"><app-icono n="lista" [tam]="15" /> En blanco</span>
+                    <small class="text-[12px] text-tenue">Marca tú cada permiso, uno por uno.</small>
+                  </button>
+                </div>
+              </div>
+            } @else if (!b.id && copiadoDe()) {
+              <div class="animar-aparecer flex flex-wrap items-center gap-2 rounded-xl bg-marca-50 px-3 py-2 text-[13px] text-marca-800 ring-1 ring-marca-200">
+                <app-icono n="copiar" [tam]="15" /><span class="flex-1">Copiaste los permisos de <b>{{ copiadoDe() }}</b>. Cambia lo que haga falta.</span>
+                <button type="button" class="btn btn-sm" (click)="empezarDeNuevo()">Empezar de nuevo</button>
+              </div>
+            }
+
+            <!-- 1. Nombre -->
+            <section aria-labelledby="s1-t">
+              <div class="mb-2.5 flex items-center gap-2.5">
+                <span class="paso-n" [class.listo]="!errNombre()">
+                  @if (!errNombre()) {
+                    <app-icono n="check" [tam]="13" />
+                  } @else {
+                    1
+                  }
+                </span>
+                <h3 id="s1-t" class="text-[14px] font-semibold">Cómo se llama</h3>
+              </div>
+              <div class="grid gap-4 pl-[34px] md:grid-cols-2">
+                <div>
+                  <label class="etiqueta requerido" for="p-nom">Nombre</label>
+                  <input id="p-nom" class="campo" maxlength="60" autocomplete="off" placeholder="Ejemplo: Revisor de entregas" [value]="b.nombre" (input)="cambiar({ nombre: $any($event.target).value })" [attr.aria-invalid]="!!errNombreVivo()" aria-describedby="p-nom-e" />
+                  @if (errNombreVivo()) {
+                    <p id="p-nom-e" class="error-campo">{{ errNombreVivo() }}</p>
+                  }
+                </div>
+                <div>
+                  <label class="etiqueta" for="p-des">Descripción <span class="font-normal text-tenue">(opcional)</span></label>
+                  <input id="p-des" class="campo" maxlength="120" autocomplete="off" placeholder="Para qué sirve, en pocas palabras" [value]="b.descripcion" (input)="cambiar({ descripcion: $any($event.target).value })" />
+                </div>
+              </div>
+            </section>
+
+            <!-- 2. Quién -->
+            <section aria-labelledby="s2-t" id="p-tipos" tabindex="-1" class="outline-none">
+              <div class="mb-1 flex items-center gap-2.5">
+                <span class="paso-n" [class.listo]="b.tipos.length > 0">
+                  @if (b.tipos.length) {
+                    <app-icono n="check" [tam]="13" />
+                  } @else {
+                    2
+                  }
+                </span>
+                <h3 id="s2-t" class="text-[14px] font-semibold">Quién puede recibirlo</h3>
+              </div>
+              <p class="mb-2.5 pl-[34px] text-[12.5px] text-tenue">Solo se podrá dar a personas de los tipos que marques.</p>
+              <div class="flex flex-wrap gap-1.5 pl-[34px]" role="group" aria-labelledby="s2-t">
                 @for (t of TIPOS; track t.id) {
                   <button type="button" class="chip-filtro" [class.activo]="b.tipos.includes(t.id)" [attr.aria-pressed]="b.tipos.includes(t.id)" (click)="tipo(t.id)">
                     @if (b.tipos.includes(t.id)) {
-                      <app-icono n="check" [tam]="13" />
+                      <span class="inline-flex size-4 items-center justify-center rounded-full bg-marca-600 text-white"><app-icono n="check" [tam]="11" /></span>
+                    } @else {
+                      <span class="size-4 rounded-full border border-slate-300 bg-white" aria-hidden="true"></span>
                     }
                     {{ t.nombre }}
                   </button>
                 }
               </div>
-              @if (intento() && errTipos()) {
-                <p class="error-campo">{{ errTipos() }}</p>
-              }
-            </fieldset>
+            </section>
 
-            <div>
-              <div class="mb-2 flex flex-wrap items-center gap-2">
-                <p class="etiqueta mb-0 requerido">Permisos</p>
+            <!-- 3. Qué podrá hacer -->
+            <section aria-labelledby="s3-t" id="p-permisos" tabindex="-1" class="outline-none">
+              <div class="mb-1 flex flex-wrap items-center gap-2.5">
+                <span class="paso-n" [class.listo]="b.permisos.length > 0">
+                  @if (b.permisos.length) {
+                    <app-icono n="check" [tam]="13" />
+                  } @else {
+                    3
+                  }
+                </span>
+                <h3 id="s3-t" class="text-[14px] font-semibold">Qué podrá hacer</h3>
                 <span class="i-marca num">{{ b.permisos.length }} de {{ todas().length }}</span>
-                <span class="ml-auto flex gap-1.5">
-                  <button type="button" class="btn btn-sm" (click)="soloConsulta()"><app-icono n="ojo" [tam]="14" /> Solo consulta</button>
+                <span class="ml-auto flex flex-wrap items-center gap-1.5">
+                  <span class="text-[12px] text-tenue">Marcar:</span>
+                  <button type="button" class="btn btn-sm" (click)="soloConsulta()"><app-icono n="ojo" [tam]="14" /> Solo consultar</button>
                   <button type="button" class="btn btn-sm" (click)="fijarTodas(true)">Todo</button>
-                  <button type="button" class="btn btn-sm" (click)="fijarTodas(false)">Nada</button>
+                  <button type="button" class="btn btn-sm" [disabled]="!b.permisos.length" (click)="fijarTodas(false)">Quitar todo</button>
                 </span>
               </div>
+              <p class="mb-2.5 pl-[34px] text-[12.5px] text-tenue">Marca las acciones de cada opción. Toca el nombre de una columna para marcarla en todas las opciones. Un punto quiere decir que esa opción no tiene esa acción.</p>
               <div class="overflow-x-auto rounded-xl border border-linea">
-                <table class="w-full min-w-[560px] border-separate border-spacing-0 text-[13px]">
+                <table class="w-full min-w-[620px] border-separate border-spacing-0 text-[13px]">
                   <thead>
                     <tr class="bg-slate-50 text-[12px] text-tenue">
-                      <th class="sticky left-0 z-10 border-b border-linea bg-slate-50 px-3 py-2 text-left font-semibold">Módulo › Opción</th>
+                      <th class="sticky left-0 z-10 border-b border-linea bg-slate-50 px-3 py-2 text-left font-semibold">Módulo y opción</th>
+                      <th class="border-b border-r border-linea px-2 py-2 text-center font-semibold">Toda la fila</th>
                       @for (c of columnas(); track c) {
                         <th class="border-b border-linea px-1 py-2 text-center font-semibold">
-                          <button type="button" class="rounded-md px-1.5 py-0.5 hover:bg-white hover:text-marca-700" [title]="'Alternar ' + nombreAccion(c) + ' en todas'" (click)="alternarRutas(rutasColumna(c))">{{ nombreAccion(c) }}</button>
+                          <button type="button" class="col-accion" [title]="'Marcar o quitar ' + nombreAccion(c) + ' en todas las opciones'" (click)="alternarRutas(rutasColumna(c))">{{ nombreAccion(c) }}</button>
                         </th>
                       }
-                      <th class="border-b border-linea px-2 py-2 text-center font-semibold">Todas</th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (m of mods(); track m.codigo) {
-                      <tr class="bg-marca-50/50">
-                        <td class="sticky left-0 z-10 border-b border-linea bg-marca-50 px-3 py-1.5 font-semibold text-marca-800" [attr.colspan]="1">
+                      <tr>
+                        <td class="sticky left-0 z-10 border-b border-linea bg-marca-50 px-3 py-1.5 font-semibold text-marca-800">
                           <span class="mono mr-1 text-[11.5px] text-marca-700">{{ m.codigo }}</span>{{ m.nombre }}
+                          <span class="ml-1.5 text-[11.5px] font-normal text-marca-700/80 num">{{ cuenta(rutasModulo(m)) }} de {{ rutasModulo(m).length }}</span>
                           @if (m.estado === 'inactivo') {
                             <span class="i-neutra ml-1">Inactivo</span>
                           }
                         </td>
-                        <td class="border-b border-linea" [attr.colspan]="columnas().length"></td>
-                        <td class="border-b border-linea text-center"><input type="checkbox" [checked]="todasEn(rutasModulo(m))" [indeterminate]="algunasEn(rutasModulo(m))" (change)="alternarRutas(rutasModulo(m))" [attr.aria-label]="'Todas las acciones de ' + m.nombre" /></td>
+                        <td class="border-b border-r border-linea bg-marca-50 text-center"><input type="checkbox" [checked]="todasEn(rutasModulo(m))" [indeterminate]="algunasEn(rutasModulo(m))" (change)="alternarRutas(rutasModulo(m))" [attr.aria-label]="'Todo el módulo ' + m.nombre" /></td>
+                        <td class="border-b border-linea bg-marca-50" [attr.colspan]="columnas().length"></td>
                       </tr>
                       @for (o of m.opciones; track o.codigo) {
-                        <tr class="hover:bg-slate-50/70" [class.opacity-60]="o.estado === 'inactivo' || m.estado === 'inactivo'">
-                          <td class="sticky left-0 z-10 border-b border-linea bg-white py-2 pr-3 pl-6">{{ o.nombre }}</td>
+                        @let marcadas = cuenta(rutasOpcion(m.codigo, o));
+                        <tr class="group" [class.opacity-60]="o.estado === 'inactivo' || m.estado === 'inactivo'">
+                          <td class="sticky left-0 z-10 border-b border-linea py-2 pr-3 pl-6 transition-colors" [class]="marcadas ? 'celda-marcada font-medium text-tinta' : 'bg-white text-tinta-2 group-hover:bg-slate-50'">{{ o.nombre }}</td>
+                          <td class="border-b border-r border-linea text-center transition-colors" [class]="marcadas ? 'celda-marcada' : 'group-hover:bg-slate-50'"><input type="checkbox" [checked]="todasEn(rutasOpcion(m.codigo, o))" [indeterminate]="algunasEn(rutasOpcion(m.codigo, o))" (change)="alternarRutas(rutasOpcion(m.codigo, o))" [attr.aria-label]="'Todas las acciones de ' + o.nombre" /></td>
                           @for (c of columnas(); track c) {
-                            <td class="border-b border-linea text-center">
+                            <td class="border-b border-linea text-center transition-colors" [class]="marcadas ? 'celda-marcada' : 'group-hover:bg-slate-50'">
                               @if (tiene(o.acciones, c)) {
                                 <input type="checkbox" [checked]="b.permisos.includes(m.codigo + '/' + o.codigo + '/' + c)" (change)="alternarRutas([m.codigo + '/' + o.codigo + '/' + c])" [attr.aria-label]="nombreAccion(c) + ' en ' + o.nombre" />
                               } @else {
@@ -1222,7 +1330,6 @@ export class PestanaEstructura {
                               }
                             </td>
                           }
-                          <td class="border-b border-linea text-center"><input type="checkbox" [checked]="todasEn(rutasOpcion(m.codigo, o))" [indeterminate]="algunasEn(rutasOpcion(m.codigo, o))" (change)="alternarRutas(rutasOpcion(m.codigo, o))" [attr.aria-label]="'Todas las acciones de ' + o.nombre" /></td>
                         </tr>
                       }
                     } @empty {
@@ -1231,23 +1338,31 @@ export class PestanaEstructura {
                   </tbody>
                 </table>
               </div>
-              @if (intento() && errPermisos()) {
-                <p class="error-campo">{{ errPermisos() }}</p>
-              }
-            </div>
+            </section>
 
-            <div class="flex flex-wrap items-center justify-end gap-2 border-t border-linea pt-4">
-              @if (sucio()) {
-                <span class="mr-auto inline-flex items-center gap-1.5 text-[12.5px] text-amber-700"><span class="size-2 rounded-full bg-amber-500"></span> Sin guardar</span>
-                <button type="button" class="btn" (click)="descartar()">Descartar</button>
+            <!-- Resumen y guardar: siempre a la vista -->
+            <div class="sticky bottom-0 z-20 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-linea bg-white/95 px-4 py-3 backdrop-blur">
+              <div class="min-w-0 flex-1 text-[13px]" aria-live="polite">
+                @if (faltan().length) {
+                  <span class="text-tenue">Para guardar falta:</span>
+                  @for (f of faltan(); track f.id) {
+                    <button type="button" class="ml-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[12.5px] text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100" (click)="irA(f.id)">{{ f.t }}</button>
+                  }
+                } @else {
+                  <span class="inline-flex items-start gap-1.5 text-tinta-2"><app-icono n="check" [tam]="15" class="mt-0.5 shrink-0 text-marca-600" /><span>{{ resumen() }}</span></span>
+                }
+              </div>
+              @if (b.id ? sucio() : tocado()) {
+                <button type="button" class="btn" (click)="descartar()">{{ b.id ? 'Descartar' : 'Cancelar' }}</button>
               }
-              <button type="button" class="btn-primario" [disabled]="!sucio()" (click)="revisar()"><app-icono n="check" [tam]="16" /> Revisar y guardar</button>
+              <button type="button" class="btn-primario" [disabled]="!sucio() || faltan().length > 0" (click)="revisar()"><app-icono n="check" [tam]="16" /> {{ b.id ? 'Revisar y guardar' : 'Revisar y crear' }}</button>
             </div>
           </div>
         </section>
       } @else {
         <section class="tarjeta tarjeta-cuerpo flex flex-col items-center gap-2 py-10 text-tenue">
           <app-icono n="credencial" [tam]="28" />
+          <p class="text-[13px]">Un perfil junta lo que alguien puede hacer en este aplicativo.</p>
           <button type="button" class="btn-primario btn-sm mt-1" (click)="pedir('nuevo')"><app-icono n="mas" [tam]="15" /> Crear el primer perfil</button>
         </section>
       }
@@ -1261,12 +1376,15 @@ export class PestanaPerfiles implements OnInit {
   private readonly borradores = inject(Borradores);
   private readonly acc = inject(Acciones);
   private readonly router = inject(Router);
+  private readonly vig = inject(Vigilante);
   readonly app = input.required<string>();
   readonly perfilRef = input<string>();
   protected readonly TIPOS = TIPOS_USUARIO;
   protected readonly seleccion = signal<string | null>(null);
   protected readonly pendiente = signal<string | null>(null);
-  protected readonly intento = signal(false);
+  /** El perfil nuevo ya eligió cómo empezar (o lo dejó en blanco). */
+  protected readonly empezado = signal(false);
+  protected readonly copiadoDe = signal('');
 
   protected readonly perfiles = computed(() => this.seg.catalogo().filter((p) => p.app === this.app()));
   protected readonly mods = computed(() => this.seg.estructura(this.app()));
@@ -1297,15 +1415,56 @@ export class PestanaPerfiles implements OnInit {
     const igual = (x: string[], y: string[]) => x.length === y.length && x.every((v) => y.includes(v));
     return b.nombre !== o.nombre || b.descripcion !== o.descripcion || !igual(b.tipos, o.tipos) || !igual(b.permisos, o.permisos);
   });
+  /** El perfil nuevo ya tiene algo escrito o marcado. */
+  protected readonly tocado = computed(() => {
+    const b = this.borrador();
+    return !!b && (!!b.nombre.trim() || !!b.descripcion.trim() || b.tipos.length > 0 || b.permisos.length > 0);
+  });
+  /** Las tarjetas para empezar solo salen en un perfil nuevo que aún no tiene permisos ni tipos. */
+  protected readonly mostrarInicio = computed(() => {
+    const b = this.borrador();
+    return !!b && !b.id && !this.empezado() && !b.tipos.length && !b.permisos.length;
+  });
+  private readonly duplicado = computed(() => {
+    const b = this.borrador();
+    const n = b?.nombre.trim().toLowerCase() ?? '';
+    return !!n && this.perfiles().some((p) => p.id !== b?.id && p.nombre.toLowerCase() === n);
+  });
   protected readonly errNombre = computed(() => {
     const n = this.borrador()?.nombre.trim() ?? '';
     if (!n) return 'Escribe el nombre del perfil.';
     if (n.length < 3) return 'Mínimo 3 caracteres.';
-    if (this.perfiles().some((p) => p.id !== this.borrador()?.id && p.nombre.toLowerCase() === n.toLowerCase())) return 'Ya hay un perfil con ese nombre.';
+    if (this.duplicado()) return 'Ya hay un perfil con ese nombre.';
     return '';
   });
-  protected readonly errTipos = computed(() => (this.borrador()?.tipos.length ? '' : 'Elige al menos un tipo de usuario.'));
-  protected readonly errPermisos = computed(() => (this.borrador()?.permisos.length ? '' : 'Marca al menos un permiso.'));
+  /** Mientras escribe solo se avisa lo que no se arregla escribiendo más: el nombre repetido. */
+  protected readonly errNombreVivo = computed(() => (this.duplicado() ? 'Ya hay un perfil con ese nombre en este aplicativo.' : ''));
+  protected readonly faltan = computed<Falta[]>(() => {
+    const b = this.borrador();
+    if (!b) return [];
+    const n = b.nombre.trim();
+    return [
+      ...(this.errNombre() ? [{ t: !n ? 'Nombre' : n.length < 3 ? 'Nombre más largo' : 'Otro nombre', id: 'p-nom' }] : []),
+      ...(!b.tipos.length ? [{ t: 'Quién puede recibirlo', id: 'p-tipos' }] : []),
+      ...(!b.permisos.length ? [{ t: 'Al menos un permiso', id: 'p-permisos' }] : []),
+    ];
+  });
+  /** En palabras simples: qué podrá hacer y para quién. */
+  protected readonly resumen = computed(() => {
+    const b = this.borrador();
+    if (!b) return '';
+    const partes = this.columnas()
+      .map((c) => ({ c, n: b.permisos.filter((r) => r.endsWith('/' + c)).length }))
+      .filter((x) => x.n > 0)
+      .map((x, k) => `${this.nombreAccion(x.c).toLowerCase()} en ${x.n}${k === 0 ? (x.n === 1 ? ' opción' : ' opciones') : ''}`);
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : (partes[0] ?? '');
+    const tipos = b.tipos.map((t) => TIPOS_USUARIO.find((x) => x.id === t)?.nombre ?? t).join(', ');
+    return `Podrá ${lista}. Para: ${tipos}.`;
+  });
+  protected readonly opcionesCopiar = computed<OpcionSelector[]>(() =>
+    this.perfiles().map((p) => ({ valor: p.id, etiqueta: p.nombre, detalle: `${(p.permisos ?? []).length} permisos · ${p.tipos.map((t) => TIPOS_USUARIO.find((x) => x.id === t)?.nombre ?? t).join(', ')}` })),
+  );
+  protected readonly puedeDar = computed(() => this.vig.contexto().permisos.has('accesos.asignar'));
 
   ngOnInit(): void {
     const d = this.ed.perfil(this.app());
@@ -1317,6 +1476,9 @@ export class PestanaPerfiles implements OnInit {
 
   protected personas(id: string): number {
     return new Set(this.seg.estado().asignaciones.filter((a) => a.perfil === id).map((a) => a.sub)).size;
+  }
+  protected refPerfil(id: string): string {
+    return this.refs.de('perfil', id);
   }
   protected nombreAccion(c: string): string {
     return ACCIONES_BASE[c] ?? this.mods().flatMap((m) => m.opciones.flatMap((o) => o.acciones)).find((a) => a.codigo === c)?.nombre ?? c;
@@ -1333,13 +1495,15 @@ export class PestanaPerfiles implements OnInit {
   protected rutasColumna(c: string): string[] {
     return this.todas().filter((r) => r.endsWith('/' + c));
   }
-  protected todasEn(rs: string[]): boolean {
+  protected cuenta(rs: string[]): number {
     const p = this.borrador()?.permisos ?? [];
-    return rs.length > 0 && rs.every((r) => p.includes(r));
+    return rs.filter((r) => p.includes(r)).length;
+  }
+  protected todasEn(rs: string[]): boolean {
+    return rs.length > 0 && this.cuenta(rs) === rs.length;
   }
   protected algunasEn(rs: string[]): boolean {
-    const p = this.borrador()?.permisos ?? [];
-    const n = rs.filter((r) => p.includes(r)).length;
+    const n = this.cuenta(rs);
     return n > 0 && n < rs.length;
   }
 
@@ -1364,6 +1528,30 @@ export class PestanaPerfiles implements OnInit {
     this.cambiar({ permisos: this.todas().filter((r) => r.endsWith('/CON')) });
   }
 
+  /** Copia tipos y permisos de otro perfil del mismo aplicativo; el nombre lo pone quien crea. */
+  protected copiar(id: string): void {
+    const p = this.perfiles().find((x) => x.id === id);
+    if (!p) return;
+    const validas = new Set(this.todas());
+    this.copiadoDe.set(p.nombre);
+    this.empezado.set(true);
+    this.cambiar({ tipos: [...p.tipos], permisos: (p.permisos ?? []).filter((r) => validas.has(r)) });
+  }
+  protected empezarConsulta(): void {
+    this.empezado.set(true);
+    this.soloConsulta();
+  }
+  protected empezarDeNuevo(): void {
+    this.copiadoDe.set('');
+    this.empezado.set(false);
+    this.cambiar({ tipos: [], permisos: [] });
+  }
+  protected irA(id: string): void {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus({ preventScroll: true });
+  }
+
   /** Cambiar de perfil con cambios sin guardar pide confirmar en la misma pantalla. */
   protected pedir(id: string): void {
     if (id === this.seleccion()) return;
@@ -1375,8 +1563,9 @@ export class PestanaPerfiles implements OnInit {
   }
   private ir(id: string): void {
     this.ed.fijarPerfil(this.app(), null);
-    this.intento.set(false);
     this.pendiente.set(null);
+    this.empezado.set(false);
+    this.copiadoDe.set('');
     this.seleccion.set(id);
   }
   protected descartarYCambiar(): void {
@@ -1385,13 +1574,13 @@ export class PestanaPerfiles implements OnInit {
   }
   protected descartar(): void {
     this.ed.fijarPerfil(this.app(), null);
-    this.intento.set(false);
+    this.empezado.set(false);
+    this.copiadoDe.set('');
     if (this.seleccion() === 'nuevo') this.seleccion.set(this.perfiles()[0]?.id ?? null);
   }
   protected revisar(): void {
-    this.intento.set(true);
     const b = this.borrador();
-    if (!b || this.errNombre() || this.errTipos() || this.errPermisos()) return;
+    if (!b || this.faltan().length) return;
     const id = this.borradores.guardar('perfil', { ...b, nombre: b.nombre.trim(), descripcion: b.descripcion.trim() || `Perfil de ${b.nombre.trim().toLowerCase()}.` });
     void this.router.navigateByUrl(this.acc.url('guardar-perfil', id));
   }

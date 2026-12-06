@@ -511,6 +511,8 @@ export class DarAcceso implements OnInit {
   readonly personaQ = input<string>(undefined, { alias: 'persona' });
   /** Persona recién registrada desde aquí: vuelve ya elegida. */
   readonly nuevoQ = input<string>(undefined, { alias: 'nuevo' });
+  /** Llega desde un perfil: ya viene marcado. */
+  readonly perfilQ = input<string>(undefined, { alias: 'perfil' });
   protected readonly refPersona = computed(() => this.personaQ() ?? this.nuevoQ());
   private readonly refs = inject(Refs);
   protected readonly fecha = fecha;
@@ -737,7 +739,11 @@ export class DarAcceso implements OnInit {
   ngOnInit(): void {
     const f = this.fija();
     this.ui.fijar('Dar acceso', f ? [MIGA_ADMIN, { t: 'Usuarios', url: '/admin/identidades' }, { t: f.nombre, url: this.ficha()! }, { t: 'Dar acceso' }] : [MIGA_ADMIN, MIGA_ACC, { t: 'Dar acceso' }]);
-    this.sel.set(this.gruposPerfiles().flatMap((g) => (g.perfiles.length === 1 ? [g.perfiles[0].id] : [])));
+    const pedido = this.refs.resolver('perfil', this.perfilQ());
+    if (pedido && this.dables().some((p) => p.id === pedido && this.appsSel().includes(p.app))) {
+      this.sel.set([pedido]);
+      this.ajustarTipos();
+    } else this.sel.set(this.gruposPerfiles().flatMap((g) => (g.perfiles.length === 1 ? [g.perfiles[0].id] : [])));
   }
   protected nombreApp(clientId: string): string {
     return this.idp.cliente(clientId)?.nombre ?? 'Consola del SSO';

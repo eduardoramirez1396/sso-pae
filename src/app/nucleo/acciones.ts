@@ -1195,7 +1195,7 @@ export class Acciones {
           titulo: b.id ? `Guardar el perfil ${b.nombre}` : `Crear el perfil ${b.nombre}`,
           descripcion: `Perfil de ${c.nombre}.`,
           objeto: { titulo: b.nombre, subtitulo: c.nombre, datos: [['Tipos de usuario', b.tipos.map(nombreTipo).join(', ')], ['Permisos', String(b.permisos.length)], ...(b.id ? [['Personas con este perfil', String(personas)] as [string, string]] : [])] },
-          consecuencias: [...(mas.length ? [`Gana ${mas.length}: ${lista(mas)}.`] : []), ...(menos.length ? [`Pierde ${menos.length}: ${lista(menos)}.`] : []), ...(b.id && personas ? [`Aplica de inmediato a ${personas} ${personas === 1 ? 'persona' : 'personas'}, sin volver a ingresar.`] : []), ...(!b.id ? ['Después lo das a cada persona desde Usuarios.'] : [])],
+          consecuencias: [...(mas.length ? [`Gana ${mas.length}: ${lista(mas)}.`] : []), ...(menos.length ? [`Pierde ${menos.length}: ${lista(menos)}.`] : []), ...(b.id && personas ? [`Aplica de inmediato a ${personas} ${personas === 1 ? 'persona' : 'personas'}, sin volver a ingresar.`] : []), ...(!b.id ? ['Nadie lo tiene todavía. Después se lo das a las personas con Dar este perfil.'] : [])],
           motivo: false,
           confirmar: b.id ? 'Guardar perfil' : 'Crear perfil',
           tono: 'primario',
@@ -1210,7 +1210,7 @@ export class Acciones {
         const pid = this.seg.guardarPerfil(b, actor);
         this.edicion.fijarPerfil(b.app, null);
         this.borradores.borrar(id);
-        return { mensaje: b.id ? 'Perfil guardado.' : 'Perfil creado.', ir: `/admin/aplicativos/${this.refs.de('cliente', b.app)}?pestana=perfiles&perfil=${this.refs.de('perfil', pid)}` };
+        return { mensaje: b.id ? 'Perfil guardado.' : 'Perfil creado. Ya puedes darlo a las personas.', ir: `/admin/aplicativos/${this.refs.de('cliente', b.app)}?pestana=perfiles&perfil=${this.refs.de('perfil', pid)}` };
       },
     },
     'alternar-aplicativo': {
