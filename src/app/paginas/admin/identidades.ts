@@ -16,6 +16,7 @@ import { OpcionSelector, Selector } from '../../ui/selector';
 import { Ayuda, AYUDA } from '../../ui/ayuda';
 import { UnidadRapida } from './unidades';
 import { DatosPersonaCampos } from '../../ui/datos-persona';
+import { PasosAlta } from '../../ui/pasos-alta';
 import { Catalogos, sinTildes as sinTildesCat, TipoCatalogo } from '../../nucleo/catalogos';
 import { CampoFecha } from '../../ui/fecha';
 import { celularTexto, DatosPersona, datosDe, documentoTexto, edad, fechaIso, limpiarPersona, nombreCompleto, personaVacia, problemaPersona, separarNombre, sugerirUsuario, TIPOS_DOCUMENTO, textoSexo } from '../../nucleo/persona';
@@ -186,10 +187,13 @@ export class Identidades implements OnInit {
 // =====================================================================
 @Component({
   selector: 'app-identidad-nueva',
-  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, Avatar, Ayuda, UnidadRapida, DatosPersonaCampos],
+  imports: [Encabezado, FormsModule, RouterLink, Icono, Selector, Avatar, Ayuda, UnidadRapida, DatosPersonaCampos, PasosAlta],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Nuevo usuario" />
+    <app-encabezado titulo="Nuevo usuario" [sub]="puedeAsignar() ? 'Primero su cuenta; al confirmar pasas directo a elegir qué podrá usar.' : ''" />
+    @if (puedeAsignar()) {
+      <app-pasos-alta class="mt-3 block" [paso]="1" />
+    }
     <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
     <form class="tarjeta tarjeta-cuerpo" (ngSubmit)="continuar()" novalidate>
       <h2 class="seccion-titulo">Datos de la persona</h2>
@@ -249,7 +253,11 @@ export class Identidades implements OnInit {
 
       <section class="mt-6 border-t border-linea pt-5" aria-labelledby="t-accesos">
         <h2 id="t-accesos" class="seccion-titulo flex items-center gap-1.5">Accesos <app-ayuda titulo="Acceso" [texto]="AYUDA.acceso" /></h2>
-        <p class="mt-1 flex items-start gap-2 text-[13px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0 text-tenue" /><span>Aquí solo se crea la cuenta. Qué podrá usar se decide después, en el paso 6 <b class="font-medium text-tinta">Asignación de accesos</b>: al confirmar, desde su ficha tocas <b class="font-medium text-tinta">Dar acceso</b>.</span></p>
+        @if (puedeAsignar()) {
+          <p class="mt-1 flex items-start gap-2 text-[13px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0 text-tenue" /><span>Aquí solo se crea la cuenta. Al confirmar pasas directo al paso 2, <b class="font-medium text-tinta">Qué podrá usar</b>, con esta persona ya elegida y con sugerencias según su cargo.</span></p>
+        } @else {
+          <p class="mt-1 flex items-start gap-2 text-[13px] text-tinta-2"><app-icono n="info" [tam]="15" class="mt-0.5 shrink-0 text-tenue" /><span>Aquí solo se crea la cuenta. Qué podrá usar lo decide quien tenga permiso para dar accesos.</span></p>
+        }
         @if (automaticos().length) {
           <div class="animar-aparecer mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-[13px]">
             <p class="flex items-center gap-1.5 font-medium text-emerald-800"><app-icono n="check" [tam]="15" /> Le llegará solo por su cargo o su grupo</p>
@@ -302,7 +310,7 @@ export class Identidades implements OnInit {
             <li class="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5"><span class="min-w-0"><b class="block truncate text-[12.5px]">{{ perfilNombre(r.perfil) }}</b><span class="text-[12px] text-tenue">{{ app(appDe(r.perfil)) }}</span></span><span class="i-ok shrink-0">Llega solo</span></li>
           }
           @if (!automaticos().length) {
-            <li class="text-tenue">Nada todavía. Se da después, en Asignación de accesos.</li>
+            <li class="text-tenue">{{ puedeAsignar() ? 'Lo eliges en el paso 2, justo después de crear la cuenta.' : 'Nada todavía.' }}</li>
           }
         </ul>
       </div>
@@ -335,6 +343,8 @@ export class IdentidadNueva implements OnInit {
   private readonly ui = inject(Interfaz);
   private readonly ctx = this.vig.contexto;
   protected readonly esOrg = computed(() => this.ctx().rol === 'organizador');
+  /** Si puede dar accesos, al crear la cuenta sigue directo al paso 2. */
+  protected readonly puedeAsignar = computed(() => this.ctx().permisos.has('accesos.asignar'));
   protected readonly tipos = computed(() => (this.esOrg() ? TIPOS_USUARIO.filter((t) => this.ctx().delegacion?.tipos.includes(t.id)) : TIPOS_USUARIO));
   protected b: BorradorIdentidad = { nombre: '', persona: personaVacia(), usuario: '', correo: '', tipo: 'personal_pae', unidad: '', cargo: '', perfiles: [], ambitos: {} };
   protected readonly tipoSig = signal<TipoUsuarioId>('personal_pae');

@@ -12,6 +12,7 @@ import { Idp } from '../../nucleo/idp';
 import { SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Acciones, BorradorAccesos, BorradorRenovacion } from '../../nucleo/acciones';
+import { PasosAlta } from '../../ui/pasos-alta';
 import { Borradores, Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
 import { DIA, fecha, isoLocal, Reloj } from '../../nucleo/reloj';
 import { nombreTipo, nombreTipoUnidad, TIPOS_USUARIO } from '../../nucleo/semilla';
@@ -232,11 +233,16 @@ const MOTIVOS = [
 
 @Component({
   selector: 'app-dar-acceso',
-  imports: [Encabezado, Icono, FormsModule, Selector, AreaTexto, Avatar, RouterLink, Ayuda, CampoFecha],
+  imports: [Encabezado, Icono, FormsModule, Selector, AreaTexto, Avatar, RouterLink, Ayuda, CampoFecha, PasosAlta],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (paraUna(); as i) {
-      <app-encabezado [titulo]="'Dar acceso a ' + i.nombre" sub="Dos preguntas: qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar." />
+      @if (recien()) {
+        <app-encabezado [titulo]="'Qué podrá usar ' + i.nombre" sub="Su cuenta ya está creada. Elige sus aplicativos y perfiles; a la derecha ves cómo quedará antes de confirmar." />
+        <app-pasos-alta class="mt-3 block" [paso]="2" />
+      } @else {
+        <app-encabezado [titulo]="'Dar acceso a ' + i.nombre" sub="Dos preguntas: qué acceso y hasta cuándo. A la derecha ves cómo quedará antes de confirmar." />
+      }
     } @else {
       <app-encabezado titulo="Dar acceso" sub="Tres preguntas: qué acceso, a quién y hasta cuándo. A la derecha ves a quiénes les llegará antes de confirmar." />
     }
@@ -254,8 +260,26 @@ const MOTIVOS = [
                 <a [routerLink]="['/admin/identidades', refPersona(), 'editar']" [queryParams]="corregirQ()" fragment="ed-cuenta" class="enlace mt-0.5 inline-flex items-center gap-1 text-[12.5px]"><app-icono n="usuario" [tam]="13" /> Corregir tipo, unidad o cargo</a>
               }
             </div>
-            <button type="button" class="btn btn-sm" (click)="soltar.set(true)"><app-icono n="usuarios" [tam]="15" /> Elegir a otra persona</button>
+            @if (recien()) {
+              <span class="i-ok inline-flex items-center gap-1"><app-icono n="check" [tam]="13" /> Cuenta creada</span>
+            } @else {
+              <button type="button" class="btn btn-sm" (click)="soltar.set(true)"><app-icono n="usuarios" [tam]="15" /> Elegir a otra persona</button>
+            }
           </section>
+          @if (sugeridos(); as sg) {
+            <section class="animar-aparecer flex flex-wrap items-center gap-3 rounded-2xl border border-marca-200 bg-marca-50/70 p-4" aria-label="Sugerencias">
+              <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-marca-700 ring-1 ring-marca-200"><app-icono n="chispas" [tam]="18" /></span>
+              <div class="min-w-0 flex-1 text-[13px]">
+                <p class="font-medium text-marca-900">{{ sg.total === 1 ? 'Otra persona' : sg.total + ' personas' }} con {{ sg.base }} {{ sg.total === 1 ? 'usa' : 'suelen usar' }}:</p>
+                <p class="mt-0.5 text-tinta-2">@for (x of sg.perfiles; track x.perfil.id; let ultimo = $last) {<b class="font-medium text-tinta">{{ x.perfil.nombre }}</b><span class="text-tenue">&nbsp;({{ nombreApp(x.perfil.app) }})</span>@if (!ultimo) {, }}</p>
+              </div>
+              @if (sg.listos) {
+                <span class="i-ok inline-flex items-center gap-1"><app-icono n="check" [tam]="13" /> Marcados</span>
+              } @else {
+                <button type="button" class="btn-primario btn-sm" (click)="usarSugeridos()"><app-icono n="check" [tam]="15" /> Marcar lo sugerido</button>
+              }
+            </section>
+          }
         }
         <!-- 1. Qué -->
         <section class="tarjeta tarjeta-cuerpo">
@@ -462,7 +486,7 @@ const MOTIVOS = [
           <p class="aviso-peligro animar-aparecer"><app-icono n="alerta" />{{ error() }}</p>
         }
         <div class="flex flex-wrap justify-end gap-2">
-          <a [routerLink]="ficha() ?? '/admin/accesos'" class="btn">Cancelar</a>
+          <a [routerLink]="ficha() ?? '/admin/accesos'" class="btn">{{ recien() ? 'Lo haré después' : 'Cancelar' }}</a>
           <button type="submit" class="btn-primario">Revisar y dar acceso <app-icono n="chevron-der" [tam]="16" /></button>
         </div>
       </div>
@@ -524,6 +548,33 @@ export class DarAcceso implements OnInit {
     const i = sub ? this.idp.identidad(sub) : undefined;
     return i && i.estado !== 'baja' && i.sub !== this.yo() && this.visibles().some((v) => v.sub === i.sub) ? i : null;
   });
+  /** Llega recién creada (paso 2 del alta). */
+  protected readonly recien = computed(() => !!this.nuevoQ() && !!this.fija() && !this.soltar());
+  /** Lo que suelen tener las personas del mismo tipo y cargo (o, sin cargo, de su unidad): se marca con un toque. */
+  protected readonly sugeridos = computed(() => {
+    const i = this.paraUna();
+    if (!i) return null;
+    const pares = this.idp.identidades().filter((x) => x.sub !== i.sub && x.estado === 'activa' && x.tipo === i.tipo && (i.cargo ? x.cargo === i.cargo : x.unidad === i.unidad));
+    if (!pares.length) return null;
+    const cuenta = new Map<string, number>();
+    for (const x of pares) for (const pid of new Set(this.seg.asignacionesDe(x.sub).filter((a) => !a.reemplazo).map((a) => a.perfil))) cuenta.set(pid, (cuenta.get(pid) ?? 0) + 1);
+    const dables = new Set(this.dables().map((p) => p.id));
+    const perfiles = [...cuenta]
+      .filter(([pid, n]) => dables.has(pid) && !this.suyos().has(pid) && n / pares.length >= 0.5)
+      .sort((a, b) => b[1] - a[1])
+      .map(([pid]) => ({ perfil: this.seg.perfil(pid)! }));
+    if (!perfiles.length) return null;
+    return { base: i.cargo ? `el cargo ${i.cargo}` : `su tipo en ${i.unidad}`, total: pares.length, perfiles, listos: perfiles.every((x) => this.sel().includes(x.perfil.id)) };
+  });
+  protected usarSugeridos(): void {
+    const ps = (this.sugeridos()?.perfiles ?? []).map((x) => x.perfil);
+    if (this.seg.choqueEntre([...new Set([...this.sel(), ...ps.map((p) => p.id)])])) {
+      this.ui.avisar('Lo sugerido choca con algo que ya marcaste: revisa los perfiles.', 'aviso');
+    }
+    this.appsSel.update((l) => [...new Set([...l, ...ps.map((p) => p.app)])]);
+    this.sel.update((l) => [...new Set([...l, ...ps.map((p) => p.id)])]);
+    this.ajustarTipos();
+  }
   /** Elegir a otra persona: vuelve a las tres preguntas. */
   protected readonly soltar = signal(false);
   protected readonly paraUna = computed(() => (this.soltar() ? null : this.fija()));
