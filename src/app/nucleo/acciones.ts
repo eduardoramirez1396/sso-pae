@@ -17,6 +17,8 @@ export interface VistaConfirmacion {
   titulo: string;
   descripcion: string;
   objeto: { titulo: string; subtitulo: string; datos: [string, string][] };
+  /** Perfil del que se muestra, por módulo, lo que permite. */
+  perfil?: string;
   consecuencias: string[];
   motivo: boolean;
   confirmar: string;
@@ -228,7 +230,7 @@ export class Acciones {
       const cargo = r.cargos.join(', ');
       return {
         titulo: quitar ? `Quitar ${p.nombre} del cargo y a las ${n} personas que lo recibieron` : `Dejar de dar ${p.nombre} por cargo`,
-        descripcion: `Perfil por cargo ${r.id}: quien sea ${cargo} recibe ${p.nombre} de ${this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO'}.`,
+        descripcion: `Perfil por cargo ${r.id}: quien sea ${cargo} recibe ${p.nombre} de ${this.idp.cliente(p.app)?.nombre ?? 'Consola de seguridad'}.`,
         objeto: { titulo: `${cargo} · ${p.nombre}`, subtitulo: `Creado por ${r.creadaPor} el ${fecha(r.creada)}`, datos: [['Personas que lo recibieron por su cargo', String(n)], ['Ámbito', r.ambito === 'propia' ? 'La unidad de cada persona' : r.ambito], ['Motivo original', r.motivo]] },
         consecuencias: quitar ? [`Se quita el perfil a las ${n} personas que lo recibieron por su cargo, cada una con su registro en la bitácora.`, 'Los accesos dados a mano, por solicitud o por grupo no se tocan.'] : ['Ya no llega a quienes tengan este cargo desde ahora.', `Las ${n} personas que lo tienen lo conservan.`],
         motivo: true,
@@ -241,7 +243,7 @@ export class Acciones {
     }
     return {
       titulo: quitar ? `Retirar el grupo ${r.id} y quitar el acceso a ${n}` : `Retirar el grupo ${r.id}`,
-      descripcion: `${p.nombre} de ${this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO'} para ${r.tipos.map(nombreTipo).join(', ') || 'todos los tipos'} de ${r.unidades.join(', ') || 'todas las unidades'}.`,
+      descripcion: `${p.nombre} de ${this.idp.cliente(p.app)?.nombre ?? 'Consola de seguridad'} para ${r.tipos.map(nombreTipo).join(', ') || 'todos los tipos'} de ${r.unidades.join(', ') || 'todas las unidades'}.`,
       objeto: { titulo: `${r.id} · ${p.nombre}`, subtitulo: `Creado por ${r.creadaPor} el ${fecha(r.creada)}`, datos: [['Personas con este acceso', String(n)], ['Llega a los nuevos', r.automatica ? 'Sí' : 'No'], ['Vence', r.hasta ? fecha(r.hasta) : 'Sin fecha de fin'], ['Motivo original', r.motivo]] },
       consecuencias: quitar ? [`Se quita el perfil a las ${n} personas que lo recibieron por este grupo, cada una con su registro en la bitácora.`, 'Su siguiente acción en el aplicativo se niega.', 'Los accesos dados a mano a esas personas no se tocan.'] : ['Ya no llega a quienes se registren después.', `Las ${n} personas que lo tienen lo conservan.`],
       motivo: true,
@@ -546,8 +548,6 @@ export class Acciones {
       ejecutar: async (id, _m, actor) => {
         const b = this.borradores.leer<BorradorIdentidad>(id, 'identidad')!;
         const pendiente = !!actor.comoOrganizador;
-        const choque = this.seg.choqueEntre(b.perfiles);
-        if (choque) throw new Error(this.seg.textoCombinacion(choque));
         this.revisarCatalogos(b.persona.grado, b.modalidad);
         const r = await this.idp.altaIdentidad(b, actor, pendiente);
         if (!r.ok) throw new Error(r.mensaje);
@@ -637,7 +637,7 @@ export class Acciones {
       vista: (id) => this.vistaSolicitud(id, true),
       autorizado: (id, a) => {
         const s = this.seg.solicitud(id);
-        return !!s && this.seg.puedeDecidir(a, s);
+        return !!s && this.seg.puedeDecidir(a, s) && !this.seg.problemaAprobar(s);
       },
       ejecutar: async (id, motivo, actor) => (this.seg.aprobarSolicitud(id, motivo, actor), { mensaje: 'Solicitud aprobada: el acceso ya está vigente.', ir: '/admin/solicitudes' }),
     },
@@ -673,7 +673,7 @@ export class Acciones {
         const p = b ? this.persona(b.sub) : null;
         const perfil = b ? this.seg.perfil(b.perfil) : undefined;
         if (!b || !p || !perfil) return null;
-        return { titulo: `Dar acceso a ${p.i.nombre}`, descripcion: `Perfil ${perfil.nombre} en ${this.idp.cliente(perfil.app)?.nombre ?? 'Consola del SSO'}, ámbito ${b.ambito}.`, objeto: p.objeto, consecuencias: ['El aplicativo aparecerá en su lanzador.', 'No cambia su credencial: el permiso se lee en cada acción.', ...(perfil.privilegiado ? ['Es un perfil del sistema de seguridad: se le exigirá aplicación autenticadora (RQ-AUT-03).'] : [])], motivo: false, confirmar: 'Dar acceso', tono: 'primario', icono: 'llave', migas: [...p.migas, { t: 'Dar acceso' }], volver: p.volver };
+        return { titulo: `Dar acceso a ${p.i.nombre}`, descripcion: `Perfil ${perfil.nombre} en ${this.idp.cliente(perfil.app)?.nombre ?? 'Consola de seguridad'}, ámbito ${b.ambito}.`, objeto: p.objeto, consecuencias: ['El aplicativo aparecerá en su lanzador.', 'No cambia su credencial: el permiso se lee en cada acción.', ...(perfil.privilegiado ? ['Es un perfil del sistema de seguridad: se le exigirá aplicación autenticadora (RQ-AUT-03).'] : [])], motivo: false, confirmar: 'Dar acceso', tono: 'primario', icono: 'llave', migas: [...p.migas, { t: 'Dar acceso' }], volver: p.volver };
       },
       autorizado: (id, a) => {
         const b = this.borradores.leer<BorradorAcceso>(id, 'acceso');
@@ -820,7 +820,7 @@ export class Acciones {
         const estados = b.subs.map((_, k) => estadoDe(k));
         const dar = estados.filter((x) => x === 'dar').length;
         const accesos = porPerfil.reduce((n, r) => n + r.filter((x) => x.estado === 'dar').length, 0);
-        const appDe = (clientId: string) => this.idp.cliente(clientId)?.nombre ?? 'Consola del SSO';
+        const appDe = (clientId: string) => this.idp.cliente(clientId)?.nombre ?? 'Consola de seguridad';
         const apps = [...new Set(ps.map((p) => appDe(p.app)))];
         const y = (l: string[]) => l.join(', ').replace(/, (?=[^,]*$)/, ' y ');
         const nombres = y(ps.map((p) => p.nombre));
@@ -846,7 +846,6 @@ export class Acciones {
             ],
           },
           consecuencias: [
-            ...(this.seg.choqueEntre(b.perfiles) ? [`No se puede guardar: no se pueden dar juntos ${this.seg.textoCombinacion(this.seg.choqueEntre(b.perfiles)!)}`] : []),
             apps.length === 1 ? 'El aplicativo aparecerá en su lanzador la próxima vez que entren.' : 'Los aplicativos aparecerán en su lanzador la próxima vez que entren.',
             ...(b.grupo?.automatica ? [`Quien se registre después en este grupo ${varios ? 'los recibirá solos' : 'lo recibirá solo'}, sin que nadie lo haga a mano.`] : []),
             ...(b.hasta ? [`El ${fecha(b.hasta)} el acceso deja de valer solo. Antes, se puede renovar.`] : []),
@@ -941,29 +940,6 @@ export class Acciones {
         return { mensaje: `${cargo ? 'El perfil ya no llega por el cargo' : 'Se retiró el acceso al grupo'} y se quitó a ${n} ${n === 1 ? 'persona' : 'personas'}.`, ir: '/admin/accesos/automaticos' };
       },
     },
-    'retirar-restriccion': {
-      tipoRef: 'restriccion',
-      permiso: 'restricciones',
-      vista: (id) => {
-        const r = this.seg.restricciones().find((x) => x.id === id);
-        if (!r || r.estado !== 'vigente') return null;
-        const [a, b] = r.perfiles.map((p) => this.seg.perfil(p)?.nombre ?? p);
-        return {
-          titulo: `Retirar la combinación prohibida ${r.id}`,
-          descripcion: `Desde ahora se podrá tener a la vez ${a} y ${b}.`,
-          objeto: { titulo: `${a} + ${b}`, subtitulo: `Creada por ${r.creadaPor} el ${fecha(r.creada)}`, datos: [['Motivo original', r.motivo]] },
-          consecuencias: ['Nadie pierde ni gana accesos en este momento.', 'Desde ahora se podrán dar esos dos perfiles a la misma persona, por cualquier vía.', 'Queda registrado en la bitácora con tu motivo.'],
-          motivo: true,
-          confirmar: 'Retirar la regla',
-          tono: 'aviso',
-          icono: 'prohibido',
-          migas: [{ t: 'Administración', url: '/admin' }, { t: 'Combinaciones prohibidas', url: '/admin/restricciones' }, { t: r.id }],
-          volver: '/admin/restricciones',
-        };
-      },
-      autorizado: (_id, a) => this.seg.contexto(a).permisos.has('restricciones'),
-      ejecutar: async (id, m, actor) => (this.seg.retirarRestriccion(id, m, actor), { mensaje: 'Se retiró la combinación prohibida.', ir: '/admin/restricciones' }),
-    },
     'iniciar-revision': {
       tipoRef: 'borrador',
       permiso: 'revisiones',
@@ -973,7 +949,7 @@ export class Acciones {
         const yo = this.idp.personaActual()?.sub ?? '';
         const items = this.seg.planRevision(b.unidades, b.apps, yo);
         const responsables = new Set(items.map((x) => x.revisor)).size;
-        const appsTxt = b.apps.length ? b.apps.map((x) => this.idp.cliente(x)?.nombre ?? 'Consola del SSO').join(', ') : 'Todos';
+        const appsTxt = b.apps.length ? b.apps.map((x) => this.idp.cliente(x)?.nombre ?? 'Consola de seguridad').join(', ') : 'Todos';
         return {
           titulo: `Abrir la revisión ${b.nombre}`,
           descripcion: `${items.length} accesos a cargo de ${responsables} ${responsables === 1 ? 'responsable' : 'responsables'}. Plazo: ${b.dias} días.`,
@@ -1457,24 +1433,25 @@ export class Acciones {
 
   private vistaSolicitud(id: string, aprobar: boolean): VistaConfirmacion | null {
     const s = this.seg.solicitud(id);
-    const p = s ? this.persona(s.sub) : null;
+    const i = s ? this.idp.identidad(s.sub) : undefined;
     const perfil = s ? this.seg.perfil(s.perfil) : undefined;
-    if (!s || !p || !perfil || s.estado !== 'pendiente') return null;
-    const app = this.idp.cliente(perfil.app)?.nombre ?? 'Consola del SSO';
-    const quien = s.solicitante === s.sub ? 'La misma persona' : (this.idp.identidad(s.solicitante)?.nombre ?? '—');
+    if (!s || !i || !perfil || s.estado !== 'pendiente') return null;
+    const app = this.idp.nombreApp(perfil.app);
+    const detalle = `/admin/solicitudes/${this.refs.de('solicitud', s.id)}`;
     return {
-      titulo: aprobar ? `Aprobar el acceso de ${p.i.nombre}` : `Rechazar la solicitud de ${p.i.nombre}`,
+      titulo: aprobar ? `Aprobar el acceso de ${i.nombre}` : `Rechazar la solicitud de ${i.nombre}`,
       descripcion: `Perfil ${perfil.nombre} en ${app}, ámbito ${s.ambito}.`,
-      objeto: { ...p.objeto, datos: [['Solicitud', s.id], ['Pedida por', quien], ['Fecha', fechaHora(s.creada)], ['Justificación', s.justificacion]] },
+      objeto: { titulo: i.nombre, subtitulo: [i.cargo, i.unidad].filter(Boolean).join(' · '), datos: [['Sistema', app], ['Perfil', perfil.nombre], ['Ámbito', s.ambito], ['Para qué', s.justificacion]] },
+      perfil: perfil.id,
       consecuencias: aprobar
-        ? ['Se le da el perfil en este momento y aparece en su lanzador.', 'Quien la pidió y la persona reciben un aviso.', ...(perfil.privilegiado ? ['Es un perfil del sistema de seguridad: se le exigirá aplicación autenticadora.'] : [])]
-        : ['No se le da el acceso.', 'Quien la pidió recibe el motivo.'],
+        ? [`${i.nombres ?? i.nombre} podrá entrar a ${app} desde ahora.`, 'Quien lo pidió recibe un aviso.', ...(perfil.privilegiado ? ['Para ingresar se le pedirá la aplicación autenticadora.'] : [])]
+        : ['No se le da el acceso.', 'Quien lo pidió recibe el motivo.'],
       motivo: !aprobar,
       confirmar: aprobar ? 'Aprobar y dar acceso' : 'Rechazar solicitud',
       tono: aprobar ? 'primario' : 'peligro',
       icono: aprobar ? 'usuario-check' : 'prohibido',
-      migas: [{ t: 'Administración', url: '/admin' }, { t: 'Solicitudes de acceso', url: '/admin/solicitudes' }, { t: aprobar ? 'Aprobar' : 'Rechazar' }],
-      volver: '/admin/solicitudes',
+      migas: [{ t: 'Administración', url: '/admin' }, { t: 'Por aprobar', url: '/admin/solicitudes' }, { t: s.id, url: detalle }, { t: aprobar ? 'Aprobar' : 'Rechazar' }],
+      volver: detalle,
     };
   }
 

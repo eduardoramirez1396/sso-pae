@@ -286,21 +286,8 @@ export interface Asignacion {
 /** Cómo llegó un acceso: a mano, por su cargo, por un grupo, por una solicitud o prestado por otra persona. */
 export type OrigenAcceso = 'directo' | 'cargo' | 'grupo' | 'solicitud' | 'reemplazo';
 
-// ---------- Controles: combinaciones de perfiles prohibidas (separación de funciones) ----------
-export interface Restriccion {
-  id: string;
-  /** Los dos perfiles que una misma persona no puede tener a la vez. */
-  perfiles: [string, string];
-  motivo: string;
-  creada: number;
-  creadaPor: string;
-  estado: 'vigente' | 'retirada';
-  retirada?: number;
-  retiradaPor?: string;
-}
-
 // ---------- Notificaciones: qué se avisa y por dónde ----------
-export type EventoAviso = 'solicitud_nueva' | 'solicitud_resultado' | 'alta_pendiente' | 'revision' | 'reemplazo' | 'conflicto';
+export type EventoAviso = 'solicitud_nueva' | 'solicitud_resultado' | 'alta_pendiente' | 'revision' | 'reemplazo';
 export interface CanalAviso {
   sistema: boolean;
   correo: boolean;
@@ -458,7 +445,6 @@ export interface EstadoSeg {
   tiposUnidad?: TipoUnidadDef[];
   reglas?: ReglaAcceso[];
   revisiones?: RevisionAccesos[];
-  restricciones?: Restriccion[];
   /** Canales de cada aviso (si falta un evento, vale el de fábrica). */
   avisos?: Partial<Record<EventoAviso, CanalAviso>>;
   /** Versión de los datos de demostración (para completar lo nuevo sin borrar lo que ya hay). */

@@ -88,10 +88,6 @@ const GRUPOS_ADMIN: GrupoNav[] = [
     ],
   },
   {
-    t: 'Controles y seguridad',
-    items: [{ t: 'Combinaciones prohibidas', url: '/admin/restricciones', icono: 'prohibido', permiso: 'restricciones.ver', claves: 'separacion de funciones conflicto de intereses reglas perfiles juntos' }],
-  },
-  {
     t: 'Auditoría y notificaciones',
     items: [
       { t: 'Bitácora', url: '/admin/bitacora', icono: 'historial', permiso: 'bitacora' },
@@ -337,7 +333,6 @@ export class Marco {
       ...(permisos.has('delegaciones') ? [{ t: 'Nombrar responsable de accesos de la unidad', url: '/admin/organizadores', icono: 'red', grupo: 'Acciones rápidas', claves: 'delegar encargado representante permiso registrar usuarios compañeros dar accesos' }] : []),
       ...(permisos.has('revisiones') ? [{ t: 'Nueva revisión periódica de accesos', url: '/admin/revisiones/nueva', icono: 'escudo-check', grupo: 'Acciones rápidas' }] : []),
       ...(permisos.has('reemplazos') ? [{ t: 'Reemplazo por vacaciones o licencia', url: '/admin/accesos/reemplazos', icono: 'reloj', grupo: 'Acciones rápidas' }] : []),
-      ...(permisos.has('restricciones') ? [{ t: 'Prohibir una combinación de perfiles', url: '/admin/restricciones', icono: 'prohibido', grupo: 'Acciones rápidas' }] : []),
     ];
     const espacio: ItemNav[] = [...MI_ESPACIO, { t: 'Cambiar de sistema o de perfil', url: '/sistemas', icono: 'rejilla' }];
     return [...this.grupos().flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.t }))), ...espacio.map((i) => ({ ...i, grupo: 'Mi espacio' })), ...rapidas].filter((i) => !q || q.split(/\s+/).every((w) => norm(`${i.t} ${i.claves ?? ''}`).includes(w)));

@@ -149,7 +149,7 @@ export class RevisionesPagina implements OnInit {
     return plazoTexto(r, this.reloj.ahora());
   }
   protected appsTexto(apps: string[]): string {
-    return apps.length ? apps.map((a) => this.idp.cliente(a)?.nombre ?? 'Consola del SSO').join(', ') : 'Todos';
+    return apps.length ? apps.map((a) => this.idp.cliente(a)?.nombre ?? 'Consola de seguridad').join(', ') : 'Todos';
   }
   protected cuentas(r: RevisionAccesos) {
     const soloMios = !this.puedeCrear();
@@ -195,7 +195,7 @@ export class RevisionesPagina implements OnInit {
             <div>
               <span class="etiqueta">Aplicativos</span>
               <app-selector idCampo="rv-apps" [multiple]="true" placeholder="Todos los aplicativos (o elige algunos)" [opciones]="appsOpc()" [valores]="apps()" (valoresChange)="apps.set($event)" />
-              <p class="mt-1 text-[12px] text-tenue">Déjalo vacío para revisar todo. Incluye la consola del SSO: sus perfiles privilegiados los revisa el oficial de seguridad.</p>
+              <p class="mt-1 text-[12px] text-tenue">Déjalo vacío para revisar todo. Incluye la consola de seguridad: sus perfiles privilegiados los revisa el oficial de seguridad.</p>
             </div>
           </div>
         </section>
@@ -289,7 +289,7 @@ export class RevisionNueva implements OnInit {
     { id: 'externos', t: 'Comités y empresas' },
   ];
   protected readonly unidadesOpc = computed<OpcionSelector[]>(() => this.seg.unidadesActivas().filter((u) => u.tipo !== 'oficina').map((u) => ({ valor: u.nombre, etiqueta: u.nombre, detalle: nombreTipoUnidad(u.tipo), grupo: nombreTipoUnidad(u.tipo) })));
-  protected readonly appsOpc = computed<OpcionSelector[]>(() => [...new Set(this.seg.catalogo().map((p) => p.app))].map((a) => ({ valor: a, etiqueta: this.idp.cliente(a)?.nombre ?? 'Consola del SSO', detalle: a === 'consola' ? 'Perfiles privilegiados' : undefined })));
+  protected readonly appsOpc = computed<OpcionSelector[]>(() => [...new Set(this.seg.catalogo().map((p) => p.app))].map((a) => ({ valor: a, etiqueta: this.idp.cliente(a)?.nombre ?? 'Consola de seguridad', detalle: a === 'consola' ? 'Perfiles privilegiados' : undefined })));
   private readonly yo = computed(() => this.idp.personaActual()?.sub ?? '');
   protected readonly plan = computed(() => this.seg.planRevision(this.unidades(), this.apps(), this.yo()));
   protected readonly responsables = computed(() => {
@@ -579,7 +579,7 @@ export class RevisionDetalle implements OnInit {
   }
   protected appDe(id: string): string {
     const p = this.seg.perfil(id);
-    return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO') : '';
+    return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola de seguridad') : '';
   }
   protected ultimo(sub: string): string {
     const u = this.idp.identidad(sub)?.ultimoIngreso;

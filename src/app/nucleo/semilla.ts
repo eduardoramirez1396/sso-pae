@@ -352,7 +352,7 @@ export const PERFILES: PerfilCatalogo[] = [
   { id: 'p-cgc-miembro', app: 'cgc-web', nombre: 'Miembro del comité', descripcion: 'Evalúa ofertas y firma actas.', tipos: ['miembro_cgc'], permisos: R('cgc-web', (r) => fin('CON', 'MOD', 'FIR')(r)) },
   { id: 'p-cgc-pres', app: 'cgc-web', nombre: 'Presidencia del comité', descripcion: 'Conduce las sesiones del comité.', tipos: ['miembro_cgc'], permisos: R('cgc-web') },
   { id: 'p-campo', app: 'app-campo', nombre: 'Inspección en campo', descripcion: 'Registra inspecciones y actas de entrega.', tipos: ['personal_campo'], permisos: R('app-campo') },
-  { id: 'p-seg-oficial', app: 'consola', nombre: 'Oficial de seguridad', descripcion: 'Toda la consola del SSO.', tipos: ['personal_pae'], privilegiado: true },
+  { id: 'p-seg-oficial', app: 'consola', nombre: 'Oficial de seguridad', descripcion: 'Toda la consola de seguridad.', tipos: ['personal_pae'], privilegiado: true },
   { id: 'p-seg-admin', app: 'consola', nombre: 'Administración de accesos', descripcion: 'Usuarios, aplicativos y conexiones entre sistemas.', tipos: ['personal_pae'], privilegiado: true },
 ];
 
@@ -413,7 +413,7 @@ export function solicitudesSemilla(ahora: number): SolicitudAcceso[] {
   return [
     { id: 'SOL-0001', sub: u('22'), solicitante: u('22'), perfil: 'p-sup', ambito: 'UT Apurímac', justificacion: 'Cubrirá la supervisión de plantas en Apurímac durante diciembre (dato ficticio).', estado: 'pendiente', creada: ahora - 2 * DIA },
     { id: 'SOL-0002', sub: u('18'), solicitante: u('15'), perfil: 'p-sup', ambito: 'UT Amazonas', justificacion: 'Apoyará la supervisión de plantas en la provincia (dato ficticio).', estado: 'pendiente', creada: ahora - 5 * H },
-    { id: 'SOL-0003', sub: u('12'), solicitante: u('12'), perfil: 'p-prov-rep', ambito: 'Empresa A · RUC 20•••••4512', justificacion: 'Asume la representación de la empresa ante el PAE (dato ficticio).', estado: 'pendiente', creada: ahora - DIA },
+    { id: 'SOL-0003', sub: u('50'), solicitante: u('50'), perfil: 'p-prov-rep', ambito: 'Empresa B · RUC 20•••••7731', justificacion: 'Asume la representación de la empresa ante el PAE (dato ficticio).', estado: 'pendiente', creada: ahora - DIA },
     { id: 'SOL-0004', sub: u('30'), solicitante: u('30'), perfil: 'p-sup', ambito: 'UT Cusco', justificacion: 'Necesita ver el estado de los almacenes de su ruta (dato ficticio).', estado: 'pendiente', creada: ahora - 3 * H },
     { id: 'SOL-0005', sub: u('18'), solicitante: u('18'), perfil: 'p-gc', ambito: 'UT Amazonas', justificacion: 'Registrará los procesos de compra de la UT (dato ficticio).', estado: 'aprobada', creada: ahora - 31 * DIA, decidida: ahora - 30 * DIA, decididaPor: 'Carmen Aliaga Torres (como responsable de accesos de UT Amazonas)', decididaPorSub: u('15'), comentario: 'Conforme con su cargo.' },
     { id: 'SOL-0006', sub: u('22'), solicitante: u('22'), perfil: 'p-ctt', ambito: 'UT Cusco', justificacion: 'Quiere revisar los reportes de entrega (dato ficticio).', estado: 'rechazada', creada: ahora - 13 * DIA, decidida: ahora - 12 * DIA, decididaPor: 'Martín Rojas Vela', decididaPorSub: u('02'), comentario: 'El perfil no corresponde a su función de inspección en campo.' },

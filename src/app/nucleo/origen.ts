@@ -59,8 +59,6 @@ export class Origenes {
         return una('Sesiones activas');
       case 'solicitudes':
         return una('Por aprobar');
-      case 'restricciones':
-        return una('Combinaciones prohibidas');
       case 'organizadores':
         return una('Responsables de accesos');
       case 'bitacora':

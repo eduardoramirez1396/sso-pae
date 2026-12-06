@@ -8,6 +8,7 @@ import { Interfaz, Refs } from '../../nucleo/ui-estado';
 import { Vigilante } from '../../nucleo/vigilante';
 import { SegApi } from '../../nucleo/seg-api';
 import { AreaTexto } from '../../ui/area-texto';
+import { QuePermite } from '../../ui/que-permite';
 
 /** Motivos frecuentes por acción, para el botón de sugerencias (simulado). */
 const MOTIVOS: Record<string, string[]> = {
@@ -140,13 +141,6 @@ const MOTIVOS: Record<string, string[]> = {
     'Revisión periódica: la delegación ya no se usa.',
     'Fin del periodo acordado con la sede central.',
   ],
-  'retirar-restriccion': [
-    'Cambió el procedimiento: ahora hay una segunda revisión independiente.',
-    'Acuerdo del comité de seguridad.',
-    'La regla se reemplaza por otra más precisa.',
-    'Los dos perfiles se unificaron en el aplicativo.',
-    'Pedido de la jefatura mediante memorando.',
-  ],
 };
 const MOTIVOS_GENERALES = ['Pedido de la jefatura mediante memorando.', 'Revisión periódica de accesos.', 'Atención de un ticket de la mesa de ayuda.', 'Por seguridad, a pedido de la Oficina de seguridad.', 'Corrección de un error de registro.', 'Pedido de la propia persona.', 'Cambio de funciones.', 'Acuerdo del comité de seguridad.', 'Reorganización de la unidad.'];
 
@@ -156,7 +150,7 @@ const MOTIVOS_GENERALES = ['Pedido de la jefatura mediante memorando.', 'Revisi�
  */
 @Component({
   selector: 'app-confirmar',
-  imports: [Encabezado, RouterLink, FormsModule, Icono, Cargando, AreaTexto],
+  imports: [Encabezado, RouterLink, FormsModule, Icono, Cargando, AreaTexto, QuePermite],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (vista(); as v) {
@@ -172,6 +166,10 @@ const MOTIVOS_GENERALES = ['Pedido de la jefatura mediante memorando.', 'Revisi�
               <div class="flex justify-between gap-4 py-2"><dt class="text-tenue">{{ d[0] }}</dt><dd class="text-right">{{ d[1] }}</dd></div>
             }
           </dl>
+          @if (v.perfil; as p) {
+            <h2 class="mt-3 mb-2 text-[13.5px] font-semibold">Qué podrá hacer</h2>
+            <app-que-permite [perfil]="p" />
+          }
         </section>
 
         <form class="tarjeta tarjeta-cuerpo flex flex-col" (ngSubmit)="confirmar()">

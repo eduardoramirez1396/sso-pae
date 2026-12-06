@@ -122,7 +122,6 @@ hasta cuándo. Los números (1 a 7) marcan el orden de puesta en marcha y van en
 | Autenticación | Políticas de ingreso (3), Sesiones activas | ¿Cómo se comprueba la identidad? Doble factor y sesiones | Oficial (publica) y administrador |
 | Identidades | Organizadores (4), Usuarios (5) | ¿Quién es quién y en qué unidad trabaja? | Oficial y administrador; el organizador ve los usuarios de su unidad |
 | Gobierno de acceso | Perfiles de acceso, Perfiles por cargo, Asignación de accesos (6), Aprobaciones, Delegaciones temporales, Revisión de accesos (7) | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el organizador, lo de su unidad (asignación, bandeja y revisión) |
-| Controles y seguridad | Combinaciones prohibidas | ¿Qué combinaciones de perfiles están prohibidas? | Oficial (las define) y administrador (las ve) |
 | Auditoría y notificaciones | Bitácora, Reportes de auditoría, Notificaciones | ¿Qué pasó, quién lo hizo y a quién se avisa? | Oficial y administrador; el organizador, bitácora y reportes de su unidad |
 | Mi espacio | Solicitar acceso, Mi cuenta | ¿Qué pedí y cómo está mi cuenta? | Todo usuario |
 
@@ -163,14 +162,11 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Delegaciones temporales**: cuando alguien sale de vacaciones o licencia, presta sus accesos a otra persona hasta
   una fecha (7, 15, 30 días o la que se elija, máximo 90). Muestra por cada acceso si se presta, si ya lo tiene o por
   qué no. Vence solo; si al titular le quitan el acceso, también se le quita a quien lo reemplaza. Se avisa a los dos.
-- **Combinaciones prohibidas** (separación de funciones): pares de perfiles que nadie puede tener juntos, por ejemplo
-  Gestor de compras y Jefatura de UT. Prevalecen sobre todo: se frenan al dar acceso a mano, por cargo, por grupo, por
-  solicitud o por delegación, y al crear un usuario. Cada intento frenado queda en la bitácora. Al crear una regla se
-  avisa cuántas personas ya tienen los dos; quedan en **casos por corregir**, con un botón para quitar uno de los dos.
-- **Notificaciones**: qué avisa el sistema (solicitudes, altas por aprobar, revisiones, delegaciones, combinaciones
-  encontradas), a quién y por dónde: en el sistema (la campana) o por correo. Los códigos de ingreso y los avisos de
+- **Notificaciones**: qué avisa el sistema (solicitudes, altas por aprobar, revisiones y delegaciones), a quién y por dónde: en el sistema (la campana) o por correo. Los códigos de ingreso y los avisos de
   bloqueo salen siempre por correo.
-- **Bandeja de aprobaciones**: accesos pedidos, altas por aprobar e historial. Aprobar da el perfil al instante; rechazar pide motivo.
+- **Por aprobar**: accesos pedidos, altas por aprobar e historial. La lista, el detalle y la confirmación dicen el
+  **sistema**, los **módulos**, el perfil, el ámbito y qué podrá hacer en cada opción. El oficial ve las de todos los
+  sistemas y unidades; el responsable de una unidad, solo las de la suya. El resto no entra a la consola: solo pide. Aprobar da el perfil al instante; rechazar pide motivo.
   Separación de funciones: ni quien pide ni quien recibe el acceso pueden aprobarlo. El organizador solo decide los de su unidad.
 - **Organizadores**: primero se elige la **unidad** y después solo aparecen las personas que trabajan en ella (un
   organizador solo administra su propia unidad). Si la persona no está, se la **registra desde el mismo buscador** y, al

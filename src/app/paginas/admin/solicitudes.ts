@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Icono } from '../../ui/icono';
-import { Cifra, Encabezado } from '../../ui/comunes';
+import { NgTemplateOutlet } from '@angular/common';
+import { Avatar, Encabezado } from '../../ui/comunes';
+import { QuePermite } from '../../ui/que-permite';
 import { Secciones } from '../../ui/secciones';
 import { Columna, Tabla } from '../../ui/tabla';
 import { OpcionSelector, Selector } from '../../ui/selector';
@@ -12,7 +14,7 @@ import { SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Acciones } from '../../nucleo/acciones';
 import { Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
-import { DIA, fechaHora, hace, Reloj } from '../../nucleo/reloj';
+import { fechaHora, hace, Reloj } from '../../nucleo/reloj';
 import { ambitoDe, nombreTipo } from '../../nucleo/semilla';
 import { EstadoSolicitud, Identidad, SolicitudAcceso, Tono } from '../../nucleo/modelo';
 import { Origenes } from '../../nucleo/origen';
@@ -32,18 +34,11 @@ type Pestana = 'accesos' | 'altas' | 'historial';
 // =====================================================================
 @Component({
   selector: 'app-solicitudes',
-  imports: [Encabezado, Cifra, Tabla, Icono, Secciones],
+  imports: [Encabezado, Tabla, Icono, Secciones, Selector, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Por aprobar" [sub]="esOrg() ? 'Lo que espera tu decisión en ' + unidad() + '. Quien pide o recibe un acceso nunca puede aprobarlo.' : 'Todo lo que espera una decisión, en un solo lugar. Quien pide o recibe un acceso nunca puede aprobarlo.'" />
+    <app-encabezado titulo="Por aprobar" />
     <app-secciones seccion="aprobar" activa="pedidos" />
-
-    <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <app-cifra etiqueta="Accesos por decidir" [valor]="cifras().porDecidir" icono="llave" tono="info" url="/admin/solicitudes" [q]="{ vista: 'accesos' }" [nota]="cifras().pendientes + ' pendientes en total'" />
-      <app-cifra etiqueta="Altas por aprobar" [valor]="cifras().altas" icono="usuario-check" tono="aviso" url="/admin/solicitudes" [q]="{ vista: 'altas' }" nota="Cuentas pedidas por responsables de accesos" />
-      <app-cifra etiqueta="Aprobadas" [valor]="cifras().aprobadas" icono="check" tono="ok" url="/admin/solicitudes" [q]="{ vista: 'historial' }" nota="Últimos 30 días" />
-      <app-cifra etiqueta="Rechazadas" [valor]="cifras().rechazadas" icono="prohibido" tono="peligro" url="/admin/solicitudes" [q]="{ vista: 'historial' }" nota="Últimos 30 días" />
-    </div>
 
     <div class="pestanas mt-6" role="tablist" aria-label="Tipo de solicitud">
       @for (t of pestanas(); track t.id) {
@@ -56,16 +51,28 @@ type Pestana = 'accesos' | 'altas' | 'historial';
     <div class="mt-4">
       @switch (pestana()) {
         @case ('accesos') {
-          <app-tabla [filas]="pendientes()" [columnas]="colAccesos" [idFila]="idSol" [acciones]="accAccesos" buscador="Buscar por persona, perfil o ámbito" ordenInicial="fecha" [descendente]="true" vacio="No hay solicitudes pendientes. Todo al día." (accion)="alAccion($event)" (abrir)="verPersona($event.sub)" />
+          <app-tabla [filas]="filtrar(pendientes())" [columnas]="colAccesos" [idFila]="idSol" [acciones]="accAccesos" buscador="Buscar persona, sistema o módulo" ordenInicial="fecha" [descendente]="true" vacio="No hay solicitudes pendientes." (accion)="alAccion($event)" (abrir)="ver($event)">
+            <ng-container filtros [ngTemplateOutlet]="filtros" />
+          </app-tabla>
         }
         @case ('altas') {
           <app-tabla [filas]="altas()" [columnas]="colAltas" [idFila]="idIdentidad" [acciones]="accAltas" buscador="Buscar por persona o unidad" ordenInicial="fecha" [descendente]="true" vacio="No hay altas por aprobar." (accion)="alAccionAlta($event)" (abrir)="verPersona($event.sub)" />
         }
         @case ('historial') {
-          <app-tabla [filas]="historial()" [columnas]="colHistorial" [idFila]="idSol" buscador="Buscar por persona, perfil o quién decidió" ordenInicial="decidida" [descendente]="true" vacio="Todavía no hay solicitudes decididas." (abrir)="verPersona($event.sub)" />
+          <app-tabla [filas]="filtrar(historial())" [columnas]="colHistorial" [idFila]="idSol" buscador="Buscar persona, sistema o quién decidió" ordenInicial="decidida" [descendente]="true" vacio="Todavía no hay solicitudes decididas." (abrir)="ver($event)">
+            <ng-container filtros [ngTemplateOutlet]="filtros" />
+          </app-tabla>
         }
       }
     </div>
+    <ng-template #filtros>
+      <div class="flex w-full flex-wrap gap-2 sm:w-auto">
+        <app-selector class="w-full sm:w-52" [compacto]="true" etiqueta="Sistema" placeholder="Todos los sistemas" [opciones]="opcionesApp()" [(valor)]="appSel" />
+        @if (!esOrg()) {
+          <app-selector class="w-full sm:w-52" [compacto]="true" etiqueta="Unidad" placeholder="Todas las unidades" [opciones]="opcionesUnidad()" [(valor)]="unidadSel" />
+        }
+      </div>
+    </ng-template>
   `,
 })
 export class SolicitudesPagina implements OnInit {
@@ -87,17 +94,13 @@ export class SolicitudesPagina implements OnInit {
   protected readonly pendientes = computed(() => this.visibles().filter((s) => s.estado === 'pendiente'));
   protected readonly historial = computed(() => this.visibles().filter((s) => s.estado !== 'pendiente'));
   protected readonly altas = computed(() => this.seg.visiblesPara(this.yo()).filter((i) => i.estado === 'pendiente'));
-  protected readonly cifras = computed(() => {
-    const desde = this.reloj.ahora() - 30 * DIA;
-    const h = this.historial().filter((s) => (s.decidida ?? 0) >= desde);
-    return {
-      porDecidir: this.pendientes().filter((s) => this.seg.puedeDecidir(this.yo(), s)).length,
-      pendientes: this.pendientes().length,
-      altas: this.altas().length,
-      aprobadas: h.filter((s) => s.estado === 'aprobada').length,
-      rechazadas: h.filter((s) => s.estado === 'rechazada').length,
-    };
-  });
+  protected readonly appSel = signal('');
+  protected readonly unidadSel = signal('');
+  protected readonly opcionesApp = computed<OpcionSelector[]>(() => [...new Set(this.visibles().map((s) => this.seg.perfil(s.perfil)?.app ?? ''))].filter(Boolean).map((a) => ({ valor: a, etiqueta: this.idp.nombreApp(a) })).sort((a, b) => a.etiqueta.localeCompare(b.etiqueta)));
+  protected readonly opcionesUnidad = computed<OpcionSelector[]>(() => [...new Set(this.visibles().map((s) => s.ambito))].sort().map((u) => ({ valor: u, etiqueta: u })));
+  protected filtrar(l: SolicitudAcceso[]): SolicitudAcceso[] {
+    return l.filter((s) => (!this.appSel() || this.seg.perfil(s.perfil)?.app === this.appSel()) && (!this.unidadSel() || s.ambito === this.unidadSel()));
+  }
   protected readonly pestanas = computed(() => [
     { id: 'accesos' as Pestana, t: 'Accesos pedidos', icono: 'llave', n: this.pendientes().length },
     { id: 'altas' as Pestana, t: 'Altas por aprobar', icono: 'usuario-check', n: this.altas().length },
@@ -114,51 +117,33 @@ export class SolicitudesPagina implements OnInit {
     return this.seg.perfil(id)?.nombre ?? id;
   }
   private appDe(perfil: string): string {
-    const app = this.seg.perfil(perfil)?.app ?? '';
-    return this.idp.cliente(app)?.nombre ?? (app === 'consola' ? 'Consola del SSO' : app);
+    return this.idp.nombreApp(this.seg.perfil(perfil)?.app ?? '');
   }
-  private quienPidio(s: SolicitudAcceso): string {
-    return s.solicitante === s.sub ? 'La misma persona' : this.nombre(s.solicitante);
+  /** Los módulos a los que llega el perfil: Compras, Entregas. */
+  private modulos(perfil: string): string {
+    return this.seg.modulosDe(perfil).map((m) => m.nombre).join(', ');
   }
-  /** Por qué no puede decidir (o Puedes decidir). */
-  protected motivo(s: SolicitudAcceso): string {
-    const yo = this.yo();
-    const choque = s.estado === 'pendiente' ? this.seg.combinacionProhibida(s.sub, s.perfil) : null;
-    if (choque && this.seg.puedeDecidir(yo, s)) return `No se puede aprobar: ${this.seg.textoCombinacion(choque)} Solo queda rechazarla.`;
-    if (this.seg.puedeDecidir(yo, s)) return 'Puedes decidir';
-    if (s.sub === yo) return 'Es para ti: la decide otro administrador';
-    if (s.solicitante === yo) return 'La pediste tú: la decide otra persona';
-    if (this.seg.perfil(s.perfil)?.privilegiado) return 'Solo el Oficial de seguridad';
-    return 'Fuera de tu unidad o de tus perfiles';
-  }
-
-  /** Versión corta, para la columna Tu decisión. */
-  protected decision(s: SolicitudAcceso): string {
-    const yo = this.yo();
-    if (s.estado === 'pendiente' && this.seg.puedeDecidir(yo, s) && this.seg.combinacionProhibida(s.sub, s.perfil)) return 'Combinación prohibida';
-    if (this.seg.puedeDecidir(yo, s)) return 'Puedes decidir';
-    if (s.sub === yo) return 'Es para ti';
-    if (s.solicitante === yo) return 'La pediste tú';
-    if (this.seg.perfil(s.perfil)?.privilegiado) return 'Solo el Oficial';
-    return 'Fuera de tu alcance';
+  /** Corto, para la columna Tu decisión. */
+  private decision(s: SolicitudAcceso): { t: string; tono: Tono } {
+    const m = this.seg.motivoSinDecidir(this.yo(), s);
+    if (!m) return this.seg.problemaAprobar(s) ? { t: 'Solo rechazar', tono: 'aviso' } : { t: 'Te toca decidir', tono: 'ok' };
+    return { t: m.startsWith('Es para') ? 'Es para ti' : m.startsWith('La pediste') ? 'La pediste tú' : m.startsWith('La decide') ? 'La decide el Oficial' : 'No te toca', tono: 'neutra' };
   }
 
   protected readonly colAccesos: Columna<SolicitudAcceso>[] = [
-    { id: 'persona', titulo: 'Para', valor: (s) => this.nombre(s.sub), sub: (s) => { const i = this.idp.identidad(s.sub); return i ? `${nombreTipo(i.tipo)} · ${i.unidad}` : ''; }, movil: true, orden: (s) => this.nombre(s.sub) },
-    { id: 'decision', titulo: 'Tu decisión', valor: (s) => this.decision(s), tono: (s) => (this.decision(s) === 'Combinación prohibida' ? 'peligro' : this.seg.puedeDecidir(this.yo(), s) ? 'ok' : 'neutra'), movil: true },
-    { id: 'perfil', titulo: 'Perfil pedido', valor: (s) => this.perfilNombre(s.perfil), sub: (s) => this.appDe(s.perfil), movil: true },
-    { id: 'ambito', titulo: 'Ámbito', valor: (s) => s.ambito },
-    { id: 'just', titulo: 'Justificación', valor: (s) => (s.justificacion.length > 64 ? s.justificacion.slice(0, 62) + '…' : s.justificacion) },
-    { id: 'fecha', titulo: 'Pedida', valor: (s) => hace(s.creada, this.reloj.ahora()), sub: (s) => `por ${this.quienPidio(s)}`, orden: (s) => s.creada, movil: true },
+    { id: 'persona', titulo: 'Quién', valor: (s) => this.nombre(s.sub), sub: (s) => { const i = this.idp.identidad(s.sub); return i ? `${i.cargo || nombreTipo(i.tipo)} · ${i.unidad}` : ''; }, movil: true, orden: (s) => this.nombre(s.sub) },
+    { id: 'sistema', titulo: 'Sistema', valor: (s) => this.appDe(s.perfil), sub: (s) => this.modulos(s.perfil), movil: true },
+    { id: 'perfil', titulo: 'Perfil', valor: (s) => this.perfilNombre(s.perfil), sub: (s) => `en ${s.ambito}`, movil: true },
+    { id: 'fecha', titulo: 'Pedida', valor: (s) => hace(s.creada, this.reloj.ahora()), sub: (s) => (s.solicitante === s.sub ? '' : `por ${this.nombre(s.solicitante)}`), orden: (s) => s.creada },
+    { id: 'decision', titulo: 'Tu decisión', valor: (s) => this.decision(s).t, tono: (s) => this.decision(s).tono, movil: true },
   ];
   protected readonly accAccesos = (s: SolicitudAcceso): ItemMenu[] => {
-    const puede = this.seg.puedeDecidir(this.yo(), s);
-    const ayuda = puede ? undefined : this.motivo(s);
-    const choque = puede && s.estado === 'pendiente' && !!this.seg.combinacionProhibida(s.sub, s.perfil);
+    const ayuda = this.seg.motivoSinDecidir(this.yo(), s) || undefined;
+    const problema = ayuda ?? (this.seg.problemaAprobar(s) || undefined);
     return [
-      { id: 'aprobar-solicitud', etiqueta: 'Aprobar y dar acceso', icono: 'check', deshabilitado: !puede || choque, ayuda: choque ? this.motivo(s) : ayuda },
-      { id: 'rechazar-solicitud', etiqueta: 'Rechazar', icono: 'prohibido', tono: 'peligro', deshabilitado: !puede, ayuda },
-      { id: 'persona', etiqueta: 'Ver persona', icono: 'usuario' },
+      { id: 'ver', etiqueta: 'Ver detalle', icono: 'ojo' },
+      { id: 'aprobar-solicitud', etiqueta: 'Aprobar', icono: 'check', deshabilitado: !!problema, ayuda: problema },
+      { id: 'rechazar-solicitud', etiqueta: 'Rechazar', icono: 'prohibido', tono: 'peligro', deshabilitado: !!ayuda, ayuda },
     ];
   };
 
@@ -167,7 +152,7 @@ export class SolicitudesPagina implements OnInit {
     { id: 'tipo', titulo: 'Tipo', valor: (i) => nombreTipo(i.tipo), sub: (i) => i.cargo },
     { id: 'unidad', titulo: 'Unidad', valor: (i) => i.unidad, movil: true },
     { id: 'fecha', titulo: 'Pedida', valor: (i) => hace(i.creado, this.reloj.ahora()), sub: (i) => `por ${i.creadoPor}`, orden: (i) => i.creado },
-    { id: 'accesos', titulo: 'Accesos pedidos', valor: (i) => this.seg.asignacionesDe(i.sub).map((a) => `${this.perfilNombre(a.perfil)} · ${a.ambito}`).join(', ') || 'Ninguno' },
+    { id: 'accesos', titulo: 'Accesos pedidos', valor: (i) => this.seg.asignacionesDe(i.sub).map((a) => `${this.appDe(a.perfil)}: ${this.perfilNombre(a.perfil)} en ${a.ambito}`).join('; ') || 'Ninguno' },
     { id: 'estado', titulo: 'Estado', valor: () => 'Por aprobar', tono: () => 'info', movil: true },
   ];
   protected readonly accAltas = (_i: Identidad): ItemMenu[] => {
@@ -183,10 +168,10 @@ export class SolicitudesPagina implements OnInit {
   protected readonly colHistorial: Columna<SolicitudAcceso>[] = [
     { id: 'decidida', titulo: 'Decidida', valor: (s) => fechaHora(s.decidida ?? s.creada), orden: (s) => s.decidida ?? s.creada },
     { id: 'persona', titulo: 'Para', valor: (s) => this.nombre(s.sub), sub: (s) => this.idp.identidad(s.sub)?.unidad ?? '', movil: true, orden: (s) => this.nombre(s.sub) },
-    { id: 'perfil', titulo: 'Perfil', valor: (s) => this.perfilNombre(s.perfil), sub: (s) => `${this.appDe(s.perfil)} · ${s.ambito}`, movil: true },
+    { id: 'sistema', titulo: 'Sistema', valor: (s) => this.appDe(s.perfil), sub: (s) => this.modulos(s.perfil), movil: true },
+    { id: 'perfil', titulo: 'Perfil', valor: (s) => this.perfilNombre(s.perfil), sub: (s) => `en ${s.ambito}` },
     { id: 'estado', titulo: 'Resultado', valor: (s) => ESTADO_SOLICITUD[s.estado][0], tono: (s) => ESTADO_SOLICITUD[s.estado][1], movil: true },
     { id: 'quien', titulo: 'Decidió', valor: (s) => s.decididaPor ?? '—', sub: (s) => (s.decidida ? `en ${Math.max(1, Math.round((s.decidida - s.creada) / 3_600_000))} h` : '') },
-    { id: 'comentario', titulo: 'Comentario', valor: (s) => s.comentario || '—' },
   ];
 
   ngOnInit(): void {
@@ -196,9 +181,12 @@ export class SolicitudesPagina implements OnInit {
   protected verPersona(sub: string): void {
     this.origenes.verPersona(sub);
   }
+  protected ver(s: SolicitudAcceso): void {
+    void this.router.navigate(['/admin/solicitudes', this.refs.de('solicitud', s.id)]);
+  }
   protected alAccion(e: { id: string; fila: SolicitudAcceso }): void {
-    if (e.id === 'persona') return this.verPersona(e.fila.sub);
-    void this.router.navigateByUrl(this.origenes.conVolver(this.acc.url(e.id, e.fila.id)));
+    if (e.id === 'ver') return this.ver(e.fila);
+    void this.router.navigateByUrl(this.acc.url(e.id, e.fila.id));
   }
   protected alAccionAlta(e: { id: string; fila: Identidad }): void {
     if (e.id === 'persona') return this.verPersona(e.fila.sub);
@@ -207,11 +195,127 @@ export class SolicitudesPagina implements OnInit {
 }
 
 // =====================================================================
+// Detalle de una solicitud: qué pide, qué podrá hacer y quién lo pide
+// =====================================================================
+@Component({
+  selector: 'app-solicitud-detalle',
+  imports: [Encabezado, Icono, Avatar, RouterLink, QuePermite],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (s(); as s) {
+      @let i = persona();
+      @let p = perfil();
+      <app-encabezado [titulo]="'Solicitud de ' + (i?.nombre ?? '—')">
+        @if (s.estado === 'pendiente' && !sinDecidir()) {
+          <a class="btn" [routerLink]="url('rechazar-solicitud')"><app-icono n="prohibido" [tam]="16" /> Rechazar</a>
+          @if (!problema()) {
+            <a class="btn-primario" [routerLink]="url('aprobar-solicitud')"><app-icono n="check" [tam]="16" /> Aprobar</a>
+          }
+        }
+      </app-encabezado>
+      @if (s.estado !== 'pendiente') {
+        <p class="mt-3 text-[13.5px]"><span [class]="'i-' + estado()[1]">{{ estado()[0] }}</span> <span class="ml-1 text-tinta-2">por {{ s.decididaPor }} el {{ fh(s.decidida!) }}.{{ s.comentario ? ' ' + s.comentario : '' }}</span></p>
+      } @else if (sinDecidir() || problema()) {
+        <p class="aviso-info mt-3"><app-icono n="info" [tam]="16" class="mt-0.5 shrink-0" /><span>{{ sinDecidir() || problema() + ' Solo queda rechazarla.' }}</span></p>
+      }
+      <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <section class="tarjeta tarjeta-cuerpo">
+          <h2 class="seccion-titulo">Qué pide</h2>
+          <dl class="mt-3 grid gap-x-6 gap-y-3 text-[14px] sm:grid-cols-3">
+            <div><dt class="text-[12.5px] text-tenue">Sistema</dt><dd class="mt-0.5 font-semibold">{{ app() }}</dd></div>
+            <div><dt class="text-[12.5px] text-tenue">Perfil</dt><dd class="mt-0.5 font-semibold">{{ p?.nombre }}</dd></div>
+            <div><dt class="text-[12.5px] text-tenue">Ámbito</dt><dd class="mt-0.5 font-semibold">{{ s.ambito }}</dd></div>
+          </dl>
+          <h3 class="mt-5 mb-2 text-[13.5px] font-semibold">Qué podrá hacer</h3>
+          <app-que-permite [perfil]="s.perfil" />
+        </section>
+        <section class="tarjeta tarjeta-cuerpo">
+          <h2 class="seccion-titulo">Quién lo pide</h2>
+          @if (i) {
+            <div class="mt-3 flex items-center gap-3">
+              <app-avatar [nombre]="i.nombre" [foto]="i.foto" [tam]="44" />
+              <div class="min-w-0 leading-tight">
+                <button type="button" class="block text-left font-semibold hover:underline" (click)="verPersona(i.sub)">{{ i.nombre }}</button>
+                <small class="mt-0.5 block text-tinta-2">{{ i.cargo || tipo(i.tipo) }} · {{ i.unidad }}</small>
+              </div>
+            </div>
+          }
+          <dl class="mt-4 space-y-3 text-[13.5px]">
+            <div><dt class="text-[12.5px] text-tenue">Para qué</dt><dd class="mt-0.5">{{ s.justificacion }}</dd></div>
+            <div><dt class="text-[12.5px] text-tenue">Pedida</dt><dd class="mt-0.5">{{ fh(s.creada) }}{{ s.solicitante === s.sub ? '' : ' por ' + nombre(s.solicitante) }}</dd></div>
+            <div>
+              <dt class="text-[12.5px] text-tenue">Ya tiene</dt>
+              @for (a of tiene(); track a.id) {
+                <dd class="mt-0.5">{{ a.app }}: {{ a.perfil }} en {{ a.ambito }}</dd>
+              } @empty {
+                <dd class="mt-0.5">Ningún acceso</dd>
+              }
+            </div>
+          </dl>
+        </section>
+      </div>
+    }
+  `,
+})
+export class SolicitudDetalle implements OnInit {
+  private readonly idp = inject(Idp);
+  private readonly seg = inject(SegApi);
+  private readonly vig = inject(Vigilante);
+  private readonly acc = inject(Acciones);
+  private readonly refs = inject(Refs);
+  private readonly router = inject(Router);
+  private readonly ui = inject(Interfaz);
+  private readonly origenes = inject(Origenes);
+  readonly ref = input.required<string>();
+  private readonly id = signal<string | null>(null);
+  protected readonly s = computed(() => (this.id() ? this.seg.solicitud(this.id()!) : undefined));
+  protected readonly persona = computed(() => this.idp.identidad(this.s()?.sub ?? ''));
+  protected readonly perfil = computed(() => this.seg.perfil(this.s()?.perfil ?? ''));
+  protected readonly app = computed(() => this.idp.nombreApp(this.perfil()?.app ?? ''));
+  protected readonly sinDecidir = computed(() => this.seg.motivoSinDecidir(this.yo(), this.s()!));
+  protected readonly problema = computed(() => this.seg.problemaAprobar(this.s()!));
+  protected readonly estado = computed(() => ESTADO_SOLICITUD[this.s()!.estado]);
+  protected readonly tiene = computed(() =>
+    this.seg.asignacionesDe(this.s()!.sub).filter((a) => a.id !== this.s()!.asignacion).map((a) => {
+      const p = this.seg.perfil(a.perfil);
+      return { id: a.id, perfil: p?.nombre ?? a.perfil, app: this.idp.nombreApp(p?.app ?? ''), ambito: a.ambito };
+    }),
+  );
+
+  ngOnInit(): void {
+    const id = this.refs.resolver('solicitud', this.ref());
+    const s = id ? this.seg.solicitud(id) : undefined;
+    if (!s) return this.refs.rechazar(this.ref(), this.vig.actor());
+    if (!this.seg.solicitudesVisibles(this.yo()).some((x) => x.id === s.id)) {
+      this.seg.denegar(this.vig.actor()!, 'ver una solicitud fuera de su unidad', this.idp.identidad(s.sub));
+      void this.router.navigate(['/acceso-denegado'], { queryParams: { motivo: 'permiso' } });
+      return;
+    }
+    this.id.set(s.id);
+    this.ui.fijar(`Solicitud ${s.id}`, [MIGA_ADMIN, { t: 'Por aprobar', url: '/admin/solicitudes' }, { t: s.id }]);
+  }
+  private yo(): string {
+    return this.idp.personaActual()?.sub ?? '';
+  }
+  protected url(accion: string): string {
+    return this.acc.url(accion, this.s()!.id);
+  }
+  protected nombre(sub: string): string {
+    return this.idp.identidad(sub)?.nombre ?? '—';
+  }
+  protected readonly tipo = nombreTipo;
+  protected readonly fh = fechaHora;
+  protected verPersona(sub: string): void {
+    this.origenes.verPersona(sub);
+  }
+}
+
+// =====================================================================
 // Solicitar acceso (portal: cualquier persona con sesión)
 // =====================================================================
 @Component({
   selector: 'app-mis-solicitudes',
-  imports: [Encabezado, FormsModule, Selector, Icono, RouterLink, AreaTexto],
+  imports: [Encabezado, FormsModule, Selector, Icono, RouterLink, AreaTexto, QuePermite],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado titulo="Solicitar acceso" sub="Pide un perfil en un aplicativo. Lo decide un administrador de accesos o el responsable de accesos de tu unidad; te llega un aviso con la respuesta." />
@@ -240,13 +344,19 @@ export class SolicitudesPagina implements OnInit {
             </div>
           </div>
           @if (perfilSel(); as p) {
-            <p class="aviso-info"><app-icono n="info" [tam]="16" class="mt-0.5 shrink-0" /><span><b>{{ p.nombre }}:</b> {{ p.descripcion }} Incluye {{ p.permisos?.length ?? 0 }} permisos.</span></p>
+            <div class="animar-aparecer">
+              <p class="mb-2 text-[13px] font-semibold">Qué podrás hacer</p>
+              <app-que-permite [perfil]="p.id" />
+            </div>
           }
           @if (error()) {
             <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
           }
-          <div class="flex justify-end">
-            <button type="submit" class="btn-primario"><app-icono n="enviar" [tam]="16" /> Enviar solicitud</button>
+          <div class="flex flex-wrap items-center justify-end gap-3">
+            @if (pendiente(); as t) {
+              <p class="text-[12.5px] sm:mr-auto" [class]="t.startsWith('Ya ') ? 'text-red-700' : 'text-tenue'">{{ t }}</p>
+            }
+            <button type="submit" class="btn-primario" [disabled]="!!pendiente()"><app-icono n="enviar" [tam]="16" /> Enviar solicitud</button>
           </div>
         </form>
 
@@ -272,11 +382,11 @@ export class SolicitudesPagina implements OnInit {
           @for (s of mias(); track s.id) {
             <li class="rounded-xl border border-linea p-3">
               <div class="flex flex-wrap items-center gap-2">
-                <b class="text-[14px]">{{ perfilNombre(s.perfil) }}</b>
+                <b class="text-[14px]">{{ appDe(s.perfil) }}</b>
                 <span [class]="'i-' + estado(s)[1]">{{ estado(s)[0] }}</span>
                 <span class="ml-auto text-[12px] text-tenue">{{ s.id }} · {{ hace(s.creada) }}</span>
               </div>
-              <p class="mt-0.5 text-[12.5px] text-tinta-2">{{ appDe(s.perfil) }} · {{ s.ambito }}{{ s.sub !== yo() ? ' · para ' + nombre(s.sub) : '' }}</p>
+              <p class="mt-0.5 text-[12.5px] text-tinta-2">{{ perfilNombre(s.perfil) }} en {{ s.ambito }}{{ s.sub !== yo() ? ' · para ' + nombre(s.sub) : '' }}</p>
               <p class="mt-1.5 text-[12.5px] text-tenue">{{ s.justificacion }}</p>
               @if (s.estado !== 'pendiente') {
                 <p class="mt-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[12.5px]"><b>{{ s.decididaPor }}</b> · {{ fh(s.decidida!) }}@if (s.comentario) {<br /><span class="text-tinta-2">{{ s.comentario }}</span>}</p>
@@ -337,7 +447,7 @@ export class MisSolicitudes implements OnInit {
   protected readonly misAccesos = computed(() =>
     this.seg.asignacionesDe(this.yo()).map((a) => {
       const p = this.seg.perfil(a.perfil);
-      return { id: a.id, perfil: p?.nombre ?? a.perfil, app: p?.app === 'consola' ? 'Consola del SSO' : (this.idp.cliente(p?.app ?? '')?.nombre ?? ''), ambito: a.ambito };
+      return { id: a.id, perfil: p?.nombre ?? a.perfil, app: p?.app === 'consola' ? 'Consola de seguridad' : (this.idp.cliente(p?.app ?? '')?.nombre ?? ''), ambito: a.ambito };
     }),
   );
 
@@ -391,20 +501,25 @@ export class MisSolicitudes implements OnInit {
   protected cancelarUrl(id: string): string {
     return this.acc.url('cancelar-solicitud', id, 'cuenta');
   }
+  /** Lo que falta para enviar, o por qué no se puede. */
+  protected pendiente(): string {
+    if (!this.appSel()) return 'Elige el aplicativo.';
+    if (!this.perfil) return 'Elige el perfil.';
+    const amb = this.ambito.trim();
+    if (!amb) return 'Elige el ámbito.';
+    if (this.seg.asignacionesDe(this.yo()).some((a) => a.perfil === this.perfil && a.ambito === amb)) return 'Ya tienes ese perfil en ese ámbito.';
+    if (this.seg.solicitudes().some((s) => s.estado === 'pendiente' && s.sub === this.yo() && s.perfil === this.perfil && s.ambito === amb)) return 'Ya lo pediste y está pendiente.';
+    if (this.justificacion.trim().length < 10) return 'Cuenta para qué lo necesitas (al menos 10 letras).';
+    return '';
+  }
   protected enviar(): void {
     this.error.set('');
     const yo = this.yo();
     const actor = this.vig.actor();
     if (!actor) return;
-    if (!this.appSel()) return this.error.set('Elige el aplicativo.');
-    if (!this.perfil) return this.error.set('Elige el perfil que necesitas.');
-    if (!this.ambito.trim()) return this.error.set('Indica el ámbito donde lo necesitas.');
-    if (this.justificacion.trim().length < 10) return this.error.set('Cuenta para qué lo necesitas (al menos 10 caracteres).');
+    // Se revisa otra vez aunque el botón esté apagado.
+    if (this.pendiente()) return this.error.set(this.pendiente());
     const amb = this.ambito.trim();
-    if (this.seg.asignacionesDe(yo).some((a) => a.perfil === this.perfil && a.ambito === amb)) return this.error.set('Ya tienes ese perfil en ese ámbito.');
-    if (this.seg.solicitudes().some((s) => s.estado === 'pendiente' && s.sub === yo && s.perfil === this.perfil && s.ambito === amb)) return this.error.set('Ya tienes una solicitud pendiente igual.');
-    const choque = this.seg.combinacionProhibida(yo, this.perfil);
-    if (choque) return this.error.set(this.seg.textoCombinacion(choque));
     let s;
     try {
       s = this.seg.solicitar({ sub: yo, perfil: this.perfil, ambito: amb, justificacion: this.justificacion.trim() }, actor);

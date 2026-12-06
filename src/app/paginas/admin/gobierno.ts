@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Icono } from '../../ui/icono';
-import { Avatar, Cifra, Encabezado } from '../../ui/comunes';
+import { Avatar, Encabezado } from '../../ui/comunes';
 import { Columna, Tabla } from '../../ui/tabla';
 import { OpcionSelector, Selector } from '../../ui/selector';
 import { AreaTexto } from '../../ui/area-texto';
@@ -12,7 +12,6 @@ import { EVENTOS_AVISO, SegApi } from '../../nucleo/seg-api';
 import { Vigilante } from '../../nucleo/vigilante';
 import { Acciones, cuentaNoActiva } from '../../nucleo/acciones';
 import { Interfaz, ItemMenu, Refs } from '../../nucleo/ui-estado';
-import { Bitacora } from '../../nucleo/externos';
 import { DIA, fecha, Reloj } from '../../nucleo/reloj';
 import { nombreTipo } from '../../nucleo/semilla';
 import { Asignacion, CanalAviso, EventoAviso, PerfilCatalogo, TipoUsuarioId } from '../../nucleo/modelo';
@@ -37,7 +36,7 @@ abstract class Base {
   protected readonly permisos = computed(() => this.vig.contexto().permisos);
 
   protected sistema(app: string): string {
-    return app === 'consola' ? 'Consola del SSO' : (this.idp.cliente(app)?.nombre ?? app);
+    return app === 'consola' ? 'Consola de seguridad' : (this.idp.cliente(app)?.nombre ?? app);
   }
   protected perfilNombre(id: string): string {
     return this.seg.perfil(id)?.nombre ?? id;
@@ -262,167 +261,6 @@ export class PerfilesCargoPagina extends Base implements OnInit {
       const dados = r.dados ? ` Se dio ya a ${r.dados} ${r.dados === 1 ? 'persona' : 'personas'}.` : '';
       this.ui.avisar(`Listo: quien sea ${this.cargo()} recibe ${this.perfilNombre(this.perfil())}.${dados}`, 'ok');
       this.perfil.set('');
-      this.motivo.set('');
-    } catch (e) {
-      this.ui.avisar(mensaje(e), 'peligro');
-    }
-  }
-}
-
-// =====================================================================
-// Controles y seguridad: combinaciones de perfiles prohibidas
-// =====================================================================
-@Component({
-  selector: 'app-restricciones',
-  imports: [Encabezado, Icono, Selector, AreaTexto, Avatar, Cifra],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-encabezado titulo="Combinaciones prohibidas" sub="Perfiles que una misma persona no puede tener juntos. Estas reglas mandan sobre cualquier acceso: nadie puede darlos juntos, ni a mano, ni por cargo, grupo, solicitud o reemplazo." />
-
-    <div class="escalonar mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
-      <app-cifra etiqueta="Reglas vigentes" [valor]="vigentes().length" icono="prohibido" url="/admin/restricciones" nota="Prevalecen sobre los accesos" />
-      <app-cifra etiqueta="Casos por corregir" [valor]="casos().length" icono="alerta" [tono]="casos().length ? 'peligro' : 'ok'" url="/admin/restricciones" nota="Personas que ya tienen los dos" />
-      <app-cifra etiqueta="Intentos frenados" [valor]="frenados()" icono="escudo-check" tono="info" url="/admin/bitacora" nota="Accesos que se negaron por estas reglas" />
-    </div>
-
-    @if (casos().length) {
-      <section class="tarjeta tarjeta-cuerpo mt-4 border-red-200">
-        <h2 class="seccion-titulo flex items-center gap-2 text-red-800"><app-icono n="alerta" [tam]="17" /> Casos por corregir</h2>
-        <p class="mt-1 text-[13px] text-tenue">Recibieron los dos perfiles antes de que existiera la regla. Quita uno de los dos.</p>
-        <ul class="mt-3 space-y-2">
-          @for (c of casos(); track c.sub + c.restriccion.id) {
-            <li class="flex flex-wrap items-center gap-3 rounded-xl border border-linea p-3">
-              <app-avatar [nombre]="nombre(c.sub)" [tam]="36" />
-              <span class="min-w-0 flex-1">
-                <button type="button" class="block truncate text-left font-semibold hover:underline" (click)="verPersona(c.sub)">{{ nombre(c.sub) }}</button>
-                <small class="block truncate text-tenue">{{ cargoUnidad(c.sub) }} · regla {{ c.restriccion.id }}</small>
-              </span>
-              <span class="flex flex-wrap gap-2">
-                @for (a of c.accesos; track a.id) {
-                  <button type="button" class="btn-peligro-suave btn-sm" [disabled]="!puedeQuitar(c.sub)" [title]="puedeQuitar(c.sub) ? '' : 'Fuera de tu alcance'" (click)="ir('quitar-acceso', a.id)"><app-icono n="prohibido" [tam]="14" /> Quitar {{ perfilNombre(a.perfil) }} <span class="text-tenue">({{ a.ambito }})</span></button>
-                }
-              </span>
-            </li>
-          }
-        </ul>
-      </section>
-    }
-
-    <div class="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
-      <section class="tarjeta tarjeta-cuerpo">
-        <h2 class="seccion-titulo">Reglas</h2>
-        <ul class="mt-3 space-y-2">
-          @for (r of reglas(); track r.id) {
-            <li class="rounded-xl border border-linea p-3" [class.opacity-60]="r.estado !== 'vigente'">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="i-peligro">{{ perfilNombre(r.perfiles[0]) }}</span>
-                <app-icono n="prohibido" [tam]="15" class="text-red-600" />
-                <span class="i-peligro">{{ perfilNombre(r.perfiles[1]) }}</span>
-                <span class="ml-auto text-[12px] text-tenue">{{ r.id }} · {{ r.estado === 'vigente' ? 'Vigente' : 'Retirada' }}</span>
-              </div>
-              <p class="mt-2 text-[13px]">{{ r.motivo }}</p>
-              <p class="mt-1 text-[12px] text-tenue">{{ sistemaDe(r.perfiles[0]) }}{{ sistemaDe(r.perfiles[0]) !== sistemaDe(r.perfiles[1]) ? ' y ' + sistemaDe(r.perfiles[1]) : '' }} · creada por {{ r.creadaPor }} el {{ fecha(r.creada) }}@if (r.retirada) { · retirada por {{ r.retiradaPor }} el {{ fecha(r.retirada) }}}</p>
-              @if (r.estado === 'vigente' && puedeEditar()) {
-                <div class="mt-2 flex justify-end"><button type="button" class="btn btn-sm" (click)="ir('retirar-restriccion', r.id)"><app-icono n="pausa" [tam]="14" /> Retirar la regla</button></div>
-              }
-            </li>
-          } @empty {
-            <li class="rounded-xl border border-dashed border-linea px-3 py-6 text-center text-[13px] text-tenue">Aún no hay combinaciones prohibidas.</li>
-          }
-        </ul>
-      </section>
-
-      @if (puedeEditar()) {
-        <section class="tarjeta tarjeta-cuerpo xl:sticky xl:top-20">
-          <h2 class="seccion-titulo">Nueva combinación prohibida</h2>
-          <p class="mt-1 text-[12.5px] text-tenue">Ejemplo: quien registra una compra no puede aprobarla.</p>
-          <div class="mt-3 space-y-3">
-            <div>
-              <label class="etiqueta requerido" for="cp-a">Primer perfil</label>
-              <app-selector idCampo="cp-a" placeholder="Busca el perfil o el sistema" [opciones]="opcionesA()" [(valor)]="a" />
-            </div>
-            <div>
-              <label class="etiqueta requerido" for="cp-b">No puede tenerse junto con</label>
-              <app-selector idCampo="cp-b" placeholder="Elige primero el primer perfil" [deshabilitado]="!a()" [opciones]="opcionesB()" [(valor)]="b" [invalido]="!!problemaPar()" />
-              @if (problemaPar()) {
-                <p class="error-campo" role="alert">{{ problemaPar() }}</p>
-              } @else if (afectados().length) {
-                <p class="mt-1.5 flex gap-1.5 text-[12.5px] text-amber-800"><app-icono n="alerta" [tam]="14" class="mt-0.5 shrink-0" />Hoy {{ afectados().length }} {{ afectados().length === 1 ? 'persona tiene' : 'personas tienen' }} los dos: {{ afectadosTexto() }}. Quedarán en casos por corregir.</p>
-              }
-            </div>
-            <div>
-              <label class="etiqueta requerido" for="cp-motivo">Motivo</label>
-              <app-area-texto [valor]="motivo()" [min]="10" [max]="300" [textos]="IDEAS" (elegido)="motivo.set($event)">
-                <textarea id="cp-motivo" class="campo min-h-20" placeholder="Por qué no pueden ir juntos" [value]="motivo()" (input)="motivo.set($any($event.target).value)"></textarea>
-              </app-area-texto>
-            </div>
-          </div>
-          <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
-            @if (pendiente()) {
-              <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
-            }
-            <button type="button" class="btn-primario" [disabled]="!!pendiente()" (click)="crear()"><app-icono n="prohibido" [tam]="16" /> Prohibir</button>
-          </div>
-        </section>
-      } @else {
-        <section class="tarjeta tarjeta-cuerpo text-[13px] text-tinta-2">
-          <p class="flex gap-2"><app-icono n="candado" [tam]="16" class="mt-0.5 shrink-0 text-tenue" />Las combinaciones prohibidas las define el oficial de seguridad. Tú puedes verlas y corregir los casos de tu alcance.</p>
-        </section>
-      }
-    </div>
-  `,
-})
-export class RestriccionesPagina extends Base implements OnInit {
-  readonly aQ = input<string>(undefined, { alias: 'a' });
-  private readonly bitacora = inject(Bitacora);
-  protected readonly IDEAS = [
-    'Quien registra un proceso no puede aprobarlo: separación de funciones.',
-    'Quien evalúa no puede ser evaluado: conflicto de intereses.',
-    'Quien paga no puede dar conformidad a lo que paga.',
-    'Recomendación de la auditoría interna.',
-  ];
-  protected readonly a = signal('');
-  protected readonly b = signal('');
-  protected readonly motivo = signal('');
-  protected readonly puedeEditar = computed(() => this.permisos().has('restricciones'));
-  protected readonly reglas = computed(() => [...this.seg.restricciones()].sort((x, y) => Number(x.estado !== 'vigente') - Number(y.estado !== 'vigente')));
-  protected readonly vigentes = computed(() => this.seg.restriccionesVigentes());
-  protected readonly casos = computed(() => {
-    const visibles = new Set(this.seg.visiblesPara(this.yo()).map((i) => i.sub));
-    return this.seg.casosPorCorregir().filter((c) => visibles.has(c.sub));
-  });
-  protected readonly frenados = computed(() => this.bitacora.eventos().filter((e) => e.tipo === 'restriccion' && e.resultado === 'denegado').length);
-  protected readonly opcionesA = computed(() => this.opcionesPerfil());
-  protected readonly opcionesB = computed(() => this.opcionesPerfil((p) => p.id !== this.a()));
-  protected readonly problemaPar = computed(() => (this.a() && this.b() ? this.seg.problemaRestriccion(this.a(), this.b()) : null));
-  protected readonly afectados = computed(() => (this.a() && this.b() && !this.problemaPar() ? this.seg.personasConAmbos(this.a(), this.b()) : []));
-  protected readonly pendiente = computed(() => {
-    if (!this.a() || !this.b()) return 'Para continuar, elige los dos perfiles.';
-    if (this.problemaPar()) return 'Para continuar, corrige lo marcado en rojo.';
-    if (this.motivo().trim().length < 10) return 'Para continuar, explica el motivo (al menos 10 caracteres).';
-    return '';
-  });
-
-  ngOnInit(): void {
-    this.ui.fijar('Combinaciones prohibidas', [MIGA_ADMIN, { t: 'Combinaciones prohibidas' }]);
-    if (this.aQ() && this.seg.perfil(this.aQ()!)) this.a.set(this.aQ()!);
-  }
-  protected afectadosTexto(): string {
-    const l = this.afectados().map((s) => this.nombre(s));
-    return l.length > 3 ? `${l.slice(0, 3).join(', ')} y ${l.length - 3} más` : l.join(', ');
-  }
-  protected puedeQuitar(sub: string): boolean {
-    const i = this.idp.identidad(sub);
-    return !!i && this.seg.puede(this.yo(), 'accesos.asignar', i);
-  }
-  protected crear(): void {
-    const actor = this.vig.actor();
-    if (!actor || this.pendiente()) return;
-    try {
-      const r = this.seg.crearRestriccion({ a: this.a(), b: this.b(), motivo: this.motivo() }, actor);
-      this.ui.avisar(`Listo: ${this.perfilNombre(this.a())} y ${this.perfilNombre(this.b())} ya no se pueden tener juntos.${r.casos ? ` Hay ${r.casos} ${r.casos === 1 ? 'caso' : 'casos'} por corregir.` : ''}`, r.casos ? 'aviso' : 'ok');
-      this.a.set('');
-      this.b.set('');
       this.motivo.set('');
     } catch (e) {
       this.ui.avisar(mensaje(e), 'peligro');

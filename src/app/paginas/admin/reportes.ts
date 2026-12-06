@@ -141,7 +141,7 @@ export class ReportesPagina implements OnInit {
   });
 
   private app(id: string): string {
-    return id === 'consola' ? 'Consola del SSO' : (this.idp.cliente(id)?.nombre ?? id);
+    return id === 'consola' ? 'Consola de seguridad' : (this.idp.cliente(id)?.nombre ?? id);
   }
 
   protected readonly reportes = computed<Reporte[]>(() => {

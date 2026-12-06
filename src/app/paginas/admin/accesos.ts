@@ -137,7 +137,7 @@ export class AccesosPagina implements OnInit {
   }
   protected appDe(id: string): string {
     const p = this.seg.perfil(id);
-    return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO') : '';
+    return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola de seguridad') : '';
   }
   private venceTexto(a: FilaAcceso): string {
     if (!a.hasta) return 'Indefinida';
@@ -293,7 +293,7 @@ export class AutomaticosPagina implements OnInit {
   }
   protected appDe(id: string): string {
     const p = this.seg.perfil(id);
-    return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola del SSO') : '';
+    return p ? (this.idp.cliente(p.app)?.nombre ?? 'Consola de seguridad') : '';
   }
   protected tiposTexto(t: TipoUsuarioId[]): string {
     return t.length ? t.map((x) => nombreTipo(x)).join(', ') : 'Todos los tipos';
@@ -410,9 +410,6 @@ const MOTIVOS = [
                     <p class="text-[13px] text-tenue">Este aplicativo no tiene perfiles que puedas dar.</p>
                   }
                 </div>
-                }
-                @if (choque()) {
-                  <p class="aviso-peligro mt-2 animar-aparecer"><app-icono n="alerta" /><span>{{ choque() }}</span></p>
                 }
                 @if (hayPrivilegiados()) {
                   <p class="mt-2 flex gap-1.5 text-[12px] text-tenue"><app-icono n="candado" [tam]="13" class="mt-0.5 shrink-0" />Los perfiles del sistema de seguridad no salen aquí: se dan uno por uno desde la ficha de la persona.</p>
@@ -565,7 +562,7 @@ const MOTIVOS = [
             }
           </ul>
         } @else {
-          <p class="rounded-xl border border-dashed border-linea px-3 py-6 text-center text-[13px] text-tenue">{{ choque() ? 'Quita uno de los perfiles que no se pueden dar juntos.' : 'Elige los perfiles y a quién para ver la lista.' }}</p>
+          <p class="rounded-xl border border-dashed border-linea px-3 py-6 text-center text-[13px] text-tenue">Elige los perfiles y a quién para ver la lista.</p>
         }
         <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-linea pt-3 text-[12.5px]">
           <dt class="text-tenue">Ámbito</dt><dd>{{ ambito() === 'propia' ? (personaUna() ? personaUna()!.unidad : 'La unidad de cada persona') : ambito() || '—' }}</dd>
@@ -674,9 +671,6 @@ export class DarAcceso implements OnInit {
   });
   protected usarSugeridos(): void {
     const ps = (this.sugeridos()?.perfiles ?? []).map((x) => x.perfil);
-    if (this.seg.choqueEntre([...new Set([...this.sel(), ...ps.map((p) => p.id)])])) {
-      this.ui.avisar('Lo sugerido choca con algo que ya marcaste: revisa los perfiles.', 'aviso');
-    }
     this.appsSel.update((l) => [...new Set([...l, ...ps.map((p) => p.app)])]);
     this.sel.update((l) => [...new Set([...l, ...ps.map((p) => p.id)])]);
     this.ajustarTipos();
@@ -757,11 +751,6 @@ export class DarAcceso implements OnInit {
   protected readonly perfilesSel = computed(() => this.sel().map((id) => this.seg.perfil(id)).filter((p): p is NonNullable<typeof p> => !!p));
   protected readonly nombresSel = computed(() => this.perfilesSel().map((p) => p.nombre).join(', ').replace(this.ultimaComa, ' y '));
   protected readonly appSel = computed(() => [...new Set(this.perfilesSel().map((p) => this.nombreApp(p.app)))].join(', ').replace(this.ultimaComa, ' y '));
-  /** Perfiles elegidos que nadie puede tener juntos. */
-  protected readonly choque = computed(() => {
-    const c = this.seg.choqueEntre(this.sel());
-    return c ? `No se pueden dar juntos: ${this.seg.textoCombinacion(c)}` : '';
-  });
   /** Tipos que admite al menos uno de los perfiles elegidos. */
   private admite(t: TipoUsuarioId): boolean {
     return !this.perfilesSel().length || this.perfilesSel().some((p) => p.tipos.includes(t));
@@ -815,7 +804,7 @@ export class DarAcceso implements OnInit {
   /** Para cada persona, qué recibe de lo elegido: todo, una parte, nada porque ya lo tiene o nada porque no puede. */
   protected readonly destinos = computed(() => {
     const ps = this.sel();
-    if (!ps.length || this.choque() || (this.ambito() !== 'propia' && !this.ambito())) return [];
+    if (!ps.length || (this.ambito() !== 'propia' && !this.ambito())) return [];
     const subs = this.elegidos();
     const porPerfil = ps.map((p) => ({ p, d: this.seg.revisarDestinos(p, subs, this.ambito(), this.yo()) }));
     const nombreP = (id: string) => this.seg.perfil(id)?.nombre ?? id;
@@ -843,7 +832,6 @@ export class DarAcceso implements OnInit {
   });
   protected readonly error = computed(() => {
     if (!this.sel().length) return 'Elige el aplicativo y al menos un perfil.';
-    if (this.choque()) return this.choque();
     if (this.modo() === 'grupo' && !this.tipos().length) return 'Elige al menos un tipo de usuario.';
     if (this.modo() === 'varias' && !this.subs().length) return 'Elige al menos una persona.';
     if (this.modo() === 'una' && !this.una()) return 'Elige a la persona.';
@@ -872,7 +860,7 @@ export class DarAcceso implements OnInit {
     } else this.sel.set(this.gruposPerfiles().flatMap((g) => (g.perfiles.length === 1 ? [g.perfiles[0].id] : [])));
   }
   protected nombreApp(clientId: string): string {
-    return this.idp.cliente(clientId)?.nombre ?? 'Consola del SSO';
+    return this.idp.cliente(clientId)?.nombre ?? 'Consola de seguridad';
   }
   protected alternarPerfil(id: string): void {
     this.sel.update((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));

@@ -10,13 +10,13 @@ import { Delegar, IdentidadDetalle, IdentidadEditar, IdentidadNueva, Identidades
 import { BitacoraPagina, PoliticaEditor, Politicas, Resumen, Sesiones } from './paginas/admin/consola';
 import { AplicativoDetalle, AplicativoFormulario, AplicativosPagina } from './paginas/admin/aplicativos';
 import { ConexionFormulario } from './paginas/admin/conexiones';
-import { MisSolicitudes, SolicitudesPagina } from './paginas/admin/solicitudes';
+import { MisSolicitudes, SolicitudDetalle, SolicitudesPagina } from './paginas/admin/solicitudes';
 import { ReportesPagina } from './paginas/admin/reportes';
 import { TiposUnidadPagina, UnidadesPagina, UnidadFormulario } from './paginas/admin/unidades';
 import { AccesosPagina, AutomaticosPagina, DarAcceso } from './paginas/admin/accesos';
 import { RevisionDetalle, RevisionesPagina, RevisionNueva } from './paginas/admin/revisiones';
 import { CatalogosPagina } from './paginas/admin/catalogos';
-import { AvisosPagina, PerfilesCargoPagina, ReemplazosPagina, RestriccionesPagina } from './paginas/admin/gobierno';
+import { AvisosPagina, PerfilesCargoPagina, ReemplazosPagina } from './paginas/admin/gobierno';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'sistemas' },
@@ -68,6 +68,7 @@ export const routes: Routes = [
       { path: 'admin/aplicativos/:ref', component: AplicativoDetalle, canActivate: [conPermiso('aplicativos')] },
       { path: 'admin/aplicativos/:ref/editar', component: AplicativoFormulario, canActivate: [conPermiso('aplicativos')] },
       { path: 'admin/solicitudes', component: SolicitudesPagina, canActivate: [conPermiso('solicitudes')] },
+      { path: 'admin/solicitudes/:ref', component: SolicitudDetalle, canActivate: [conPermiso('solicitudes')] },
       { path: 'admin/revisiones', component: RevisionesPagina, canActivate: [conPermiso('revisiones.revisar')] },
       { path: 'admin/revisiones/nueva', component: RevisionNueva, canActivate: [conPermiso('revisiones')] },
       { path: 'admin/revisiones/:ref', component: RevisionDetalle, canActivate: [conPermiso('revisiones.revisar')] },
@@ -86,7 +87,7 @@ export const routes: Routes = [
       { path: 'admin/perfiles', redirectTo: 'admin/aplicativos' },
       { path: 'admin/perfiles-cargo', redirectTo: 'admin/accesos/cargo' },
       { path: 'admin/delegaciones', redirectTo: 'admin/accesos/reemplazos' },
-      { path: 'admin/restricciones', component: RestriccionesPagina, canActivate: [conPermiso('restricciones.ver')] },
+      { path: 'admin/restricciones', redirectTo: 'admin' },
       { path: 'admin/notificaciones', component: AvisosPagina, canActivate: [conPermiso('notificaciones')] },
       { path: 'admin/catalogos', component: CatalogosPagina, canActivate: [conPermiso('catalogos')] },
       { path: 'admin/confirmar/:accion/:ref', component: Confirmar, canActivate: [conPermiso('consola')] },

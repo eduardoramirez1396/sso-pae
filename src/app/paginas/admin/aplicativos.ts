@@ -1000,13 +1000,10 @@ interface Falta {
                   }
                 </p>
                 @let rel = relacion(b.id);
-                @if (rel.automatico.length || rel.prohibidos.length) {
+                @if (rel.automatico.length) {
                   <p class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[12px]">
                     @if (rel.automatico.length) {
                       <span class="inline-flex items-center gap-1 text-tinta-2"><app-icono n="usuarios" [tam]="13" /> Llega solo a: {{ rel.automatico.join('; ') }}</span>
-                    }
-                    @if (rel.prohibidos.length) {
-                      <span class="inline-flex items-center gap-1 text-red-700"><app-icono n="prohibido" [tam]="13" /> Nadie puede tenerlo junto con: {{ rel.prohibidos.join(', ') }}</span>
                     }
                   </p>
                 }
@@ -1216,7 +1213,6 @@ export class PestanaPerfiles implements OnInit {
   private readonly acc = inject(Acciones);
   private readonly router = inject(Router);
   private readonly vig = inject(Vigilante);
-  private readonly idp = inject(Idp);
   readonly app = input.required<string>();
   readonly perfilRef = input<string>();
   protected readonly TIPOS = TIPOS_USUARIO;
@@ -1322,21 +1318,13 @@ export class PestanaPerfiles implements OnInit {
   protected refPerfil(id: string): string {
     return this.refs.de('perfil', id);
   }
-  /** Lo que antes había que buscar en otra pantalla: a quién le llega solo y con qué perfiles no se junta. */
-  protected relacion(id: string): { automatico: string[]; prohibidos: string[] } {
+  /** A quién le llega solo este perfil. */
+  protected relacion(id: string): { automatico: string[] } {
     const automatico = this.seg
       .reglas()
       .filter((r) => r.estado === 'vigente' && r.perfil === id)
       .map((r) => (r.cargos?.length ? `quien sea ${r.cargos.join(', ')}` : `${r.unidades.join(', ') || 'todas las unidades'}`));
-    const prohibidos = this.seg
-      .restriccionesVigentes()
-      .filter((r) => r.perfiles.includes(id))
-      .map((r) => {
-        const otro = r.perfiles.find((x) => x !== id)!;
-        const p = this.seg.perfil(otro);
-        return p ? (p.app === this.app() ? p.nombre : `${p.nombre} (${this.idp.cliente(p.app)?.nombre ?? 'Consola'})`) : otro;
-      });
-    return { automatico, prohibidos };
+    return { automatico };
   }
   protected nombreAccion(c: string): string {
     return ACCIONES_BASE[c] ?? this.mods().flatMap((m) => m.opciones.flatMap((o) => o.acciones)).find((a) => a.codigo === c)?.nombre ?? c;

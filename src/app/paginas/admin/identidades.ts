@@ -318,7 +318,7 @@ export class Identidades implements OnInit {
         </div>
       </div>
 
-      @if (automaticos().length || choque()) {
+      @if (automaticos().length) {
       <section class="mt-6 border-t border-linea pt-5" aria-labelledby="t-accesos">
         <h2 id="t-accesos" class="seccion-titulo flex items-center gap-1.5">Accesos <app-ayuda titulo="Acceso" [texto]="AYUDA.acceso" /></h2>
         @if (automaticos().length) {
@@ -330,9 +330,6 @@ export class Identidades implements OnInit {
               }
             </ul>
           </div>
-        }
-        @if (choque(); as c) {
-          <p class="animar-aparecer mt-3 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-[13px] text-red-800" role="alert"><app-icono n="prohibido" [tam]="16" class="mt-0.5 shrink-0" />{{ c }}</p>
         }
       </section>
       }
@@ -430,11 +427,6 @@ export class IdentidadNueva implements OnInit {
     const u = this.unidad();
     const c = this.cargoSig().trim();
     return this.seg.reglas().filter((r) => r.estado === 'vigente' && r.automatica && (!r.hasta || r.hasta > ahora) && (!r.tipos.length || r.tipos.includes(t)) && (!r.unidades.length || r.unidades.includes(u) || r.unidades.includes(ambitoDe(u))) && (!r.cargos?.length || r.cargos.includes(c)) && !!this.seg.perfil(r.perfil)?.tipos.includes(t) && !this.seg.deBaja(this.seg.perfil(r.perfil)!.app));
-  });
-  /** Perfiles que le llegarán solos y que nadie puede tener juntos. */
-  protected readonly choque = computed(() => {
-    const c = this.seg.choqueEntre(this.automaticos().map((r) => r.perfil));
-    return c ? this.seg.textoCombinacion(c) : '';
   });
   protected readonly puedeCrearUnidad = computed(() => !this.esOrg() && this.ctx().permisos.has('unidades'));
   protected readonly unidadNueva = signal<string | null>(null);
@@ -583,7 +575,6 @@ export class IdentidadNueva implements OnInit {
     if (falta.length) return `Para continuar, completa ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`;
     if (this.errUsuario() || this.errCorreo() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correoFinal())) return 'Para continuar, corrige lo marcado en rojo.';
     if (this.problemaCorreoPersonal()) return 'Para continuar, revisa el correo personal.';
-    if (this.choque()) return 'Para continuar, quita uno de los perfiles que no pueden ir juntos.';
     return '';
   });
 
@@ -624,7 +615,7 @@ export class IdentidadNueva implements OnInit {
     this.usuario.set(this.usuarioLibre());
   }
   protected app(id: string): string {
-    return id === 'consola' ? 'Consola del SSO' : (this.idp.cliente(id)?.nombre ?? id);
+    return id === 'consola' ? 'Consola de seguridad' : (this.idp.cliente(id)?.nombre ?? id);
   }
   protected appDe(perfil: string): string {
     return this.seg.perfil(perfil)?.app ?? '';
@@ -1616,7 +1607,7 @@ export class IdentidadDetalle implements OnInit {
     return this.pol().dobleFactor === 'obligatorio' ? 'El código es obligatorio para su tipo de usuario.' : 'El código es opcional para su tipo de usuario.';
   }
   protected appNombre(app: string): string {
-    return app === 'consola' ? 'Consola del SSO' : (this.idp.cliente(app)?.nombre ?? app);
+    return app === 'consola' ? 'Consola de seguridad' : (this.idp.cliente(app)?.nombre ?? app);
   }
   protected app(perfil: string): string {
     return this.appNombre(this.seg.perfil(perfil)?.app ?? '');
