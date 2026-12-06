@@ -93,9 +93,13 @@ El menú se agrupa en **Administración** (el día a día: Resumen, Solicitudes,
 **Configuración** (lo que se hace al inicio, con su número de paso: Unidades, Aplicativos y claves, Políticas de ingreso,
 Organizadores) y **Auditoría** (Revisión de accesos, Bitácora, Reportes).
 - **Unidades**: catálogo de unidades (sede, oficinas de la sede, UT, comités CGC y empresas), con de qué unidad depende cada una (las UT y
-  las empresas no dependen de ninguna), región, personas y organizador. Crear, editar y desactivar (no se puede cambiar
-  el nombre ni el tipo de una unidad en uso). Los nombres se escriben y se listan en mayúscula. El código se sugiere
-  libre según el tipo (UT-22, CGC-01-3, PRV-4512, SC-LOG) y, si se escribe uno que ya existe, se ofrece uno libre.
+  las empresas no dependen de ninguna), abreviatura, ubicación, personas y organizador. Crear, editar y desactivar (no
+  se puede cambiar el nombre ni el tipo de una unidad en uso). Los nombres se escriben y se listan en mayúscula. La
+  **abreviatura** (UT-AMA, CGC-AMA1) y el **código** se sugieren libres según el tipo (UT-22, CGC-01-3, PRV-4512,
+  SC-LOG); si se escribe uno que ya existe, se avisa al instante y se ofrece uno libre. La **ubicación** es
+  departamento › provincia › distrito en cascada y opcional: puede quedar solo en el departamento. Departamentos y
+  provincias están completos; los distritos, para Amazonas, Lambayeque, Lima, Callao y cada provincia capital (en las
+  demás se escriben). En producción sale del ubigeo del INEI.
   **Tipos de unidad**: además de los del sistema, se pueden agregar tipos (desde la caja Otro tipo de unidad o en
   Unidades › Tipos de unidad), marcando si dependen de otro tipo, si su gente es de fuera del PAE, su ícono y el inicio
   de sus códigos. Se editan, y se eliminan si ninguna unidad los usa.
@@ -108,7 +112,9 @@ Organizadores) y **Auditoría** (Revisión de accesos, Bitácora, Reportes).
 - **Resumen**: cifras y lo que requiere atención (solicitudes por decidir, altas por aprobar, bloqueadas, inactivas, secretos por rotar).
 - **Solicitudes**: accesos pedidos, altas por aprobar e historial. Aprobar da el perfil al instante; rechazar pide motivo.
   Separación de funciones: ni quien pide ni quien recibe el acceso pueden aprobarlo. El organizador solo decide los de su unidad.
-- **Organizadores**: nombrar a una persona organizadora de una unidad (p. ej. UT Amazonas) con lo que puede hacer
+- **Organizadores**: primero se elige la **unidad** y después solo aparecen las personas que trabajan en ella (un
+  organizador solo administra su propia unidad). Si la persona no está, se la **registra desde el mismo buscador** y, al
+  crear su cuenta, se vuelve con ella ya elegida. Lo mismo en Dar acceso a una persona. Se nombra con lo que puede hacer
   (crear usuarios con aprobación, suspender, dar de baja, cerrar sesiones, dar accesos), los tipos de usuario, los
   aplicativos y **los perfiles exactos** que puede dar, siempre con el ámbito de su unidad y nunca perfiles de seguridad.
 - **Usuarios**: tabla con filtros por estado y tipo, búsqueda, orden mayor a menor, paginación, menú ⋮ (con Dar acceso)
@@ -130,6 +136,10 @@ Organizadores) y **Auditoría** (Revisión de accesos, Bitácora, Reportes).
   sus permisos. Detalle por aplicativo con pestañas: resumen, estructura en árbol, perfiles y permisos (matriz),
   personas y probar permiso. Editar datos, activar/desactivar, claves de firma (JWKS) y cuentas de servicio.
   Los selectores buscan mientras escribes y dejan **crear** lo que no está en la lista. Campos obligatorios con `*` rojo.
+  **Validación en vivo**: los duplicados (nombre, código, abreviatura, usuario, correo) se avisan mientras se escribe,
+  con una alternativa libre. Mientras falte algo el botón queda apagado y dice qué falta. Toda acción se vuelve a revisar
+  en la capa de datos, así que quitar el `disabled` desde el navegador no sirve. En toda la consola la estructura se
+  llama siempre **unidad**.
 - **Bitácora**: ingreso, salida, fallido, bloqueo, desbloqueo, anulación y cambios de administración. Solo se agrega.
   Comprueba que **ningún código de doble factor** aparezca. Exportación CSV.
 - **Reportes de auditoría**: accesos vigentes, cuentas privilegiadas, cuentas inactivas, fallidos y bloqueos, cambios

@@ -34,6 +34,13 @@ function conPrefijo(texto: string, prefijo: string): string {
   return t ? prefijo + t : '';
 }
 
+/** Texto junto al botón apagado: qué falta o qué corregir. Vacío si se puede continuar. */
+function queFalta(falta: (string | false)[], hayErrores: boolean): string {
+  const l = falta.filter((x): x is string => !!x);
+  if (l.length) return `Para continuar, completa ${l.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`;
+  return hayErrores ? 'Para continuar, corrige lo marcado en rojo.' : '';
+}
+
 // =====================================================================
 // Unidades: la estructura del PAE (paso 1 de la puesta en marcha)
 // =====================================================================
@@ -173,8 +180,8 @@ const SIN_SIGLA = ['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'para'];
         <div class="mt-4 space-y-4">
           <div>
             <label class="etiqueta requerido" for="tu-nombre">Nombre del tipo</label>
-            <input id="tu-nombre" name="nombre" class="campo" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" placeholder="Ej.: Almacén regional" maxlength="40" [attr.aria-invalid]="intento() && !!errores().nombre" />
-            @if (intento() && errores().nombre) {
+            <input id="tu-nombre" name="nombre" class="campo" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" placeholder="Ej.: Almacén regional" maxlength="40" [attr.aria-invalid]="!!nombre().trim() && !!errores().nombre" />
+            @if (nombre().trim() && errores().nombre) {
               <p class="mt-1 text-[12px] text-red-700">{{ errores().nombre }}</p>
             }
           </div>
@@ -200,7 +207,7 @@ const SIN_SIGLA = ['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'para'];
                   <button type="button" class="chip-filtro" [class.activo]="padres().includes(t.id)" [attr.aria-pressed]="padres().includes(t.id)" (click)="alternarPadre(t.id)">{{ t.nombre }}</button>
                 }
               </div>
-              @if (intento() && errores().padre) {
+              @if (errores().padre) {
                 <p class="mt-1 text-[12px] text-red-700">{{ errores().padre }}</p>
               }
             }
@@ -229,19 +236,22 @@ const SIN_SIGLA = ['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'para'];
             </div>
             <div>
               <label class="etiqueta requerido" for="tu-codigo">Inicio del código</label>
-              <input id="tu-codigo" name="codigo" class="campo mono uppercase" [ngModel]="codigoTocado() ? codigo() : sugerido()" (ngModelChange)="escribirCodigo($event)" [placeholder]="sugerido()" maxlength="5" [attr.aria-invalid]="intento() && !!errores().codigo" />
+              <input id="tu-codigo" name="codigo" class="campo mono uppercase" [ngModel]="codigoTocado() ? codigo() : sugerido()" (ngModelChange)="escribirCodigo($event)" [placeholder]="sugerido()" maxlength="5" [attr.aria-invalid]="!!codigoFinal() && !!errores().codigo" />
             </div>
           </div>
-          @if (intento() && errores().codigo) {
+          @if (codigoFinal() && errores().codigo) {
             <p class="-mt-2 text-[12px] text-red-700">{{ errores().codigo }}</p>
           } @else {
             <p class="-mt-2 text-[12px] text-tenue">Sus unidades tendrán códigos <b class="mono text-tinta">{{ codigoFinal() || 'AR' }}-01</b>, <b class="mono text-tinta">{{ codigoFinal() || 'AR' }}-02</b>… Lo sugerimos según el nombre.</p>
           }
         </div>
 
-        <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        @if (pendiente()) {
+          <p class="mt-4 text-right text-[12px] text-tenue">{{ pendiente() }}</p>
+        }
+        <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" class="btn" (click)="cancelar.emit()">Cancelar</button>
-          <button type="submit" class="btn-primario"><app-icono n="check" [tam]="16" /> {{ previo() ? 'Guardar cambios' : 'Crear tipo' }}</button>
+          <button type="submit" class="btn-primario" [disabled]="!!pendiente()"><app-icono n="check" [tam]="16" /> {{ previo() ? 'Guardar cambios' : 'Crear tipo' }}</button>
         </div>
         <p class="mt-3 text-center text-[11.5px] text-tenue">Queda en la bitácora. Los tipos del sistema no se cambian.</p>
       </form>
@@ -291,6 +301,7 @@ export class TipoUnidadVentana implements AfterViewInit {
     else if (this.codigosUsados().has(c)) e.codigo = 'Ese inicio de código ya lo usa otro tipo.';
     return e;
   });
+  protected readonly pendiente = computed(() => queFalta([this.nombre().trim().length < 3 && 'el nombre', !this.codigoFinal() && 'el inicio del código'], Object.keys(this.errores()).length > 0));
 
   ngAfterViewInit(): void {
     setTimeout(() => (this.el.nativeElement.querySelector('#tu-nombre') as HTMLInputElement | null)?.focus(), 60);
@@ -305,7 +316,12 @@ export class TipoUnidadVentana implements AfterViewInit {
   protected guardar(): void {
     this.intento.set(true);
     if (Object.keys(this.errores()).length) return;
-    const t = this.seg.guardarTipoUnidad({ id: this.previo()?.id, nombre: this.nombre(), descripcion: this.descripcion(), padre: this.depende() ? this.padres() : [], icono: this.icono(), codigo: this.codigoFinal(), externos: this.externos() }, this.vig.actor()!);
+    let t: TipoUnidadDef;
+    try {
+      t = this.seg.guardarTipoUnidad({ id: this.previo()?.id, nombre: this.nombre(), descripcion: this.descripcion(), padre: this.depende() ? this.padres() : [], icono: this.icono(), codigo: this.codigoFinal(), externos: this.externos() }, this.vig.actor()!);
+    } catch (e) {
+      return this.ui.avisar(e instanceof Error ? e.message : 'No se pudo guardar.', 'peligro');
+    }
     this.ui.avisar(this.previo() ? `Tipo ${t.nombre} actualizado.` : `Tipo ${t.nombre} creado.`, 'ok');
     this.guardado.emit(t);
   }
@@ -439,18 +455,20 @@ export class TiposUnidadPagina implements OnInit {
                 @if (prefijo()) {
                   <span class="inline-flex items-center rounded-l-lg border border-r-0 border-linea bg-slate-50 px-3 text-[13.5px] whitespace-nowrap text-tenue">{{ prefijo() }}</span>
                 }
-                <input id="u-nombre" name="nombre" class="campo uppercase" [class.rounded-l-none]="!!prefijo()" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" [disabled]="enUso()" [placeholder]="ejemplo()" maxlength="80" [attr.aria-invalid]="intento() && !!errores().nombre" />
+                <input id="u-nombre" name="nombre" class="campo uppercase" [class.rounded-l-none]="!!prefijo()" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" [disabled]="enUso()" [placeholder]="ejemplo()" maxlength="80" [attr.aria-invalid]="!!nombre().trim() && !!errores().nombre" />
               </div>
-              @if (intento() && errores().nombre) {
+              @if (nombreRepetido(); as u) {
+                <p class="error-campo">Ya existe {{ u.nombre }}. <a class="font-semibold underline underline-offset-2" [routerLink]="['/admin/unidades', refDe(u.id)]">Ver esa unidad</a></p>
+              } @else if (nombre().trim() && errores().nombre) {
                 <p class="error-campo">{{ errores().nombre }}</p>
               }
             </div>
             <div>
               <label class="etiqueta requerido" for="u-abrev">Abreviatura</label>
-              <input id="u-abrev" name="abreviatura" class="campo mono uppercase" [ngModel]="abrevTocada() ? abreviatura() : abrevSugerida()" (ngModelChange)="escribirAbrev($event)" [placeholder]="abrevSugerida() || 'UT-PUN'" maxlength="12" [attr.aria-invalid]="!!abrevRepetida() || (intento() && !!errores().abreviatura)" />
+              <input id="u-abrev" name="abreviatura" class="campo mono uppercase" [ngModel]="abrevTocada() ? abreviatura() : abrevSugerida()" (ngModelChange)="escribirAbrev($event)" [placeholder]="abrevSugerida() || 'UT-PUN'" maxlength="12" [attr.aria-invalid]="!!abrevFinal() && !!errores().abreviatura" />
               @if (abrevRepetida(); as r) {
                 <p class="error-campo">Esa abreviatura ya la usa {{ r }}. <button type="button" class="font-semibold underline underline-offset-2" (click)="abrevTocada.set(false)">Usar {{ abrevSugerida() }}</button></p>
-              } @else if (intento() && errores().abreviatura) {
+              } @else if (abrevFinal() && errores().abreviatura) {
                 <p class="error-campo">{{ errores().abreviatura }}</p>
               } @else if (!abrevTocada()) {
                 <p class="mt-1 text-[12px] text-tenue">Sale del nombre. Es el nombre corto para tablas y reportes.</p>
@@ -460,7 +478,7 @@ export class TiposUnidadPagina implements OnInit {
             </div>
             <div>
               <label class="etiqueta requerido" for="u-codigo">Código</label>
-              <input id="u-codigo" name="codigo" class="campo mono uppercase" [ngModel]="codigoTocado() ? codigo() : sugerido()" (ngModelChange)="escribirCodigo($event)" [placeholder]="sugerido()" maxlength="16" [attr.aria-invalid]="!!repetido() || (intento() && !!errores().codigo)" />
+              <input id="u-codigo" name="codigo" class="campo mono uppercase" [ngModel]="codigoTocado() ? codigo() : sugerido()" (ngModelChange)="escribirCodigo($event)" [placeholder]="sugerido()" maxlength="16" [attr.aria-invalid]="!!repetido()" />
               @if (repetido(); as r) {
                 <p class="error-campo">Ese código ya lo usa {{ r }}. <button type="button" class="font-semibold underline underline-offset-2" (click)="codigoTocado.set(false)">Usar {{ sugerido() }}</button></p>
               } @else if (intento() && errores().codigo) {
@@ -474,9 +492,9 @@ export class TiposUnidadPagina implements OnInit {
             @if (necesitaPadre()) {
               <div class="md:col-span-2">
                 <label class="etiqueta requerido" for="u-padre">¿De qué unidad depende?</label>
-                <app-selector idCampo="u-padre" placeholder="Elige la unidad" [opciones]="padres()" [(valor)]="padre" [invalido]="intento() && !!errores().padre" />
-                @if (intento() && errores().padre) {
-                  <p class="error-campo">{{ errores().padre }}</p>
+                <app-selector idCampo="u-padre" placeholder="Elige la unidad" [opciones]="padres()" [(valor)]="padre" />
+                @if (!padres().length) {
+                  <p class="error-campo">Aún no hay ninguna unidad de tipo {{ padresTexto() }}. Créala primero.</p>
                 } @else {
                   <p class="mt-1 text-[12px] text-tenue">La unidad que está por encima de esta ({{ padresTexto() }}).</p>
                 }
@@ -535,9 +553,12 @@ export class TiposUnidadPagina implements OnInit {
 </aside>
 
       <div class="space-y-3 xl:col-span-2">
-        <div class="flex flex-wrap justify-end gap-2">
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          @if (pendiente()) {
+            <p class="mr-auto text-[12px] text-tenue">{{ pendiente() }}</p>
+          }
           <a routerLink="/admin/unidades" class="btn">Cancelar</a>
-          <button type="submit" class="btn-primario">Revisar y guardar <app-icono n="chevron-der" [tam]="16" /></button>
+          <button type="submit" class="btn-primario" [disabled]="!!pendiente()">Revisar y guardar <app-icono n="chevron-der" [tam]="16" /></button>
         </div>
       </div>
     </form>
@@ -621,6 +642,12 @@ export class UnidadFormulario implements OnInit {
     else if (this.repetido()) e.codigo = 'Ese código ya lo usa otra unidad.';
     return e;
   });
+  /** Unidad que ya tiene el nombre escrito: se avisa al escribir, sin esperar a guardar. */
+  protected readonly nombreRepetido = computed(() => {
+    const n = this.nombreFinal().toLowerCase();
+    return n && !this.enUso() ? this.seg.unidades().find((u) => u.id !== this.previa()?.id && u.nombre.toLowerCase() === n) : undefined;
+  });
+  protected readonly pendiente = computed(() => queFalta([!this.nombreFinal() && 'el nombre', !this.abrevFinal() && 'la abreviatura', !this.codigoFinal() && 'el código', this.necesitaPadre() && !this.padre() && 'de qué unidad depende'], Object.keys(this.errores()).length > 0));
   protected readonly sugerido = computed(() => this.seg.sugerirCodigo(this.tipo(), { nombre: this.nombreFinal(), padre: this.necesitaPadre() ? this.padre() : undefined, excluirId: this.previa()?.id }));
   protected readonly abrevSugerida = computed(() => this.seg.sugerirAbreviatura(this.tipo(), this.nombreFinal(), this.previa()?.id));
   protected readonly abrevFinal = computed(() => (this.abrevTocada() ? this.abreviatura() : this.abrevSugerida()).trim().toUpperCase());
@@ -659,6 +686,9 @@ export class UnidadFormulario implements OnInit {
   }
   protected dependencia(t: TipoUnidadDef): string {
     return t.padre.length ? `Depende de: ${t.padre.map(nombreTipoUnidad).join(' o ')}` : 'No depende de otra unidad';
+  }
+  protected refDe(id: string): string {
+    return this.refs.de('unidad', id);
   }
   protected cambiarTipo(t: Unidad['tipo']): void {
     this.tipo.set(t);
@@ -722,9 +752,9 @@ export class UnidadFormulario implements OnInit {
           </div>
           <div>
             <label class="etiqueta requerido" for="ur-nombre">Nombre</label>
-            <input #campo id="ur-nombre" name="nombre" class="campo uppercase" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" [attr.aria-invalid]="intento() && !!errores().nombre" />
-            @if (intento() && errores().nombre) {
-              <p class="mt-1 text-[12px] text-red-700">{{ errores().nombre }}</p>
+            <input #campo id="ur-nombre" name="nombre" class="campo uppercase" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" [attr.aria-invalid]="!!existente()" />
+            @if (existente(); as u) {
+              <p class="mt-1 text-[12px] text-red-700">Ya existe {{ u.nombre }}. <button type="button" class="font-semibold underline underline-offset-2" (click)="usarExistente(u.nombre)">Usar esa unidad</button></p>
             } @else {
               <p class="mt-1 text-[12px] text-tenue">Quedará como <b class="text-tinta">{{ nombreFinal() || '…' }}</b></p>
             }
@@ -732,19 +762,16 @@ export class UnidadFormulario implements OnInit {
           @if (necesitaPadre()) {
             <div>
               <label class="etiqueta requerido" for="ur-padre">¿De qué unidad depende?</label>
-              <app-selector idCampo="ur-padre" placeholder="Elige" [opciones]="padres()" [valor]="padre()" (valorChange)="padre.set($event)" [invalido]="intento() && !!errores().padre" />
-              @if (intento() && errores().padre) {
-                <p class="mt-1 text-[12px] text-red-700">{{ errores().padre }}</p>
-              }
+              <app-selector idCampo="ur-padre" placeholder="Elige" [opciones]="padres()" [valor]="padre()" (valorChange)="padre.set($event)" />
             </div>
           }
           <div class="grid gap-3 sm:grid-cols-2">
             <div>
               <label class="etiqueta requerido" for="ur-abrev">Abreviatura</label>
-              <input id="ur-abrev" name="abreviatura" class="campo mono uppercase" [ngModel]="abrevTocada() ? abreviatura() : abrevSugerida()" (ngModelChange)="escribirAbrev($event)" [placeholder]="abrevSugerida()" maxlength="12" [attr.aria-invalid]="!!abrevRepetida() || (intento() && !!errores().abreviatura)" />
+              <input id="ur-abrev" name="abreviatura" class="campo mono uppercase" [ngModel]="abrevTocada() ? abreviatura() : abrevSugerida()" (ngModelChange)="escribirAbrev($event)" [placeholder]="abrevSugerida()" maxlength="12" [attr.aria-invalid]="!!abrevFinal() && !!errores().abreviatura" />
               @if (abrevRepetida(); as r) {
                 <p class="mt-1 text-[12px] text-red-700">Ya la usa {{ r }}. <button type="button" class="font-semibold underline underline-offset-2" (click)="abrevTocada.set(false)">Usar {{ abrevSugerida() }}</button></p>
-              } @else if (intento() && errores().abreviatura) {
+              } @else if (abrevFinal() && errores().abreviatura) {
                 <p class="mt-1 text-[12px] text-red-700">{{ errores().abreviatura }}</p>
               } @else if (!abrevTocada()) {
                 <p class="mt-1 text-[12px] text-tenue">Sale del nombre.</p>
@@ -752,7 +779,7 @@ export class UnidadFormulario implements OnInit {
             </div>
             <div>
               <label class="etiqueta requerido" for="ur-codigo">Código</label>
-              <input id="ur-codigo" name="codigo" class="campo mono uppercase" [ngModel]="codigoTocado() ? codigo() : sugerido()" (ngModelChange)="escribirCodigo($event)" [placeholder]="sugerido()" maxlength="16" [attr.aria-invalid]="!!repetido() || (intento() && !!errores().codigo)" />
+              <input id="ur-codigo" name="codigo" class="campo mono uppercase" [ngModel]="codigoTocado() ? codigo() : sugerido()" (ngModelChange)="escribirCodigo($event)" [placeholder]="sugerido()" maxlength="16" [attr.aria-invalid]="!!repetido()" />
               @if (repetido(); as r) {
                 <p class="mt-1 text-[12px] text-red-700">Ya lo usa {{ r }}. <button type="button" class="font-semibold underline underline-offset-2" (click)="codigoTocado.set(false)">Usar {{ sugerido() }}</button></p>
               } @else if (intento() && errores().codigo) {
@@ -765,9 +792,12 @@ export class UnidadFormulario implements OnInit {
           <app-ubicacion idBase="ur" [(departamento)]="region" [(provincia)]="provincia" [(distrito)]="distrito" />
         </div>
 
-        <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        @if (pendiente()) {
+          <p class="mt-4 text-right text-[12px] text-tenue">{{ pendiente() }}</p>
+        }
+        <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" class="btn" (click)="cancelar.emit()">Cancelar</button>
-          <button type="submit" class="btn-primario"><app-icono n="check" [tam]="16" /> Crear y usar</button>
+          <button type="submit" class="btn-primario" [disabled]="!!pendiente()"><app-icono n="check" [tam]="16" /> Crear y usar</button>
         </div>
         <p class="mt-3 text-center text-[11.5px] text-tenue">Queda en la bitácora. Para cambiarla después, entra a Configuración › Unidades.</p>
       </form>
@@ -834,6 +864,12 @@ export class UnidadRapida implements OnInit, AfterViewInit {
     else if (this.abrevRepetida()) e.abreviatura = 'Ya la usa otra unidad.';
     return e;
   });
+  /** Si ya existe una unidad con ese nombre, se ofrece usarla en vez de crear otra. */
+  protected readonly existente = computed(() => {
+    const n = this.nombreFinal().toLowerCase();
+    return n ? this.seg.unidades().find((u) => u.nombre.toLowerCase() === n) : undefined;
+  });
+  protected readonly pendiente = computed(() => queFalta([!this.nombreFinal() && 'el nombre', this.necesitaPadre() && !this.padre() && 'de qué unidad depende', !this.abrevFinal() && 'la abreviatura', !this.codigoFinal() && 'el código'], Object.keys(this.errores()).length > 0));
 
   ngOnInit(): void {
     const t = this.texto().trim();
@@ -863,10 +899,19 @@ export class UnidadRapida implements OnInit, AfterViewInit {
     this.abreviatura.set(v);
     this.abrevTocada.set(!!v.trim());
   }
+  protected usarExistente(nombre: string): void {
+    this.ui.avisar(`Elegiste ${nombre}, que ya existía.`, 'ok');
+    this.creada.emit(nombre);
+  }
   protected crear(): void {
     this.intento.set(true);
     if (Object.keys(this.errores()).length) return;
-    const u = this.seg.guardarUnidad({ nombre: this.nombreFinal(), abreviatura: this.abrevFinal(), tipo: this.tipo(), padre: this.necesitaPadre() ? this.padre() : undefined, codigo: this.codigoFinal(), region: this.region() || undefined, provincia: this.provincia() || undefined, distrito: this.distrito() || undefined }, this.vig.actor()!);
+    let u: Unidad;
+    try {
+      u = this.seg.guardarUnidad({ nombre: this.nombreFinal(), abreviatura: this.abrevFinal(), tipo: this.tipo(), padre: this.necesitaPadre() ? this.padre() : undefined, codigo: this.codigoFinal(), region: this.region() || undefined, provincia: this.provincia() || undefined, distrito: this.distrito() || undefined }, this.vig.actor()!);
+    } catch (e) {
+      return this.ui.avisar(e instanceof Error ? e.message : 'No se pudo crear la unidad.', 'peligro');
+    }
     this.ui.avisar(`Unidad ${u.nombre} creada y elegida.`, 'ok');
     this.creada.emit(u.nombre);
   }

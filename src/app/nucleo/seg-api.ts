@@ -538,7 +538,30 @@ export class SegApi {
       hijas: this.unidades().filter((u) => u.padre === nombre).length,
     };
   }
+  /** Por qué no se puede guardar la unidad (null si se puede). La pantalla avisa antes, pero aquí se revisa siempre. */
+  problemaUnidad(d: { id?: string; nombre: string; abreviatura?: string; tipo: Unidad['tipo']; padre?: string; codigo: string }): string | null {
+    const otras = this.unidades().filter((u) => u.id !== d.id);
+    const nombre = d.nombre.trim();
+    const def = this.tipoUnidad(d.tipo);
+    if (!def) return 'Ese tipo de unidad no existe.';
+    if (nombre.length < 3) return 'Escribe el nombre de la unidad.';
+    if (otras.some((u) => u.nombre.toLowerCase() === nombre.toLowerCase())) return 'Ya existe una unidad con ese nombre.';
+    if (def.padre.length) {
+      const p = d.padre ? this.unidad(d.padre) : undefined;
+      if (!p) return 'Elige de qué unidad depende.';
+      if (!def.padre.includes(p.tipo)) return `${def.nombre} no puede depender de ${p.nombre}.`;
+    }
+    const c = d.codigo.trim().toUpperCase();
+    if (!c) return 'Escribe el código.';
+    if (otras.some((u) => u.codigo === c)) return `El código ${c} ya lo usa otra unidad.`;
+    const a = d.abreviatura?.trim().toUpperCase();
+    if (a && !/^[A-Z0-9-]{2,12}$/.test(a)) return 'La abreviatura usa de 2 a 12 letras, números o guiones.';
+    if (a && otras.some((u) => u.abreviatura === a)) return `La abreviatura ${a} ya la usa otra unidad.`;
+    return null;
+  }
   guardarUnidad(d: { id?: string; nombre: string; abreviatura?: string; tipo: Unidad['tipo']; padre?: string; codigo: string; region?: string; provincia?: string; distrito?: string }, actor: Actor): Unidad {
+    const problema = this.problemaUnidad(d);
+    if (problema) throw new Error(problema);
     const previa = d.id ? this.unidadPorId(d.id) : undefined;
     const n = this.unidades().length + 1;
     const u: Unidad = { ...(previa ?? { estado: 'activa', creada: this.reloj.ahora(), creadaPor: actor.nombre }), id: previa?.id ?? `UN-${String(n).padStart(2, '0')}`, nombre: d.nombre.trim(), abreviatura: d.abreviatura?.trim().toUpperCase() || this.sugerirAbreviatura(d.tipo, d.nombre, previa?.id), tipo: d.tipo, padre: d.padre || undefined, codigo: d.codigo.trim().toUpperCase(), region: d.region || undefined, provincia: (d.region && d.provincia) || undefined, distrito: (d.region && d.provincia && d.distrito?.trim()) || undefined } as Unidad;
@@ -610,6 +633,15 @@ export class SegApi {
   guardarTipoUnidad(d: { id?: TipoUnidad; nombre: string; descripcion: string; padre: TipoUnidad[]; icono: string; codigo: string; externos: boolean }, actor: Actor): TipoUnidadDef {
     const previo = d.id ? this.tipoUnidad(d.id) : undefined;
     const nombre = d.nombre.trim().replace(/\s+/g, ' ');
+    // Se revisa aquí aunque la pantalla ya avise: así no se cuela nada desde el navegador.
+    const otros = this.tiposUnidad().filter((t) => t.id !== d.id);
+    if (d.id && !previo?.propio) throw new Error('Los tipos del sistema no se cambian.');
+    if (nombre.length < 3) throw new Error('Escribe el nombre del tipo.');
+    if (otros.some((t) => t.nombre.toLowerCase() === nombre.toLowerCase())) throw new Error('Ya existe un tipo con ese nombre.');
+    const cod = d.codigo.trim().toUpperCase();
+    if (!/^[A-Z0-9]{2,5}$/.test(cod)) throw new Error('El inicio del código usa de 2 a 5 letras o números.');
+    if (otros.some((t) => t.codigo === cod)) throw new Error('Ese inicio de código ya lo usa otro tipo.');
+    if (d.padre.some((x) => x === d.id || !this.tipoUnidad(x))) throw new Error('Revisa de qué tipo de unidad depende.');
     let id = previo?.id;
     if (!id) {
       const base = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tipo';

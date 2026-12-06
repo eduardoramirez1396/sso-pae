@@ -349,7 +349,7 @@ const MOTIVOS = [
             @case ('una') {
               <div class="mt-4 max-w-lg">
                 <label class="etiqueta requerido" for="d-una">Persona</label>
-                <app-selector idCampo="d-una" placeholder="Busca por nombre, usuario o unidad" [opciones]="candidatos()" [valor]="una()" (valorChange)="una.set($event)" [invalido]="intento() && !una()" />
+                <app-selector idCampo="d-una" placeholder="Busca por nombre, usuario o unidad" [opciones]="candidatos()" [valor]="una()" (valorChange)="una.set($event)" [invalido]="intento() && !una()" [agregar]="puedeRegistrar() ? 'Como usuario nuevo. Luego vuelves aquí con lo que ya elegiste.' : null" (agregado)="registrar($event)" />
               </div>
             }
           }
@@ -464,6 +464,9 @@ export class DarAcceso implements OnInit {
   readonly modoQ = input<string>(undefined, { alias: 'modo' });
   /** Llega desde la ficha de una persona: ya viene elegida. */
   readonly personaQ = input<string>(undefined, { alias: 'persona' });
+  /** Persona recién registrada desde aquí: vuelve ya elegida. */
+  readonly nuevoQ = input<string>(undefined, { alias: 'nuevo' });
+  private readonly refPersona = computed(() => this.personaQ() ?? this.nuevoQ());
   private readonly refs = inject(Refs);
   protected readonly fecha = fecha;
   protected readonly MOTIVOS = MOTIVOS;
@@ -496,14 +499,14 @@ export class DarAcceso implements OnInit {
 
   /** Persona que viene de su ficha (si se puede administrar). */
   protected readonly fija = computed(() => {
-    const sub = this.refs.resolver('identidad', this.personaQ());
+    const sub = this.refs.resolver('identidad', this.refPersona());
     const i = sub ? this.idp.identidad(sub) : undefined;
     return i && i.estado !== 'baja' && i.sub !== this.yo() && this.visibles().some((v) => v.sub === i.sub) ? i : null;
   });
   /** Elegir a otra persona: vuelve a las tres preguntas. */
   protected readonly soltar = signal(false);
   protected readonly paraUna = computed(() => (this.soltar() ? null : this.fija()));
-  protected readonly ficha = computed(() => (this.fija() ? `/admin/identidades/${this.personaQ()}` : null));
+  protected readonly ficha = computed(() => (this.fija() ? `/admin/identidades/${this.refPersona()}` : null));
 
   protected readonly app = linkedSignal(() => this.appQ() ?? '');
   protected readonly perfil = signal('');
@@ -598,6 +601,13 @@ export class DarAcceso implements OnInit {
     return '';
   });
 
+  protected readonly puedeRegistrar = computed(() => this.vig.contexto().permisos.has('identidades.crear'));
+  /** Lleva a Nuevo usuario con el nombre puesto; al crear la cuenta vuelve aquí con la persona elegida. */
+  protected registrar(nombre: string): void {
+    const q = new URLSearchParams({ modo: 'una', ...(this.app() ? { app: this.app() } : {}) });
+    const id = this.borradores.guardar('identidad-previa', { nombre, volver: `/admin/accesos/dar?${q}` });
+    void this.router.navigate(['/admin/identidades/nueva'], { queryParams: { desde: id } });
+  }
   ngOnInit(): void {
     const f = this.fija();
     this.ui.fijar('Dar acceso', f ? [MIGA_ADMIN, { t: 'Usuarios', url: '/admin/identidades' }, { t: f.nombre, url: this.ficha()! }, { t: 'Dar acceso' }] : [MIGA_ADMIN, MIGA_ACC, { t: 'Dar acceso' }]);
@@ -654,7 +664,7 @@ export class DarAcceso implements OnInit {
       hasta: this.hasta(),
       motivo: this.motivo().trim(),
       modo: this.modo(),
-      ...(this.paraUna() ? { ficha: this.ficha()!, persona: this.personaQ() } : {}),
+      ...(this.paraUna() ? { ficha: this.ficha()!, persona: this.refPersona() } : {}),
       ...(this.modo() === 'grupo' ? { grupo: { tipos: this.tipos(), unidades: this.unidadesGrupo(), automatica: this.automatica() } } : {}),
     };
     const id = this.borradores.guardar('accesos', b);

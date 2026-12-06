@@ -867,7 +867,11 @@ export class Idp {
   async altaIdentidad(d: { nombre: string; usuario: string; correo: string; tipo: TipoUsuarioId; unidad: string; cargo: string }, actor: Actor, pendiente = false): Promise<{ ok: true; identidad: Identidad } | { ok: false; mensaje: string }> {
     const usuario = d.usuario.trim().toLowerCase();
     const correo = d.correo.trim().toLowerCase();
-    if (this.estado().identidades.some((i) => i.usuario === usuario)) return { ok: false, mensaje: 'Ese nombre de usuario ya está en uso.' };
+    if (!d.nombre.trim()) return { ok: false, mensaje: 'Falta el nombre.' };
+    if (!/^[a-z0-9._-]{3,}$/.test(usuario)) return { ok: false, mensaje: 'El usuario solo admite letras, números, punto y guion.' };
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) return { ok: false, mensaje: 'El correo no tiene un formato válido.' };
+    if (!d.unidad) return { ok: false, mensaje: 'Falta la unidad.' };
+    if (this.estado().identidades.some((i) => i.usuario === usuario || i.correo.toLowerCase() === usuario)) return { ok: false, mensaje: 'Ese nombre de usuario ya está en uso.' };
     if (this.estado().identidades.some((i) => i.correo.toLowerCase() === correo)) return { ok: false, mensaje: 'Ya existe un usuario con ese correo.' };
     const ahora = this.reloj.ahora();
     const numero = Math.max(...this.estado().identidades.map((i) => Number(i.codigo.slice(1)) || 0)) + 1;

@@ -181,9 +181,29 @@ export class Identidades implements OnInit {
     <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
     <form class="tarjeta tarjeta-cuerpo" (ngSubmit)="continuar()" novalidate>
       <div class="grid gap-4 sm:grid-cols-2">
-        <div class="sm:col-span-2"><label class="etiqueta requerido" for="nombre">Nombre para mostrar</label><input id="nombre" name="nombre" class="campo" [(ngModel)]="b.nombre" (ngModelChange)="sugerir()" required /></div>
-        <div><label class="etiqueta requerido" for="usuario">Usuario</label><input id="usuario" name="usuario" class="campo mono" [(ngModel)]="b.usuario" required /></div>
-        <div><label class="etiqueta requerido" for="correo">Correo</label><input id="correo" name="correo" type="email" class="campo" [(ngModel)]="b.correo" required /></div>
+        <div class="sm:col-span-2"><label class="etiqueta requerido" for="nombre">Nombre para mostrar</label><input id="nombre" name="nombre" class="campo" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" maxlength="80" /></div>
+        <div>
+          <label class="etiqueta requerido" for="usuario">Usuario</label>
+          <input id="usuario" name="usuario" class="campo mono" [ngModel]="usuarioFinal()" (ngModelChange)="escribirUsuario($event)" maxlength="40" autocomplete="off" [attr.aria-invalid]="!!errUsuario()" />
+          @if (errUsuario(); as e) {
+            <p class="error-campo">{{ e }}
+              @if (usuarioDuplicado()) {
+                <button type="button" class="font-semibold underline underline-offset-2" (click)="usarUsuarioLibre()">Usar {{ usuarioLibre() }}</button>
+              }
+            </p>
+          } @else if (usuarioFinal() && !usuarioTocado()) {
+            <p class="mt-1 text-[12px] text-tenue">Sale del nombre y está libre.</p>
+          }
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="correo">Correo</label>
+          <input id="correo" name="correo" type="email" class="campo" [ngModel]="correoFinal()" (ngModelChange)="escribirCorreo($event)" (blur)="correoVisto.set(true)" maxlength="80" autocomplete="off" [attr.aria-invalid]="!!errCorreo()" />
+          @if (errCorreo(); as e) {
+            <p class="error-campo">{{ e }}</p>
+          } @else if (correoFinal() && !correoTocado()) {
+            <p class="mt-1 text-[12px] text-tenue">Sugerido y libre. Cámbialo por su correo real.</p>
+          }
+        </div>
         <div>
           <label class="etiqueta requerido flex items-center gap-1.5" for="tipo">Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo" /></label>
           <app-selector idCampo="tipo" placeholder="Elige el tipo" [opciones]="opcionesTipo()" [valor]="tipoSig()" (valorChange)="cambiarTipo($event)" />
@@ -249,9 +269,12 @@ export class Identidades implements OnInit {
       @if (error()) {
         <p class="aviso-peligro mt-4"><app-icono n="alerta" />{{ error() }}</p>
       }
-      <div class="mt-5 flex flex-col-reverse gap-2 border-t border-linea pt-4 sm:flex-row sm:justify-end">
-        <a routerLink="/admin/identidades" class="btn">Cancelar</a>
-        <button type="submit" class="btn-primario"><app-icono n="check" [tam]="16" /> Revisar y confirmar</button>
+      <div class="mt-5 flex flex-col-reverse gap-2 border-t border-linea pt-4 sm:flex-row sm:items-center sm:justify-end">
+        @if (pendiente()) {
+          <p class="text-[12px] text-tenue sm:mr-auto">{{ pendiente() }}</p>
+        }
+        <a [routerLink]="volver() || '/admin/identidades'" class="btn">Cancelar</a>
+        <button type="submit" class="btn-primario" [disabled]="!!pendiente()"><app-icono n="check" [tam]="16" /> Revisar y confirmar</button>
       </div>
     </form>
 
@@ -259,15 +282,15 @@ export class Identidades implements OnInit {
 <div class="space-y-4 xl:sticky xl:top-20">
       <p class="ey">Vista previa</p>
       <div class="flex items-center gap-3">
-        <app-avatar [nombre]="b.nombre || '?'" [tam]="44" />
+        <app-avatar [nombre]="nombre() || '?'" [tam]="44" />
         <div class="min-w-0 leading-tight">
-          <b class="block truncate text-[15px]">{{ b.nombre || 'Nombre de la persona' }}</b>
+          <b class="block truncate text-[15px]">{{ nombre() || 'Nombre de la persona' }}</b>
           <small class="block truncate text-tinta-2">{{ b.cargo || 'Sin cargo' }} · {{ unidad() }}</small>
         </div>
       </div>
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
-        <dt class="text-tenue">Usuario</dt><dd class="mono truncate">{{ b.usuario || '—' }}</dd>
-        <dt class="text-tenue">Correo</dt><dd class="truncate">{{ b.correo || '—' }}</dd>
+        <dt class="text-tenue">Usuario</dt><dd class="mono truncate">{{ usuarioFinal() || '—' }}</dd>
+        <dt class="text-tenue">Correo</dt><dd class="truncate">{{ correoFinal() || '—' }}</dd>
         <dt class="text-tenue">Tipo</dt><dd>{{ nombreTipoSel() }}</dd>
       </dl>
       <div>
@@ -350,11 +373,78 @@ export class IdentidadNueva implements OnInit {
   });
   protected readonly opcionesAmbito = computed(() => opcionesDe(this.seg.ambitos()));
 
+  /** Datos que llegan desde otra pantalla (por ejemplo, Nombrar organizador) y adónde volver al terminar. */
+  readonly desde = input<string>();
+  protected readonly volver = signal('');
+  // Nombre, usuario y correo se revisan mientras se escribe.
+  protected readonly nombre = signal('');
+  protected readonly usuario = signal('');
+  protected readonly usuarioTocado = signal(false);
+  protected readonly correo = signal('');
+  protected readonly correoTocado = signal(false);
+  protected readonly correoVisto = signal(false);
+  /** Primer usuario libre a partir de una base: ana.ruiz, ana.ruiz2, ana.ruiz3… */
+  private libre(base: string): string {
+    if (!base) return '';
+    let u = base;
+    for (let n = 2; this.idp.porUsuario(u); n++) u = `${base}${n}`;
+    return u;
+  }
+  private readonly baseUsuario = computed(() => {
+    const p = this.nombre().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean);
+    return p.length >= 2 ? `${p[0]}.${p[1]}` : '';
+  });
+  protected readonly usuarioFinal = computed(() => (this.usuarioTocado() ? this.usuario() : this.libre(this.baseUsuario())).trim().toLowerCase());
+  protected readonly correoFinal = computed(() => (this.correoTocado() ? this.correo() : this.usuarioFinal() ? `${this.usuarioFinal()}@correo.example` : '').trim().toLowerCase());
+  /** Quién usa ya el usuario escrito (por usuario o por correo). */
+  protected readonly usuarioDuplicado = computed(() => (this.usuarioFinal() ? this.idp.porUsuario(this.usuarioFinal()) : undefined));
+  protected readonly usuarioLibre = computed(() => this.libre(this.usuarioFinal().replace(/\d+$/, '')));
+  protected readonly errUsuario = computed(() => {
+    const u = this.usuarioFinal();
+    if (!u) return '';
+    if (!/^[a-z0-9._-]{3,}$/.test(u)) return 'Usa al menos 3 letras, números, punto o guion, sin espacios.';
+    const d = this.usuarioDuplicado();
+    return d ? `Ya lo usa ${d.nombre}.` : '';
+  });
+  protected readonly errCorreo = computed(() => {
+    const c = this.correoFinal();
+    if (!c) return '';
+    const d = this.idp.porUsuario(c);
+    if (d) return `Ese correo ya lo usa ${d.nombre}.`;
+    return this.correoVisto() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c) ? 'Revisa el correo: debe tener la forma nombre@dominio.pe.' : '';
+  });
+  /** Qué falta para poder continuar; vacío si está todo bien (y el botón se enciende). */
+  protected readonly pendiente = computed(() => {
+    const falta = [!this.nombre().trim() && 'el nombre', !this.usuarioFinal() && 'el usuario', !this.correoFinal() && 'el correo', !this.unidad() && 'la unidad'].filter((x): x is string => !!x);
+    if (falta.length) return `Para continuar, completa ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`;
+    if (this.errUsuario() || this.errCorreo() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correoFinal())) return 'Para continuar, corrige lo marcado en rojo.';
+    return '';
+  });
+
   ngOnInit(): void {
     this.ui.fijar('Nuevo usuario', [MIGA_ADMIN, MIGA_ID, { t: 'Nuevo usuario' }]);
     this.b.tipo = this.tipos()[0]?.id ?? 'personal_pae';
     this.tipoSig.set(this.b.tipo);
     if (this.esOrg()) this.cambiarUnidad(this.ctx().unidad!);
+    const previo = this.desde() ? this.borradores.leer<{ nombre?: string; unidad?: string; volver?: string }>(this.desde()!, 'identidad-previa') : null;
+    if (previo) {
+      if (previo.nombre) this.nombre.set(previo.nombre);
+      if (previo.unidad && !this.esOrg()) this.cambiarUnidad(previo.unidad);
+      // Solo se vuelve a pantallas de la propia consola.
+      if (previo.volver?.startsWith('/admin/')) this.volver.set(previo.volver);
+    }
+  }
+  protected escribirUsuario(v: string): void {
+    this.usuario.set(v.toLowerCase().replace(/\s+/g, ''));
+    this.usuarioTocado.set(!!v.trim());
+  }
+  protected usarUsuarioLibre(): void {
+    this.usuario.set(this.usuarioLibre());
+    this.usuarioTocado.set(true);
+  }
+  protected escribirCorreo(v: string): void {
+    this.correo.set(v);
+    this.correoTocado.set(!!v.trim());
   }
   protected app(id: string): string {
     return id === 'consola' ? 'Consola del SSO' : (this.idp.cliente(id)?.nombre ?? id);
@@ -375,13 +465,6 @@ export class IdentidadNueva implements OnInit {
     const antes = this.unidad();
     this.unidad.set('');
     setTimeout(() => this.unidad.set(antes));
-  }
-  protected sugerir(): void {
-    const partes = this.b.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().split(/\s+/);
-    if (partes.length >= 2) {
-      this.b.usuario = `${partes[0]}.${partes[1]}`;
-      this.b.correo = `${partes[0]}.${partes[1]}@correo.example`;
-    }
   }
   protected cambiarTipo(t: string): void {
     if (!t) return;
@@ -413,7 +496,9 @@ export class IdentidadNueva implements OnInit {
   protected continuar(): void {
     this.error.set('');
     const ambitos = Object.fromEntries(this.b.perfiles.map((p) => [p, this.ambitoPara(p)]));
-    const b = { ...this.b, nombre: this.b.nombre.trim().replace(/\s+/g, ' '), usuario: this.b.usuario.trim().toLowerCase(), correo: this.b.correo.trim().toLowerCase(), cargo: this.b.cargo.trim(), ambitos, automaticos: this.automaticos().map((r) => `${this.perfilNombre(r.perfil)} en ${this.app(this.appDe(r.perfil))}`) };
+    // Se revisa otra vez aunque el botón esté apagado: alguien pudo quitarle el disabled.
+    if (this.pendiente()) return this.error.set(this.pendiente());
+    const b: BorradorIdentidad = { ...this.b, nombre: this.nombre().trim().replace(/\s+/g, ' '), usuario: this.usuarioFinal(), correo: this.correoFinal(), cargo: this.b.cargo.trim(), ambitos, automaticos: this.automaticos().map((r) => `${this.perfilNombre(r.perfil)} en ${this.app(this.appDe(r.perfil))}`), volver: this.volver() || undefined };
     if (!b.nombre || !b.usuario || !b.correo) return this.error.set('Completa nombre, usuario y correo.');
     if (!/^[a-z0-9._-]{3,}$/.test(b.usuario)) return this.error.set('El usuario solo admite letras, números, punto y guion.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.correo)) return this.error.set('El correo no tiene un formato válido.');
@@ -1174,10 +1259,10 @@ export class Delegar implements OnInit {
         </div>
         <div>
           <label class="etiqueta requerido" for="o-per"><span class="paso-num" [class.apagado]="!oficina()">2</span>Persona de esa unidad</label>
-          <app-selector idCampo="o-per" [placeholder]="oficina() ? 'Busca por nombre o usuario' : 'Primero elige la unidad'" [opciones]="candidatos()" [valor]="persona()" (valorChange)="persona.set($event)" [deshabilitado]="!oficina()" [invalido]="intento() && !!oficina() && !persona()" />
+          <app-selector idCampo="o-per" [placeholder]="oficina() ? 'Busca por nombre o usuario' : 'Primero elige la unidad'" [opciones]="candidatos()" [valor]="persona()" (valorChange)="persona.set($event)" [deshabilitado]="!oficina()" [invalido]="intento() && !!oficina() && !persona()" [agregar]="'Como usuario nuevo de ' + oficina() + '. Luego vuelves aquí.'" (agregado)="registrar($event)" />
           @if (oficina()) {
             @if (!candidatos().length) {
-              <p class="mt-1 text-[12px] text-amber-800">{{ sinCandidatos() }}</p>
+              <p class="mt-1 text-[12px] text-amber-800">{{ sinCandidatos() }} <button type="button" class="font-semibold underline underline-offset-2" (click)="registrar('')">Registrar a alguien en {{ oficina() }}</button></p>
             } @else if (intento() && !persona()) {
               <p class="error-campo">Elige a la persona.</p>
             } @else if (candidatos().length === 1) {
@@ -1242,6 +1327,9 @@ export class Organizadores implements OnInit {
   private readonly reloj = inject(Reloj);
   protected readonly DIA = DIA;
   readonly unidadQ = input<string>(undefined, { alias: 'unidad' });
+  /** Persona recién registrada desde aquí: vuelve ya elegida. */
+  readonly nuevoQ = input<string>(undefined, { alias: 'nuevo' });
+  private readonly borradores = inject(Borradores);
   protected readonly persona = signal('');
   protected readonly oficina = linkedSignal(() => this.unidadQ() ?? '');
   protected readonly intento = signal(false);
@@ -1277,6 +1365,15 @@ export class Organizadores implements OnInit {
   ngOnInit(): void {
     this.ui.fijar('Organizadores', [MIGA_ADMIN, MIGA_ID, { t: 'Organizadores' }]);
     this.elegirOficina(this.oficina());
+    const nuevo = this.refs.resolver('identidad', this.nuevoQ());
+    if (nuevo && this.candidatos().some((o) => o.valor === nuevo)) this.persona.set(nuevo);
+  }
+  /** Lleva a Nuevo usuario con el nombre y la unidad puestos; al crear la cuenta vuelve aquí con la persona elegida. */
+  protected registrar(nombre: string): void {
+    const u = this.oficina();
+    if (!u) return;
+    const id = this.borradores.guardar('identidad-previa', { nombre, unidad: u, volver: `/admin/organizadores?unidad=${encodeURIComponent(u)}` });
+    void this.router.navigate(['/admin/identidades/nueva'], { queryParams: { desde: id } });
   }
   /** Al cambiar la unidad se limpia la persona; si solo hay una posible, queda elegida. */
   protected elegirOficina(u: string): void {

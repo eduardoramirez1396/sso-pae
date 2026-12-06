@@ -109,8 +109,15 @@ let secuencia = 0;
             <kbd class="hidden rounded border border-marca-200 px-1 text-[10.5px] text-marca-700 sm:inline">Enter</kbd>
           </li>
         }
-        @if (!filtradas().length && !puedeCrear()) {
-          <li class="px-3 py-5 text-center text-[13px] text-tenue">{{ crear() ? 'Escribe el ' + crear() : 'Sin resultados' }}</li>
+        @if (puedeAgregar()) {
+          <li [id]="uid + '-' + filtradas().length" role="option" class="opcion-selector crear" [class.activa]="activa() === filtradas().length" aria-selected="false" (mousedown)="$event.preventDefault()" (mouseenter)="activa.set(filtradas().length)" (click)="agregarNuevo()">
+            <span class="inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-marca-600 text-white"><app-icono n="usuario-mas" [tam]="14" /></span>
+            <span class="min-w-0 flex-1"><span class="block truncate">{{ filtradas().length ? '¿No es ninguno? ' : 'No está. ' }}Registrar a <b>{{ texto().trim() }}</b></span><small class="block truncate text-[11.5px] text-tenue">{{ agregar() }}</small></span>
+            <kbd class="hidden rounded border border-marca-200 px-1 text-[10.5px] text-marca-700 sm:inline">Enter</kbd>
+          </li>
+        }
+        @if (!filtradas().length && !puedeCrear() && !puedeAgregar()) {
+          <li class="px-3 py-5 text-center text-[13px] text-tenue">{{ crear() ? 'Escribe el ' + crear() : agregar() ? 'Nadie todavía. Escribe el nombre para registrarlo.' : 'Sin resultados' }}</li>
         }
       </ul>
     }
@@ -135,6 +142,9 @@ export class Selector {
   readonly valor = model<string>('');
   readonly valores = model<string[]>([]);
   readonly creado = output<string>();
+  /** Si tiene texto, cuando no se encuentra a alguien se ofrece registrarlo (en otra pantalla). Es la ayuda bajo la opción. */
+  readonly agregar = input<string | null>(null);
+  readonly agregado = output<string>();
 
   protected readonly abierto = signal(false);
   /** Si abajo no hay espacio, la lista se abre hacia arriba y su alto se ajusta a lo que se ve. */
@@ -167,6 +177,11 @@ export class Selector {
   protected readonly puedeCrear = computed(() => {
     const t = this.texto().trim();
     return !!this.crear() && t.length >= 2 && !this.todas().some((o) => this.normal(o.etiqueta) === this.normal(t));
+  });
+
+  protected readonly puedeAgregar = computed(() => {
+    const t = this.texto().trim();
+    return !!this.agregar() && !this.crear() && t.length >= 2 && !this.todas().some((o) => this.normal(o.etiqueta) === this.normal(t));
   });
 
   protected partes(etiqueta: string): { t: string; m: boolean }[] {
@@ -217,7 +232,7 @@ export class Selector {
     this.activa.set(0);
   }
   protected tecla(e: KeyboardEvent): void {
-    const total = this.filtradas().length + (this.puedeCrear() ? 1 : 0);
+    const total = this.filtradas().length + (this.puedeCrear() || this.puedeAgregar() ? 1 : 0);
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!this.abierto()) return this.abrir();
@@ -233,6 +248,7 @@ export class Selector {
       const o = this.filtradas()[this.activa()];
       if (o) this.elegir(o);
       else if (this.puedeCrear()) this.crearNueva();
+      else if (this.puedeAgregar()) this.agregarNuevo();
     } else if (e.key === 'Escape') {
       if (this.abierto()) {
         e.stopPropagation();
@@ -267,6 +283,12 @@ export class Selector {
     this.extras.update((l) => [...l, op]);
     this.creado.emit(t);
     this.elegir(op);
+  }
+  protected agregarNuevo(): void {
+    const t = this.texto().trim().replace(/\s+/g, ' ');
+    if (!t) return;
+    this.cerrar();
+    this.agregado.emit(t);
   }
   protected quitar(v: string, e: Event): void {
     e.stopPropagation();

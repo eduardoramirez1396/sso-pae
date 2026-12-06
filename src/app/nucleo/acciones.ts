@@ -44,6 +44,8 @@ export interface BorradorIdentidad {
   ambitos?: Record<string, string>;
   /** Accesos que le llegarán solos por su grupo (texto para mostrar). */
   automaticos?: string[];
+  /** Pantalla a la que se vuelve al terminar, con la persona nueva ya elegida. */
+  volver?: string;
 }
 
 export interface BorradorAcceso {
@@ -286,7 +288,7 @@ export class Acciones {
         if (pendiente) this.avisarAprobadores(1, actor);
         this.borradores.borrar(id);
         const extra = auto ? ` Recibió ${auto} acceso${auto === 1 ? '' : 's'} de grupo automáticamente.` : '';
-        return { mensaje: (pendiente ? `Se pidió el alta de ${r.identidad.nombre}. Queda por aprobar.` : `Se creó la cuenta de ${r.identidad.nombre}. Ya le llegó el correo para crear su contraseña.`) + extra, ir: `/admin/identidades/${this.refs.de('identidad', r.identidad.sub)}` };
+        return { mensaje: (pendiente ? `Se pidió el alta de ${r.identidad.nombre}. Queda por aprobar.` : `Se creó la cuenta de ${r.identidad.nombre}. Ya le llegó el correo para crear su contraseña.`) + extra, ir: b.volver?.startsWith('/admin/') ? `${b.volver}${b.volver.includes('?') ? '&' : '?'}nuevo=${this.refs.de('identidad', r.identidad.sub)}` : `/admin/identidades/${this.refs.de('identidad', r.identidad.sub)}` };
       },
     },
     importar: {
