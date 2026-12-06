@@ -54,14 +54,13 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
     t: 'Identidades',
     items: [
       {
-        t: 'Responsables',
-        url: '/admin/organizadores',
-        icono: 'red',
-        permiso: 'delegaciones',
+        t: 'Usuarios',
+        url: '/admin/identidades',
+        icono: 'usuarios',
+        permiso: 'identidades.ver',
         paso: 4,
-        claves: 'responsables de accesos delegar encargado representante organizador registrar usuarios compañeros dar accesos unidad',
+        claves: 'responsables de accesos delegar encargado representante organizador registrar compañeros unidad',
       },
-      { t: 'Usuarios', url: '/admin/identidades', icono: 'usuarios', permiso: 'identidades.ver', paso: 5 },
     ],
   },
   {

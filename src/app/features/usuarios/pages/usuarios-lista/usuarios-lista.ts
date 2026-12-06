@@ -8,6 +8,7 @@ import { fecha, hace } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { AccionesService } from '@features/confirmaciones/services/acciones.service';
 import { PermisosService } from '@features/permisos/services/permisos.service';
+import { ResponsablesService } from '@features/responsables/services/responsables.service';
 import { SesionesService } from '@features/sesiones/services/sesiones.service';
 import { VigilanteService } from '@features/sesiones/services/vigilante.service';
 import { TiposUnidadService } from '@features/unidades/services/tipos-unidad.service';
@@ -44,6 +45,7 @@ export class Identidades implements OnInit {
   private readonly interfazService = inject(InterfazService);
   private readonly relojService = inject(RelojService);
   private readonly tiposUsuarioService = inject(TiposUsuarioService);
+  private readonly responsablesService = inject(ResponsablesService);
 
   readonly filtroInicial = input<string>(undefined, { alias: 'filtro' });
   readonly tipoQ = input<string>(undefined, { alias: 'tipo' });
@@ -63,6 +65,7 @@ export class Identidades implements OnInit {
     bloqueada: (i) => i.bloqueada,
     suspendida: (i) => i.estado === 'suspendida',
     baja: (i) => i.estado === 'baja',
+    responsable: (i) => !!this.responsablesService.delegacionDe(i.sub),
   };
   protected readonly filtros = computed(() =>
     [
@@ -72,6 +75,7 @@ export class Identidades implements OnInit {
       ['bloqueada', 'Bloqueadas'],
       ['suspendida', 'Suspendidas'],
       ['baja', 'De baja'],
+      ...(this.ctx().permisos.has('delegaciones') ? [['responsable', 'Responsables de accesos']] : []),
     ].map(([id, t]) => ({ id, t, n: this.visibles().filter(this.coincide[id]).length })),
   );
   protected readonly unidadFiltro = linkedSignal(() => this.unidadQ() ?? '');
@@ -109,7 +113,13 @@ export class Identidades implements OnInit {
       movil: true,
       orden: (i) => this.tiposUsuarioService.nombre(i.tipo),
     },
-    { id: 'unidad', titulo: 'Unidad', valor: (i) => i.unidad, sub: (i) => i.cargo, orden: (i) => i.unidad },
+    {
+      id: 'unidad',
+      titulo: 'Unidad',
+      valor: (i) => i.unidad,
+      sub: (i) => [i.cargo, this.responsablesService.delegacionDe(i.sub) ? 'Responsable de accesos' : ''].filter(Boolean).join(' · '),
+      orden: (i) => i.unidad,
+    },
     {
       id: 'ingreso',
       titulo: 'Último ingreso',

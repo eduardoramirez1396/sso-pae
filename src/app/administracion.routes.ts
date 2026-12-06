@@ -12,10 +12,11 @@ export const RUTAS_ADMINISTRACION: Routes = [
   { path: 'accesos', loadChildren: () => import('@features/accesos/accesos.routes').then((m) => m.RUTAS_ACCESOS) },
   { path: 'unidades', loadChildren: () => import('@features/unidades/unidades.routes').then((m) => m.RUTAS_UNIDADES) },
   { path: 'revisiones', loadChildren: () => import('@features/revisiones/revisiones.routes').then((m) => m.RUTAS_REVISIONES) },
+  // Los responsables de accesos ahora se ven y se nombran desde Usuarios.
   {
     path: 'organizadores',
-    canActivate: [conPermiso('delegaciones')],
-    loadComponent: () => import('@features/responsables/pages/responsables-lista/responsables-lista').then((m) => m.Organizadores),
+    redirectTo: ({ queryParams }) =>
+      `/admin/identidades?filtro=responsable${queryParams['unidad'] ? '&unidad=' + encodeURIComponent(queryParams['unidad']) : ''}`,
   },
   {
     path: 'solicitudes',
