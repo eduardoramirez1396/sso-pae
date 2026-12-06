@@ -14,6 +14,15 @@ import { Permiso } from '../nucleo/seg-api';
 import { duracion, hace, Reloj } from '../nucleo/reloj';
 import { nombreTipo } from '../nucleo/semilla';
 
+const CLAVE_MENU = 'sgi-sso:menu-oculto';
+function leerMenuOculto(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_MENU) === '1';
+  } catch {
+    return false;
+  }
+}
+
 interface ItemNav {
   t: string;
   url: string;
@@ -102,25 +111,33 @@ const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a href="#contenido" class="solo-lector focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">Saltar al contenido</a>
-    <div class="min-h-dvh lg:grid lg:grid-cols-[264px_1fr]">
-      <!-- Menú lateral -->
-      <aside class="sticky top-0 hidden h-dvh flex-col border-r border-linea bg-white lg:flex" aria-label="Menú principal">
-        <a routerLink="/inicio" class="flex h-16 shrink-0 items-center gap-2.5 border-b border-linea px-5">
-          <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-9 w-auto" />
-          <span class="border-l border-linea pl-2.5 leading-tight"><b class="block text-[14.5px]">SGI-PAE</b><small class="block text-[11.5px] text-tenue">Ingreso único</small></span>
-        </a>
-        <nav class="flex-1 overflow-y-auto px-3 pt-2 pb-4">
-          <p class="ey px-2 pt-2 pb-1.5">Mi espacio</p>
-          @for (i of MI_ESPACIO; track i.url) {
-            <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" class="mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" />{{ i.t }}</a>
-          }
-          @for (g of grupos(); track g.t) {
-            <p class="ey px-2 pt-5 pb-1.5">{{ g.t }}</p>
-            @for (i of g.items; track i.url) {
-              <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" [routerLinkActiveOptions]="{ exact: !!i.exacto }" class="mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" /><span class="flex-1 truncate">{{ i.t }}</span>@if (contar(i); as n) {<span class="contador-nav" [attr.aria-label]="n + ' pendientes'">{{ n }}</span>}@if (i.paso) {<span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>}</a>
+    <div class="marco-grid min-h-dvh lg:grid" [class.menu-oculto]="menuOculto()">
+      <!-- Menú lateral: se puede ocultar; oculto, se abre con suavidad al pasar el mouse o con el teclado -->
+      <aside class="sticky top-0 z-40 hidden h-dvh lg:block" aria-label="Menú principal" (mouseenter)="entrarMenu()" (mouseleave)="salirMenu()" (focusin)="entrarMenu(true)" (focusout)="salirFoco($event)">
+        <div class="panel-menu flex h-full flex-col border-r border-linea bg-white" [class.plegado]="plegado()" [class.flotando]="menuOculto() && menuAbierto()">
+          <a routerLink="/inicio" class="logo-menu flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-linea px-4">
+            <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-9 w-auto shrink-0" />
+            <span class="texto-menu border-l border-linea pl-2.5 leading-tight whitespace-nowrap"><b class="block text-[14.5px]">SGI-PAE</b><small class="block text-[11.5px] text-tenue">Ingreso único</small></span>
+          </a>
+          <nav class="flex-1 overflow-x-hidden overflow-y-auto px-3 pt-2 pb-4">
+            <p class="ey titulo-grupo px-2 pt-2 pb-1.5">Mi espacio</p>
+            @for (i of MI_ESPACIO; track i.url) {
+              <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" class="relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" class="shrink-0" /><span class="texto-menu">{{ i.t }}</span></a>
             }
-          }
-        </nav>
+            @for (g of grupos(); track g.t) {
+              <p class="ey titulo-grupo px-2 pt-5 pb-1.5">{{ g.t }}</p>
+              @for (i of g.items; track i.url) {
+                <a [routerLink]="i.url" routerLinkActive="!bg-marca-50 !text-marca-700 font-semibold" [routerLinkActiveOptions]="{ exact: !!i.exacto }" class="relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-tinta-2 transition-colors hover:bg-slate-50 hover:text-tinta"><app-icono [n]="i.icono" class="shrink-0" /><span class="texto-menu flex-1 truncate">{{ i.t }}</span>@if (contar(i); as n) {<span class="contador-nav" [attr.aria-label]="n + ' pendientes'">{{ n }}</span>}@if (i.paso) {<span class="paso-nav" [attr.aria-label]="'Paso ' + i.paso">{{ i.paso }}</span>}</a>
+              }
+            }
+          </nav>
+          <div class="shrink-0 border-t border-linea p-2">
+            <button type="button" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] whitespace-nowrap text-tenue transition-colors hover:bg-slate-50 hover:text-tinta" [attr.aria-pressed]="menuOculto()" (click)="alternarMenu()">
+              <app-icono [n]="menuOculto() ? 'menu' : 'chevron-izq'" class="shrink-0" />
+              <span class="texto-menu">{{ menuOculto() ? 'Dejar el menú fijo' : 'Ocultar el menú' }}</span>
+            </button>
+          </div>
+        </div>
       </aside>
 
       <div class="flex min-w-0 flex-col">
@@ -329,6 +346,29 @@ const ADMIN: ItemNav[] = GRUPOS_ADMIN.flatMap((g) => g.items);
       </div>
     }
   `,
+  styles: `
+    /* El menú lateral fijo ocupa 264 px; oculto queda en una franja de íconos de 72 px. */
+    @media (min-width: 1024px) {
+      .marco-grid { grid-template-columns: 264px minmax(0, 1fr); transition: grid-template-columns 0.34s cubic-bezier(0.22, 0.8, 0.24, 1); }
+      .marco-grid.menu-oculto { grid-template-columns: 72px minmax(0, 1fr); }
+    }
+    .panel-menu { position: absolute; inset: 0 auto 0 0; width: 264px; overflow: hidden; transition: width 0.34s cubic-bezier(0.22, 0.8, 0.24, 1), box-shadow 0.34s ease; }
+    .panel-menu.plegado { width: 72px; }
+    .panel-menu.flotando { box-shadow: 0 24px 60px -16px rgb(15 23 42 / 0.28); }
+    .texto-menu, .panel-menu .paso-nav, .titulo-grupo { transition: opacity 0.22s ease 0.1s, color 0.22s ease 0.1s; }
+    .logo-menu img { transition: height 0.34s cubic-bezier(0.22, 0.8, 0.24, 1); }
+    .plegado .logo-menu img { height: 28px; }
+    .plegado .texto-menu, .plegado .paso-nav { opacity: 0; transition-delay: 0s; }
+    .titulo-grupo { position: relative; white-space: nowrap; }
+    .plegado .titulo-grupo { color: transparent; transition-delay: 0s; }
+    .titulo-grupo::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 10px; height: 1px; background: var(--color-linea); opacity: 0; transition: opacity 0.2s ease; }
+    .plegado .titulo-grupo::after { opacity: 1; }
+    /* Oculto, el contador de pendientes queda como un punto sobre el ícono. */
+    .plegado .contador-nav { position: absolute; left: 28px; top: 2px; min-width: 16px; height: 15px; padding: 0 4px; font-size: 9.5px; box-shadow: 0 0 0 2px #fff; }
+    @media (prefers-reduced-motion: reduce) {
+      .marco-grid, .panel-menu, .texto-menu, .titulo-grupo, .logo-menu img { transition: none; }
+    }
+  `,
 })
 export class Marco {
   protected readonly idp = inject(Idp);
@@ -343,6 +383,37 @@ export class Marco {
   private readonly ui = inject(Interfaz);
   private readonly seg = inject(SegApi);
   protected readonly menu = signal(false);
+  // Menú lateral oculto: se recuerda en este navegador.
+  protected readonly menuOculto = signal(leerMenuOculto());
+  protected readonly menuAbierto = signal(false);
+  protected readonly plegado = computed(() => this.menuOculto() && !this.menuAbierto());
+  private temporizadorMenu?: ReturnType<typeof setTimeout>;
+  protected alternarMenu(): void {
+    const oculto = !this.menuOculto();
+    this.menuOculto.set(oculto);
+    this.menuAbierto.set(false);
+    try {
+      localStorage.setItem(CLAVE_MENU, oculto ? '1' : '0');
+    } catch {
+      /* sin almacenamiento: solo dura esta visita */
+    }
+  }
+  /** Se abre con una pequeña espera para no desplegarse al cruzar el mouse sin querer. */
+  protected entrarMenu(ya = false): void {
+    if (!this.menuOculto()) return;
+    clearTimeout(this.temporizadorMenu);
+    if (ya) this.menuAbierto.set(true);
+    else this.temporizadorMenu = setTimeout(() => this.menuAbierto.set(true), 90);
+  }
+  protected salirMenu(): void {
+    clearTimeout(this.temporizadorMenu);
+    if (!this.menuAbierto()) return;
+    this.temporizadorMenu = setTimeout(() => this.menuAbierto.set(false), 220);
+  }
+  protected salirFoco(e: FocusEvent): void {
+    const dentro = e.relatedTarget instanceof Node && (e.currentTarget as HTMLElement).contains(e.relatedTarget);
+    if (!dentro) this.salirMenu();
+  }
   protected readonly cambiando = signal<string | null>(null);
   protected readonly perfiles = computed(() => {
     const p = this.idp.personaActual();
