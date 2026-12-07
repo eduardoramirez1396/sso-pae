@@ -17,6 +17,7 @@ import { ConsultaUsuariosService } from '@features/usuarios/services/consulta-us
 import { TiposUsuarioService } from '@features/usuarios/services/tipos-usuario.service';
 import { VistaPersonaService } from '@features/usuarios/services/vista-persona.service';
 import { BorradorAcceso, BorradorAccesos, BorradorRenovacion } from '../models/borradores-acceso.model';
+import { ambitoTexto } from '@features/responsables/utils/ambito.util';
 import { AccesosService } from './accesos.service';
 import { ConsultaAccesosService } from './consulta-accesos.service';
 
@@ -46,7 +47,7 @@ export class AccionesAccesosService {
     const r = b.responsable;
     if (!r) return [];
     return [
-      ['Responsable de accesos de', r.unidad],
+      ['Ámbito (unidades que atenderá)', ambitoTexto(r)],
       ['Podrá', this.permisosTexto(r.permisos) || 'Solo ver'],
       ['Con estos tipos', this.tiposUsuarioService.nombres(r.tipos)],
       ...(r.permisos.asignarAccesos
@@ -71,7 +72,7 @@ export class AccionesAccesosService {
     const r = b.responsable;
     if (!r) return [];
     return [
-      `Atenderá solo a la gente de ${r.unidad} con estos tipos: ${this.tiposUsuarioService.nombres(r.tipos)}.`,
+      `Atenderá solo a la gente de ${ambitoTexto(r)} con estos tipos: ${this.tiposUsuarioService.nombres(r.tipos)}.`,
       ...(r.permisos.crear ? ['Las altas que registre quedan por aprobar por un administrador.'] : []),
     ];
   }
@@ -83,7 +84,7 @@ export class AccionesAccesosService {
       descripcion: 'No recibe perfiles nuevos: solo podrá administrar a la gente de su unidad con lo que marcaste.',
       objeto: {
         titulo: persona,
-        subtitulo: b.responsable!.unidad,
+        subtitulo: ambitoTexto(b.responsable!),
         datos: [...this.datosResponsable(b), ...(b.motivo ? [['Motivo', b.motivo]] : [])] as [string, string][],
       },
       consecuencias: [...this.consecuenciasResponsable(b), 'Puedes cambiarlo o quitarlo desde su ficha.'],
@@ -128,7 +129,7 @@ export class AccionesAccesosService {
         const perfil = b ? this.perfilesService.perfil(b.perfil) : undefined;
         if (!b || !i || !perfil || !this.permisosService.puede(a, 'accesos.asignar', i)) return false;
         const c = this.permisosService.contexto(a);
-        if (c.rol === 'organizador') return this.responsablesService.delegable(c.delegacion, perfil.id) && b.ambito === c.unidad;
+        if (c.rol === 'organizador') return this.responsablesService.delegable(c.delegacion, perfil.id) && c.unidades!.includes(b.ambito);
         if (perfil.privilegiado) return c.rol === 'oficial';
         return true;
       },
@@ -169,7 +170,7 @@ export class AccionesAccesosService {
         const perfil = a ? this.perfilesService.perfil(a.perfil) : undefined;
         if (!a || !i || !perfil || !this.permisosService.puede(actorSub, 'accesos.asignar', i)) return false;
         const c = this.permisosService.contexto(actorSub);
-        if (c.rol === 'organizador') return this.responsablesService.delegable(c.delegacion, perfil.id) && a.ambito === c.unidad;
+        if (c.rol === 'organizador') return this.responsablesService.delegable(c.delegacion, perfil.id) && c.unidades!.includes(a.ambito);
         if (perfil.privilegiado) return c.rol === 'oficial';
         return true;
       },
@@ -284,7 +285,7 @@ export class AccionesAccesosService {
         if (!b.perfiles.length) {
           this.borradoresService.borrar(id);
           return {
-            mensaje: `Listo: ${persona} es responsable de accesos de ${b.responsable!.unidad}.`,
+            mensaje: `Listo: ${persona} es responsable de accesos de ${ambitoTexto(b.responsable!)}.`,
             ir: b.ficha ?? `/admin/identidades/${this.refsService.de('identidad', b.subs[0])}`,
           };
         }
@@ -295,7 +296,7 @@ export class AccionesAccesosService {
         return {
           mensaje:
             b.ficha && b.modo === 'una'
-              ? `Listo: ${persona} ya tiene ${varios ? `${r.dados === 1 ? 'el acceso nuevo' : `los ${r.dados} accesos nuevos`}` : 'el acceso'}${b.responsable ? ` y es responsable de accesos de ${b.responsable.unidad}` : ''}.`
+              ? `Listo: ${persona} ya tiene ${varios ? `${r.dados === 1 ? 'el acceso nuevo' : `los ${r.dados} accesos nuevos`}` : 'el acceso'}${b.responsable ? ` y es responsable de accesos de ${ambitoTexto(b.responsable)}` : ''}.`
               : `Se dio acceso a ${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}${varios ? `: ${r.dados} accesos en total` : ''}${reglas}.`,
           ir: b.ficha ?? '/admin/accesos',
         };
@@ -337,7 +338,7 @@ export class AccionesAccesosService {
         const i = x ? this.consultaUsuariosService.identidad(x.sub) : undefined;
         if (!x || !i || !this.permisosService.puede(a, 'accesos.asignar', i)) return false;
         const c = this.permisosService.contexto(a);
-        if (c.rol === 'organizador') return this.responsablesService.delegable(c.delegacion, x.perfil) && x.ambito === c.unidad;
+        if (c.rol === 'organizador') return this.responsablesService.delegable(c.delegacion, x.perfil) && c.unidades!.includes(x.ambito);
         return !this.perfilesService.perfil(x.perfil)?.privilegiado || c.rol === 'oficial';
       },
       ejecutar: async (id, m, actor) => {

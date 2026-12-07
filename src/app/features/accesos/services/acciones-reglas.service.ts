@@ -57,7 +57,9 @@ export class AccionesReglasService {
     if (r.cargos?.length) return c.permisos.has('cargos');
     return (
       c.rol !== 'organizador' ||
-      (this.responsablesService.delegable(c.delegacion, r.perfil) && r.unidades.length === 1 && r.unidades[0] === c.unidad)
+      (this.responsablesService.delegable(c.delegacion, r.perfil) &&
+        r.unidades.length > 0 &&
+        r.unidades.every((u) => c.unidades!.includes(u)))
     );
   }
 

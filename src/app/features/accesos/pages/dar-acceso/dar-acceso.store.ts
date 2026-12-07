@@ -1,12 +1,13 @@
-import { computed, inject, Injectable, linkedSignal, signal, Signal } from '@angular/core';
+import { computed, inject, Injectable, linkedSignal, signal, Signal, untracked } from '@angular/core';
 import { RefsService } from '@core/navegacion/refs.service';
 import { DIA, isoLocal } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { PerfilesService } from '@features/aplicativos/services/perfiles.service';
 import { PermisosService } from '@features/permisos/services/permisos.service';
-import { PermisosDelegados } from '@features/responsables/models/delegacion.model';
+import { Delegacion, PermisosDelegados } from '@features/responsables/models/delegacion.model';
 import { ResponsablesService } from '@features/responsables/services/responsables.service';
+import { ambitoDe } from '@features/responsables/utils/ambito.util';
 import { SesionesService } from '@features/sesiones/services/sesiones.service';
 import { VigilanteService } from '@features/sesiones/services/vigilante.service';
 import { TipoUsuarioId } from '@features/usuarios/models/tipo-usuario.model';
@@ -42,7 +43,7 @@ export class DarAccesoStore {
   readonly refPersona = computed(() => this.pedido().persona ?? this.cuentaNueva());
   readonly ctx = this.vigilanteService.contexto;
   readonly esOrg = computed(() => this.ctx().rol === 'organizador');
-  readonly unidadOrg = computed(() => this.ctx().unidad ?? '');
+  readonly unidadOrg = computed(() => (this.ctx().unidades ?? [this.ctx().unidad ?? '']).join(', '));
   readonly yo = computed(() => this.sesionesService.personaActual()?.sub ?? '');
   readonly fija = computed(() => {
     const sub = this.refsService.resolver('identidad', this.refPersona());
@@ -88,22 +89,53 @@ export class DarAccesoStore {
     const p = this.personaUna();
     return p ? this.responsablesService.motivoNoOrganizador(p.sub, p.unidad) : null;
   });
-  readonly respPermisos = linkedSignal<PermisosDelegados>(() =>
-    this.delegacionPrevia()
-      ? { ...this.delegacionPrevia()!.permisos }
-      : { crear: false, asignarAccesos: false, suspender: false, cerrarSesiones: false, baja: false },
-  );
-  readonly respTipos = linkedSignal<TipoUsuarioId[]>(() => [...(this.delegacionPrevia()?.tipos ?? ['personal_pae'])]);
-  readonly respApps = linkedSignal<string[]>(() => [...(this.delegacionPrevia()?.apps ?? this.appsSel())]);
+  /**
+   * Clave estable de la persona y su delegación: los valores del formulario solo se reinician si cambia la persona
+   * o su delegación, no cada vez que avanza el reloj o se refresca su ficha.
+   */
+  private readonly claveResp = computed(() => `${this.personaUna()?.sub ?? ''}|${this.delegacionPrevia()?.id ?? ''}`);
+  private previa(): Delegacion | undefined {
+    return untracked(() => this.delegacionPrevia());
+  }
+  readonly respPermisos = linkedSignal<string, PermisosDelegados>({
+    source: this.claveResp,
+    computation: () =>
+      this.previa()
+        ? { ...this.previa()!.permisos }
+        : { crear: false, asignarAccesos: false, suspender: false, cerrarSesiones: false, baja: false },
+  });
+  /** Ámbito: unidades que atenderá; por defecto, la suya. */
+  readonly respUnidades = linkedSignal<string, string[]>({
+    source: this.claveResp,
+    computation: () => {
+      const d = this.previa();
+      const p = untracked(() => this.personaUna());
+      return d ? [...ambitoDe(d)] : p ? [p.unidad] : [];
+    },
+  });
+  readonly respTipos = linkedSignal<string, TipoUsuarioId[]>({
+    source: this.claveResp,
+    computation: () => [...(this.previa()?.tipos ?? ['personal_pae'])],
+  });
+  readonly respApps = linkedSignal<string, string[]>({
+    source: this.claveResp,
+    computation: () => [...(this.previa()?.apps ?? untracked(() => this.appsSel()))],
+  });
   /** Perfiles concretos que podrá dar; si un aplicativo no tiene ninguno aquí, podrá dar todos los de ese aplicativo. */
-  readonly respPerfiles = linkedSignal<string[]>(() => [...(this.delegacionPrevia()?.perfiles ?? [])]);
+  readonly respPerfiles = linkedSignal<string, string[]>({
+    source: this.claveResp,
+    computation: () => [...(this.previa()?.perfiles ?? [])],
+  });
   readonly perfilesRespSel = computed(() =>
     this.respPerfiles().filter((id) => this.respApps().includes(this.perfilesService.perfil(id)?.app ?? '')),
   );
   /** Será responsable si marcas al menos una cosa que podrá hacer. */
   readonly respActivo = computed(() => Object.values(this.respPermisos()).some(Boolean));
   /** Hasta cuándo será responsable (fecha local aaaa-mm-dd); por defecto, 6 meses o lo que ya tenía. */
-  readonly respFin = linkedSignal(() => isoLocal(this.delegacionPrevia()?.hasta ?? this.finEnMeses(6)));
+  readonly respFin = linkedSignal<string, string>({
+    source: this.claveResp,
+    computation: () => isoLocal(this.previa()?.hasta ?? untracked(() => this.finEnMeses(6))),
+  });
   readonly respHasta = computed(() => (this.respFin() ? new Date(`${this.respFin()}T23:59:00`).getTime() : 0));
 
   finEnMeses(meses: number): number {
@@ -154,7 +186,7 @@ export class DarAccesoStore {
     if (v === 'fecha') return this.fechaFin() ? new Date(`${this.fechaFin()}T23:59:00`).getTime() : undefined;
     return this.relojService.ahora() + Number(v) * DIA;
   });
-  readonly unidadesGrupo = computed(() => (this.esOrg() ? [this.unidadOrg()] : this.unidades()));
+  readonly unidadesGrupo = computed(() => (this.esOrg() ? (this.ctx().unidades ?? []) : this.unidades()));
   readonly elegidos = computed<string[]>(() => {
     const m = this.modo();
     if (m === 'una') return this.una() ? [this.una()] : [];
@@ -209,6 +241,10 @@ export class DarAccesoStore {
     if (this.soloResp() && !resp) return 'Marca al menos una cosa que podrá hacer.';
     if (resp && (!this.respHasta() || this.respHasta() <= this.relojService.ahora()))
       return 'La fecha de fin como responsable de accesos debe ser futura.';
+    if (resp) {
+      const m = this.responsablesService.motivoAmbito(this.respUnidades());
+      if (m) return m;
+    }
     if (resp && !this.respTipos().length) return 'Elige al menos un tipo de usuario que podrá atender.';
     if (resp && this.respPermisos().asignarAccesos && !this.respApps().length) return 'Elige los aplicativos cuyos accesos podrá dar.';
     if (this.soloResp()) return '';

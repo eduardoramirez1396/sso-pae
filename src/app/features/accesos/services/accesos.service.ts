@@ -156,7 +156,7 @@ export class AccesosService {
       if (i.estado === 'suspendida') return { sub, ambito: amb, estado: 'no' as const, motivo: 'Cuenta suspendida' };
       if (!p.tipos.includes(i.tipo))
         return { sub, ambito: amb, estado: 'no' as const, motivo: `El perfil no es para ${this.tiposUsuarioService.nombre(i.tipo)}` };
-      if (c.rol === 'organizador' && (!this.permisosService.alcanza(actorSub, i) || amb !== c.unidad))
+      if (c.rol === 'organizador' && (!this.permisosService.alcanza(actorSub, i) || !c.unidades!.includes(amb)))
         return { sub, ambito: amb, estado: 'no' as const, motivo: 'Fuera de tu unidad' };
       if (c.rol === 'organizador' && !this.responsablesService.delegable(c.delegacion, perfilId))
         return { sub, ambito: amb, estado: 'no' as const, motivo: 'No está entre los perfiles que puedes dar' };
@@ -183,7 +183,7 @@ export class AccesosService {
     const c = this.permisosService.contexto(actor.sub);
     if (c.rol === 'organizador' && !this.responsablesService.delegable(c.delegacion, d.perfil))
       throw new Error(`Tu permiso de responsable no incluye ${p.nombre}.`);
-    if (c.rol === 'organizador' && d.grupo && (d.grupo.unidades.length !== 1 || d.grupo.unidades[0] !== c.unidad))
+    if (c.rol === 'organizador' && d.grupo && (!d.grupo.unidades.length || d.grupo.unidades.some((u) => !c.unidades!.includes(u))))
       throw new Error('Solo puedes dar accesos a grupos de tu unidad.');
     const destinos = this.revisarDestinos(d.perfil, d.subs, d.ambito, actor.sub).filter((x) => x.estado === 'dar');
     let regla: string | undefined;

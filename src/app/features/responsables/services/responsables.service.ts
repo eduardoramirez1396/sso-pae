@@ -14,6 +14,7 @@ import { ConsultaUsuariosService } from '@features/usuarios/services/consulta-us
 import { TiposUsuarioService } from '@features/usuarios/services/tipos-usuario.service';
 import { NOMBRE_PERMISO_DELEGADO } from '../data/permisos-delegados.data';
 import { Delegacion, PermisosDelegados } from '../models/delegacion.model';
+import { ambitoTexto } from '../utils/ambito.util';
 
 @Injectable({ providedIn: 'root' })
 export class ResponsablesService {
@@ -66,10 +67,22 @@ export class ResponsablesService {
     return null;
   }
 
+  /** Por qué no se puede atender alguna de estas unidades (inactiva o de fuera del PAE). */
+  motivoAmbito(unidades: string[]): string | null {
+    if (!unidades.length) return 'Elige al menos una unidad del ámbito.';
+    for (const n of unidades) {
+      const u = this.unidadesService.unidad(n);
+      if (!u || u.estado !== 'activa') return `La unidad ${n} no existe o está inactiva.`;
+      if (this.tiposUnidadService.esExterna(u)) return `${u.nombre} es de fuera del PAE: no lleva responsable de accesos.`;
+    }
+    return null;
+  }
+
   delegar(
     d: {
       sub: string;
       unidad: string;
+      unidades?: string[];
       tipos: TipoUsuarioId[];
       permisos: PermisosDelegados;
       apps: string[];
@@ -80,6 +93,8 @@ export class ResponsablesService {
   ): Delegacion {
     const motivo = this.motivoNoOrganizador(d.sub, d.unidad);
     if (motivo) throw new Error(motivo);
+    const fuera = this.motivoAmbito(d.unidades ?? [d.unidad]);
+    if (fuera) throw new Error(fuera);
     if (!d.tipos.length) throw new Error('Elige al menos un tipo de usuario.');
     if (!(d.hasta > this.relojService.ahora())) throw new Error('La fecha de fin debe ser futura.');
     const id = this.consultaUsuariosService.identidad(d.sub)!;
@@ -108,9 +123,9 @@ export class ResponsablesService {
       sujetoSub: id.sub,
       unidad: d.unidad,
       ip: IP_LOCAL,
-      detalle: `${existente ? 'Actualizó los límites de' : 'Nombró a'} ${id.nombre} como responsable de accesos de ${d.unidad} hasta el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta)}. Puede: ${permisos.join(', ') || 'solo ver'}. Tipos: ${this.tiposUsuarioService.nombres(d.tipos)}.${d.perfiles?.length ? ` Perfiles que puede dar: ${d.perfiles.map((x) => this.perfilesService.perfil(x)?.nombre ?? x).join(', ')}.` : ''}`,
-      antes: existente ? `${existente.unidad} · ${this.tiposUsuarioService.nombres(existente.tipos)}` : '—',
-      despues: `${d.unidad} · ${this.tiposUsuarioService.nombres(d.tipos)}`,
+      detalle: `${existente ? 'Actualizó los límites de' : 'Nombró a'} ${id.nombre} como responsable de accesos de ${ambitoTexto(d)} hasta el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(d.hasta)}. Puede: ${permisos.join(', ') || 'solo ver'}. Tipos: ${this.tiposUsuarioService.nombres(d.tipos)}.${d.perfiles?.length ? ` Perfiles que puede dar: ${d.perfiles.map((x) => this.perfilesService.perfil(x)?.nombre ?? x).join(', ')}.` : ''}`,
+      antes: existente ? `${ambitoTexto(existente)} · ${this.tiposUsuarioService.nombres(existente.tipos)}` : '—',
+      despues: `${ambitoTexto(d)} · ${this.tiposUsuarioService.nombres(d.tipos)}`,
       resultado: 'ok',
     });
     return nueva;
@@ -128,7 +143,7 @@ export class ResponsablesService {
       sujetoSub: d.sub,
       unidad: d.unidad,
       ip: IP_LOCAL,
-      detalle: `${id?.nombre ?? 'La persona'} dejó de ser responsable de accesos de ${d.unidad}. Motivo: ${motivo}.`,
+      detalle: `${id?.nombre ?? 'La persona'} dejó de ser responsable de accesos de ${ambitoTexto(d)}. Motivo: ${motivo}.`,
       antes: 'vigente',
       despues: 'revocada',
       resultado: 'ok',

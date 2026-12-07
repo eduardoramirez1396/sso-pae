@@ -71,7 +71,7 @@ export class DarAcceso implements OnInit {
     const texto = [...porApp]
       .map(([app, l]) => `${l.join(', ')} (${this.consultaAplicativosService.cliente(app)?.nombre ?? app})`)
       .join('; ');
-    return { unidad: this.acceso.ctx().unidad ?? '', texto: texto || 'ningún perfil todavía' };
+    return { unidad: this.acceso.unidadOrg(), texto: texto || 'ningún perfil todavía' };
   });
 
   constructor() {
@@ -124,6 +124,7 @@ export class DarAcceso implements OnInit {
         ? {
             responsable: {
               unidad: this.acceso.personaUna()!.unidad,
+              unidades: this.acceso.respUnidades(),
               tipos: this.acceso.respTipos(),
               permisos: this.acceso.respPermisos(),
               apps: this.acceso.respPermisos().asignarAccesos ? this.acceso.respApps() : [],

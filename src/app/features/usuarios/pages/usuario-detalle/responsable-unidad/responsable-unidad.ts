@@ -12,6 +12,7 @@ import { Icono } from '@shared/ui/icono/icono';
 import { TipoUsuarioId } from '../../../models/tipo-usuario.model';
 import { TiposUsuarioService } from '../../../services/tipos-usuario.service';
 import { UsuarioDetalleStore } from '../usuario-detalle.store';
+import { ambitoTexto } from '@features/responsables/utils/ambito.util';
 
 @Component({
   selector: 'app-responsable-unidad',
@@ -35,6 +36,7 @@ export class ResponsableUnidad {
   });
 
   protected readonly AYUDA = AYUDA;
+  protected readonly ambitoTexto = ambitoTexto;
   protected readonly fecha = fecha;
 
   protected permisosDe(p: PermisosDelegados): string[] {

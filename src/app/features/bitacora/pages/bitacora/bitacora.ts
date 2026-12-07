@@ -88,7 +88,7 @@ export class BitacoraPagina implements OnInit {
   private readonly base = computed(() => {
     const c = this.vigilanteService.contexto();
     const e = this.bitacoraService.eventos();
-    return c.rol === 'organizador' ? e.filter((x) => x.unidad === c.unidad) : e;
+    return c.rol === 'organizador' ? e.filter((x) => !!x.unidad && c.unidades!.includes(x.unidad)) : e;
   });
   protected readonly filas = computed(() =>
     this.base().filter((e) => (!this.tipo() || e.tipo === this.tipo()) && (!this.resultado() || e.resultado === this.resultado())),

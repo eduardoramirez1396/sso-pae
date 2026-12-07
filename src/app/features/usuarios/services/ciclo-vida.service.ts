@@ -77,7 +77,11 @@ export class CicloVidaService {
       return { ...vacio, cambios, problema: 'Esa unidad no existe o está inactiva.' };
     const persona: Identidad = { ...i, ...nueva };
     if (c.rol === 'organizador' && !this.permisosService.alcanza(actorSub, persona))
-      return { ...vacio, cambios, problema: `Solo puedes dejarla en ${c.unidad} y con los tipos de usuario que te delegaron.` };
+      return {
+        ...vacio,
+        cambios,
+        problema: `Solo puedes dejarla en ${c.unidades!.join(', ')} y con los tipos de usuario que te delegaron.`,
+      };
     const quitar: EfectoCambioCuenta['quitar'] = [];
     const ambAntes = ambitoDe(i.unidad);
     const ambNuevo = ambitoDe(nueva.unidad);

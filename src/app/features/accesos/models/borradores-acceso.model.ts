@@ -21,6 +21,7 @@ export interface BorradorAccesos {
   /** Si además administrará a otros de su unidad (responsable de accesos). */
   responsable?: {
     unidad: string;
+    unidades?: string[];
     tipos: TipoUsuarioId[];
     permisos: PermisosDelegados;
     apps: string[];

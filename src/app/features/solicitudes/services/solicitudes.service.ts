@@ -43,7 +43,7 @@ export class SolicitudesService {
     if (actorSub === s.sub || actorSub === s.solicitante) return false;
     if (!this.permisosService.puede(actorSub, 'accesos.asignar', i)) return false;
     const c = this.permisosService.contexto(actorSub);
-    if (c.rol === 'organizador') return this.responsablesService.delegable(c.delegacion, s.perfil) && s.ambito === c.unidad;
+    if (c.rol === 'organizador') return this.responsablesService.delegable(c.delegacion, s.perfil) && c.unidades!.includes(s.ambito);
     if (perfil.privilegiado) return c.rol === 'oficial';
     return true;
   }
@@ -71,7 +71,9 @@ export class SolicitudesService {
   solicitudesVisibles(actorSub: string): SolicitudAcceso[] {
     const c = this.permisosService.contexto(actorSub);
     if (c.rol === 'organizador')
-      return this.solicitudes().filter((s) => s.ambito === c.unidad || this.consultaUsuariosService.identidad(s.sub)?.unidad === c.unidad);
+      return this.solicitudes().filter(
+        (s) => c.unidades!.includes(s.ambito) || c.unidades!.includes(this.consultaUsuariosService.identidad(s.sub)?.unidad ?? ''),
+      );
     return c.rol ? this.solicitudes() : [];
   }
 
@@ -89,7 +91,7 @@ export class SolicitudesService {
         return (
           c.delegacion?.permisos.asignarAccesos &&
           this.responsablesService.delegable(c.delegacion, s.perfil) &&
-          s.ambito === c.unidad &&
+          c.unidades!.includes(s.ambito) &&
           sub !== s.sub &&
           sub !== s.solicitante
         );

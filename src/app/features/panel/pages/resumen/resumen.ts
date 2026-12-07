@@ -69,7 +69,7 @@ export class Resumen implements OnInit {
   protected readonly eventos = computed(() => {
     const c = this.vigilanteService.contexto();
     const e = this.bitacoraService.eventos();
-    return c.rol === 'organizador' ? e.filter((x) => x.unidad === c.unidad) : e;
+    return c.rol === 'organizador' ? e.filter((x) => !!x.unidad && c.unidades!.includes(x.unidad)) : e;
   });
   protected readonly atencion = computed(() => {
     const c = this.vigilanteService.contexto();

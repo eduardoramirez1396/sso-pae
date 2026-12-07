@@ -7,8 +7,12 @@ import { NOMBRE_PERMISO_DELEGADO } from '@features/responsables/data/permisos-de
 import { PermisosDelegados } from '@features/responsables/models/delegacion.model';
 import { TipoUsuarioId } from '@features/usuarios/models/tipo-usuario.model';
 import { TiposUsuarioService } from '@features/usuarios/services/tipos-usuario.service';
+import { TiposUnidadService } from '@features/unidades/services/tipos-unidad.service';
+import { UnidadesService } from '@features/unidades/services/unidades.service';
 import { CampoFecha } from '@shared/ui/campo-fecha/campo-fecha';
 import { Icono } from '@shared/ui/icono/icono';
+import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
+import { Selector } from '@shared/ui/selector/selector';
 import { alternado } from '@shared/utils/alternado.util';
 import { DarAccesoStore } from '../dar-acceso.store';
 
@@ -18,7 +22,7 @@ import { DarAccesoStore } from '../dar-acceso.store';
  */
 @Component({
   selector: 'app-gestion-unidad',
-  imports: [Icono, CampoFecha],
+  imports: [Icono, CampoFecha, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gestion-unidad.html',
 })
@@ -26,7 +30,21 @@ export class GestionUnidad {
   private readonly tiposUsuarioService = inject(TiposUsuarioService);
   private readonly consultaAplicativosService = inject(ConsultaAplicativosService);
   private readonly perfilesService = inject(PerfilesService);
+  private readonly unidadesService = inject(UnidadesService);
+  private readonly tiposUnidadService = inject(TiposUnidadService);
   protected readonly acceso = inject(DarAccesoStore);
+  /** Unidades del PAE que puede atender un responsable (las de fuera del PAE no llevan responsable). */
+  protected readonly unidadesOpc = computed<OpcionSelector[]>(() =>
+    this.unidadesService
+      .unidadesActivas()
+      .filter((u) => !this.tiposUnidadService.esExterna(u))
+      .map((u) => ({
+        valor: u.nombre,
+        etiqueta: u.nombre,
+        detalle: u.nombre === this.acceso.personaUna()?.unidad ? 'Su unidad' : this.tiposUnidadService.nombreTipo(u.tipo),
+        grupo: this.tiposUnidadService.nombreTipo(u.tipo),
+      })),
+  );
 
   protected readonly NOMBRES = NOMBRE_PERMISO_DELEGADO;
   protected readonly PERMISOS = Object.keys(NOMBRE_PERMISO_DELEGADO) as (keyof PermisosDelegados)[];
@@ -38,13 +56,6 @@ export class GestionUnidad {
     { meses: 6, t: '6 meses' },
     { meses: 12, t: '1 año' },
   ];
-  /** Unidad de la que se encargaba antes, si ahora trabaja en otra. */
-  protected readonly antes = computed(() => {
-    const d = this.acceso.delegacionPrevia();
-    const p = this.acceso.personaUna();
-    return d && p && d.unidad !== p.unidad ? d.unidad : null;
-  });
-
   protected plazoSel(): number | null {
     return this.PLAZOS.find((m) => this.acceso.respFin() === isoLocal(this.acceso.finEnMeses(m.meses)))?.meses ?? null;
   }

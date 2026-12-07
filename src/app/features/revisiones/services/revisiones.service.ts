@@ -14,6 +14,7 @@ import { AvisosService } from '@features/avisos/services/avisos.service';
 import { ResponsablesService } from '@features/responsables/services/responsables.service';
 import { ConsultaUsuariosService } from '@features/usuarios/services/consulta-usuarios.service';
 import { DecisionRevision, ItemRevision, RevisionAccesos } from '../models/revision.model';
+import { ambitoDe } from '@features/responsables/utils/ambito.util';
 
 @Injectable({ providedIn: 'root' })
 export class RevisionesService {
@@ -50,7 +51,7 @@ export class RevisionesService {
         (d) =>
           d.estado === 'vigente' &&
           d.hasta > ahora &&
-          d.unidad === i.unidad &&
+          ambitoDe(d).includes(i.unidad) &&
           d.permisos.asignarAccesos &&
           sirve(d.sub) &&
           this.responsablesService.delegable(d, a.perfil),
@@ -226,7 +227,7 @@ export class RevisionesService {
         if (o.comoRevisor && it.revisor === sub) nuevo = this.revisorDe(a, r.creadaPorSub, sub);
         else if (o.comoPersona && it.sub === sub && persona) {
           const d = this.responsablesService.delegacionDe(it.revisor);
-          if (d && d.unidad !== persona.unidad) nuevo = this.revisorDe(a, r.creadaPorSub);
+          if (d && !ambitoDe(d).includes(persona.unidad)) nuevo = this.revisorDe(a, r.creadaPorSub);
         }
         if (nuevo && nuevo !== it.revisor) plan.push({ rev: r.id, aid: it.aid, antes: it.revisor, revisor: nuevo });
       }

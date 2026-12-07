@@ -42,7 +42,9 @@ export class UnidadesService {
       accesos: this.seguridadStore.valor().asignaciones.filter((a) => a.ambito === nombre).length,
       organizadores: this.seguridadStore
         .valor()
-        .delegaciones.filter((d) => d.unidad === nombre && d.estado === 'vigente' && d.hasta > ahora)
+        .delegaciones.filter(
+          (d) => (d.unidades?.length ? d.unidades : [d.unidad]).includes(nombre) && d.estado === 'vigente' && d.hasta > ahora,
+        )
         .map((d) => d.sub),
       hijas: this.unidades().filter((u) => u.padre === nombre).length,
     };

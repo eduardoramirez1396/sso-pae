@@ -11,7 +11,10 @@ export interface PermisosDelegados {
 export interface Delegacion {
   id: string;
   sub: string;
+  /** Unidad donde trabaja el responsable. */
   unidad: string;
+  /** Ámbito: unidades que atiende (la suya y otras). Si falta, solo la suya. */
+  unidades?: string[];
   tipos: TipoUsuarioId[];
   permisos: PermisosDelegados;
   apps: string[];
