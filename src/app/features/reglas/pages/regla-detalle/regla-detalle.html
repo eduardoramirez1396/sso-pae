@@ -1,0 +1,98 @@
+@if (editor.version(); as version) {
+  <app-encabezado [titulo]="editor.contenido().nombre">
+    <app-acciones-regla />
+  </app-encabezado>
+  <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-tinta-2">
+    <span [class]="editor.regla()!.activa ? 'i-' + estado().tono : 'i-baja'">{{
+      editor.regla()!.activa ? estado().t : 'Desactivada'
+    }}</span>
+    <span class="num">{{ codigo() }} · versión {{ version.n }}</span>
+    <span class="inline-flex min-w-0 items-center gap-1.5"
+      ><app-icono n="monitor" [tam]="14" class="text-tenue" /><span class="truncate">{{ sistemas() }}</span></span
+    >
+    @for (x of conexiones(); track x.t) {
+      <span class="inline-flex min-w-0 flex-wrap items-center gap-x-1.5"
+        ><app-icono n="mapa" [tam]="14" class="text-tenue" />{{ x.t }}
+        @for (r of x.l; track r.codigo; let ultimo = $last) {
+          <a class="enlace" [routerLink]="['/reglas', r.codigo]">{{ r.nombre }}{{ ultimo ? '' : ',' }}</a>
+        }
+      </span>
+    }
+  </div>
+
+  @if (faltan(); as t) {
+    <p class="mt-2 text-[13px] text-amber-800">
+      {{ t }}
+      @if (editor.revision().faltaFicha && pestana() !== 'ficha') {
+        <a class="enlace" [routerLink]="[]" [queryParams]="{ ver: 'ficha' }">Completar la ficha</a>
+      }
+    </p>
+  }
+  @if (devuelta()) {
+    <div class="aviso-alerta mt-3">
+      <app-icono n="alerta" [tam]="18" class="mt-px" /><span>{{ devuelta() }}</span>
+    </div>
+  }
+  @if (!editor.esUltima()) {
+    <div class="aviso-info mt-3 items-center">
+      <app-icono n="historial" [tam]="18" /> <span class="flex-1">Estás viendo la versión {{ version.n }}.</span>
+      <a class="enlace" [routerLink]="[]">Ir a la última</a>
+    </div>
+  }
+
+  <nav class="pestanas mt-3" aria-label="Partes de la regla">
+    @for (p of PESTANAS; track p.id) {
+      <a
+        class="pestana"
+        [class.activa]="pestana() === p.id"
+        [attr.aria-current]="pestana() === p.id ? 'page' : null"
+        [routerLink]="[]"
+        [queryParams]="{ ver: p.id === 'regla' ? null : p.id }"
+        queryParamsHandling="merge"
+        >{{ p.t }}
+        @if (p.id === 'versiones') {
+          <span class="contador">{{ editor.regla()!.versiones.length }}</span>
+        }
+      </a>
+    }
+  </nav>
+
+  <div class="mt-3">
+    @switch (pestana()) {
+      @case ('ficha') {
+        <app-ficha-regla />
+      }
+      @case ('versiones') {
+        <app-versiones-regla />
+      }
+      @default {
+        @if (cambios().length) {
+          <details class="tarjeta group mb-3">
+            <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium">
+              <app-icono n="cambiar" [tam]="16" class="text-marca-700" />
+              {{ cambios().length }} {{ cambios().length === 1 ? 'cambio' : 'cambios' }} frente a la versión {{ editor.anterior()!.n }}
+              <app-icono n="chevron-abajo" [tam]="15" class="ml-auto text-tenue transition-transform group-open:rotate-180" />
+            </summary>
+            <app-comparacion
+              class="pt-1"
+              [cambios]="cambios()"
+              [antes]="'Versión ' + editor.anterior()!.n"
+              [ahora]="'Versión ' + version.n" />
+          </details>
+        }
+        <div class="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_372px]">
+          <app-editor-regla />
+          <app-probar-regla class="xl:sticky xl:top-20" />
+        </div>
+      }
+    }
+  </div>
+
+  @if (editor.sucia()) {
+    <div class="barra-guardar animar-aparecer">
+      <span class="flex-1 text-[13px] text-amber-800">Tienes cambios sin guardar</span>
+      <button type="button" class="btn btn-sm" (click)="editor.deshacer()">Deshacer</button>
+      <button type="button" class="btn-primario btn-sm" [disabled]="!!editor.errorNombre()" (click)="guardar()">Guardar</button>
+    </div>
+  }
+}

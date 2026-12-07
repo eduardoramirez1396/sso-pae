@@ -1,0 +1,54 @@
+@switch (tipo()) {
+  @case ('tarjetas') {
+    <div class="grid gap-3" [class]="columnas()">
+      @for (i of filas(); track i) {
+        <div class="tarjeta tarjeta-cuerpo">
+          <div class="flex items-center gap-3">
+            <span class="brillo size-10 rounded-xl"></span
+            ><span class="flex-1 space-y-2"
+              ><span class="brillo block h-3.5 w-2/3 rounded"></span><span class="brillo block h-3 w-1/3 rounded"></span
+            ></span>
+          </div>
+          <span class="brillo mt-4 block h-3 w-full rounded"></span>
+          <span class="brillo mt-2 block h-3 w-4/5 rounded"></span>
+          <div class="mt-4 flex gap-2">
+            <span class="brillo h-8 w-24 rounded-lg"></span><span class="brillo h-8 w-20 rounded-lg"></span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+  @case ('cifras') {
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      @for (i of filas(); track i) {
+        <div class="tarjeta flex items-start gap-3 p-4">
+          <span class="brillo size-10 shrink-0 rounded-xl"></span
+          ><span class="flex-1"
+            ><span class="brillo block h-3 w-1/2 rounded"></span><span class="brillo mt-2.5 block h-6 w-1/4 rounded"></span
+            ><span class="brillo mt-2 block h-2.5 w-2/3 rounded"></span
+          ></span>
+        </div>
+      }
+    </div>
+  }
+  @default {
+    <div class="tarjeta overflow-hidden">
+      <div class="flex gap-2 border-b border-linea p-3">
+        <span class="brillo h-10 flex-1 rounded-lg"></span><span class="brillo hidden h-10 w-40 rounded-lg sm:block"></span>
+      </div>
+      @for (i of filas(); track i) {
+        <div class="flex items-center gap-3 border-b border-linea px-4 py-3.5 last:border-0">
+          <span class="brillo size-8 shrink-0 rounded-full"></span>
+          <span class="flex-1 space-y-2"
+            ><span class="brillo block h-3 rounded" [style.width.%]="55 + ((i * 17) % 35)"></span
+            ><span class="brillo block h-2.5 w-1/4 rounded"></span
+          ></span>
+          <span class="brillo hidden h-6 w-20 rounded-full sm:block"></span>
+        </div>
+      }
+    </div>
+  }
+}
+<div class="esqueleto-centro" [class.chico]="tipo() === 'cifras'" aria-hidden="true">
+  <span class="esqueleto-pin"><app-giro-pae tam="var(--t-pin)" /></span>
+</div>

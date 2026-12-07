@@ -1,0 +1,109 @@
+<div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto]">
+  <div>
+    <label class="etiqueta requerido" [for]="formula().id + '-n'">Nombre de la fórmula</label>
+    <input
+      #nombre
+      class="campo"
+      maxlength="50"
+      autocomplete="off"
+      placeholder="Por ejemplo, Días de retraso"
+      [id]="formula().id + '-n'"
+      [value]="formula().nombre"
+      [attr.aria-invalid]="!!error()"
+      (input)="editor.cambiarFormula(formula().id, { nombre: nombre.value })" />
+    <p class="error-campo" aria-live="polite">{{ error() }}</p>
+  </div>
+  @if (!esFecha()) {
+    <div>
+      <label class="etiqueta" [for]="formula().id + '-u'">Se mide en</label>
+      <input
+        #unidad
+        class="campo"
+        maxlength="15"
+        autocomplete="off"
+        placeholder="soles, kilos"
+        [id]="formula().id + '-u'"
+        [value]="formula().unidad"
+        (input)="editor.cambiarFormula(formula().id, { unidad: unidad.value })" />
+    </div>
+    <div>
+      <span class="etiqueta" [id]="formula().id + '-d'">Decimales</span>
+      <span class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" [attr.aria-labelledby]="formula().id + '-d'">
+        @for (d of DECIMALES; track d) {
+          <button
+            type="button"
+            class="num h-9 w-9 rounded-md text-[13.5px]"
+            [class]="formula().decimales === d ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
+            [attr.aria-pressed]="formula().decimales === d"
+            (click)="editor.cambiarFormula(formula().id, { decimales: d })">
+            {{ d }}
+          </button>
+        }
+      </span>
+    </div>
+  }
+</div>
+
+<ol class="mt-3 grid gap-2">
+  @for (x of pasos(); track x.p.id; let k = $index) {
+    <li>
+      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto]">
+        @if (k) {
+          <app-selector
+            class="max-sm:col-span-2"
+            etiqueta="Operación"
+            [requerido]="true"
+            [opciones]="x.ops"
+            [valor]="x.p.op"
+            (valorChange)="operacion(x.p, $event)" />
+        } @else {
+          <span class="text-[13px] font-semibold text-tenue max-sm:col-span-2">Empieza con</span>
+        }
+        <app-selector
+          etiqueta="Dato o número"
+          [placeholder]="x.soloFecha ? 'Elige una fecha' : 'Elige un dato o escribe un número'"
+          [requerido]="true"
+          [invalido]="!!x.error"
+          [opciones]="x.opciones"
+          crear="dato"
+          [creaFuera]="true"
+          [minimoCrear]="1"
+          [textoCrear]="textoCrear"
+          (creado)="crear(x.p, $event)"
+          [valor]="x.elegido"
+          (valorChange)="elegir(x.p, $event)" />
+        <button
+          type="button"
+          class="btn-icono disabled:opacity-30"
+          aria-label="Quitar el paso"
+          title="Quitar el paso"
+          [disabled]="pasos().length === 1 || !k"
+          (click)="quitar(x.p.id)">
+          <app-icono n="x" [tam]="16" />
+        </button>
+      </div>
+      @if (x.error) {
+        <p class="error-campo sm:pl-[10rem]">{{ x.error }}</p>
+      }
+      @if (creando()?.paso === x.p.id) {
+        <app-nuevo-dato
+          class="mt-2"
+          [nombre]="creando()!.nombre"
+          [tipo]="x.soloFecha ? 'fecha' : 'numero'"
+          (listo)="creado($event)"
+          (cancelar)="creando.set(null)" />
+      }
+    </li>
+  }
+</ol>
+<button type="button" class="btn-fantasma btn-sm mt-1.5 !text-marca-700" (click)="agregar()"><app-icono n="mas" [tam]="15" /> Paso</button>
+
+<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-marca-50/60 px-3 py-2.5">
+  <p class="min-w-0 flex-1 text-[13px] leading-relaxed">
+    {{ texto() }}
+    @if (editor.calculado()[formula().id]; as v) {
+      <b class="num whitespace-nowrap"> = {{ v }}</b>
+    }
+  </p>
+  <button type="button" class="btn-suave btn-sm" (click)="listo.emit()">Listo</button>
+</div>

@@ -1,0 +1,16 @@
+@if (hayMenu()) {
+  <button type="button" class="btn" aria-haspopup="menu" aria-label="Más acciones de la regla" (click)="menu($event)">
+    <app-icono n="puntos" [tam]="16" />
+  </button>
+}
+@if (devolver()) {
+  <a class="btn" [routerLink]="['/reglas', codigo(), 'devolver']">Devolver</a>
+}
+@if (seguir()) {
+  <button type="button" class="btn" (click)="seguirEditando()"><app-icono n="lapiz" [tam]="15" /> Seguir editando</button>
+}
+@if (principal(); as a) {
+  <button type="button" class="btn-primario" [disabled]="!!faltan().length" (click)="a.hacer()">
+    <app-icono [n]="a.icono" [tam]="16" /> {{ a.t }}
+  </button>
+}

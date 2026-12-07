@@ -1,0 +1,56 @@
+<section class="tarjeta tarjeta-cuerpo">
+  <div class="flex items-center gap-2">
+    <app-icono n="calculadora" [tam]="17" class="text-marca-700" />
+    <h3 class="flex-1 text-[13.5px] font-semibold">Fórmulas</h3>
+    @if (editor.editable()) {
+      <button type="button" class="btn-fantasma btn-sm !text-marca-700" (click)="editor.agregarFormula()">
+        <app-icono n="mas" [tam]="15" /> Fórmula
+      </button>
+    }
+  </div>
+  <ul class="mt-2 divide-y divide-linea">
+    @for (x of formulas(); track x.f.id) {
+      <li class="py-2.5 first:pt-1 last:pb-0" [attr.data-f]="x.f.id">
+        @if (editor.editable() && editor.formulaAbierta() === x.f.id) {
+          <app-editor-formula class="animar-aparecer" [formula]="x.f" (listo)="editor.formulaAbierta.set(null)" />
+        } @else {
+          <div class="flex items-start gap-2">
+            <div class="min-w-0 flex-1">
+              <p class="flex flex-wrap items-baseline gap-x-2">
+                <b class="font-semibold">{{ x.f.nombre || 'Sin nombre' }}</b>
+                @if (x.valor) {
+                  <span class="num text-[13px] font-medium text-marca-700">{{ x.valor }}</span>
+                }
+              </p>
+              <p class="text-[13px] leading-relaxed text-tinta-2">= {{ x.texto }}</p>
+              @if (editor.editable() && x.incompleta) {
+                <p class="error-campo !mt-0.5">Está sin terminar.</p>
+              } @else if (editor.editable() && !x.usos.length) {
+                <p class="text-[12.5px] text-amber-800">Todavía no se usa.</p>
+              }
+            </div>
+            @if (editor.editable()) {
+              <button
+                type="button"
+                class="btn-icono size-9"
+                [attr.aria-label]="'Editar la fórmula ' + x.f.nombre"
+                title="Editar"
+                (click)="editor.formulaAbierta.set(x.f.id)">
+                <app-icono n="lapiz" [tam]="15" />
+              </button>
+              <button
+                type="button"
+                class="btn-icono size-9 disabled:opacity-30"
+                [attr.aria-label]="'Quitar la fórmula ' + x.f.nombre"
+                [title]="x.usos.length ? 'La usa ' + x.usos.join(', ') : 'Quitar'"
+                [disabled]="x.usos.length > 0"
+                (click)="quitar(x.f.id)">
+                <app-icono n="papelera" [tam]="15" />
+              </button>
+            }
+          </div>
+        }
+      </li>
+    }
+  </ul>
+</section>

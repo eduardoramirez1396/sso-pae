@@ -1,0 +1,56 @@
+@layer components {
+  .pestanas {
+    @apply flex gap-1 overflow-x-auto border-b border-linea;
+    scrollbar-width: none;
+  }
+  .pestana {
+    @apply relative inline-flex shrink-0 items-center gap-2 px-3 py-2.5 text-[13.5px] whitespace-nowrap text-tinta-2 transition-colors hover:text-tinta;
+  }
+  .pestana::after {
+    content: '';
+    @apply absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-marca-600;
+    transform: scaleX(0);
+    transition: transform 320ms var(--suave);
+  }
+  .pestana.activa {
+    @apply font-semibold text-marca-700;
+  }
+  .pestana.activa::after {
+    transform: scaleX(1);
+  }
+  .contador {
+    @apply rounded-full bg-slate-100 px-1.5 text-[11.5px] font-semibold text-tinta-2;
+  }
+  .pestana.activa .contador {
+    @apply bg-marca-100 text-marca-700;
+  }
+
+  .chip-nivel {
+    @apply inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[10.5px] font-bold tracking-wide;
+  }
+  .nodo {
+    @apply flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-[13.5px] transition-colors hover:bg-slate-50;
+  }
+  .nodo.sel {
+    @apply bg-marca-50 ring-1 ring-marca-200;
+  }
+  .flecha {
+    @apply inline-flex size-6 shrink-0 items-center justify-center rounded-md text-tenue hover:bg-white hover:text-tinta;
+  }
+
+  .paso-num {
+    @apply inline-flex size-6 items-center justify-center rounded-full bg-marca-100 text-[12px] font-semibold text-marca-700;
+  }
+  .etiqueta .paso-num {
+    @apply mr-1.5 size-5 align-[-1px] text-[11px];
+  }
+  .paso-num.apagado {
+    @apply bg-slate-100 text-slate-400;
+  }
+  app-dar-acceso .paso-num {
+    width: 22px;
+    height: 22px;
+    background: var(--color-marca-600);
+    color: #fff;
+  }
+}

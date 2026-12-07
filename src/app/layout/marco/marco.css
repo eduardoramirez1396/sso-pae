@@ -1,0 +1,14 @@
+@media (min-width: 1024px) {
+  .marco-grid {
+    grid-template-columns: 264px minmax(0, 1fr);
+    transition: grid-template-columns 0.34s cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  .marco-grid.menu-oculto {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marco-grid {
+    transition: none;
+  }
+}

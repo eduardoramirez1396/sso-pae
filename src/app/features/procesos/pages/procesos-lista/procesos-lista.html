@@ -1,0 +1,83 @@
+<app-encabezado titulo="Procesos">
+  @if (puedeCrear()) {
+    <a class="btn-primario" routerLink="/procesos/nuevo"><app-icono n="mas" [tam]="16" /> Nuevo proceso</a>
+  }
+</app-encabezado>
+
+<app-aviso-situacion class="mt-4" />
+
+<label class="relative mt-4 block max-w-md">
+  <span class="solo-lector">Buscar un proceso o una regla</span>
+  <app-icono n="buscar" [tam]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tenue" />
+  <input
+    #caja
+    type="search"
+    class="campo pl-9"
+    placeholder="Buscar un proceso o una regla"
+    [value]="texto()"
+    (input)="texto.set(caja.value)" />
+</label>
+
+<div class="escalonar mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+  @for (p of procesos(); track p.codigo) {
+    <a
+      [routerLink]="['/procesos', p.codigo]"
+      class="tarjeta tarjeta-cuerpo group flex flex-col hover:border-marca-300"
+      [class.tarjeta-apagada]="!p.activo">
+      <span class="flex items-center gap-3">
+        <span
+          class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl"
+          [class]="p.activo ? 'bg-marca-50 text-marca-700' : 'bg-slate-100 text-tenue'"
+          ><app-icono [n]="p.icono" [tam]="22"
+        /></span>
+        <span class="min-w-0 flex-1"
+          ><b class="block truncate text-[15.5px]">{{ p.nombre }}</b
+          ><small class="block text-[12.5px] text-tenue">{{ p.codigo }}</small></span
+        >
+        <app-icono n="chevron-der" [tam]="16" class="text-tenue transition-transform group-hover:translate-x-0.5" />
+      </span>
+      <span class="mt-2.5 block text-[13px] text-tinta-2">{{ p.descripcion }}</span>
+      <span class="mt-2.5 block flex-1 border-t border-linea pt-2.5 text-[13px]">
+        @for (n of p.nombres.slice(0, 4); track n) {
+          <span class="block truncate leading-6">{{ n }}</span>
+        }
+        @if (p.nombres.length > 4) {
+          <span class="block leading-6 text-tenue">y {{ p.nombres.length - 4 }} más</span>
+        }
+      </span>
+      <span class="mt-3 flex min-h-6 items-center gap-2">
+        @if (p.activo) {
+          <span class="text-[13px] font-medium">{{ p.reglas }} {{ p.reglas === 1 ? 'regla' : 'reglas' }}</span>
+          @if (p.pendientes) {
+            <span class="i-aviso ml-auto">{{ p.pendientes }} sin publicar</span>
+          }
+        } @else {
+          <span class="i-baja">Desactivado</span>
+        }
+      </span>
+    </a>
+  } @empty {
+    @if (!reglas().length) {
+      <p class="tarjeta tarjeta-cuerpo py-10 text-center text-tenue sm:col-span-2 xl:col-span-3">
+        {{ texto() ? 'No hay nada con ese nombre.' : 'Todavía no hay procesos.' }}
+      </p>
+    }
+  }
+</div>
+
+@if (reglas().length) {
+  <h2 class="seccion-titulo mt-5">Reglas</h2>
+  <ul class="tarjeta mt-2 divide-y divide-linea">
+    @for (r of reglas(); track r.codigo) {
+      <li>
+        <a [routerLink]="['/reglas', r.codigo]" class="flex items-center gap-3 px-4 py-3 hover:bg-marca-50/50">
+          <span class="min-w-0 flex-1"
+            ><b class="block truncate font-medium">{{ r.nombre }}</b
+            ><small class="block truncate text-tenue">{{ r.codigo }} · {{ r.proceso }}</small></span
+          >
+          <span [class]="'i-' + r.estado.tono">{{ r.estado.t }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+}

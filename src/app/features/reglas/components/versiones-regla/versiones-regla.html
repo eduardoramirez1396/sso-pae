@@ -1,0 +1,75 @@
+<div class="grid gap-3">
+  <section class="tarjeta tarjeta-cuerpo">
+    <label class="etiqueta" for="v-dia">¿Cuál regía un día?</label>
+    <app-fecha idCampo="v-dia" placeholder="Elige una fecha" [valor]="dia()" (valorChange)="dia.set($event)" />
+    @if (regiaEse(); as x) {
+      <p class="mt-2 flex items-center gap-2 text-[13.5px]" aria-live="polite">
+        <b class="flex-1">{{ x.t }}</b>
+        @if (x.n) {
+          <a class="enlace" [routerLink]="[]" [queryParams]="{ v: x.n }">Verla</a>
+        }
+      </p>
+    }
+  </section>
+  <ol class="grid gap-3">
+    @for (v of versiones(); track v.n) {
+      <li class="tarjeta tarjeta-cuerpo" [class.!border-marca-400]="b() === '' + v.n">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 class="seccion-titulo">Versión {{ v.n }}</h2>
+          <span [class]="'i-' + v.estado.tono">{{ v.estado.t }}</span>
+          <a class="enlace ml-auto text-[13px]" [routerLink]="[]" [queryParams]="{ v: v.n }">Ver</a>
+        </div>
+        @if (v.rige) {
+          <p class="mt-1 text-[13px] text-tinta-2">{{ v.rige }}</p>
+        }
+        @if (v.cambio) {
+          <p class="mt-2">{{ v.cambio }}</p>
+        }
+        <ul class="mt-2 text-[12.5px] text-tenue">
+          @for (p of v.pasos; track p) {
+            <li>{{ p }}</li>
+          }
+        </ul>
+        @if (versiones().length > 1 && v.n > 1 && b() !== '' + v.n) {
+          <button type="button" class="btn-fantasma btn-sm mt-1.5 -ml-2 !text-marca-700" (click)="b.set('' + v.n)">
+            <app-icono n="comparar" [tam]="15" /> Qué cambió
+          </button>
+        }
+      </li>
+    }
+  </ol>
+</div>
+
+<div class="grid gap-3">
+  @if (versiones().length > 1) {
+    <section class="tarjeta overflow-hidden">
+      <div class="flex flex-wrap items-center gap-2 px-4 py-3">
+        <h2 class="seccion-titulo mr-auto">Antes y después</h2>
+        <app-selector class="w-48" [compacto]="true" etiqueta="Antes" [requerido]="true" [opciones]="opciones()" [(valor)]="a" />
+        <app-icono n="flecha-der" [tam]="15" class="text-tenue" />
+        <app-selector class="w-48" [compacto]="true" etiqueta="Después" [requerido]="true" [opciones]="opciones()" [(valor)]="b" />
+      </div>
+      <app-comparacion [cambios]="cambios()" [antes]="'Versión ' + a()" [ahora]="'Versión ' + b()" />
+    </section>
+  } @else {
+    <p class="tarjeta tarjeta-cuerpo py-8 text-center text-tenue">
+      Solo tiene una versión. Cuando cambie, aquí verás el antes y el después.
+    </p>
+  }
+  @if (situaciones().length) {
+    <section class="tarjeta tarjeta-cuerpo">
+      <h2 class="seccion-titulo">Situaciones que la cambiaron por un tiempo</h2>
+      <ul class="mt-2 divide-y divide-linea">
+        @for (x of situaciones(); track x.id) {
+          <li class="flex items-center gap-3 py-2.5">
+            <app-icono n="lluvia" [tam]="18" class="text-sky-700" />
+            <span class="min-w-0 flex-1"
+              ><a class="enlace" [routerLink]="['/situaciones', x.s.id]">{{ x.s.nombre }}</a> en {{ x.donde }}
+              <small class="block text-tenue">{{ x.cuando }}</small></span
+            >
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

@@ -1,0 +1,71 @@
+@switch (def().tipo) {
+  @case ('numero') {
+    <span class="relative block">
+      <input
+        #cajaNumero
+        class="campo num"
+        [class.pr-20]="!!def().unidad"
+        inputmode="decimal"
+        autocomplete="off"
+        maxlength="15"
+        [id]="idCampo() || null"
+        [placeholder]="vacio() || '0'"
+        [attr.aria-label]="etiqueta() || null"
+        [attr.aria-invalid]="invalido() || null"
+        [value]="textoNumero()"
+        (focus)="escribiendo.set(true)"
+        (blur)="escribiendo.set(false)"
+        (input)="numero(cajaNumero)" />
+      @if (def().unidad) {
+        <span class="pointer-events-none absolute inset-y-0 right-3 flex max-w-16 items-center truncate text-[13px] text-tenue">{{
+          def().unidad
+        }}</span>
+      }
+    </span>
+  }
+  @case ('fecha') {
+    <app-fecha [idCampo]="idCampo()" [etiqueta]="etiqueta()" [invalido]="invalido()" [valor]="valor()" (valorChange)="valor.set($event)" />
+  }
+  @case ('lista') {
+    <app-selector
+      [idCampo]="idCampo()"
+      [etiqueta]="etiqueta()"
+      [invalido]="invalido()"
+      [opciones]="opciones()"
+      [placeholder]="vacio() || 'Elegir'"
+      [crear]="creaOpcion() ? 'opción' : null"
+      [creaFuera]="true"
+      verboCrear="Agregar"
+      [minimoCrear]="1"
+      (creado)="opcionCreada.emit($event)"
+      [valor]="valor()"
+      (valorChange)="valor.set($event)" />
+  }
+  @case ('sino') {
+    <span class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" [attr.aria-label]="etiqueta() || null">
+      @for (o of ['Sí', 'No']; track o) {
+        <button
+          type="button"
+          class="h-9 min-w-14 rounded-md px-3 text-[13.5px]"
+          [class]="valor() === o ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
+          [attr.aria-pressed]="valor() === o"
+          (click)="valor.set(valor() === o ? '' : o)">
+          {{ o }}
+        </button>
+      }
+    </span>
+  }
+  @default {
+    <input
+      #cajaTexto
+      class="campo"
+      autocomplete="off"
+      maxlength="120"
+      [id]="idCampo() || null"
+      [placeholder]="vacio()"
+      [attr.aria-label]="etiqueta() || null"
+      [attr.aria-invalid]="invalido() || null"
+      [value]="valor()"
+      (input)="valor.set(cajaTexto.value)" />
+  }
+}

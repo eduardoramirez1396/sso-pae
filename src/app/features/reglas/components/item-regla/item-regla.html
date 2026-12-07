@@ -1,0 +1,70 @@
+<div class="tarjeta tarjeta-cuerpo transition-colors" [class.!border-marca-400]="marcado()">
+  <div class="flex items-center gap-2">
+    <ng-content select="[agarre]" />
+    <h3 class="text-[13.5px] font-semibold">Ítem {{ n() }}</h3>
+    @if (editor.editable()) {
+      <button
+        type="button"
+        class="btn-icono -my-1 ml-auto size-9"
+        aria-haspopup="menu"
+        [attr.aria-label]="'Acciones del ítem ' + n()"
+        (click)="menu($event)">
+        <app-icono n="puntos" [tam]="16" />
+      </button>
+    }
+  </div>
+
+  @if (editor.editable()) {
+    <div class="mt-2.5 grid gap-2 max-sm:gap-5">
+      @for (c of item().condiciones; track c.id; let primera = $first) {
+        <app-condicion-regla
+          [condicion]="c"
+          [union]="item().union"
+          [primera]="primera"
+          [unica]="item().condiciones.length === 1"
+          [error]="editor.revision().condiciones[c.id] ?? ''"
+          [corrigiendo]="corrigiendo() === c.id"
+          (corrigiendoChange)="corrigiendo.set($event ? c.id : null)"
+          (cambio)="cambiarCondicion(c.id, $event)"
+          (alternar)="alternarUnion()"
+          (quitar)="quitarCondicion(c.id)" />
+      }
+    </div>
+    <button type="button" class="btn-fantasma btn-sm mt-1.5 ml-9 !text-marca-700" (click)="agregarCondicion()">
+      <app-icono n="mas" [tam]="15" /> Condición
+    </button>
+    <div class="mt-2 grid items-center gap-x-3 gap-y-2 border-t border-linea pt-3 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+      <span class="text-[13px] font-semibold whitespace-nowrap text-tenue">Toma el valor</span>
+      <app-toma-regla [toma]="item()" [item]="item().id" [etiqueta]="'Valor que toma el ítem ' + n()" />
+      <label class="text-[13px] font-semibold text-tenue" [for]="item().id + '-m'">Y le dice</label>
+      <input
+        #mensaje
+        class="campo"
+        maxlength="160"
+        autocomplete="off"
+        placeholder="Mensaje para la persona (opcional)"
+        [id]="item().id + '-m'"
+        [value]="item().mensaje ?? ''"
+        (input)="editor.cambiarItem(item().id, { mensaje: mensaje.value || undefined })" />
+    </div>
+    @if (error().startsWith('Pide lo mismo') || error().startsWith('Esa')) {
+      <p class="error-campo">{{ error() }}</p>
+    }
+  } @else {
+    <p class="mt-2 leading-relaxed">
+      <span class="text-tenue">Si</span>
+      @for (t of textos(); track $index; let ultimo = $last) {
+        {{ t }}
+        @if (!ultimo) {
+          <b class="text-marca-700">{{ item().union }}</b>
+        }
+      }
+    </p>
+    <p class="mt-2.5 flex items-center gap-2 border-t border-linea pt-2.5">
+      <span class="text-tenue">Toma el valor</span> <b>{{ toma() }}</b>
+    </p>
+    @if (item().mensaje) {
+      <p class="mt-1 text-[13px] text-tinta-2">{{ item().mensaje }}</p>
+    }
+  }
+</div>

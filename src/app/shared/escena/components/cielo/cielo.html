@@ -1,0 +1,144 @@
+@for (m of MOMENTOS; track m) {
+  <div class="cielo-fondo" [class]="m" [class.activo]="m === momento()"></div>
+}
+
+@if (oscuro()) {
+  <div class="estrellas">
+    <div class="constelacion">
+      <svg focusable="false">
+        @for (e of fijas; track $index) {
+          <circle [attr.cx]="e.x + '%'" [attr.cy]="e.y + '%'" [attr.r]="e.r" [attr.opacity]="e.o" fill="#fff" />
+        }
+      </svg>
+      @for (e of vivas; track $index) {
+        <svg
+          class="estrella"
+          viewBox="0 0 20 20"
+          focusable="false"
+          [style.left.%]="e.x"
+          [style.top.%]="e.y"
+          [style.width.px]="e.t"
+          [style.animation-delay]="e.d + 's'"
+          [style.animation-duration]="e.s + 's'">
+          <path d="M10 0 Q10.8 9.2 20 10 Q10.8 10.8 10 20 Q9.2 10.8 0 10 Q9.2 9.2 10 0Z" />
+        </svg>
+      }
+    </div>
+    <i class="fugaz"></i>
+    <i class="fugaz dos"></i>
+    <i class="fugaz tres"></i>
+    @if (rafaga()) {
+      @for (f of fugaces; track $index) {
+        <i class="fugaz rapida" [style.left.%]="f.x" [style.top.%]="f.y" [style.animation-delay]="f.d + 's'"></i>
+      }
+    }
+  </div>
+  <svg class="astro luna" viewBox="0 0 120 120" focusable="false" (click)="tocarLuna()">
+    <defs>
+      <radialGradient id="luz-luna">
+        <stop offset=".45" stop-color="#fff6d8" stop-opacity=".5" />
+        <stop offset="1" stop-color="#fff6d8" stop-opacity="0" />
+      </radialGradient>
+      <mask id="creciente">
+        <rect width="120" height="120" fill="#fff" />
+        @if (momento() === 'madrugada') {
+          <circle cx="76" cy="50" r="27" fill="#000" />
+        }
+      </mask>
+    </defs>
+    <circle
+      class="halo"
+      [attr.cx]="momento() === 'madrugada' ? 52 : 60"
+      [attr.cy]="momento() === 'madrugada' ? 66 : 60"
+      r="60"
+      fill="url(#luz-luna)" />
+    @if (momento() === 'madrugada') {
+      <circle cx="60" cy="60" r="31.5" class="lado-oscuro" />
+    }
+    <g mask="url(#creciente)">
+      <circle cx="60" cy="60" r="32" fill="#fdf3cf" />
+      <circle cx="50" cy="50" r="6.5" fill="#efe0ae" />
+      <circle cx="70" cy="66" r="8.5" fill="#efe0ae" />
+      <circle cx="50" cy="74" r="4" fill="#efe0ae" />
+      <circle cx="71" cy="44" r="3.2" fill="#efe0ae" />
+    </g>
+  </svg>
+} @else {
+  <svg #sol class="astro sol" viewBox="0 0 160 160" focusable="false" (click)="tocarSol(sol)">
+    <defs>
+      <radialGradient id="luz-sol">
+        <stop offset=".35" stop-color="#fff3c2" stop-opacity=".95" />
+        <stop offset="1" stop-color="#fff3c2" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+    <circle class="halo" cx="80" cy="80" r="80" fill="url(#luz-sol)" />
+    <g class="rayos">
+      @for (r of rayos; track r) {
+        <rect x="77" y="20" width="6" [attr.height]="r % 60 ? 12 : 18" rx="3" [attr.transform]="'rotate(' + r + ' 80 80)'" />
+      }
+    </g>
+    <circle class="disco" cx="80" cy="80" r="34" />
+    <g class="carita">
+      <circle cx="69" cy="76" r="3.4" fill="#7a4a12" />
+      <circle cx="91" cy="76" r="3.4" fill="#7a4a12" />
+      <path d="M67 86 Q80 101 93 86" fill="none" stroke="#7a4a12" stroke-width="3.4" stroke-linecap="round" />
+      <circle cx="61" cy="86" r="4.5" fill="#ff8f55" opacity=".5" />
+      <circle cx="99" cy="86" r="4.5" fill="#ff8f55" opacity=".5" />
+    </g>
+  </svg>
+}
+<div class="velo"></div>
+@if (arcoiris()) {
+  <svg class="arcoiris" viewBox="0 0 400 200" focusable="false">
+    @for (c of colores; track c; let i = $index) {
+      <path
+        [attr.d]="'M' + (12 + i * 9) + ' 200 A' + (188 - i * 9) + ' ' + (188 - i * 9) + ' 0 0 1 ' + (388 - i * 9) + ' 200'"
+        fill="none"
+        [attr.stroke]="c"
+        stroke-width="9.5"
+        pathLength="1" />
+    }
+  </svg>
+}
+
+@for (n of nubes; track $index) {
+  <div
+    #nube
+    class="nube"
+    [class.lejana]="n.lejana"
+    [class.baja]="n.y > 15"
+    [style.--y.rem]="n.y"
+    [style.--x.%]="n.x * 100"
+    [style.--ancho.rem]="n.w"
+    [style.animation-duration]="n.s + 's'"
+    [style.animation-delay]="-n.s * n.x + 's'">
+    <svg #dibujo viewBox="0 0 200 80" focusable="false" (click)="tocarNube(nube, dibujo)">
+      <path d="M36 78 Q4 78 6 56 Q8 38 30 40 Q34 14 64 16 Q78 0 102 8 Q122 14 124 32 Q146 22 160 38 Q194 36 194 60 Q194 78 166 78Z" />
+    </svg>
+    <i></i>
+    <i></i>
+    <i></i>
+    <i></i>
+    <i></i>
+    <i></i>
+  </div>
+}
+
+@if (!oscuro()) {
+  @for (b of bandadas; track $index) {
+    <div class="bandada" [style.animation-duration]="b.s + 's'" [style.animation-delay]="b.d + 's'">
+      @for (a of b.aves; track $index) {
+        <svg
+          class="ave"
+          viewBox="0 0 40 20"
+          focusable="false"
+          [style.left.px]="a.x"
+          [style.top.px]="a.y"
+          [style.width.px]="a.t"
+          [style.animation-delay]="-a.x / 90 + 's'">
+          <path d="M2 5 Q12 1 20 13 Q28 1 38 5 Q28 6 20 17 Q12 6 2 5Z" />
+        </svg>
+      }
+    </div>
+  }
+}

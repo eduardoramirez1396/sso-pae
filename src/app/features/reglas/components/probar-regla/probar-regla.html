@@ -1,0 +1,142 @@
+<section class="tarjeta overflow-hidden">
+  <div class="flex items-center gap-2 px-4 py-3">
+    <h2 class="seccion-titulo flex-1">Probar</h2>
+    @if (conCasos() && datos().length) {
+      <button type="button" class="btn btn-sm" (click)="agregar()"><app-icono n="mas" [tam]="15" /> Agregar caso</button>
+    }
+  </div>
+
+  @if (!conCasos()) {
+    <p class="border-t border-linea px-4 py-3.5 text-tinta-2">
+      @if (valorUnico()) {
+        Todos reciben <b class="text-tinta">{{ valorUnico() }}</b>.
+      } @else {
+        Escribe el valor para probarla.
+      }
+    </p>
+  } @else if (!datos().length) {
+    <p class="border-t border-linea px-4 py-3.5 text-tenue">Elige los datos de la regla para probarla.</p>
+  } @else {
+    @if (situaciones().length) {
+      <div class="flex flex-wrap items-center gap-1.5 border-t border-linea bg-sky-50/60 px-4 py-2.5" role="group" aria-label="Situación">
+        <app-icono n="lluvia" [tam]="17" class="mr-0.5 text-sky-700" />
+        @for (s of situaciones(); track s) {
+          <button
+            type="button"
+            class="chip-filtro"
+            [class.activo]="situacion() === s"
+            [attr.aria-pressed]="situacion() === s"
+            (click)="situacion.set(s)">
+            {{ s }}
+          </button>
+        }
+      </div>
+    }
+    <ul class="border-t border-linea">
+      @for (x of casos(); track x.caso.id) {
+        @let esAbierto = abierto()?.caso?.id === x.caso.id;
+        <li class="border-b border-linea last:border-0">
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 px-4 py-3 text-left hover:bg-slate-50"
+            [attr.aria-expanded]="esAbierto"
+            (click)="abrir(x.caso.id)">
+            <b class="min-w-0 flex-1 truncate font-medium">{{ x.caso.nombre }}</b>
+            @if (x.antes) {
+              <span class="text-[12px] text-tenue line-through">{{ x.antes }}</span>
+            }
+            <span class="num i-neutra" [class]="x.r.valor ? '!border-slate-300 !bg-white !font-semibold !text-tinta' : ''">{{
+              x.texto
+            }}</span>
+            <app-icono n="chevron-abajo" [tam]="15" class="text-tenue transition-transform duration-300" [class.rotate-180]="esAbierto" />
+          </button>
+          @if (esAbierto) {
+            <div class="animar-aparecer px-4 pb-4">
+              <div class="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                <div class="col-span-2">
+                  <label class="etiqueta" [for]="'caso-' + x.caso.id">Nombre del caso</label>
+                  <div class="flex gap-1">
+                    <input
+                      #nombre
+                      class="campo"
+                      maxlength="40"
+                      autocomplete="off"
+                      [id]="'caso-' + x.caso.id"
+                      [value]="x.caso.nombre"
+                      (change)="nombrar(x.caso, nombre.value)" />
+                    <button type="button" class="btn-icono" aria-label="Quitar el caso" title="Quitar el caso" (click)="quitar(x.caso.id)">
+                      <app-icono n="papelera" [tam]="16" />
+                    </button>
+                  </div>
+                </div>
+                @for (d of datos(); track d.id) {
+                  <div class="min-w-0">
+                    <span class="etiqueta truncate">{{ d.nombre }}</span>
+                    <app-campo-valor
+                      [def]="d"
+                      [etiqueta]="d.nombre + ' de ' + x.caso.nombre"
+                      [valor]="x.caso.datos[d.id] ?? ''"
+                      (valorChange)="llenar(x.caso, d.id, $event)" />
+                  </div>
+                }
+              </div>
+              <div class="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 text-[13px] text-tinta-2" aria-live="polite">
+                <b class="num text-tinta">{{ titulo(x.r, x.texto) }}</b>
+                @if (x.r.mensaje) {
+                  <p>{{ x.r.mensaje }}</p>
+                }
+                @for (i of razones(); track i.n) {
+                  @for (c of i.condiciones; track $index) {
+                    <p class="flex gap-1.5">
+                      <app-icono
+                        [n]="c.cumple ? 'check' : 'x'"
+                        [tam]="14"
+                        class="mt-[3px]"
+                        [class]="c.cumple ? 'text-emerald-700' : 'text-slate-400'" />
+                      <span
+                        >{{ x.r.item ? '' : 'Ítem ' + i.n + ': ' }}{{ c.texto }}
+                        @if (!c.cumple) {
+                          <span class="text-tenue">({{ c.trae }})</span>
+                        }
+                      </span>
+                    </p>
+                  }
+                }
+                @if (x.r.intermedios.length) {
+                  <dl class="grid gap-1 border-t border-linea pt-2">
+                    @for (m of x.r.intermedios; track m.id) {
+                      <div class="flex items-baseline gap-2">
+                        <dt class="min-w-0 flex-1">
+                          {{ m.nombre }}
+                          @if (m.regla) {
+                            <a class="enlace text-[12px]" [routerLink]="['/reglas', m.regla]">{{ m.regla }}</a>
+                          }
+                        </dt>
+                        <dd class="num font-semibold">{{ m.texto }}</dd>
+                      </div>
+                    }
+                  </dl>
+                }
+              </div>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="px-4 py-3.5 text-tenue">Agrega un caso y mira qué valor toma.</li>
+      }
+    </ul>
+  }
+</section>
+
+<details class="tarjeta group">
+  <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[13.5px] font-medium text-tinta-2">
+    <app-icono n="servidor" [tam]="16" /> Cómo la consulta otro sistema
+    <app-icono n="chevron-abajo" [tam]="15" class="ml-auto text-tenue transition-transform group-open:rotate-180" />
+  </summary>
+  <div class="border-t border-linea p-4 text-[12.5px]">
+    <code class="block font-semibold break-all">{{ api().ruta }}</code>
+    <pre class="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-3">{{ api().pedido }}</pre>
+    <p class="mt-3 text-tenue">Responde</p>
+    <pre class="mt-1 overflow-x-auto rounded-lg bg-slate-50 p-3">{{ api().respuesta }}</pre>
+  </div>
+</details>

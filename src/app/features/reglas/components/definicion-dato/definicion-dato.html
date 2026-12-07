@@ -1,0 +1,59 @@
+<div class="grid gap-3 sm:grid-cols-[minmax(9rem,1fr)_auto]">
+  <div>
+    <label class="etiqueta requerido" [for]="uid + '-nombre'">{{ titulo() }}</label>
+    <input
+      #cajaNombre
+      class="campo"
+      maxlength="50"
+      autocomplete="off"
+      [id]="uid + '-nombre'"
+      [placeholder]="ejemplo()"
+      [value]="def().nombre"
+      (input)="cambiar({ nombre: cajaNombre.value })" />
+  </div>
+  <div>
+    <span class="etiqueta" [id]="uid + '-tipo'">Tipo</span>
+    <div class="flex gap-1 max-sm:flex-wrap" role="group" [attr.aria-labelledby]="uid + '-tipo'">
+      @for (t of TIPOS; track t.id) {
+        <button
+          type="button"
+          class="chip-filtro !min-h-10 !px-2.5"
+          [class.activo]="def().tipo === t.id"
+          [attr.aria-pressed]="def().tipo === t.id"
+          [title]="t.ejemplo"
+          (click)="tipo(t.id)">
+          {{ t.t }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (def().tipo === 'numero') {
+    <div class="animar-aparecer">
+      <label class="etiqueta" [for]="uid + '-unidad'">Se mide en</label>
+      <input
+        #cajaUnidad
+        class="campo"
+        maxlength="15"
+        autocomplete="off"
+        placeholder="años, intentos, soles"
+        [id]="uid + '-unidad'"
+        [value]="def().unidad ?? ''"
+        (input)="cambiar({ unidad: cajaUnidad.value })" />
+    </div>
+  }
+  @if (def().tipo === 'lista') {
+    <div class="animar-aparecer sm:col-span-2">
+      <label class="etiqueta requerido" [for]="uid + '-opciones'">Opciones</label>
+      <app-selector
+        [idCampo]="uid + '-opciones'"
+        [opciones]="[]"
+        [multiple]="true"
+        crear="opción"
+        verboCrear="Agregar"
+        [minimoCrear]="1"
+        placeholder="Escribe una opción y pulsa Enter"
+        [valores]="def().opciones ?? []"
+        (valoresChange)="cambiar({ opciones: $event })" />
+    </div>
+  }
+</div>

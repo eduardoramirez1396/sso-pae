@@ -1,0 +1,18 @@
+.manga {
+  fill: none;
+  stroke-width: 14;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.saludo {
+  transform-origin: 34px -24px;
+  animation: saludo 1.9s ease-in-out infinite alternate;
+}
+@keyframes saludo {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
+}

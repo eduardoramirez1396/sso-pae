@@ -1,0 +1,21 @@
+export type Operacion = 'mas' | 'menos' | 'por' | 'entre' | 'porciento' | 'tope' | 'minimo' | 'dias' | 'anios';
+
+// Un dato (o el resultado de otra fórmula o regla) o un número escrito.
+export interface Operando {
+  dato: string;
+  numero: string;
+}
+
+export interface PasoFormula extends Operando {
+  id: string;
+  op: Operacion;
+}
+
+// Se calcula de arriba hacia abajo. En el primer paso la operación no cuenta: es con lo que empieza.
+export interface Formula {
+  id: string;
+  nombre: string;
+  unidad: string;
+  decimales: number;
+  pasos: PasoFormula[];
+}

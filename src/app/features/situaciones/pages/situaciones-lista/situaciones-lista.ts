@@ -1,0 +1,77 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { InterfazService } from '@core/interfaz/interfaz.service';
+import { SesionService } from '@features/ingreso/services/sesion.service';
+import { ReglasService } from '@features/reglas/services/reglas.service';
+import { Encabezado } from '@shared/ui/encabezado/encabezado';
+import { Icono } from '@shared/ui/icono/icono';
+import { SituacionesService } from '../../services/situaciones.service';
+import { enCurso, estadoActivacion, ESTADOS, textoAmbitos, textoPeriodo } from '../../utils/situacion.util';
+
+@Component({
+  selector: 'app-situaciones-lista',
+  imports: [Encabezado, Icono, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-encabezado titulo="Situaciones">
+      @if (puedeCrear()) {
+        <a class="btn-primario" routerLink="/situaciones/nueva"><app-icono n="mas" [tam]="16" /> Nueva situación</a>
+      }
+    </app-encabezado>
+    <p class="mt-1 text-tinta-2">Cambian varias reglas a la vez por un tiempo. Al terminar, todo vuelve a lo normal.</p>
+
+    <div class="escalonar mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      @for (s of lista(); track s.id) {
+        <a
+          class="tarjeta tarjeta-cuerpo group flex flex-col hover:border-marca-300"
+          [class.!border-sky-300]="s.activa"
+          [class.!bg-sky-50]="s.activa"
+          [routerLink]="['/situaciones', s.id]">
+          <span class="flex items-center gap-3">
+            <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800"
+              ><app-icono n="lluvia" [tam]="22"
+            /></span>
+            <b class="min-w-0 flex-1 text-[15.5px]">{{ s.nombre }}</b>
+            <app-icono n="chevron-der" [tam]="16" class="text-tenue transition-transform group-hover:translate-x-0.5" />
+          </span>
+          <span class="mt-2.5 block flex-1 text-[13px] text-tinta-2">{{ s.descripcion }}</span>
+          @if (s.donde) {
+            <span class="mt-2 block text-[13px]">{{ s.donde }}</span>
+          }
+          <span class="mt-3 flex items-center gap-2 text-[13px]">
+            <span class="flex-1 font-medium">Cambia {{ s.reglas }} {{ s.reglas === 1 ? 'regla' : 'reglas' }}</span>
+            <span [class]="'i-' + s.estado.tono">{{ s.estado.t }}</span>
+          </span>
+        </a>
+      } @empty {
+        <p class="tarjeta tarjeta-cuerpo py-10 text-center text-tenue sm:col-span-2 xl:col-span-3">Todavía no hay situaciones.</p>
+      }
+    </div>
+  `,
+})
+export class SituacionesLista {
+  private readonly situacionesService = inject(SituacionesService);
+  private readonly reglasService = inject(ReglasService);
+  private readonly sesionService = inject(SesionService);
+
+  protected readonly puedeCrear = computed(() => this.sesionService.puede('REG/REG/MOD'));
+  protected readonly lista = computed(() => {
+    const hoy = this.situacionesService.hoy();
+    return this.situacionesService.lista().map((s) => {
+      const a = enCurso(s, hoy);
+      return {
+        id: s.id,
+        nombre: s.nombre,
+        descripcion: s.descripcion,
+        reglas: this.reglasService.cambianCon(s.nombre).length,
+        activa: !!a && estadoActivacion(a, hoy) === 'activa',
+        donde: a ? `En ${textoAmbitos(a)}. ${textoPeriodo(a)}.` : '',
+        estado: a ? ESTADOS[estadoActivacion(a, hoy)] : ({ t: 'Sin activar', tono: 'neutra' } as const),
+      };
+    });
+  });
+
+  constructor() {
+    inject(InterfazService).fijar('Situaciones', []);
+  }
+}

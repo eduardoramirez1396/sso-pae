@@ -1,0 +1,111 @@
+import { Routes } from '@angular/router';
+import { conPermiso } from '@features/ingreso/guards/con-permiso.guard';
+import { conSesion } from '@features/ingreso/guards/con-sesion.guard';
+
+export const routes: Routes = [
+  {
+    path: 'ingreso',
+    title: 'Ingresar · Motor de reglas',
+    loadComponent: () => import('@features/ingreso/pages/ingreso/ingreso').then((m) => m.Ingreso),
+  },
+  {
+    path: 'salida',
+    title: 'Sesión cerrada · Motor de reglas',
+    data: { salio: true },
+    loadComponent: () => import('@features/ingreso/pages/ingreso/ingreso').then((m) => m.Ingreso),
+  },
+  {
+    path: '',
+    canActivate: [conSesion],
+    loadComponent: () => import('@layout/marco/marco').then((m) => m.Marco),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'procesos' },
+      {
+        path: 'procesos',
+        loadComponent: () => import('@features/procesos/pages/procesos-lista/procesos-lista').then((m) => m.ProcesosLista),
+      },
+      {
+        path: 'procesos/nuevo',
+        canActivate: [conPermiso('REG/PRO/REG')],
+        loadComponent: () => import('@features/procesos/pages/proceso-formulario/proceso-formulario').then((m) => m.ProcesoFormulario),
+      },
+      {
+        path: 'procesos/:proceso/editar',
+        canActivate: [conPermiso('REG/PRO/MOD')],
+        loadComponent: () => import('@features/procesos/pages/proceso-formulario/proceso-formulario').then((m) => m.ProcesoFormulario),
+      },
+      {
+        path: 'procesos/:proceso',
+        loadComponent: () => import('@features/procesos/pages/proceso-detalle/proceso-detalle').then((m) => m.ProcesoDetalle),
+      },
+      {
+        path: 'procesos/:proceso/nueva-regla',
+        canActivate: [conPermiso('REG/REG/REG')],
+        loadComponent: () => import('@features/reglas/pages/regla-nueva/regla-nueva').then((m) => m.ReglaNueva),
+      },
+      {
+        path: 'reglas/:codigo',
+        loadComponent: () => import('@features/reglas/pages/regla-detalle/regla-detalle').then((m) => m.ReglaDetalle),
+      },
+      {
+        path: 'reglas/:codigo/:paso',
+        loadComponent: () => import('@features/reglas/pages/regla-paso/regla-paso').then((m) => m.ReglaPaso),
+      },
+      {
+        path: 'situaciones',
+        loadComponent: () => import('@features/situaciones/pages/situaciones-lista/situaciones-lista').then((m) => m.SituacionesLista),
+      },
+      {
+        path: 'situaciones/nueva',
+        canActivate: [conPermiso('REG/REG/MOD')],
+        loadComponent: () =>
+          import('@features/situaciones/pages/situacion-formulario/situacion-formulario').then((m) => m.SituacionFormulario),
+      },
+      {
+        path: 'situaciones/:id/editar',
+        canActivate: [conPermiso('REG/REG/MOD')],
+        loadComponent: () =>
+          import('@features/situaciones/pages/situacion-formulario/situacion-formulario').then((m) => m.SituacionFormulario),
+      },
+      {
+        path: 'situaciones/:id/activar',
+        canActivate: [conPermiso('REG/REG/PUB')],
+        loadComponent: () => import('@features/situaciones/pages/situacion-activar/situacion-activar').then((m) => m.SituacionActivar),
+      },
+      {
+        path: 'situaciones/:id/terminar',
+        canActivate: [conPermiso('REG/REG/PUB')],
+        data: { termina: true },
+        loadComponent: () => import('@features/situaciones/pages/situacion-activar/situacion-activar').then((m) => m.SituacionActivar),
+      },
+      {
+        path: 'situaciones/:id',
+        loadComponent: () => import('@features/situaciones/pages/situacion-detalle/situacion-detalle').then((m) => m.SituacionDetalle),
+      },
+      {
+        path: 'datos',
+        loadComponent: () => import('@features/reglas/pages/datos-lista/datos-lista').then((m) => m.DatosLista),
+      },
+      {
+        path: 'datos/nuevo',
+        canActivate: [conPermiso('REG/REG/MOD')],
+        loadComponent: () => import('@features/reglas/pages/dato-formulario/dato-formulario').then((m) => m.DatoFormulario),
+      },
+      {
+        path: 'datos/:id',
+        loadComponent: () => import('@features/reglas/pages/dato-formulario/dato-formulario').then((m) => m.DatoFormulario),
+      },
+      {
+        path: 'por-aprobar',
+        canActivate: [conPermiso('REG/REG/APR', 'REG/REG/PUB')],
+        loadComponent: () => import('@features/reglas/pages/por-aprobar/por-aprobar').then((m) => m.PorAprobar),
+      },
+      {
+        path: 'bitacora',
+        canActivate: [conPermiso('AUD/BIT/CON')],
+        loadComponent: () => import('@features/bitacora/pages/bitacora/bitacora').then((m) => m.Bitacora),
+      },
+    ],
+  },
+  { path: '**', redirectTo: 'procesos' },
+];

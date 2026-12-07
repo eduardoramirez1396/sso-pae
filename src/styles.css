@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+@import './styles/tema.css';
+@import './styles/base.css';
+@import './styles/botones.css';
+@import './styles/formularios.css';
+@import './styles/navegacion.css';
+@import './styles/superficies.css';
+@import './styles/movimiento.css';
+@import './styles/carga.css';
+@import './styles/escena/escena.css';
+@import './styles/escena/personajes.css';
+@import './styles/escena/cielo.css';
+@import './styles/escena/fondo-consola.css';
+@import './styles/escena/momentos.css';
+@import './styles/disposicion.css';
+@import './styles/marco.css';
+@import './styles/asistente.css';
+@import './styles/sugerencias.css';
+@import './styles/linea-tiempo.css';
+@import './styles/accesibilidad.css';
+
+@source './app';

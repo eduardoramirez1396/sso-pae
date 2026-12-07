@@ -1,0 +1,82 @@
+@if (actual(); as s) {
+  <app-encabezado [titulo]="s.nombre">
+    @if (edita()) {
+      <a class="btn" [routerLink]="['/situaciones', s.id, 'editar']"><app-icono n="lapiz" [tam]="15" /> Editar</a>
+    }
+    @if (activa()) {
+      @if (curso()) {
+        <a class="btn-primario" [routerLink]="['/situaciones', s.id, 'terminar']"><app-icono n="check" [tam]="16" /> Terminar</a>
+      } @else {
+        <a class="btn-primario" [routerLink]="['/situaciones', s.id, 'activar']"><app-icono n="play" [tam]="16" /> Activar</a>
+      }
+    }
+  </app-encabezado>
+  <p class="mt-1 text-tinta-2">{{ s.descripcion }}</p>
+
+  @if (curso(); as c) {
+    <div class="mt-4 flex items-center gap-3 rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sky-950">
+      <app-icono n="lluvia" [tam]="22" class="text-sky-700" />
+      <span
+        ><b>{{ c.estado === 'activa' ? 'Activa' : 'Programada' }} en {{ c.donde }}</b
+        ><small class="block text-[13px]">{{ c.cuando }}. {{ c.a.sustento }}</small></span
+      >
+    </div>
+  }
+
+  <div class="mt-4 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
+    <section>
+      <h2 class="seccion-titulo mb-2">Lo que cambia</h2>
+      <ul class="grid gap-3">
+        @for (r of reglas(); track r.codigo) {
+          <li class="tarjeta tarjeta-cuerpo">
+            <div class="flex flex-wrap items-center gap-2">
+              <a class="enlace" [routerLink]="['/reglas', r.codigo]">{{ r.nombre }}</a>
+              <small class="text-tenue">{{ r.codigo }}</small>
+              @if (!r.publicada) {
+                <span class="i-aviso ml-auto">Sin publicar</span>
+              }
+            </div>
+            @for (i of r.items; track i.id) {
+              <p class="mt-2 flex items-baseline gap-2 text-[13.5px]">
+                <span class="min-w-0 flex-1 text-tinta-2">{{ i.si ? 'Si ' + i.si : 'En todos los casos' }}</span>
+                <span class="i-info !whitespace-normal">{{ r.salida }}: {{ i.toma }}</span>
+              </p>
+            }
+          </li>
+        } @empty {
+          <li class="tarjeta tarjeta-cuerpo py-8 text-center text-tenue">
+            Ninguna regla la prevé todavía. En la regla, agrega un ítem con la condición Situación es {{ s.nombre }}.
+          </li>
+        }
+      </ul>
+      @if (tambien().length) {
+        <p class="tarjeta tarjeta-cuerpo mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span class="text-tinta-2">También cambian, porque usan estas reglas:</span>
+          @for (r of tambien(); track r.codigo) {
+            <a class="enlace" [routerLink]="['/reglas', r.codigo]">{{ r.nombre }}</a>
+          }
+        </p>
+      }
+    </section>
+    <section>
+      <h2 class="seccion-titulo mb-2">Historial</h2>
+      <ol class="grid gap-3">
+        @for (h of historial(); track h.id) {
+          <li class="tarjeta tarjeta-cuerpo">
+            <p class="flex items-center gap-2">
+              <b class="flex-1">{{ h.donde }}</b><span [class]="'i-' + h.estado.tono">{{ h.estado.t }}</span>
+            </p>
+            <p class="mt-1 text-[13px] text-tinta-2">{{ h.cuando }}</p>
+            <p class="mt-1 text-[13px]">{{ h.sustento }}</p>
+            <p class="mt-2 text-[12.5px] text-tenue">{{ h.quien }}</p>
+            @if (h.fin) {
+              <p class="text-[12.5px] text-tenue">{{ h.fin }}</p>
+            }
+          </li>
+        } @empty {
+          <li class="tarjeta tarjeta-cuerpo py-8 text-center text-tenue">Nunca se activó.</li>
+        }
+      </ol>
+    </section>
+  </div>
+}

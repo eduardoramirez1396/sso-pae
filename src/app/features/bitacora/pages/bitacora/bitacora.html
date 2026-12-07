@@ -1,0 +1,27 @@
+<app-encabezado titulo="Bitácora" />
+<app-tabla
+  class="mt-4 block"
+  [filas]="eventos()"
+  [columnas]="columnas"
+  [idFila]="idFila"
+  buscador="Buscar"
+  [exportar]="exportable()"
+  vacio="No hay movimientos con ese filtro."
+  (abrir)="abrir($event)">
+  <ng-container ngProjectAs="[filtros]">
+    <app-selector
+      class="w-52 max-sm:w-full"
+      [compacto]="true"
+      [opciones]="acciones"
+      placeholder="Todas las acciones"
+      etiqueta="Filtrar por acción"
+      [(valor)]="accion" />
+    <app-selector
+      class="w-52 max-sm:hidden"
+      [compacto]="true"
+      [opciones]="personas()"
+      placeholder="Todas las personas"
+      etiqueta="Filtrar por persona"
+      [(valor)]="persona" />
+  </ng-container>
+</app-tabla>

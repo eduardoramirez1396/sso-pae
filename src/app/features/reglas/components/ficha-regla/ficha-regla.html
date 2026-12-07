@@ -1,0 +1,126 @@
+@if (editor.editable()) {
+  <div class="grid items-start gap-3 lg:grid-cols-2">
+    <section class="tarjeta tarjeta-cuerpo grid gap-3">
+      <div>
+        <label class="etiqueta requerido" for="f-nombre">Nombre</label>
+        <input
+          #nombre
+          id="f-nombre"
+          class="campo"
+          maxlength="80"
+          autocomplete="off"
+          [value]="c().nombre"
+          [attr.aria-invalid]="!!editor.errorNombre()"
+          (input)="editor.cambiar({ nombre: nombre.value })" />
+        <p class="error-campo" aria-live="polite">{{ editor.errorNombre() }}</p>
+      </div>
+      <div>
+        <label class="etiqueta" for="f-descripcion">Descripción</label>
+        <input
+          #descripcion
+          id="f-descripcion"
+          class="campo"
+          maxlength="160"
+          autocomplete="off"
+          [value]="c().descripcion"
+          (input)="editor.cambiar({ descripcion: descripcion.value })" />
+      </div>
+      <div>
+        <label class="etiqueta requerido" for="f-sistema">Sistema que la usa</label>
+        <app-selector
+          idCampo="f-sistema"
+          [multiple]="true"
+          [opciones]="catalogosService.sistemas()"
+          placeholder="Elige uno o varios"
+          [valores]="c().sistemas"
+          (valoresChange)="editor.cambiar({ sistemas: $event })" />
+      </div>
+      <div>
+        <label class="etiqueta" for="f-categoria">Categoría</label>
+        <app-selector
+          idCampo="f-categoria"
+          [opciones]="categorias()"
+          crear="categoría"
+          placeholder="Elige o escribe una"
+          [valor]="c().categoria"
+          (valorChange)="editor.cambiar({ categoria: $event })" />
+      </div>
+    </section>
+    <section class="tarjeta tarjeta-cuerpo grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="etiqueta" for="f-desde">Rige desde</label>
+        <app-fecha
+          idCampo="f-desde"
+          placeholder="Al publicar"
+          [min]="reglasService.hoy()"
+          [valor]="c().desde"
+          (valorChange)="editor.cambiar({ desde: $event })" />
+      </div>
+      <div>
+        <label class="etiqueta" for="f-hasta">Hasta</label>
+        <app-fecha
+          idCampo="f-hasta"
+          placeholder="Sin fecha de fin"
+          [min]="c().desde || reglasService.hoy()"
+          [invalido]="!!editor.revision().hasta"
+          [valor]="c().hasta"
+          (valorChange)="editor.cambiar({ hasta: $event })" />
+        <p class="error-campo" aria-live="polite">{{ editor.revision().hasta }}</p>
+      </div>
+      <div>
+        <label class="etiqueta requerido" for="f-ambito">Ámbito</label>
+        <app-selector
+          idCampo="f-ambito"
+          [requerido]="true"
+          [opciones]="catalogosService.ambitos()"
+          placeholder="Dónde se aplica"
+          [valor]="c().ambito"
+          (valorChange)="editor.cambiar({ ambito: $event })" />
+      </div>
+      <div>
+        <label class="etiqueta requerido" for="f-dueno">Dueño</label>
+        <app-selector
+          idCampo="f-dueno"
+          [requerido]="true"
+          [opciones]="catalogosService.unidades()"
+          placeholder="Unidad responsable"
+          [valor]="c().dueno"
+          (valorChange)="editor.cambiar({ dueno: $event })" />
+      </div>
+      <div class="sm:col-span-2">
+        <label class="etiqueta requerido" for="f-sustento">Sustento normativo</label>
+        <textarea
+          #sustento
+          id="f-sustento"
+          rows="2"
+          class="campo !h-auto py-2"
+          maxlength="300"
+          placeholder="Norma o documento que la respalda"
+          [value]="c().sustento"
+          (input)="editor.cambiar({ sustento: sustento.value })"></textarea>
+      </div>
+      @if (editor.version()!.n > 1) {
+        <div class="sm:col-span-2">
+          <label class="etiqueta requerido" for="f-cambio">Qué cambia en esta versión</label>
+          <textarea
+            #cambio
+            id="f-cambio"
+            rows="2"
+            class="campo !h-auto py-2"
+            maxlength="300"
+            [value]="editor.cambio()"
+            (input)="editor.cambiarMotivo(cambio.value)"></textarea>
+        </div>
+      }
+    </section>
+  </div>
+} @else {
+  <dl class="tarjeta divide-y divide-linea">
+    @for (x of lectura(); track x.t) {
+      <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[160px_minmax(0,1fr)]">
+        <dt class="text-tenue">{{ x.t }}</dt>
+        <dd>{{ x.v || '—' }}</dd>
+      </div>
+    }
+  </dl>
+}

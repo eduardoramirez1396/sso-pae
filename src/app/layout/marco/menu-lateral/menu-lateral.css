@@ -1,0 +1,73 @@
+.panel-menu {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 264px;
+  overflow: hidden;
+  transition:
+    width 0.34s cubic-bezier(0.22, 0.8, 0.24, 1),
+    box-shadow 0.34s ease;
+}
+.panel-menu.plegado {
+  width: 72px;
+}
+.panel-menu.flotando {
+  box-shadow: 0 24px 60px -16px rgb(15 23 42 / 0.28);
+}
+.texto-menu,
+.panel-menu .paso-nav,
+.titulo-grupo {
+  transition:
+    opacity 0.22s ease 0.1s,
+    color 0.22s ease 0.1s;
+}
+.logo-menu img {
+  transition: height 0.34s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.plegado .logo-menu img {
+  height: 28px;
+}
+.plegado .texto-menu,
+.plegado .paso-nav {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.titulo-grupo {
+  position: relative;
+  white-space: nowrap;
+}
+.plegado .titulo-grupo {
+  color: transparent;
+  transition-delay: 0s;
+}
+.titulo-grupo::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  height: 1px;
+  background: var(--color-linea);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.plegado .titulo-grupo::after {
+  opacity: 1;
+}
+.plegado .contador-nav {
+  position: absolute;
+  left: 28px;
+  top: 2px;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  font-size: 9.5px;
+  box-shadow: 0 0 0 2px #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-menu,
+  .texto-menu,
+  .titulo-grupo,
+  .logo-menu img {
+    transition: none;
+  }
+}

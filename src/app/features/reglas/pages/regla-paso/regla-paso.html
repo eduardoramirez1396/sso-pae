@@ -1,0 +1,43 @@
+@if (regla() && def(); as d) {
+  <app-encabezado [titulo]="d.titulo" />
+  <p class="mt-1 text-tinta-2">{{ version().contenido.nombre }} · versión {{ version().n }}</p>
+
+  <form class="mt-4 grid max-w-4xl gap-3" novalidate (submit)="$event.preventDefault(); confirmar()">
+    @if (compara(); as c) {
+      <section class="tarjeta overflow-hidden">
+        <h2 class="seccion-titulo px-4 py-3">Lo que cambia</h2>
+        <app-comparacion [cambios]="c.cambios" [antes]="c.antes" [ahora]="c.ahora" />
+      </section>
+    }
+    <section class="tarjeta tarjeta-cuerpo grid gap-3">
+      @if (efectos().texto) {
+        <p class="font-medium">{{ efectos().texto }}</p>
+      }
+      @if (efectos().apoyadas.length) {
+        <p class="text-tinta-2">
+          {{ d.peligro ? 'La usan estas reglas' : 'También cambia lo que deciden' }}:
+          @for (x of efectos().apoyadas; track x.codigo; let ultimo = $last) {
+            <a class="enlace" [routerLink]="['/reglas', x.codigo]">{{ x.nombre }}</a>{{ ultimo ? '.' : ', ' }}
+          }
+        </p>
+      }
+      @if (d.pregunta) {
+        <div>
+          <label class="etiqueta requerido" for="paso-motivo">{{ d.pregunta }}</label>
+          <textarea
+            #caja
+            id="paso-motivo"
+            rows="3"
+            maxlength="300"
+            class="campo !h-auto py-2"
+            [value]="motivo()"
+            (input)="motivo.set(caja.value)"></textarea>
+        </div>
+      }
+      <div class="flex justify-end gap-2">
+        <a class="btn" [routerLink]="['/reglas', codigo()]">Cancelar</a>
+        <button type="submit" [class]="d.peligro ? 'btn-peligro' : 'btn-primario'" [disabled]="!listo()">{{ d.boton }}</button>
+      </div>
+    </section>
+  </form>
+}

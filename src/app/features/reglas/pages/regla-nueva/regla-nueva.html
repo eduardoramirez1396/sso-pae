@@ -1,0 +1,147 @@
+<app-encabezado titulo="Nueva regla" />
+
+<form class="mt-4 grid items-start gap-3 xl:grid-cols-2" novalidate (submit)="$event.preventDefault(); crear()">
+  <section class="tarjeta tarjeta-cuerpo grid gap-3">
+    <h2 class="seccion-titulo">La regla</h2>
+    <div>
+      <label class="etiqueta requerido" for="r-nombre">Nombre</label>
+      <input
+        #nombre
+        id="r-nombre"
+        class="campo"
+        maxlength="80"
+        autocomplete="off"
+        placeholder="Por ejemplo, Quién ve los montos"
+        [value]="ficha().nombre"
+        [attr.aria-invalid]="!!ficha().nombre && !!errorNombre()"
+        (input)="poner({ nombre: nombre.value })" />
+      <p class="error-campo" aria-live="polite">{{ ficha().nombre ? errorNombre() : '' }}</p>
+    </div>
+    <div>
+      <label class="etiqueta" for="r-descripcion">Para qué sirve</label>
+      <textarea
+        #descripcion
+        id="r-descripcion"
+        rows="2"
+        class="campo !h-auto py-2"
+        maxlength="160"
+        [value]="ficha().descripcion"
+        (input)="poner({ descripcion: descripcion.value })"></textarea>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="etiqueta requerido" for="r-sistema">Sistema que la usa</label>
+        <app-selector
+          idCampo="r-sistema"
+          [multiple]="true"
+          [opciones]="catalogosService.sistemas()"
+          placeholder="Elige uno o varios"
+          [valores]="ficha().sistemas"
+          (valoresChange)="poner({ sistemas: $event })" />
+      </div>
+      <div>
+        <label class="etiqueta" for="r-categoria">Categoría</label>
+        <app-selector
+          idCampo="r-categoria"
+          [opciones]="categorias()"
+          crear="categoría"
+          placeholder="Elige o escribe una"
+          [valor]="ficha().categoria"
+          (valorChange)="poner({ categoria: $event })" />
+      </div>
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta-cuerpo grid gap-3 sm:grid-cols-2">
+    <h2 class="seccion-titulo sm:col-span-2">Quién responde y desde cuándo</h2>
+    <div>
+      <label class="etiqueta" for="r-dueno">Dueño</label>
+      <app-selector
+        idCampo="r-dueno"
+        [opciones]="catalogosService.unidades()"
+        placeholder="Unidad responsable"
+        [valor]="ficha().dueno"
+        (valorChange)="poner({ dueno: $event })" />
+    </div>
+    <div>
+      <label class="etiqueta" for="r-ambito">Ámbito</label>
+      <app-selector
+        idCampo="r-ambito"
+        [requerido]="true"
+        [opciones]="catalogosService.ambitos()"
+        [valor]="ficha().ambito"
+        (valorChange)="poner({ ambito: $event })" />
+    </div>
+    <div>
+      <label class="etiqueta" for="r-desde">Rige desde</label>
+      <app-fecha
+        idCampo="r-desde"
+        placeholder="Al publicar"
+        [min]="reglasService.hoy()"
+        [valor]="ficha().desde"
+        (valorChange)="poner({ desde: $event })" />
+    </div>
+    <div>
+      <label class="etiqueta" for="r-hasta">Hasta</label>
+      <app-fecha
+        idCampo="r-hasta"
+        placeholder="Sin fecha de fin"
+        [min]="ficha().desde || reglasService.hoy()"
+        [invalido]="!!errorHasta()"
+        [valor]="ficha().hasta"
+        (valorChange)="poner({ hasta: $event })" />
+      <p class="error-campo" aria-live="polite">{{ errorHasta() }}</p>
+    </div>
+    <div class="sm:col-span-2">
+      <label class="etiqueta" for="r-sustento">Sustento normativo</label>
+      <textarea
+        #sustento
+        id="r-sustento"
+        rows="2"
+        class="campo !h-auto py-2"
+        maxlength="300"
+        placeholder="Norma o documento que la respalda"
+        [value]="ficha().sustento"
+        (input)="poner({ sustento: sustento.value })"></textarea>
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta-cuerpo grid gap-4 xl:col-span-2">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <h2 class="seccion-titulo flex-1" id="r-tipo">Cómo decide</h2>
+      <app-selector
+        class="w-72 max-sm:w-full"
+        [compacto]="true"
+        etiqueta="Copiar de otra regla"
+        placeholder="Copiar de otra regla"
+        [opciones]="copiables()"
+        [valor]="copiaDe()"
+        (valorChange)="copiar($event)" />
+    </div>
+    <div class="grid gap-2 sm:grid-cols-3" role="group" aria-labelledby="r-tipo">
+      @for (t of TIPOS; track t.id) {
+        <button
+          type="button"
+          class="flex items-start gap-3 rounded-xl border p-3.5 text-left"
+          [class]="tipo() === t.id ? 'border-marca-500 bg-marca-50 ring-2 ring-marca-100' : 'border-linea bg-white hover:border-marca-300'"
+          [attr.aria-pressed]="tipo() === t.id"
+          (click)="elegirTipo(t.id)">
+          <app-icono [n]="t.icono" [tam]="22" [class]="tipo() === t.id ? 'text-marca-700' : 'text-tenue'" />
+          <span class="min-w-0"
+            ><b class="block text-[14px]">{{ t.t }}</b
+            ><span class="mt-0.5 block text-[12.5px] text-tenue">{{ t.ejemplo }}</span></span
+          >
+        </button>
+      }
+    </div>
+    <div>
+      <app-definicion-dato titulo="Qué devuelve" [ejemplo]="'Por ejemplo, ' + EJEMPLOS[tipo()]" [(def)]="salida" />
+      <p class="error-campo" aria-live="polite">{{ errorCalculo() }}</p>
+    </div>
+  </section>
+
+  <div class="flex justify-end gap-2 xl:col-span-2">
+    <a class="btn" [routerLink]="['/procesos', proceso()]">Cancelar</a>
+    <button type="submit" class="btn-primario" [disabled]="!lista()">Crear y armarla <app-icono n="flecha-der" [tam]="16" /></button>
+  </div>
+</form>

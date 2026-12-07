@@ -1,0 +1,23 @@
+<div class="fondo-lienzo">
+  <app-cielo [momento]="momento()" />
+  <svg class="fondo-patio" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" focusable="false">
+    <path
+      d="M0 214 L150 132 L226 170 L352 96 L470 168 L560 132 L700 196 L860 112 L962 170 L1070 128 L1190 186 L1330 108 L1448 180 L1600 128 V300 H0Z"
+      class="p-monte" />
+    <path d="M0 220 Q200 160 430 208 T880 200 T1290 208 T1600 188 V300 H0Z" class="p-colina" />
+    @for (a of arboles; track a.x) {
+      <g [attr.transform]="'translate(' + a.x + ' 246) scale(' + a.t + ')'">
+        <rect x="-5" y="-46" width="10" height="46" rx="3" class="p-tronco" />
+        <g class="copa">
+          <circle cy="-70" r="34" class="p-copa1" />
+          <circle cx="24" cy="-54" r="22" class="p-copa1" />
+          <circle cx="-24" cy="-52" r="20" class="p-copa1" />
+        </g>
+      </g>
+    }
+    <path d="M0 246 Q400 230 800 240 T1600 238 V300 H0Z" class="p-suelo" />
+
+    <g app-taller></g>
+    <path d="M0 294 Q800 288 1600 294 V300 H0Z" class="p-suelo" />
+  </svg>
+</div>

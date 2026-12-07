@@ -1,0 +1,28 @@
+.columna {
+  display: flex;
+  flex-direction: column;
+}
+.columna > :last-child {
+  flex-grow: 1;
+}
+
+.zona-segura-inferior {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.arrastrando {
+  opacity: 0.45;
+}
+.soltar-antes {
+  box-shadow: inset 0 2px 0 0 var(--color-marca-500);
+}
+.soltar-despues {
+  box-shadow: inset 0 -2px 0 0 var(--color-marca-500);
+}
+.agarre {
+  cursor: grab;
+  touch-action: none;
+}
+.agarre:active {
+  cursor: grabbing;
+}

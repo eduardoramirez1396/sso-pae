@@ -1,0 +1,77 @@
+@if (actual(); as s) {
+  <app-encabezado [titulo]="(termina() ? 'Terminar ' : 'Activar ') + s.nombre" />
+  <form class="mt-4 grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]" novalidate (submit)="$event.preventDefault(); confirmar()">
+    <section class="tarjeta tarjeta-cuerpo grid gap-4 sm:grid-cols-2">
+      @if (termina()) {
+        <p class="sm:col-span-2">Las reglas vuelven a lo normal en {{ donde() }}. Queda guardado todo lo que se decidió mientras duró.</p>
+        <div class="sm:col-span-2">
+          <label class="etiqueta requerido" for="a-motivo">¿Por qué termina?</label>
+          <textarea
+            #m
+            id="a-motivo"
+            rows="3"
+            maxlength="300"
+            class="campo !h-auto py-2"
+            [value]="motivo()"
+            (input)="motivo.set(m.value)"></textarea>
+        </div>
+      } @else {
+        <div class="sm:col-span-2">
+          <label class="etiqueta requerido" for="a-donde">Dónde</label>
+          <app-selector
+            idCampo="a-donde"
+            [multiple]="true"
+            [opciones]="catalogosService.ambitos()"
+            placeholder="Elige las unidades territoriales"
+            [valores]="ambitos()"
+            (valoresChange)="elegirAmbitos($event)" />
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="a-desde">Desde</label>
+          <app-fecha idCampo="a-desde" [min]="hoy()" [valor]="desde()" (valorChange)="desde.set($event)" />
+        </div>
+        <div>
+          <label class="etiqueta" for="a-hasta">Hasta</label>
+          <app-fecha
+            idCampo="a-hasta"
+            placeholder="Hasta que la termines"
+            [min]="desde() || hoy()"
+            [invalido]="!!errorHasta()"
+            [valor]="hasta()"
+            (valorChange)="hasta.set($event)" />
+          <p class="error-campo" aria-live="polite">{{ errorHasta() }}</p>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="etiqueta requerido" for="a-sustento">Sustento</label>
+          <textarea
+            #x
+            id="a-sustento"
+            rows="3"
+            maxlength="300"
+            class="campo !h-auto py-2"
+            placeholder="Por ejemplo, el decreto que declara la emergencia"
+            [value]="sustento()"
+            (input)="sustento.set(x.value)"></textarea>
+        </div>
+      }
+      <div class="flex justify-end gap-2 sm:col-span-2">
+        <a class="btn" [routerLink]="['/situaciones', s.id]">Cancelar</a>
+        <button type="submit" class="btn-primario" [disabled]="!listo()">
+          {{ termina() ? 'Terminar situación' : 'Activar situación' }}
+        </button>
+      </div>
+    </section>
+    <section class="tarjeta tarjeta-cuerpo">
+      <h2 class="seccion-titulo">{{ termina() ? 'Vuelven a lo normal' : 'Reglas que cambian' }}</h2>
+      <ul class="mt-2 divide-y divide-linea">
+        @for (r of reglas(); track r.codigo) {
+          <li class="flex items-baseline gap-2 py-2">
+            <span class="min-w-0 flex-1">{{ r.nombre }}</span><small class="text-tenue">{{ r.codigo }}</small>
+          </li>
+        } @empty {
+          <li class="py-2 text-amber-800">Ninguna regla la prevé todavía: activarla no cambia nada.</li>
+        }
+      </ul>
+    </section>
+  </form>
+}

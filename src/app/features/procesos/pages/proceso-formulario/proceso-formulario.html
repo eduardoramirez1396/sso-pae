@@ -1,0 +1,135 @@
+<app-encabezado [titulo]="actual() ? 'Editar proceso' : 'Nuevo proceso'" />
+
+<form class="mt-4 grid items-start gap-3 lg:grid-cols-2" novalidate (submit)="$event.preventDefault(); guardar()">
+  <section class="tarjeta tarjeta-cuerpo grid gap-4">
+    <div class="flex items-start gap-3">
+      <span class="mt-6 inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"
+        ><app-icono [n]="d().icono" [tam]="21"
+      /></span>
+      <div class="min-w-0 flex-1">
+        <label class="etiqueta requerido" for="p-nombre">Nombre</label>
+        <input
+          #nombre
+          id="p-nombre"
+          class="campo"
+          maxlength="60"
+          autocomplete="off"
+          placeholder="Por ejemplo, Alimentación"
+          [value]="d().nombre"
+          [attr.aria-invalid]="tocado() && !!error()"
+          aria-describedby="p-error"
+          (input)="poner({ nombre: nombre.value }); tocado.set(true)" />
+        <p id="p-error" class="error-campo" aria-live="polite">{{ tocado() ? error() : '' }}</p>
+        @if (codigo()) {
+          <p class="ayuda">Sus reglas se llamarán {{ codigo() }}-01, {{ codigo() }}-02…</p>
+        }
+      </div>
+    </div>
+    <div>
+      <label class="etiqueta" for="p-descripcion">Qué decide este proceso</label>
+      <textarea
+        #descripcion
+        id="p-descripcion"
+        rows="2"
+        maxlength="160"
+        class="campo !h-auto py-2"
+        [value]="d().descripcion"
+        (input)="poner({ descripcion: descripcion.value })"></textarea>
+    </div>
+    <div>
+      <span class="etiqueta" id="p-icono">Ícono</span>
+      <div class="grid w-fit grid-cols-6 gap-2" role="group" aria-labelledby="p-icono">
+        @for (i of ICONOS; track i.id) {
+          <button
+            type="button"
+            class="inline-flex size-10 items-center justify-center rounded-xl border"
+            [class]="
+              d().icono === i.id
+                ? 'border-marca-500 bg-marca-50 text-marca-700 ring-2 ring-marca-100'
+                : 'border-linea text-tinta-2 hover:border-marca-300'
+            "
+            [attr.aria-pressed]="d().icono === i.id"
+            [attr.aria-label]="i.t"
+            [title]="i.t"
+            (click)="poner({ icono: i.id })">
+            <app-icono [n]="i.id" [tam]="19" />
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta-cuerpo grid gap-4">
+    <div>
+      <h2 class="seccion-titulo">Para sus reglas</h2>
+      <p class="text-[13px] text-tenue">Cada regla nueva empieza con estos datos. Se pueden cambiar en cada una.</p>
+    </div>
+    <div>
+      <label class="etiqueta" for="p-dueno">Unidad responsable</label>
+      <app-selector
+        idCampo="p-dueno"
+        [opciones]="catalogosService.unidades()"
+        placeholder="Quién responde por sus reglas"
+        [valor]="d().dueno"
+        (valorChange)="poner({ dueno: $event })" />
+    </div>
+    <div>
+      <label class="etiqueta" for="p-sistemas">Sistemas que las usan</label>
+      <app-selector
+        idCampo="p-sistemas"
+        [multiple]="true"
+        [opciones]="catalogosService.sistemas()"
+        placeholder="Elige uno o varios"
+        [valores]="d().sistemas"
+        (valoresChange)="poner({ sistemas: $event })" />
+    </div>
+    <div>
+      <label class="etiqueta" for="p-sustento">Sustento normativo</label>
+      <textarea
+        #sustento
+        id="p-sustento"
+        rows="2"
+        maxlength="300"
+        class="campo !h-auto py-2"
+        placeholder="Norma o documento que respalda el proceso"
+        [value]="d().sustento"
+        (input)="poner({ sustento: sustento.value })"></textarea>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap justify-end gap-2 lg:col-span-2">
+    @if (actual(); as p) {
+      <button type="button" class="btn mr-auto" [attr.aria-expanded]="cambiandoEstado()" (click)="cambiandoEstado.set(!cambiandoEstado())">
+        <app-icono [n]="p.activo ? 'pausa' : 'play'" [tam]="15" /> {{ p.activo ? 'Desactivar' : 'Activar' }}
+      </button>
+    }
+    <a class="btn" [routerLink]="volver()">Cancelar</a>
+    <button type="submit" class="btn-primario" [disabled]="!!error() || !cambio()">{{ actual() ? 'Guardar' : 'Crear proceso' }}</button>
+  </div>
+</form>
+
+@if (cambiandoEstado() && actual(); as p) {
+  <section class="tarjeta tarjeta-cuerpo animar-aparecer mt-3 max-w-xl">
+    @if (p.activo && activas()) {
+      <p>
+        Primero desactiva {{ activas() === 1 ? 'su regla' : 'sus ' + activas() + ' reglas' }}.
+        <a class="enlace" [routerLink]="volver()">Ver las reglas</a>
+      </p>
+    } @else {
+      <label class="etiqueta requerido" for="p-motivo">{{ p.activo ? '¿Por qué lo desactivas?' : '¿Por qué lo activas?' }}</label>
+      <textarea
+        #motivoCaja
+        id="p-motivo"
+        rows="2"
+        maxlength="300"
+        class="campo !h-auto py-2"
+        [value]="motivo()"
+        (input)="motivo.set(motivoCaja.value)"></textarea>
+      <div class="mt-3 flex justify-end">
+        <button type="button" [class]="p.activo ? 'btn-peligro' : 'btn-suave'" [disabled]="!motivoListo()" (click)="cambiarEstado()">
+          {{ p.activo ? 'Sí, desactivar' : 'Sí, activar' }}
+        </button>
+      </div>
+    }
+  </section>
+}

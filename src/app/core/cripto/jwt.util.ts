@@ -1,0 +1,51 @@
+import { bytes, desdeB64url, textoDesdeB64url } from './codificacion.util';
+import { Jwk, JwtDecodificado, ResultadoFirma } from './jwt.model';
+
+const cacheClaves = new Map<string, CryptoKey>();
+
+async function importar(jwk: JsonWebKey): Promise<CryptoKey> {
+  const id = `${jwk.x}:${jwk.y}`;
+  const enCache = cacheClaves.get(id);
+  if (enCache) return enCache;
+  const limpio: JsonWebKey = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
+  const k = await crypto.subtle.importKey('jwk', limpio, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  cacheClaves.set(id, k);
+  return k;
+}
+
+export function decodificarJwt(token: string): JwtDecodificado | null {
+  const partes = token.split('.');
+  if (partes.length !== 3) return null;
+  try {
+    return {
+      cabecera: JSON.parse(textoDesdeB64url(partes[0])) as Record<string, unknown>,
+      carga: JSON.parse(textoDesdeB64url(partes[1])) as Record<string, unknown>,
+      firma: partes[2],
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function verificarFirmaJwt(token: string, claves: Jwk[]): Promise<ResultadoFirma> {
+  const partes = token.split('.');
+  const dec = decodificarJwt(token);
+  if (!dec || partes.length !== 3) return { ok: false, motivo: 'La credencial no tiene el formato de un JWT.' };
+  const kid = String(dec.cabecera['kid'] ?? '');
+  if (dec.cabecera['alg'] !== 'ES256')
+    return { ok: false, motivo: `Algoritmo no permitido: ${String(dec.cabecera['alg'])}. Solo se acepta ES256.`, kid };
+  const jwk = claves.find((c) => c.kid === kid);
+  if (!jwk) return { ok: false, motivo: `La clave ${kid} no está publicada en el JWKS.`, kid };
+  try {
+    const key = await importar(jwk as JsonWebKey);
+    const ok = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key,
+      desdeB64url(partes[2]),
+      bytes(`${partes[0]}.${partes[1]}`),
+    );
+    return ok ? { ok: true, kid } : { ok: false, motivo: 'La firma no corresponde al contenido: la credencial fue alterada.', kid };
+  } catch {
+    return { ok: false, motivo: 'La firma no se pudo comprobar.', kid };
+  }
+}

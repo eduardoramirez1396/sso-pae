@@ -1,0 +1,27 @@
+<nav
+  class="zona-segura-inferior fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-linea bg-white/95 backdrop-blur lg:hidden"
+  aria-label="Navegación inferior">
+  @for (i of marco.items(); track i.url) {
+    @let activa = marco.esActiva(i);
+    <a
+      [routerLink]="i.url"
+      class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium"
+      [class]="activa ? 'text-marca-700' : 'text-tenue'"
+      [attr.aria-current]="activa ? 'page' : null">
+      <span class="relative inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors" [class.bg-marca-50]="activa"
+        ><app-icono [n]="i.icono" [tam]="20" />
+        @if (marco.contar(i); as n) {
+          <span class="contador-nav absolute -top-1 right-0 !h-4 !min-w-4 !px-1 !text-[10px]">{{ n }}</span>
+        }
+      </span>
+      {{ i.t }}
+    </a>
+  }
+  <button
+    type="button"
+    class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-tenue"
+    (click)="ingresoService.irASistemas()">
+    <span class="inline-flex h-7 w-12 items-center justify-center"><app-icono n="rejilla" [tam]="20" /></span>
+    Sistemas
+  </button>
+</nav>

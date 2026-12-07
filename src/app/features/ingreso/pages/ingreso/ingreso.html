@@ -1,0 +1,26 @@
+<main class="flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center">
+  @if (estado() === 'conectando') {
+    <div class="contents" role="status">
+      <app-giro-pae tam="clamp(104px, 32vw, 148px)" />
+      <p class="carga-texto text-[13px] text-tenue">Entrando al motor de reglas…</p>
+    </div>
+  } @else {
+    <div class="animar-aparecer tarjeta w-full max-w-sm p-7">
+      <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="mx-auto h-11 w-auto" />
+      <h1 class="mt-5 text-[19px] font-semibold tracking-tight">{{ titulo() }}</h1>
+      @if (mensaje()) {
+        <p class="mt-1.5 text-tinta-2">{{ mensaje() }}</p>
+      }
+      <div class="mt-6 grid gap-2">
+        @if (estado() !== 'sin-acceso') {
+          <button type="button" class="btn-primario" (click)="entrar()">
+            {{ estado() === 'error' ? 'Intentar otra vez' : 'Volver a entrar' }}
+          </button>
+        }
+        <button type="button" [class]="estado() === 'sin-acceso' ? 'btn-primario' : 'btn'" (click)="irASistemas()">
+          <app-icono n="rejilla" [tam]="16" /> Ir a mis sistemas
+        </button>
+      </div>
+    </div>
+  }
+</main>

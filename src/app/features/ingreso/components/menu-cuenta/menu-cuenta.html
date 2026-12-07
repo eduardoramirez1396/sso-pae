@@ -1,0 +1,37 @@
+@if (sesionService.actual(); as s) {
+  <button
+    type="button"
+    class="flex items-center gap-2.5 rounded-full p-1 transition-colors hover:bg-slate-50 lg:pr-3"
+    [class.bg-slate-50]="abierto()"
+    [attr.aria-expanded]="abierto()"
+    aria-label="Menú de tu cuenta"
+    (click)="abierto.set(!abierto())">
+    <span class="inline-flex rounded-full ring-2 ring-marca-100"><app-avatar [nombre]="s.nombre" [tam]="34" /></span>
+    <span class="hidden max-w-44 text-left leading-tight lg:block"
+      ><b class="block truncate text-[13px]">{{ s.nombre }}</b
+      ><small class="block truncate text-[11.5px] text-tenue">{{ s.perfil.nombre }}</small></span
+    >
+    <app-icono
+      n="chevron-abajo"
+      [tam]="15"
+      class="text-tenue transition-transform duration-300 max-lg:hidden"
+      [class.rotate-180]="abierto()" />
+  </button>
+  @if (abierto()) {
+    <div
+      class="animar-aparecer absolute right-0 z-40 mt-2 w-64 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-linea bg-white">
+      <div class="border-b border-linea bg-linear-to-br from-marca-50 to-acento-50 px-4 py-3.5 leading-tight">
+        <b class="block truncate text-[13.5px]">{{ s.nombre }}</b>
+        <small class="block truncate text-tinta-2">{{ s.perfil.nombre }} · {{ s.perfil.ambito }}</small>
+      </div>
+      <div class="p-1.5">
+        <button
+          type="button"
+          (click)="ingresoService.salir()"
+          class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-red-700 hover:bg-red-50">
+          <app-icono n="salir" [tam]="16" /> Cerrar sesión en todo
+        </button>
+      </div>
+    </div>
+  }
+}

@@ -1,0 +1,95 @@
+import { OPERACIONES } from '../data/operaciones.data';
+import { Dato, TipoDato } from '../models/dato.model';
+import { Formula } from '../models/formula.model';
+import { ContenidoRegla } from '../models/regla.model';
+
+export type BuscarDato = (id: string) => Dato | undefined;
+
+// De dónde salen los datos y las otras reglas.
+export interface Fuente {
+  dato: BuscarDato;
+  regla: (codigo: string) => ContenidoRegla | undefined;
+}
+
+export const SITUACION = 'situacion';
+export const NORMAL = 'Normal';
+
+const PREFIJO = 'regla:';
+export const idRegla = (codigo: string) => PREFIJO + codigo;
+export const codigoRegla = (id: string) => (id.startsWith(PREFIJO) ? id.slice(PREFIJO.length) : '');
+
+// Dentro de una regla también son datos sus fórmulas y el resultado de otras reglas.
+export function buscarEn(formulas: Formula[], fuente: Fuente): BuscarDato {
+  return (id) => {
+    const k = formulas.findIndex((f) => f.id === id);
+    if (k >= 0) {
+      const f = formulas[k];
+      const tipo = tipoFormula(f, buscarAntes(formulas, k, fuente)) ?? 'numero';
+      return { id, nombre: f.nombre, tipo, ...(tipo === 'numero' && f.unidad ? { unidad: f.unidad } : {}), origen: 'formula' };
+    }
+    const codigo = codigoRegla(id);
+    if (!codigo) return fuente.dato(id);
+    const otra = fuente.regla(codigo);
+    return otra && { ...otra.salida, id, nombre: otra.nombre, origen: 'regla' };
+  };
+}
+
+// Una fórmula solo usa las que están antes: así nunca se llaman en círculo.
+export const buscarAntes = (formulas: Formula[], k: number, fuente: Fuente): BuscarDato => buscarEn(formulas.slice(0, k), fuente);
+
+// Qué queda después de cada paso: un número, una fecha o nada si los pasos no encajan.
+export function tiposPorPaso(f: Formula, buscar: BuscarDato): (TipoDato | null)[] {
+  let queda: TipoDato | null = null;
+  return f.pasos.map((p, k) => {
+    const tipo = p.dato ? (buscar(p.dato)?.tipo ?? null) : p.numero ? 'numero' : null;
+    if (!k) queda = tipo === 'numero' || tipo === 'fecha' ? tipo : null;
+    else {
+      const def: TipoDato | undefined = queda ? OPERACIONES[queda]?.find((o) => o.op === p.op && o.con === tipo)?.queda : undefined;
+      queda = def ?? null;
+    }
+    return queda;
+  });
+}
+
+export const tipoFormula = (f: Formula, buscar: BuscarDato): TipoDato | null => tiposPorPaso(f, buscar).at(-1) ?? null;
+
+const idsFormulas = (c: ContenidoRegla) => c.formulas.flatMap((f) => f.pasos.map((p) => p.dato));
+
+const idsItems = (c: ContenidoRegla) =>
+  c.tipo === 'tabla' ? c.items.flatMap((i) => i.condiciones.flatMap((x) => [x.dato, ...(x.otro ? x.valores : [])])) : [];
+
+// Todo lo que nombra la regla: datos, fórmulas y otras reglas.
+export const usados = (c: ContenidoRegla): string[] =>
+  c.tipo === 'parametro' ? [] : [...new Set([...idsItems(c), ...idsFormulas(c)].filter(Boolean))];
+
+export const reglasUsadas = (c: ContenidoRegla): string[] => usados(c).map(codigoRegla).filter(Boolean);
+
+// Los datos que debe mandar el sistema, contando los que piden las reglas en las que se apoya.
+export function datosPedidos(c: ContenidoRegla, fuente: Fuente, vistas: string[] = []): string[] {
+  const propias = new Set(c.formulas.map((f) => f.id));
+  const l = usados(c).flatMap((id) => {
+    const codigo = codigoRegla(id);
+    if (!codigo) return propias.has(id) ? [] : [id];
+    const otra = vistas.includes(codigo) ? undefined : fuente.regla(codigo);
+    return otra ? datosPedidos(otra, fuente, [...vistas, codigo]) : [];
+  });
+  return [...new Set(l)];
+}
+
+// Las situaciones que cambian el resultado, también por las reglas en las que se apoya.
+export function situacionesPrevistas(c: ContenidoRegla, fuente: Fuente, vistas: string[] = []): string[] {
+  const propias = c.tipo === 'tabla' ? c.items.flatMap((i) => i.condiciones.flatMap((x) => (x.dato === SITUACION ? x.valores : []))) : [];
+  const otras = reglasUsadas(c).flatMap((codigo) => {
+    const otra = vistas.includes(codigo) ? undefined : fuente.regla(codigo);
+    return otra ? situacionesPrevistas(otra, fuente, [...vistas, codigo]) : [];
+  });
+  return [...propias, ...otras];
+}
+
+export function dependeDe(c: ContenidoRegla, codigo: string, fuente: Fuente, vistas: string[] = []): boolean {
+  return reglasUsadas(c).some((x) => {
+    if (x === codigo) return true;
+    const otra = vistas.includes(x) ? undefined : fuente.regla(x);
+    return !!otra && dependeDe(otra, codigo, fuente, [...vistas, x]);
+  });
+}

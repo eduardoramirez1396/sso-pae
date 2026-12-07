@@ -1,0 +1,176 @@
+.tarjeta-perfil {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-linea);
+  background: #fff;
+  padding: 0.875rem;
+  text-align: left;
+  transition:
+    border-color 220ms var(--suave),
+    background-color 220ms var(--suave),
+    transform 260ms var(--suave),
+    opacity 220ms;
+}
+.tarjeta-perfil:hover:not(:disabled) {
+  border-color: var(--color-marca-300);
+  background: color-mix(in srgb, var(--color-marca-50) 55%, #fff);
+  transform: translateY(-2px);
+}
+.tarjeta-perfil.es-actual {
+  border-color: var(--color-marca-300);
+  background: color-mix(in srgb, var(--color-marca-50) 70%, #fff);
+}
+.tarjeta-perfil.es-elegida {
+  border-color: var(--color-marca-500);
+  background: var(--color-marca-50);
+  outline: 3px solid var(--color-marca-100);
+}
+.tarjeta-perfil:disabled:not(.es-elegida) {
+  opacity: 0.5;
+}
+
+.opcion-tipo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-linea);
+  background: #fff;
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  transition:
+    border-color 200ms var(--suave),
+    background-color 200ms var(--suave),
+    box-shadow 200ms var(--suave);
+}
+.opcion-tipo b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-tinta);
+}
+.opcion-tipo span {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-tenue);
+}
+.opcion-tipo:hover {
+  background: var(--color-slate-50, #f8fafc);
+}
+.opcion-tipo.activa {
+  border-color: var(--color-marca-400);
+  background: var(--color-marca-50);
+  box-shadow: 0 0 0 3px var(--color-marca-100);
+}
+
+.pasos-asistente {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.paso > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--color-linea);
+  background: #fff;
+  padding: 10px 12px;
+  text-align: left;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.paso > button:disabled {
+  cursor: default;
+}
+.paso b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-tinta-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.paso small {
+  display: none;
+  font-size: 11.5px;
+  color: var(--color-tenue);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 640px) {
+  .paso small {
+    display: block;
+  }
+}
+.paso-circulo {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #f1f5f9;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-tenue);
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+.paso.actual > button {
+  border-color: var(--color-marca-300);
+  background: color-mix(in srgb, var(--color-marca-50) 70%, #fff);
+}
+.paso.actual b {
+  color: var(--color-marca-800);
+}
+.paso.actual .paso-circulo {
+  background: var(--color-marca-600);
+  color: #fff;
+}
+.paso.hecho .paso-circulo {
+  background: var(--color-marca-100);
+  color: var(--color-marca-700);
+}
+.paso.hecho > button:hover {
+  border-color: var(--color-marca-200);
+  background: color-mix(in srgb, var(--color-marca-50) 40%, #fff);
+}
+.permiso-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-linea);
+  background: #fff;
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: var(--color-tinta-2);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+.permiso-chip:hover {
+  border-color: var(--color-marca-200);
+}
+.permiso-chip:active {
+  transform: scale(0.96);
+}
+.permiso-chip.activo {
+  border-color: var(--color-marca-300);
+  background: var(--color-marca-50);
+  color: var(--color-marca-800);
+  font-weight: 500;
+}
