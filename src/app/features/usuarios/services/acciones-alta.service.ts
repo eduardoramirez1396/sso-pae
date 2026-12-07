@@ -105,9 +105,9 @@ export class AccionesAltaService {
         if (!b || !c.permisos.has('identidades.crear')) return false;
         if (c.rol === 'organizador')
           return (
-            c.unidades!.includes(b.unidad) &&
+            b.unidad === c.unidad &&
             !!c.delegacion?.tipos.includes(b.tipo) &&
-            b.perfiles.every((p) => this.responsablesService.delegable(c.delegacion, p) && c.unidades!.includes(b.ambitos?.[p] ?? b.unidad))
+            b.perfiles.every((p) => this.responsablesService.delegable(c.delegacion, p) && (b.ambitos?.[p] ?? b.unidad) === c.unidad)
           );
         return true;
       },
@@ -175,7 +175,7 @@ export class AccionesAltaService {
         const filas = this.borradoresService.leer<BorradorIdentidad[]>(id, 'importacion');
         const c = this.permisosService.contexto(a);
         if (!filas || !c.permisos.has('identidades.importar')) return false;
-        if (c.rol === 'organizador') return filas.every((f) => c.unidades!.includes(f.unidad) && !!c.delegacion?.tipos.includes(f.tipo));
+        if (c.rol === 'organizador') return filas.every((f) => f.unidad === c.unidad && !!c.delegacion?.tipos.includes(f.tipo));
         return true;
       },
       ejecutar: async (id, _m, actor) => {

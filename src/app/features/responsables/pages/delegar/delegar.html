@@ -1,0 +1,164 @@
+@if (persona(); as i) {
+  <app-encabezado [titulo]="'Responsable de accesos: ' + i.nombre" />
+  <p class="mt-1 max-w-3xl text-[13.5px] text-tinta-2">
+    Le das permiso para registrar a sus compañeros y darles accesos, sin esperar a tecnología. Tú decides hasta dónde llega.
+  </p>
+  <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <form class="tarjeta tarjeta-cuerpo space-y-6" (ngSubmit)="continuar()">
+      <div class="flex items-center gap-3 rounded-xl bg-marca-50/60 p-3">
+        <app-avatar [nombre]="i.nombre" [foto]="i.foto" [tam]="40" />
+        <div class="min-w-0">
+          <b class="block truncate">{{ i.nombre }}</b><small class="block truncate text-tinta-2">
+            @if (i.cargo) {
+              {{ i.cargo }} ·
+            }
+            {{ i.unidad }}</small
+          >
+        </div>
+      </div>
+      @if (bloqueo(); as m) {
+        <p class="aviso-peligro"><app-icono n="alerta" />{{ m }}</p>
+      }
+      <div>
+        <span class="etiqueta"><span class="paso-num">1</span>¿De qué unidad se encarga?</span>
+        <p class="flex min-h-10 items-center gap-2 rounded-lg bg-slate-50 px-3 text-[13.5px] font-medium">
+          <app-icono n="edificio" [tam]="15" class="shrink-0 text-marca-700" />{{ b().unidad }}
+        </p>
+        @if (antes()) {
+          <p class="mt-1 text-[12px] text-amber-800">
+            Antes se encargaba de {{ antes() }}. Como ahora trabaja en {{ b().unidad }}, pasará a encargarse de esta.
+          </p>
+        } @else {
+          <p class="mt-1 text-[12px] text-tenue">La unidad donde trabaja. Solo verá y atenderá a la gente de ahí.</p>
+        }
+      </div>
+      <fieldset>
+        <legend class="etiqueta requerido"><span class="paso-num">2</span>¿Qué podrá hacer?</legend>
+        <div class="grid gap-2 sm:grid-cols-2">
+          @for (k of PERMISOS; track k) {
+            <label
+              class="flex items-center gap-2.5 rounded-lg border p-2.5 text-[13.5px] transition-colors"
+              [class]="b().permisos[k] ? 'border-marca-300 bg-marca-50/50' : 'border-linea'"
+              ><input
+                type="checkbox"
+                class="size-4 accent-marca-600"
+                [name]="k"
+                [ngModel]="b().permisos[k]"
+                (ngModelChange)="fijarPermiso(k, $event)" />{{ NOMBRES[k] }}</label
+            >
+          }
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend class="etiqueta requerido"><span class="paso-num">3</span>¿A quiénes de {{ b().unidad }}?</legend>
+        <div class="flex flex-wrap gap-2">
+          @for (t of tipos(); track t.id) {
+            <label
+              class="flex items-center gap-2 rounded-lg border px-3 py-2 text-[13.5px] transition-colors"
+              [class]="b().tipos.includes(t.id) ? 'border-marca-300 bg-marca-50/50' : 'border-linea'"
+              ><input
+                type="checkbox"
+                class="size-4 accent-marca-600"
+                [checked]="b().tipos.includes(t.id)"
+                (change)="alternarTipo(t.id)" />{{ t.nombre }}</label
+            >
+          }
+        </div>
+      </fieldset>
+      @if (b().permisos.asignarAccesos) {
+        <fieldset class="animar-aparecer">
+          <legend class="etiqueta requerido"><span class="paso-num">4</span>¿Qué accesos podrá dar?</legend>
+          <p class="-mt-0.5 mb-2 text-[12.5px] text-tenue">Marca los sistemas. En cada uno, deja Todos o elige solo algunos perfiles.</p>
+          <ul class="divide-y divide-linea overflow-hidden rounded-lg border border-linea">
+            @for (c of clientes(); track c.clientId) {
+              @let marcado = b().apps.includes(c.clientId);
+              @let elegidos = elegidosDe(c.clientId);
+              <li
+                class="grid gap-2 p-3 transition-colors md:grid-cols-[220px_minmax(0,1fr)] md:items-start"
+                [class.bg-marca-50/40]="marcado">
+                <label class="flex items-center gap-2.5 text-[13.5px] font-medium md:pt-1"
+                  ><input type="checkbox" class="size-4 accent-marca-600" [checked]="marcado" (change)="alternarApp(c.clientId)" />{{
+                    c.nombre
+                  }}</label
+                >
+                @if (marcado) {
+                  <div>
+                    <div class="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        class="permiso-chip"
+                        [class.activo]="!elegidos.length"
+                        [attr.aria-pressed]="!elegidos.length"
+                        (click)="todosDe(c.clientId)">
+                        Todos
+                      </button>
+                      @for (p of perfilesDe(c.clientId); track p.id) {
+                        <button
+                          type="button"
+                          class="permiso-chip"
+                          [class.activo]="elegidos.includes(p.id)"
+                          [attr.aria-pressed]="elegidos.includes(p.id)"
+                          (click)="alternarPerfil(p.id)">
+                          {{ p.nombre }}
+                        </button>
+                      }
+                    </div>
+                    <p class="mt-1.5 text-[12px] text-tenue">
+                      {{
+                        elegidos.length
+                          ? 'Solo podrá dar ' + elegidos.length + ' de ' + perfilesDe(c.clientId).length + ' perfiles.'
+                          : 'Podrá dar los ' + perfilesDe(c.clientId).length + ' perfiles de este sistema.'
+                      }}
+                    </p>
+                  </div>
+                } @else {
+                  <p class="text-[12.5px] text-tenue md:pt-1">No podrá dar accesos a este sistema.</p>
+                }
+              </li>
+            }
+          </ul>
+          <p class="mt-2 flex gap-1.5 text-[12.5px] text-tinta-2">
+            <app-icono n="candado" [tam]="14" class="mt-0.5 shrink-0 text-tenue" />Nunca podrá dar perfiles de seguridad ({{
+              privilegiados()
+            }}). Esos solo los da el oficial de seguridad, uno por uno.
+          </p>
+        </fieldset>
+      }
+      <div>
+        <span class="etiqueta requerido"
+          ><span class="paso-num">{{ b().permisos.asignarAccesos ? 5 : 4 }}</span
+          >¿Hasta cuándo?</span
+        >
+        <div class="flex flex-wrap items-center gap-2">
+          @for (m of PLAZOS; track m.meses) {
+            <button type="button" class="chip-filtro" [class.chip-sel]="plazoSel() === m.meses" (click)="elegirPlazo(m.meses)">
+              {{ m.t }}
+            </button>
+          }
+          <app-fecha
+            class="w-full sm:w-44"
+            idCampo="hasta"
+            etiqueta="Fecha de fin"
+            placeholder="u otra fecha"
+            [min]="manana"
+            [(valor)]="hasta"
+            [invalido]="!hasta()" />
+        </div>
+        <p class="mt-1 text-[12px] text-tenue">Ese día deja de ser responsable solo. Puedes renovarlo antes.</p>
+      </div>
+      @if (error()) {
+        <p class="aviso-peligro"><app-icono n="alerta" />{{ error() }}</p>
+      }
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <a [routerLink]="(origen()?.url ?? '/admin/identidades/' + ref()).split('?')[0]" [queryParams]="consulta(origen()?.url)" class="btn"
+          >Cancelar</a
+        >
+        <button type="submit" class="btn-primario" [disabled]="!!bloqueo()">Revisar y confirmar</button>
+      </div>
+    </form>
+
+    <aside class="tarjeta tarjeta-cuerpo" aria-label="Así quedará el responsable de accesos">
+      <app-resumen-delegacion [borrador]="b()" [hasta]="hastaTexto()" [accesos]="accesos()" />
+    </aside>
+  </div>
+}

@@ -69,7 +69,7 @@ export class Resumen implements OnInit {
   protected readonly eventos = computed(() => {
     const c = this.vigilanteService.contexto();
     const e = this.bitacoraService.eventos();
-    return c.rol === 'organizador' ? e.filter((x) => !!x.unidad && c.unidades!.includes(x.unidad)) : e;
+    return c.rol === 'organizador' ? e.filter((x) => x.unidad === c.unidad) : e;
   });
   protected readonly atencion = computed(() => {
     const c = this.vigilanteService.contexto();
@@ -225,15 +225,24 @@ export class Resumen implements OnInit {
       },
       {
         n: 4,
-        t: 'Usuarios y responsables de accesos',
-        d: 'Registrar a cada persona con su cuenta y, en cada unidad, nombrar desde su ficha a quien registra a sus compañeros.',
-        quien: 'Oficial, administradores y responsables de accesos',
-        estado: `${cuentas} cuentas activas · responsables en ${conOrg} de ${conGente.length} unidades`,
+        t: 'Responsables de accesos',
+        d: 'Una persona de cada unidad registra a sus compañeros y les da accesos, sin esperar a tecnología.',
+        quien: 'Oficial o administrador',
+        estado: `${conOrg} de ${conGente.length} unidades`,
+        ok: conGente.length > 0 && conOrg === conGente.length,
+        url: '/admin/organizadores',
+      },
+      {
+        n: 5,
+        t: 'Usuarios',
+        d: 'Registrar a cada persona con sus datos y su cuenta: una por una o desde un archivo.',
+        quien: 'Responsables de accesos y administradores',
+        estado: `${cuentas} cuentas activas`,
         ok: cuentas > 1,
         url: '/admin/identidades',
       },
       {
-        n: 5,
+        n: 6,
         t: 'Accesos',
         d: 'Dar a cada persona el perfil que necesita, en su ámbito y con vigencia: a una, a varias o a un grupo.',
         quien: 'Responsables de accesos y administradores',
@@ -242,7 +251,7 @@ export class Resumen implements OnInit {
         url: '/admin/accesos/dar',
       },
       {
-        n: 6,
+        n: 7,
         t: 'Revisión periódica',
         d: 'Cada responsable confirma los accesos de su gente; lo que no se necesita, se quita. Cada 6 meses.',
         quien: 'Oficial de seguridad',

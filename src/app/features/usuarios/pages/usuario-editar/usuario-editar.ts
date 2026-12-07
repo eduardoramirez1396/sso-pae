@@ -131,7 +131,7 @@ export class IdentidadEditar implements OnInit {
   );
   protected readonly opcionesUnidad = computed(() =>
     this.esOrg()
-      ? opcionesDe(this.ctx().unidades!)
+      ? opcionesDe([this.ctx().unidad!])
       : opcionesDe([...this.unidadesService.unidadesActivas().map((u) => u.nombre), this.persona()?.unidad ?? '']),
   );
   protected readonly opcionesCargo = computed<OpcionSelector[]>(() => {

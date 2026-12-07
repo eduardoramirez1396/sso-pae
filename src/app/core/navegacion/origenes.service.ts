@@ -91,6 +91,8 @@ export class OrigenesService {
         return una('Sesiones activas');
       case 'solicitudes':
         return una('Por aprobar');
+      case 'organizadores':
+        return una('Responsables de accesos');
       case 'bitacora':
         return una('Bitácora');
       case 'reportes':

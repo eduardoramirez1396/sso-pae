@@ -19,7 +19,6 @@ import { AlcanceAcceso } from './alcance-acceso/alcance-acceso';
 import { DarAccesoStore } from './dar-acceso.store';
 import { ElegirPerfiles } from './elegir-perfiles/elegir-perfiles';
 import { ElegirPersonas } from './elegir-personas/elegir-personas';
-import { GestionUnidad } from './gestion-unidad/gestion-unidad';
 import { PersonaElegida } from './persona-elegida/persona-elegida';
 import { ResumenAcceso } from './resumen-acceso/resumen-acceso';
 
@@ -31,7 +30,6 @@ import { ResumenAcceso } from './resumen-acceso/resumen-acceso';
     ElegirPersonas,
     Encabezado,
     FormsModule,
-    GestionUnidad,
     Icono,
     PasosAlta,
     PersonaElegida,
@@ -71,7 +69,7 @@ export class DarAcceso implements OnInit {
     const texto = [...porApp]
       .map(([app, l]) => `${l.join(', ')} (${this.consultaAplicativosService.cliente(app)?.nombre ?? app})`)
       .join('; ');
-    return { unidad: this.acceso.unidadOrg(), texto: texto || 'ningún perfil todavía' };
+    return { unidad: this.acceso.ctx().unidad ?? '', texto: texto || 'ningún perfil todavía' };
   });
 
   constructor() {
@@ -105,11 +103,11 @@ export class DarAcceso implements OnInit {
     this.acceso.intento.set(true);
     if (this.acceso.error()) return;
     const b: BorradorAccesos = {
-      perfiles: this.acceso.soloResp() ? [] : this.acceso.sel(),
+      perfiles: this.acceso.sel(),
       subs: this.acceso.elegidos(),
       ambito: this.acceso.ambito(),
       hasta: this.acceso.hasta(),
-      motivo: this.acceso.soloResp() ? '' : this.acceso.motivo().trim(),
+      motivo: this.acceso.motivo().trim(),
       modo: this.acceso.modo(),
       ...(this.acceso.paraUna()
         ? { ficha: this.regreso()!, persona: this.acceso.refPersona() }
@@ -119,19 +117,6 @@ export class DarAcceso implements OnInit {
       volverA: this.router.url,
       ...(this.acceso.modo() === 'grupo'
         ? { grupo: { tipos: this.acceso.tipos(), unidades: this.acceso.unidadesGrupo(), automatica: this.acceso.automatica() } }
-        : {}),
-      ...(this.acceso.nombraResp()
-        ? {
-            responsable: {
-              unidad: this.acceso.personaUna()!.unidad,
-              unidades: this.acceso.respUnidades(),
-              tipos: this.acceso.respTipos(),
-              permisos: this.acceso.respPermisos(),
-              apps: this.acceso.respPermisos().asignarAccesos ? this.acceso.respApps() : [],
-              perfiles: this.acceso.respPermisos().asignarAccesos ? this.acceso.perfilesRespSel() : [],
-              hasta: this.acceso.respHasta(),
-            },
-          }
         : {}),
     };
     const id = this.borradoresService.guardar('accesos', b);

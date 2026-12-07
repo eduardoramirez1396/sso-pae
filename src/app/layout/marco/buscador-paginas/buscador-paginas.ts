@@ -55,7 +55,7 @@ export class BuscadorPaginas {
       ...(permisos.has('delegaciones')
         ? [
             {
-              t: 'Ver responsables de accesos (se nombran desde la ficha del usuario)',
+              t: 'Nombrar responsable de accesos de la unidad',
               url: '/admin/organizadores',
               icono: 'red',
               grupo: 'Acciones rápidas',

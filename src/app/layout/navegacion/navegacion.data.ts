@@ -54,13 +54,14 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
     t: 'Identidades',
     items: [
       {
-        t: 'Usuarios',
-        url: '/admin/identidades',
-        icono: 'usuarios',
-        permiso: 'identidades.ver',
+        t: 'Responsables',
+        url: '/admin/organizadores',
+        icono: 'red',
+        permiso: 'delegaciones',
         paso: 4,
-        claves: 'responsables de accesos delegar encargado representante organizador registrar compañeros unidad',
+        claves: 'responsables de accesos delegar encargado representante organizador registrar usuarios compañeros dar accesos unidad',
       },
+      { t: 'Usuarios', url: '/admin/identidades', icono: 'usuarios', permiso: 'identidades.ver', paso: 5 },
     ],
   },
   {
@@ -74,7 +75,7 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
         claves: 'perfiles dar quitar renovar vencer automaticos grupo cargo reemplazo vacaciones licencia',
         tambien: ['/admin/accesos'],
         alterno: { url: '/admin/accesos/reemplazos', permiso: 'reemplazos' },
-        paso: 5,
+        paso: 6,
       },
       {
         t: 'Por aprobar',
@@ -85,7 +86,7 @@ export const GRUPOS_ADMIN: GrupoNav[] = [
         tambien: ['/admin/revisiones'],
         alterno: { url: '/admin/revisiones', permiso: 'revisiones.revisar' },
         contador: 'aprobar',
-        paso: 6,
+        paso: 7,
       },
     ],
   },

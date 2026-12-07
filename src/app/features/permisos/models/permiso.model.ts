@@ -40,8 +40,6 @@ export interface ContextoConsola {
   rol: Rol | null;
   rolNombre: string;
   unidad?: string;
-  /** Ámbito del responsable de accesos: todas las unidades que atiende. */
-  unidades?: string[];
   delegacion?: Delegacion;
   permisos: Set<Permiso>;
 }

@@ -128,7 +128,7 @@ export class IdentidadNueva implements OnInit {
     this.tipos().map((t) => ({ valor: t.id, etiqueta: t.nombre, grupo: t.externo ? 'Externos' : 'Internos' })),
   );
   protected readonly opcionesUnidad = computed(() =>
-    this.esOrg() ? opcionesDe(this.ctx().unidades!) : opcionesDe(this.unidadesService.unidadesActivas().map((u) => u.nombre)),
+    this.esOrg() ? opcionesDe([this.ctx().unidad!]) : opcionesDe(this.unidadesService.unidadesActivas().map((u) => u.nombre)),
   );
   protected readonly opcionesCargo = computed<OpcionSelector[]>(() => {
     const cargos = [

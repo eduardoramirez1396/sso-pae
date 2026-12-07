@@ -167,7 +167,7 @@ export class IdentidadesImportar implements OnInit {
         (!!d.correoPersonal && vistos.has(d.correoPersonal))
       )
         error = 'Repetida dentro del archivo.';
-      else if (c.rol === 'organizador' && !c.unidades!.includes(d.unidad)) error = `Solo puedes importar en ${c.unidades!.join(', ')}.`;
+      else if (c.rol === 'organizador' && d.unidad !== c.unidad) error = `Solo puedes importar en ${c.unidad}.`;
       else if (c.rol === 'organizador' && !c.delegacion?.tipos.includes(d.tipo)) error = 'No administras ese tipo de usuario.';
       vistos.add(d.usuario);
       vistos.add(d.correo);

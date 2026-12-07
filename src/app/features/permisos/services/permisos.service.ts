@@ -13,7 +13,6 @@ import { ConsultaUsuariosService } from '@features/usuarios/services/consulta-us
 import { PERMISOS_ADMIN, PERMISOS_OFICIAL } from '../data/permisos.data';
 import { OpcionPerfil } from '../models/opcion-perfil.model';
 import { ContextoConsola, Permiso } from '../models/permiso.model';
-import { ambitoDe, ambitoTexto } from '@features/responsables/utils/ambito.util';
 
 @Injectable({ providedIn: 'root' })
 export class PermisosService {
@@ -50,14 +49,7 @@ export class PermisosService {
         p.add('solicitudes');
         p.add('revisiones.revisar');
       }
-      return {
-        rol: 'organizador',
-        rolNombre: `Responsable de accesos · ${ambitoTexto(d)}`,
-        unidad: d.unidad,
-        unidades: ambitoDe(d),
-        delegacion: d,
-        permisos: p,
-      };
+      return { rol: 'organizador', rolNombre: `Responsable de accesos · ${d.unidad}`, unidad: d.unidad, delegacion: d, permisos: p };
     }
     return vacio;
   }
@@ -88,7 +80,7 @@ export class PermisosService {
           app,
           perfil: 'organizador',
           nombre: 'Responsable de accesos',
-          ambito: ambitoTexto(d),
+          ambito: d.unidad,
           descripcion: 'Registra a la gente de su unidad y le da los accesos permitidos.',
           privilegiado: false,
           permisos: 0,
@@ -151,7 +143,7 @@ export class PermisosService {
     if (c.rol === 'oficial' || c.rol === 'admin') return true;
     if (c.rol !== 'organizador' || !c.delegacion) return false;
     return (
-      ambitoDe(c.delegacion).includes(objetivo.unidad) &&
+      objetivo.unidad === c.delegacion.unidad &&
       c.delegacion.tipos.includes(objetivo.tipo) &&
       !this.consultaAccesosService.esPrivilegiada(objetivo.sub) &&
       !this.responsablesService.delegacionDe(objetivo.sub) &&
@@ -177,7 +169,7 @@ export class PermisosService {
 
   visiblesPara(actorSub: string): Identidad[] {
     const c = this.contexto(actorSub);
-    if (c.rol === 'organizador') return this.consultaUsuariosService.identidades().filter((i) => c.unidades!.includes(i.unidad));
+    if (c.rol === 'organizador') return this.consultaUsuariosService.identidades().filter((i) => i.unidad === c.unidad);
     if (c.rol) return this.consultaUsuariosService.identidades();
     return [];
   }

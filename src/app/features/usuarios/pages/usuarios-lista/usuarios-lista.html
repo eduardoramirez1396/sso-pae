@@ -36,15 +36,6 @@
   }
 </div>
 
-@if (filtro() === 'responsable') {
-  <p class="aviso-info mt-3">
-    <app-icono n="info" /><span
-      >Un responsable de accesos registra a sus compañeros de unidad y les da accesos, con los límites que tú pongas. Para nombrar a
-      alguien, abre su ficha y usa <b>Nombrarlo responsable de accesos</b>.</span
-    >
-  </p>
-}
-
 <div class="mt-3">
   <app-tabla
     [filas]="filas()"
