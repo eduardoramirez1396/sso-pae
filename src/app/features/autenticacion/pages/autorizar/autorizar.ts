@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { pestana } from '@core/almacenamiento/almacenamiento.util';
+import { irA } from '@core/navegacion/ir-a.util';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { Cargando } from '@shared/ui/cargando/cargando';
 import { Icono } from '@shared/ui/icono/icono';
@@ -53,6 +54,6 @@ export class Autorizar implements OnInit {
     if (q['state']) pestana.guardar(`nota:${q['state']}`, { sesionPrevia: !recien });
     await esperar(250);
     this.paso.set(4);
-    await this.router.navigateByUrl(r.url, { replaceUrl: true });
+    await irA(this.router, r.url);
   }
 }

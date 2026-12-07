@@ -17,7 +17,7 @@ import { PestanaPerfiles } from '../../components/pestana-perfiles/pestana-perfi
 import { PestanaPersonas } from '../../components/pestana-personas/pestana-personas';
 import { PestanaProbar } from '../../components/pestana-probar/pestana-probar';
 import { PestanaResumen } from '../../components/pestana-resumen/pestana-resumen';
-import { TONO_APP } from '../../data/aspecto-aplicativo.data';
+import { iconoAplicativo, TONO_APP } from '../../data/aspecto-aplicativo.data';
 import { ClienteOidc } from '../../models/cliente-oidc.model';
 import { ConsultaAplicativosService } from '../../services/consulta-aplicativos.service';
 import { ConsultaConexionesService } from '../../services/consulta-conexiones.service';
@@ -71,6 +71,7 @@ export class AplicativoDetalle implements OnInit {
     return c ? this.consultaConexionesService.conFallaDe(c.clientId) : 0;
   });
   protected readonly fecha = fecha;
+  protected readonly icono = iconoAplicativo;
   protected readonly listo = cargaInicial();
   protected readonly cliente = computed(() => {
     const id = this.refsService.resolver('cliente', this.ref());

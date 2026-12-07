@@ -9,9 +9,16 @@ import { IdpStore } from '@core/estado/idp.store';
 import { AutenticadorService } from '@core/externos/autenticador.service';
 import { DIA, MIN } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
-import { clientesSemilla, CONEXIONES_SEMILLA, conexionReniec, cuentasSemilla } from '@features/aplicativos/data/aplicativos.semilla';
+import {
+  clientesSemilla,
+  CONEXIONES_SEMILLA,
+  conexionReniec,
+  cuentasSemilla,
+  motorReglas,
+} from '@features/aplicativos/data/aplicativos.semilla';
 import { CuentaServicio } from '@features/aplicativos/models/cuenta-servicio.model';
 import { ClaveFirma } from '@features/autenticacion/models/clave-firma.model';
+import { enPuente } from '@features/autenticacion/utils/puente.util';
 import { eventosSemilla } from '@features/bitacora/data/bitacora.semilla';
 import { politicasSemilla } from '@features/politicas/data/politicas.semilla';
 import { PoliticasService } from '@features/politicas/services/politicas.service';
@@ -42,9 +49,10 @@ export class DatosIdpService {
           e.identidades = e.identidades.map(completarDemo);
           e.datosPersona = VERSION_DATOS_PERSONA;
         });
+      this.completarSistemas();
       await this.completarConexiones();
       this.politicasService.aplicarReglaDocumento();
-      this.reanimarSesiones();
+      if (!enPuente()) this.reanimarSesiones();
       this.listo.set(true);
       return;
     }
@@ -91,10 +99,20 @@ export class DatosIdpService {
       enlaces: [],
       directorioCaido: false,
       datosPersona: VERSION_DATOS_PERSONA,
+      versionSistemas: 1,
     });
     await this.completarConexiones();
     this.bitacoraService.cargar(eventosSemilla(ahora));
     this.listo.set(true);
+  }
+
+  // Quien ya tenía datos guardados también recibe el motor de reglas.
+  private completarSistemas(): void {
+    if (this.idpStore.valor().versionSistemas) return;
+    this.idpStore.mutar((e) => {
+      if (!e.clientes.some((c) => c.clientId === 'motor-reglas')) e.clientes.push(motorReglas(this.relojService.ahora()));
+      e.versionSistemas = 1;
+    });
   }
 
   private async completarConexiones(): Promise<void> {

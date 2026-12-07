@@ -7,6 +7,7 @@ export interface ClienteOidc {
   urisSalida: string[];
   estado: 'activo' | 'inactivo';
   color: 'violeta' | 'turquesa' | 'ambar' | 'cielo' | 'rosa';
+  icono?: string;
   inicio: string;
   ejecutable: boolean;
   creado: number;

@@ -11,6 +11,7 @@ export const ACCIONES_BASE: Record<string, string> = {
   EXP: 'Exportar',
   ANU: 'Anular',
   FIR: 'Firmar',
+  PUB: 'Publicar',
 };
 
 function estructura(def: DefEstructura): ModuloApp[] {
@@ -89,6 +90,17 @@ export const ESTRUCTURAS_SEMILLA: Record<string, ModuloApp[]> = {
         ['INC', 'Incidencias', 'CON REG'],
       ],
     ],
+  ]),
+  'motor-reglas': estructura([
+    [
+      'REG',
+      'Reglas',
+      [
+        ['PRO', 'Procesos', 'CON REG MOD'],
+        ['REG', 'Reglas', 'CON REG MOD APR PUB'],
+      ],
+    ],
+    ['AUD', 'Auditoría', [['BIT', 'Bitácora', 'CON EXP']]],
   ]),
 };
 

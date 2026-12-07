@@ -32,6 +32,11 @@ export const RUTAS_AUTENTICACION: Routes = [
     loadComponent: () => import('./pages/autorizar/autorizar').then((m) => m.Autorizar),
   },
   {
+    path: 'puente',
+    title: 'Conexión · SGI-PAE',
+    loadComponent: () => import('./pages/puente/puente').then((m) => m.Puente),
+  },
+  {
     path: 'salir',
     title: 'Cerrar sesión · SGI-PAE',
     loadComponent: () => import('./pages/salir/salir').then((m) => m.Salir),

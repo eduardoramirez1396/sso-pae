@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
+import { irA } from '@core/navegacion/ir-a.util';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { SesionesService } from '@features/sesiones/services/sesiones.service';
 import { Cargando } from '@shared/ui/cargando/cargando';
@@ -26,6 +27,6 @@ export class Salir implements OnInit {
     }
     const c = q.client_id ? this.consultaAplicativosService.cliente(q.client_id) : undefined;
     const uri = q.post_logout_redirect_uri;
-    void this.router.navigateByUrl(c && uri && c.urisSalida.includes(uri) ? uri : '/sso/ingreso', { replaceUrl: true });
+    void irA(this.router, c && uri && c.urisSalida.includes(uri) ? uri : '/sso/ingreso');
   }
 }

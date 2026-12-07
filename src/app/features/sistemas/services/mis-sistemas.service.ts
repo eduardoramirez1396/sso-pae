@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { ConsultaAccesosService } from '@features/accesos/services/consulta-accesos.service';
+import { iconoAplicativo } from '@features/aplicativos/data/aspecto-aplicativo.data';
 import { ClienteOidc } from '@features/aplicativos/models/cliente-oidc.model';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { PermisosService } from '@features/permisos/services/permisos.service';
@@ -25,7 +26,7 @@ export class MisSistemasService {
         return this.armar(a.app, {
           nombre: c?.nombre ?? a.app,
           descripcion: c?.descripcion ?? '',
-          icono: c?.tipo === 'movil' ? 'movil' : 'capas',
+          icono: c ? iconoAplicativo(c) : 'capas',
           color: COLORES_SISTEMA[c?.color ?? 'violeta'],
           entrada: `/app/${a.app}?entrar=1`,
           cerrado: this.motivoCierre(c),

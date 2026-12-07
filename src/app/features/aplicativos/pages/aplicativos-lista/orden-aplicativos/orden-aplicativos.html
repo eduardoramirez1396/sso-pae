@@ -24,7 +24,7 @@
         <app-icono n="agarre" [tam]="18" class="agarre shrink-0 text-tenue" />
         <span class="num w-5 shrink-0 text-center text-[13px] font-semibold text-tenue">{{ i + 1 }}</span>
         <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg" [class]="tono(c)"
-          ><app-icono [n]="c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="18"
+          ><app-icono [n]="icono(c)" [tam]="18"
         /></span>
         <span class="min-w-0 flex-1"
           ><b class="block truncate text-[14px]">{{ c.nombre }}</b

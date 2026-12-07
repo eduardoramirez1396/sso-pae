@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
+import { irA } from '@core/navegacion/ir-a.util';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { OidcClienteService } from '@features/app-cliente/services/oidc-cliente.service';
 import { SesionesService } from '@features/sesiones/services/sesiones.service';
@@ -51,7 +52,7 @@ export class SalirPortal implements OnInit {
     const c = this.client_id() ? this.consultaAplicativosService.cliente(this.client_id()!) : undefined;
     const uri = this.post_logout_redirect_uri();
     if (c && uri && c.urisSalida.includes(uri)) {
-      await this.router.navigateByUrl(uri, { replaceUrl: true });
+      await irA(this.router, uri);
       return;
     }
     const apps = r.clientes.map((x) => this.nombre(x));

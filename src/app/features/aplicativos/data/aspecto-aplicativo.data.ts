@@ -7,3 +7,5 @@ export const TONO_APP: Record<ClienteOidc['color'], string> = {
   cielo: 'bg-sky-50 text-sky-700',
   rosa: 'bg-rose-50 text-rose-700',
 };
+
+export const iconoAplicativo = (c: ClienteOidc): string => c.icono ?? (c.tipo === 'movil' ? 'movil' : 'capas');

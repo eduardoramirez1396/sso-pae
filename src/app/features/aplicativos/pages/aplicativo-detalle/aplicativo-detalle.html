@@ -15,9 +15,7 @@
     }
   </app-encabezado>
   <div class="mt-1.5 flex flex-wrap items-center gap-2">
-    <span class="inline-flex size-6 items-center justify-center rounded-md" [class]="tono(c)"
-      ><app-icono [n]="c.tipo === 'movil' ? 'movil' : 'capas'" [tam]="14"
-    /></span>
+    <span class="inline-flex size-6 items-center justify-center rounded-md" [class]="tono(c)"><app-icono [n]="icono(c)" [tam]="14" /></span>
     <span class="mono text-tenue">{{ c.clientId }}</span>
     <span [class]="c.estado === 'activo' ? 'i-ok' : 'i-baja'">{{ c.estado === 'activo' ? 'Activo' : 'De baja' }}</span>
   </div>

@@ -3,7 +3,7 @@ import { EstadoSeg } from '@core/estado/estado-seg.model';
 import { SeguridadStore } from '@core/estado/seguridad.store';
 import { DIA } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
-import { asignacionesSemilla } from '@features/accesos/data/accesos.semilla';
+import { accesosMotor, asignacionesSemilla } from '@features/accesos/data/accesos.semilla';
 import { PerfilesService } from '@features/aplicativos/services/perfiles.service';
 import { delegacionesSemilla } from '@features/responsables/data/responsables.semilla';
 import { solicitudesSemilla } from '@features/solicitudes/data/solicitudes.semilla';
@@ -47,6 +47,11 @@ export class DatosSeguridadService {
           this.gobiernoDemo(e, ahora);
           e.versionDatos = 6;
         });
+      if ((this.seguridadStore.valor().versionDatos ?? 1) < 8)
+        this.seguridadStore.mutar((e) => {
+          this.motorDemo(e, ahora);
+          e.versionDatos = 8;
+        });
       return;
     }
     const e: EstadoSeg = {
@@ -55,11 +60,16 @@ export class DatosSeguridadService {
       solicitudes: solicitudesSemilla(ahora),
       unidades: unidadesSemilla(ahora),
       reglas: [],
-      versionDatos: 7,
+      versionDatos: 8,
     };
     this.vencimientosDemo(e, ahora);
     this.gobiernoDemo(e, ahora);
+    this.motorDemo(e, ahora);
     this.seguridadStore.fijar(e);
+  }
+
+  private motorDemo(e: EstadoSeg, ahora: number): void {
+    e.asignaciones.push(...accesosMotor(ahora, this.consultaUsuariosService.identidades(), e.asignaciones));
   }
 
   private gobiernoDemo(e: EstadoSeg, ahora: number): void {

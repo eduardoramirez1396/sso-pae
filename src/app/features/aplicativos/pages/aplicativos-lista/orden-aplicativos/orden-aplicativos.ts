@@ -4,7 +4,7 @@ import { VigilanteService } from '@features/sesiones/services/vigilante.service'
 import { Arrastre } from '@shared/ui/arrastre/arrastre';
 import { Icono } from '@shared/ui/icono/icono';
 import { reordenar } from '@shared/utils/reordenar.util';
-import { TONO_APP } from '../../../data/aspecto-aplicativo.data';
+import { iconoAplicativo, TONO_APP } from '../../../data/aspecto-aplicativo.data';
 import { ClienteOidc } from '../../../models/cliente-oidc.model';
 import { AplicativosService } from '../../../services/aplicativos.service';
 import { ConsultaAplicativosService } from '../../../services/consulta-aplicativos.service';
@@ -25,6 +25,7 @@ export class OrdenAplicativos {
   protected readonly pagina = inject(AplicativosListaStore);
 
   protected readonly arr = new Arrastre();
+  protected readonly icono = iconoAplicativo;
   protected readonly listaOrden = computed(() =>
     this.pagina
       .orden()

@@ -127,6 +127,15 @@ SGI-PAE · Operación, Portal de proveedores, Comités de compra y los que regis
 - **Cómo entraste**: los 6 pasos de OIDC con PKCE (PKCE y state, redirección, código, canje con `code_verifier`,
   validación con el JWKS en caché, permisos) y el `id_token`. Hay salida local y salida global.
 
+### Motor de reglas (otro sistema)
+Es un proyecto aparte (`motor-reglas-propuesta`, en http://localhost:4321) y entra por este ingreso único como cualquier
+sistema: aparece en **Sistemas**, con los perfiles Editor, Aprobador y Consulta. Para verlo hay que tener los dos levantados.
+Lucía entra como Aprobadora y Martín como Editor.
+- Usa el mismo OIDC con PKCE que los aplicativos de ejemplo: va a `/sso/authorize` y vuelve con el código.
+- Como no hay servidor, el canje del código, el JWKS y los permisos se piden por `/sso/puente`, una página sin pantalla que
+  solo responde a los sistemas registrados y activos. En producción son llamadas HTTP al idp y al seg-api.
+- Un sistema externo se registra en Aplicativos con su dirección; en local se acepta `http://localhost`.
+
 ### Consola de seguridad (`/admin`)
 El menú sigue los **dominios** del sistema. El núcleo es el **gobierno de acceso**: quién puede hacer qué, dónde y
 hasta cuándo. Los números (1 a 7) marcan el orden de puesta en marcha y van en orden de arriba abajo.

@@ -7,6 +7,7 @@ import { MIN } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { ConsultaAplicativosService } from '@features/aplicativos/services/consulta-aplicativos.service';
 import { OidcClienteService } from '@features/app-cliente/services/oidc-cliente.service';
+import { enPuente } from '@features/autenticacion/utils/puente.util';
 import { PermisosService } from '@features/permisos/services/permisos.service';
 import { PoliticasService } from '@features/politicas/services/politicas.service';
 import { SesionesService } from './sesiones.service';
@@ -65,7 +66,7 @@ export class VigilanteService {
   }
 
   iniciar(): void {
-    if (this.iniciado) return;
+    if (this.iniciado || enPuente()) return;
     this.iniciado = true;
     setInterval(() => this.sesionesService.revisarVencimiento(), 1000);
     const tocar = (e: Event) => {
@@ -85,6 +86,8 @@ export class VigilanteService {
   }
 
   tomar(): void {
+    // El puente vive dentro de otro sistema: no es una ventana de la persona.
+    if (enPuente()) return;
     this.otraVentana.set(false);
     this.canal?.postMessage({ tipo: 'tomar', id: this.idVentana });
   }

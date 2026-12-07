@@ -2,6 +2,30 @@ import { DIA } from '@core/tiempo/fechas.util';
 import { Identidad } from '@features/usuarios/models/identidad.model';
 import { Asignacion } from '../models/asignacion.model';
 
+// Los primeros accesos del motor de reglas: quien las escribe y quien las aprueba.
+export function accesosMotor(ahora: number, identidades: Identidad[], actuales: Asignacion[]): Asignacion[] {
+  const nuevos: [string, string][] = [
+    ['u01', 'p-mr-aprobador'],
+    ['u02', 'p-mr-editor'],
+  ];
+  let n = Math.max(0, ...actuales.map((a) => Number(a.id.replace(/\D/g, '')) || 0));
+  return nuevos.flatMap(([cod, perfil]) => {
+    const id = identidades.find((i) => i.codigo === cod);
+    if (!id || actuales.some((a) => a.sub === id.sub && a.perfil === perfil)) return [];
+    return [
+      {
+        id: `A-${String(++n).padStart(3, '0')}`,
+        sub: id.sub,
+        perfil,
+        ambito: 'Sede central',
+        desde: ahora,
+        otorgadoPor: 'Carga inicial',
+        origen: 'directo' as const,
+      },
+    ];
+  });
+}
+
 export function asignacionesSemilla(ahora: number, identidades: Identidad[]): Asignacion[] {
   const fijas: [string, string, string][] = [
     ['u01', 'p-seg-oficial', 'Sede central'],

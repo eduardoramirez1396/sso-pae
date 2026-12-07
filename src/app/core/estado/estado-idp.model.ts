@@ -21,5 +21,6 @@ export interface EstadoIdp {
   enlaces: EnlaceUnico[];
   directorioCaido: boolean;
   datosPersona?: number;
+  versionSistemas?: number;
   tiposUsuario?: TipoUsuario[];
 }

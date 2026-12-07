@@ -2,6 +2,24 @@ import { DIA } from '@core/tiempo/fechas.util';
 import { ClienteOidc } from '../models/cliente-oidc.model';
 import { CuentaServicio } from '../models/cuenta-servicio.model';
 
+export function motorReglas(ahora: number): ClienteOidc {
+  return {
+    clientId: 'motor-reglas',
+    nombre: 'Motor de reglas',
+    descripcion: 'Reglas de cada proceso: qué se pide y qué valor toma cada caso.',
+    tipo: 'spa',
+    uris: ['http://localhost:4321/ingreso'],
+    urisSalida: ['http://localhost:4321/salida'],
+    estado: 'activo',
+    color: 'rosa',
+    icono: 'engranaje',
+    inicio: 'http://localhost:4321/ingreso',
+    ejecutable: true,
+    creado: ahora,
+    responsable: 'Sede central · UTI',
+  };
+}
+
 export function clientesSemilla(ahora: number): ClienteOidc[] {
   return [
     {
@@ -60,6 +78,7 @@ export function clientesSemilla(ahora: number): ClienteOidc[] {
       creado: ahora - 90 * DIA,
       responsable: 'Sede central · Unidad de Supervisión',
     },
+    motorReglas(ahora),
   ];
 }
 

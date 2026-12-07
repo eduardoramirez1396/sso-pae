@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { BorradoresService } from '@core/navegacion/borradores.service';
+import { esExterna } from '@core/navegacion/ir-a.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { AccionesService } from '@features/confirmaciones/services/acciones.service';
 import { TipoUsuarioId } from '@features/usuarios/models/tipo-usuario.model';
@@ -46,7 +47,7 @@ export class AplicativoFormularioStore {
   readonly abierto = signal<string | null>(null);
   readonly rutas = computed(() => rutasDe(this.modulos()));
   readonly errorDatos = computed(() => {
-    const url = /^(\/[^\s]*|https:\/\/[^\s]+)$/;
+    const url = /^(\/[^\s]*|https:\/\/[^\s]+|http:\/\/localhost(:\d+)?\/[^\s]*)$/;
     const id = this.clientId();
     return {
       nombre: !this.nombre().trim() ? 'Escribe el nombre.' : this.nombre().trim().length < 3 ? 'Mínimo 3 caracteres.' : '',
@@ -159,7 +160,7 @@ export class AplicativoFormularioStore {
       estado: previo?.estado ?? 'activo',
       color: this.color(),
       inicio: this.inicio().trim(),
-      ejecutable: this.tipo() === 'spa' && retorno === `/app/${id}/callback`,
+      ejecutable: this.tipo() === 'spa' && (retorno === `/app/${id}/callback` || (esExterna(retorno) && esExterna(this.inicio().trim()))),
       creado: previo?.creado ?? this.relojService.ahora(),
       responsable: this.responsable(),
       ...(previo

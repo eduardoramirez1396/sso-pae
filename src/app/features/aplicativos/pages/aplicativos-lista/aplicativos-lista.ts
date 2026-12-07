@@ -12,7 +12,7 @@ import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Esqueleto } from '@shared/ui/esqueleto/esqueleto';
 import { Icono } from '@shared/ui/icono/icono';
 import { cargaInicial } from '@shared/utils/carga-inicial.util';
-import { TONO_APP } from '../../data/aspecto-aplicativo.data';
+import { iconoAplicativo, TONO_APP } from '../../data/aspecto-aplicativo.data';
 import { ClienteOidc } from '../../models/cliente-oidc.model';
 import { ConsultaAplicativosService } from '../../services/consulta-aplicativos.service';
 import { ConsultaConexionesService } from '../../services/consulta-conexiones.service';
@@ -53,6 +53,7 @@ export class AplicativosPagina implements OnInit {
     { id: 'inactivo' as const, t: 'De baja' },
   ];
   protected readonly fecha = fecha;
+  protected readonly icono = iconoAplicativo;
   protected readonly puedeConexiones = computed(() => this.vigilanteService.contexto().permisos.has('cuentas'));
   protected readonly conexionesConsola = computed(() =>
     this.consultaConexionesService.conexiones().some((c) => c.aplicativo === 'consola'),
