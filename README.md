@@ -42,8 +42,9 @@ hay que escribir el código del correo o de la app autenticadora (se ve en el bu
 El Resumen muestra la ruta en 7 pasos. El menú sigue el mismo orden y cada pantalla lleva su número de paso:
 
 1. **Unidades** (Oficial de seguridad): sede central, oficinas de la sede, UT, comités y empresas: todo es una unidad. Todo selector de unidad sale de aquí.
-2. **Catálogos generales** (Oficial de seguridad): los **tipos de usuario**, cada uno con su **política de ingreso**
-   (doble factor, duración de sesión, bloqueo y primera contraseña), y las listas de los formularios.
+2. **Catálogos generales** (Oficial de seguridad): los **tipos de usuario** y las listas de los formularios. La
+   **política de ingreso** de cada tipo (doble factor, duración de sesión, bloqueo y primera contraseña) está en
+   **Políticas de ingreso**.
 3. **Aplicativos y perfiles** (Administrador de accesos): registrar el aplicativo, su estructura y sus perfiles.
 4. **Responsables** (Oficial de seguridad): una persona por unidad que administra a su gente, con límites.
 5. **Usuarios** (responsables y administradores): altas una por una o desde un archivo, con los datos de la persona.
@@ -109,8 +110,8 @@ factor obligatorio, firmada por Sistema.
   persona tiene varios en él. Para cambiar de perfil o de sistema se vuelve a Sistemas, desde la barra superior.
 - **Solicitar acceso** (`/solicitudes`): quien ya tiene cuenta pide un perfil (aplicativo, perfil, ámbito y para qué)
   y ve el estado de sus pedidos; puede cancelar los pendientes. Desde Sin perfil en un aplicativo se llega aquí.
-- **Mi cuenta**: dos tarjetas a la misma altura, **Tus datos personales** (nombre, documento, sexo, edad, nacimiento,
-  celular y grado; para corregirlos se pide al responsable) y **Tu cuenta** (usuario, correo, tipo, unidad, cargo,
+- **Mi cuenta**: dos tarjetas a la misma altura, **Tus datos personales** (nombre, documento, sexo, edad, nacimiento
+  y celular; para corregirlos se pide al responsable) y **Tu cuenta** (usuario, correo, tipo, unidad, cargo,
   modalidad y segundo factor). Debajo, cambio de contraseña en dos pasos (anula las otras sesiones), sesiones propias
   e historial.
 - **Avisos de sesión**: franja tu sesión está por cerrarse con Seguir conectado, y cierre por inactividad o por duración.
@@ -133,9 +134,9 @@ hasta cuándo. Los números (1 a 7) marcan el orden de puesta en marcha y van en
 | Grupo del menú (dominio) | Pantallas | Pregunta que responde | Quién lo ve |
 |---|---|---|---|
 | Consola | Resumen (la pantalla inicial de la consola) | ¿En qué paso vamos y qué requiere atención? | Oficial, administrador y responsable |
-| Organización | Unidades (1), Catálogos generales (2), con los tipos de usuario y sus políticas | ¿Cómo está organizada la institución y cómo ingresa cada tipo de usuario? | Oficial (publica políticas) y administrador |
+| Organización | Unidades (1), Catálogos generales (2) | ¿Cómo está organizada la institución y qué listas usan los formularios? | Oficial y administrador |
 | Catálogo de sistemas | Aplicativos (3), con sus conexiones | ¿Qué sistemas hay y qué se puede hacer en cada uno? | Oficial y administrador |
-| Autenticación | Sesiones activas | ¿Quién está dentro ahora? | Oficial y administrador |
+| Autenticación | Políticas de ingreso, Sesiones activas | ¿Cómo ingresa cada tipo de usuario y quién está dentro ahora? | Oficial (publica políticas) y administrador |
 | Identidades | Responsables (4), Usuarios (5) | ¿Quién es quién y en qué unidad trabaja? | Oficial y administrador; el responsable ve los usuarios de su unidad |
 | Gobierno de acceso | Accesos (6), con los perfiles por cargo y los reemplazos; Por aprobar (7), con la revisión periódica | ¿Quién puede hacer qué, dónde y hasta cuándo? | Oficial y administrador; el responsable, lo de su unidad |
 | Auditoría y notificaciones | Bitácora, Reportes de auditoría, Notificaciones | ¿Qué pasó, quién lo hizo y a quién se avisa? | Oficial y administrador; el responsable, bitácora y reportes de su unidad |
@@ -158,14 +159,10 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   de sus códigos. Se editan, y se eliminan si ninguna unidad los usa.
 - **Catálogos generales**: una lista a la izquierda con buscador y, al lado, el catálogo elegido; así entran los que
   hagan falta (en el celular se elige en un selector). Se busca por el catálogo o por una de sus opciones.
-  **Tipos de usuario**: los cuatro del sistema y los que se creen con **Nuevo tipo**: se pone el nombre y a cuál se
-  parece, y empieza con su misma política y sus mismos perfiles (nunca los de la consola). Dentro de cada tipo están sus
-  usuarios, los perfiles que puede recibir y su **política de ingreso**. Solo el Oficial de seguridad publica, crea,
-  renombra o desactiva. **Historial de versiones** con lo que cambió en cada una, ver cómo quedó, **comparar dos
-  versiones** campo por campo y **restaurar** valores anteriores (se publica como versión nueva). Un tipo desactivado ya
-  no se ofrece; quien lo tiene lo conserva. Desde la ficha del usuario se abre la política que le toca.
-  Los demás: **modalidad de trabajo** (presencial, teletrabajo, mixta…), **grado académico** y **tipos de documento**
-  (DNI, carné de extranjería, pasaporte; fijos).
+  Hay tres: **tipos de usuario**, **tipos de documento** y **modalidades de trabajo**, y todos se manejan igual.
+  Un tipo de usuario nuevo empieza con la política y los perfiles de otro que se elige al agregarlo (nunca los de la
+  consola) y solo lo cambia el Oficial de seguridad. Un tipo de documento nuevo acepta de 4 a 15 letras o números.
+  Lo desactivado ya no se ofrece; quien lo tiene lo conserva.
   Agregar con vista de cómo se guardará (sin espacios de más y con mayúscula inicial), renombrar en la misma fila
   (Enter guarda, Esc cancela) y activar o desactivar; nunca se borra, porque hay personas que lo usan (se ve cuántas).
   Los repetidos se avisan al escribir y se vuelven a revisar en la capa de datos. También se puede agregar un valor
@@ -202,7 +199,7 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
   delegada con límites). **Datos de la persona** en el alta y en Editar datos: nombres, apellido paterno y materno
   (sin espacios de más y con mayúscula inicial), tipo y número de documento (DNI de 8 cifras, carné de extranjería o CPP de 9,
   pasaporte de 6 a 12 letras o números; el repetido se avisa al escribir), sexo, fecha de nacimiento (entre 18 y 90 años), celular de 9 cifras que
-  empieza con 9 (se quita el +51 al pegar), grado de instrucción y, para el personal, **modalidad de trabajo**. Al
+  empieza con 9 (se quita el +51 al pegar) y, para el personal, **modalidad de trabajo**. Al
   pegar con guiones o espacios se limpian sin perder cifras. Menú ⋮ con **Desbloquear**, **Reiniciar contraseña** y
   **Editar datos** (si cambia el correo, se avisa al anterior y al nuevo). La **importación CSV** acepta
   `fecha_nacimiento` en dd/mm/aaaa (como sale de Excel) y el celular con +51; cada fila con error dice cuál y por qué.
@@ -221,13 +218,17 @@ Las reglas de negocio de cada sistema quedan fuera de esta consola.
 - **Revisión de accesos**: cada cierto tiempo, cada responsable confirma si su gente aún necesita sus accesos
   (Mantener o Quitar, con sugerencias). Quitar es inmediato; al cerrar, lo no revisado se mantiene o se quita según se
   eligió. Resultado descargable.
+- **Políticas de ingreso**: una tarjeta por tipo de usuario. Dentro están sus usuarios, los perfiles que puede recibir y
+  su política. Solo el Oficial de seguridad publica. **Historial de versiones** con lo que cambió en cada una, ver cómo
+  quedó, **comparar dos versiones** campo por campo y **restaurar** valores anteriores (se publica como versión nueva).
+  Desde la ficha del usuario se abre la política que le toca.
 - **Sesiones activas**: quién está en línea, inactivo o sin señal; anular una sesión o todas las de una persona.
 - **Aplicativos**: registrar un **aplicativo nuevo con un asistente de 3 pasos** en una sola confirmación:
   datos y direcciones, estructura (módulos, opciones y acciones; se puede copiar de otro aplicativo) y perfiles con
-  sus permisos. Detalle por aplicativo con pestañas: resumen, estructura en árbol, perfiles y permisos (matriz),
-  personas y probar permiso. Editar datos y dar de baja: el aplicativo
+  sus permisos. Una opción puede tener subopciones en varios niveles; si no tiene acciones, el permiso es entrar a ella. Detalle por aplicativo con pestañas: resumen, estructura en árbol, perfiles y permisos (matriz),
+  personas, probar permiso y conexiones. Editar datos y dar de baja: el aplicativo
   de baja sale en rojo y ya no recibe módulos, perfiles ni accesos, pero sus datos se siguen editando.
-  **Conexiones entre sistemas**: crear, editar, probar, cambiar la clave (API key) y desactivar. Si una falla, sale en
+  **Conexiones entre sistemas**, en la pestaña Conexiones de cada aplicativo: crear, editar, probar, cambiar la clave (API key) y desactivar. Si una falla, sale en
   rojo con el motivo y en el Resumen. La llave con la que se firman los ingresos es interna y no tiene pantalla.
   Los selectores buscan mientras escribes y dejan **crear** lo que no está en la lista. Campos obligatorios con `*` rojo.
   **Validación en vivo**: los duplicados (nombre, código, abreviatura, usuario, correo) se avisan mientras se escribe,
@@ -272,7 +273,7 @@ queda en la bitácora.
 | **RQ-AUT-03** Perfil del sistema de seguridad exige app autenticadora | Lucía y Martín; al dar un perfil privilegiado se marca `exigeAutenticador` |
 | **RQ-AUT-04** Contraseña con algoritmo adaptativo y sal | PBKDF2-SHA512, 100 000 iteraciones, sal de 128 bits (WebCrypto) |
 | **RQ-AUT-05** Bloqueo por intentos fallidos | Intentos de la política, correo de aviso, desbloqueo solo del oficial |
-| **RQ-AUT-06** Políticas parametrizables con versión y sustento | Catálogos generales, Tipos de usuario: política con diferencias, impacto e historial |
+| **RQ-AUT-06** Políticas parametrizables con versión y sustento | Políticas de ingreso: política con diferencias, impacto e historial |
 | **RQ-AUT-07** Inactividad y suspensión | Cierre por inactividad, aviso previo, suspensión manual y por días sin ingreso |
 | **RQ-AUT-08** Cuentas de servicio con rotación | Aplicativos, pestaña Conexiones: cambio de clave (solo se guarda la huella) y prueba |
 | **RQ-AUT-09** Credencial sin señal, anulable | Sesión de Raúl en campo: anulación pendiente hasta reconectar |
