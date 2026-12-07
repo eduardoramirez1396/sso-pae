@@ -1,4 +1,4 @@
-import { SEXOS, TIPOS_DOCUMENTO } from '../data/persona.data';
+import { reglaDocumento, SEXOS } from '../data/persona.data';
 import { Identidad, Sexo } from '../models/identidad.model';
 import { DatosPersona } from '../models/persona.model';
 
@@ -22,7 +22,7 @@ export function nombreCompleto(d: Pick<DatosPersona, 'nombres' | 'apellidoPatern
 
 export function documentoTexto(i: Pick<Identidad, 'tipoDocumento' | 'numeroDocumento'>): string {
   if (!i.numeroDocumento) return '';
-  return `${TIPOS_DOCUMENTO.find((t) => t.id === i.tipoDocumento)?.corto ?? i.tipoDocumento ?? ''} ${i.numeroDocumento}`.trim();
+  return `${reglaDocumento(i.tipoDocumento)?.corto ?? ''} ${i.numeroDocumento}`.trim();
 }
 
 export const textoSexo = (s?: Sexo | '') => SEXOS.find((x) => x.id === s)?.nombre ?? '';

@@ -114,7 +114,6 @@ export class AccionesEditarUsuarioService {
                 d.nacimiento ? fecha(new Date(d.nacimiento + 'T12:00').getTime()) : '',
               ),
               ...fila('Celular', celularTexto(a.celular), celularTexto(d.celular)),
-              ...fila('Grado académico', this.catalogosService.nombre('grado', a.grado), this.catalogosService.nombre('grado', d.grado)),
               ...fila(
                 'Modalidad de trabajo',
                 this.catalogosService.nombre('modalidad', i.modalidad),
@@ -167,7 +166,7 @@ export class AccionesEditarUsuarioService {
         });
         const cuenta = b.cuenta ? cambiosCuenta(i, b.cuenta, this.tiposUsuarioService.nombre) : [];
         if (!persona.length && !cuenta.length) throw new Error('No cambiaste ningún dato.');
-        this.catalogosService.exigirVigentes(b.persona.grado, b.modalidad, { grado: i.grado, modalidad: i.modalidad });
+        this.catalogosService.exigirVigentes(b.modalidad, i.modalidad);
         if (cuenta.length) {
           const p = this.cicloVidaService.efectoCambioCuenta(i.sub, b.cuenta!, actor.sub).problema;
           if (p) throw new Error(p);

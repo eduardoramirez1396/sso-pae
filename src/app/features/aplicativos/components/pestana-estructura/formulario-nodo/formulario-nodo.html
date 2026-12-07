@@ -1,11 +1,12 @@
 @let i = editor.info();
 <form class="animar-aparecer space-y-4 p-4" (ngSubmit)="aplicar()" novalidate>
   <p class="text-[13px] text-tinta-2">
-    {{ editor.modo() === 'editar' ? 'Editar' : 'Agregar ' + HIJO_NIVEL[i.nivel] + ' en' }} <b>{{ i.nombre }}</b>
+    {{ titulo() }} <b>{{ i.nombre }}</b>
   </p>
-  @if (editor.modo() === 'agregar' && i.nivel === 'opcion') {
+  @if (agregandoAcciones()) {
     <div>
       <label class="etiqueta requerido" for="f-acc">Acciones</label>
+      <p class="mb-1.5 text-[12px] text-tenue">Las acciones son opcionales: una opción sin acciones se permite completa (entrar a ella).</p>
       <app-selector
         idCampo="f-acc"
         [multiple]="true"

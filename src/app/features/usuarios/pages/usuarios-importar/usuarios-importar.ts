@@ -16,7 +16,6 @@ import { Icono } from '@shared/ui/icono/icono';
 import { esperar } from '@shared/utils/esperar.util';
 import { sinTildes } from '@shared/utils/texto.util';
 import { MIGA_USUARIOS } from '../../data/migas.data';
-import { TIPOS_DOCUMENTO } from '../../data/persona.data';
 import { BorradorIdentidad } from '../../models/borradores-usuario.model';
 import { FilaImport } from '../../models/fila-import.model';
 import { DatosPersona } from '../../models/persona.model';
@@ -120,12 +119,11 @@ export class IdentidadesImportar implements OnInit {
         nombres: get('nombres'),
         apellidoPaterno: get('apellido_paterno'),
         apellidoMaterno: get('apellido_materno'),
-        tipoDocumento: (TIPOS_DOCUMENTO.some((t) => t.id === tdoc) ? tdoc : '') as DatosPersona['tipoDocumento'],
+        tipoDocumento: (this.catalogosService.activos('documento').some((t) => t.id === tdoc) ? tdoc : '') as DatosPersona['tipoDocumento'],
         numeroDocumento: get('numero_documento'),
         sexo: (sexo === 'F' || sexo === 'M' ? sexo : '') as DatosPersona['sexo'],
         nacimiento: fechaIso(get('fecha_nacimiento')),
         celular: get('celular'),
-        grado: this.deCatalogo('grado', get('grado')) ?? '',
       });
       const modalidad = this.deCatalogo('modalidad', get('modalidad'));
       const d: BorradorIdentidad = {
@@ -145,8 +143,6 @@ export class IdentidadesImportar implements OnInit {
       if (get('tipo_documento') && !persona.tipoDocumento)
         error = `Tipo de documento desconocido: ${get('tipo_documento')}. Usa DNI, CE, CPP o PAS.`;
       else if (get('sexo') && !persona.sexo) error = `Sexo desconocido: ${get('sexo')}. Usa F o M.`;
-      else if (get('grado') && !persona.grado)
-        error = `Grado académico desconocido: ${get('grado')}. Agrégalo primero en Catálogos generales.`;
       else if (get('modalidad') && !modalidad)
         error = `Modalidad desconocida: ${get('modalidad')}. Agrégala primero en Catálogos generales.`;
       else if (problemaPersona(persona, ahora, (t, n) => this.consultaUsuariosService.porDocumento(t, n)))

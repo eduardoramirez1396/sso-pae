@@ -14,13 +14,25 @@ export class CatalogosService {
   private readonly relojService = inject(RelojService);
   private readonly bitacoraService = inject(BitacoraService);
 
-  private readonly almacen = new Almacen<Record<TipoCatalogo, ItemCatalogo[]>>('catalogos', () => {
-    const ahora = this.relojService.ahora() - 300 * 86_400_000;
-    const crear = (l: [string, string][]) =>
-      l.map(([id, nombre]) => ({ id, nombre, activo: true, creado: ahora, creadoPor: 'Carga inicial' }));
-    return { modalidad: crear(CATALOGOS_SEMILLA.modalidad), grado: crear(CATALOGOS_SEMILLA.grado) };
+  private readonly almacen = new Almacen<Partial<Record<TipoCatalogo, ItemCatalogo[]>>>('catalogos', () => ({
+    documento: this.semilla('documento'),
+    modalidad: this.semilla('modalidad'),
+  }));
+  // Un catálogo que aún no estaba guardado (p. ej. tipos de documento) arranca con su carga inicial.
+  readonly estado = computed(() => {
+    const e = this.almacen.valor();
+    return Object.fromEntries(CATALOGOS.map((d) => [d.id, e[d.id] ?? this.semilla(d.id)])) as Record<TipoCatalogo, ItemCatalogo[]>;
   });
-  readonly estado = computed(() => this.almacen.valor());
+
+  private semilla(t: TipoCatalogo): ItemCatalogo[] {
+    const ahora = this.relojService.ahora() - 300 * 86_400_000;
+    return CATALOGOS_SEMILLA[t].map(([id, nombre]) => ({ id, nombre, activo: true, creado: ahora, creadoPor: 'Carga inicial' }));
+  }
+
+  private mutar(t: TipoCatalogo, f: (l: ItemCatalogo[]) => ItemCatalogo[]): void {
+    const l = f(structuredClone(this.items(t)));
+    this.almacen.mutar((e) => (e[t] = l));
+  }
 
   def(t: TipoCatalogo): DefCatalogo {
     return CATALOGOS.find((c) => c.id === t)!;
@@ -71,10 +83,11 @@ export class CatalogosService {
       sinTildes(v)
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'opcion';
-    let id = base;
-    for (let n = 2; this.items(t).some((i) => i.id === id); n++) id = `${base}-${n}`;
+    const raiz = t === 'documento' ? base.toUpperCase() : base;
+    let id = raiz;
+    for (let n = 2; this.items(t).some((i) => i.id === id); n++) id = `${raiz}-${n}`;
     const item: ItemCatalogo = { id, nombre: v, activo: true, creado: this.relojService.ahora(), creadoPor: actor.nombre };
-    this.almacen.mutar((e) => (e[t] = [...(e[t] ?? []), item]));
+    this.mutar(t, (l) => [...l, item]);
     this.registrar(actor, `Agregó ${v} a ${this.def(t).nombre}.`);
     return item;
   }
@@ -86,7 +99,7 @@ export class CatalogosService {
     if (p) throw new Error(p);
     const v = textoCatalogo(nombre);
     if (v === it.nombre) throw new Error('El nombre es el mismo.');
-    this.almacen.mutar((e) => (e[t].find((i) => i.id === id)!.nombre = v));
+    this.mutar(t, (l) => l.map((i) => (i.id === id ? { ...i, nombre: v } : i)));
     this.registrar(actor, `Cambió ${it.nombre} por ${v} en ${this.def(t).nombre}. Quienes la tenían ven el nombre nuevo.`);
   }
 
@@ -95,7 +108,7 @@ export class CatalogosService {
     if (!it) throw new Error('Esa opción ya no existe.');
     if (it.activo && this.activos(t).length <= 1) throw new Error('Debe quedar al menos una opción activa.');
     const m = exigirMotivo(motivo);
-    this.almacen.mutar((e) => (e[t].find((i) => i.id === id)!.activo = !it.activo));
+    this.mutar(t, (l) => l.map((i) => (i.id === id ? { ...i, activo: !it.activo } : i)));
     this.registrar(actor, `${it.activo ? 'Desactivó' : 'Activó'} ${it.nombre} en ${this.def(t).nombre}. Motivo: ${m}.`);
     return !it.activo;
   }
@@ -104,9 +117,8 @@ export class CatalogosService {
     this.bitacoraService.registrar({ tipo: 'catalogo', actor: actor.nombre, actorSub: actor.sub, ip: IP_LOCAL, detalle, resultado: 'ok' });
   }
 
-  exigirVigentes(grado: string | undefined, modalidad: string | undefined, actual?: { grado?: string; modalidad?: string }): void {
-    if (!this.valido('grado', grado || undefined, actual?.grado)) throw new Error('El grado académico elegido ya no está en el catálogo.');
-    if (!this.valido('modalidad', modalidad || undefined, actual?.modalidad))
+  exigirVigentes(modalidad: string | undefined, actual?: string): void {
+    if (!this.valido('modalidad', modalidad || undefined, actual))
       throw new Error('La modalidad de trabajo elegida ya no está en el catálogo.');
   }
 }

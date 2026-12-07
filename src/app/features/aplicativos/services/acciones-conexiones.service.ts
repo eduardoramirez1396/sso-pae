@@ -6,14 +6,11 @@ import { DIA, fecha } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { DefAccion } from '@features/confirmaciones/models/accion.model';
 import { PermisosService } from '@features/permisos/services/permisos.service';
-import { RUTA_CONEXIONES } from '../data/conexion.data';
 import { DatosConexion } from '../models/conexion.model';
 import { motivosEstadoConexion } from '../utils/motivos-estado.util';
 import { ConexionesService } from './conexiones.service';
 import { ConsultaAplicativosService } from './consulta-aplicativos.service';
 import { ConsultaConexionesService } from './consulta-conexiones.service';
-
-const MIGAS_CONEXIONES = [MIGA_ADMIN, { t: 'Aplicativos', url: '/admin/aplicativos' }, { t: 'Conexiones', url: RUTA_CONEXIONES }];
 
 @Injectable({ providedIn: 'root' })
 export class AccionesConexionesService {
@@ -24,6 +21,14 @@ export class AccionesConexionesService {
   private readonly consultaAplicativosService = inject(ConsultaAplicativosService);
   private readonly refsService = inject(RefsService);
   private readonly relojService = inject(RelojService);
+
+  private migas(app: string) {
+    return [
+      MIGA_ADMIN,
+      { t: 'Aplicativos', url: '/admin/aplicativos' },
+      { t: `Conexiones de ${this.consultaAplicativosService.nombreApp(app)}`, url: this.consultaConexionesService.ruta(app) },
+    ];
+  }
 
   readonly acciones: Record<string, DefAccion> = {
     'guardar-conexion': {
@@ -61,7 +66,7 @@ export class AccionesConexionesService {
           confirmar: antes ? 'Guardar' : 'Crear conexión',
           tono: 'primario',
           icono: 'servidor',
-          migas: [...MIGAS_CONEXIONES, { t: antes ? antes.nombre : 'Nueva', url }, { t: 'Confirmar' }],
+          migas: [...this.migas(c.aplicativo), { t: antes ? antes.nombre : 'Nueva', url }, { t: 'Confirmar' }],
           volver: `${url}?b=${id}`,
         };
       },
@@ -73,7 +78,7 @@ export class AccionesConexionesService {
         this.borradoresService.borrar(id);
         return {
           mensaje: d.id ? `Se guardó ${c.nombre}.` : `Se creó ${c.nombre}. Pruébala para saber si responde.`,
-          ir: RUTA_CONEXIONES,
+          ir: this.consultaConexionesService.ruta(c.aplicativo),
         };
       },
     },
@@ -103,8 +108,8 @@ export class AccionesConexionesService {
           confirmar: 'Cambiar clave',
           tono: 'primario',
           icono: 'refrescar',
-          migas: [...MIGAS_CONEXIONES, { t: 'Cambiar clave' }],
-          volver: RUTA_CONEXIONES,
+          migas: [...this.migas(c.aplicativo), { t: 'Cambiar clave' }],
+          volver: this.consultaConexionesService.ruta(c.aplicativo),
         };
       },
       autorizado: (_id, a) => this.permisosService.puede(a, 'cuentas'),
@@ -118,7 +123,7 @@ export class AccionesConexionesService {
             : r.ok
               ? 'Clave cambiada. La conexión responde bien.'
               : `Clave cambiada, pero la conexión falla. ${r.detalle}`,
-          ir: RUTA_CONEXIONES,
+          ir: this.consultaConexionesService.ruta(this.consultaConexionesService.conexion(id)?.aplicativo),
         };
       },
     },
@@ -159,19 +164,20 @@ export class AccionesConexionesService {
           confirmar: quitar ? 'Desactivar' : 'Activar',
           tono: quitar ? 'peligro' : 'primario',
           icono: 'servidor',
-          migas: [...MIGAS_CONEXIONES, { t: quitar ? 'Desactivar' : 'Activar' }],
-          volver: RUTA_CONEXIONES,
+          migas: [...this.migas(c.aplicativo), { t: quitar ? 'Desactivar' : 'Activar' }],
+          volver: this.consultaConexionesService.ruta(c.aplicativo),
         };
       },
       autorizado: (_id, a) => this.permisosService.puede(a, 'cuentas'),
       ejecutar: async (id, motivo, actor) => {
         this.conexionesService.alternar(id, motivo, actor);
         const c = this.consultaConexionesService.conexion(id)!;
-        if (c.estado !== 'activa') return { mensaje: `${c.nombre} quedó desactivada.`, ir: RUTA_CONEXIONES };
+        if (c.estado !== 'activa')
+          return { mensaje: `${c.nombre} quedó desactivada.`, ir: this.consultaConexionesService.ruta(c.aplicativo) };
         const r = await this.conexionesService.probar(id, actor);
         return {
           mensaje: r.ok ? `${c.nombre} está activa y responde bien.` : `${c.nombre} está activa, pero falla. ${r.detalle}`,
-          ir: RUTA_CONEXIONES,
+          ir: this.consultaConexionesService.ruta(c.aplicativo),
         };
       },
     },

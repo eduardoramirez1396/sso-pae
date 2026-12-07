@@ -92,6 +92,26 @@ export const ESTRUCTURAS_SEMILLA: Record<string, ModuloApp[]> = {
   ]),
 };
 
+// Ejemplo de menú en varios niveles: Reportes › Reportes de gestión › Por unidad territorial / Por región.
+// "Por región" no tiene acciones: el permiso es entrar a la opción.
+ESTRUCTURAS_SEMILLA['sgi-web']
+  .find((m) => m.codigo === 'REP')!
+  .opciones.push({
+    codigo: 'GES',
+    nombre: 'Reportes de gestión',
+    estado: 'activo',
+    acciones: [],
+    opciones: [
+      {
+        codigo: 'UT',
+        nombre: 'Por unidad territorial',
+        estado: 'activo',
+        acciones: ['CON', 'EXP'].map((a) => ({ codigo: a, nombre: ACCIONES_BASE[a], estado: 'activo' as const })),
+      },
+      { codigo: 'REG', nombre: 'Por región', estado: 'activo', acciones: [] },
+    ],
+  });
+
 export const R = (app: string, f: (r: string) => boolean = () => true) => rutasDe(ESTRUCTURAS_SEMILLA[app]).filter(f);
 
 export const fin =

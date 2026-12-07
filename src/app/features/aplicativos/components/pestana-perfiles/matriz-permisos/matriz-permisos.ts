@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ModuloApp } from '../../../models/estructura.model';
+import { FilaOpcion, filasDe, rutasDe, rutasOpcion, todasLasFilas } from '../../../utils/estructura.util';
 import { PerfilEditorStore } from '../perfil-editor.store';
 
 @Component({
@@ -34,16 +35,23 @@ export class MatrizPermisos {
     return acciones.some((a) => a.codigo === c);
   }
 
-  protected rutasModulo(m: ModuloApp): string[] {
-    return m.opciones.flatMap((o) => this.rutasOpcion(m.codigo, o));
+  protected filas(m: ModuloApp): FilaOpcion[] {
+    return filasDe(m);
   }
 
-  protected rutasOpcion(m: string, o: { codigo: string; acciones: { codigo: string }[] }): string[] {
-    return o.acciones.map((a) => `${m}/${o.codigo}/${a.codigo}`);
+  protected rutasModulo(m: ModuloApp): string[] {
+    return rutasDe([m]);
+  }
+
+  /** Lo que se marca con Toda la fila: sus acciones, sus subopciones o, si no tiene nada, la opción misma. */
+  protected rutasFila(f: FilaOpcion): string[] {
+    return rutasOpcion(f.ruta.slice(0, f.ruta.lastIndexOf('/')), f.opcion);
   }
 
   protected rutasColumna(c: string): string[] {
-    return this.editor.todas().filter((r) => r.endsWith('/' + c));
+    return todasLasFilas(this.editor.mods())
+      .filter((f) => this.tiene(f.opcion.acciones, c))
+      .map((f) => f.ruta + '/' + c);
   }
 
   protected cuenta(rs: string[]): number {

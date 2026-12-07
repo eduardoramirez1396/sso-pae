@@ -39,7 +39,7 @@ export class DetalleNodo {
   });
 
   protected hijosTitulo(n: Nivel): string {
-    return n === 'app' ? 'Módulos' : n === 'modulo' ? 'Opciones' : 'Acciones';
+    return n === 'app' ? 'Módulos' : n === 'modulo' ? 'Opciones' : 'Subopciones y acciones';
   }
 
   protected moverUno(d: -1 | 1): void {
@@ -53,13 +53,13 @@ export class DetalleNodo {
 
   protected alternarEstado(): void {
     const i = this.editor.info();
-    const [m, o, a] = this.editor.sel().split('/');
+    const sel = this.editor.sel();
     const nuevo: EstadoRecurso = i.estado === 'activo' ? 'inactivo' : 'activo';
     this.edicionAplicativoService.modificar(
       this.editor.app(),
       `${nuevo === 'activo' ? 'activó' : 'desactivó'} ${NOMBRE_NIVEL[i.nivel].toLowerCase()} ${i.nombre}`,
       (mods) => {
-        const x = this.editor.buscar(mods, m, o, a);
+        const x = this.editor.buscar(mods, sel);
         if (x) x.estado = nuevo;
       },
     );
@@ -67,20 +67,13 @@ export class DetalleNodo {
 
   protected eliminar(): void {
     const i = this.editor.info();
-    const partes = this.editor.sel().split('/');
-    const [m, o, a] = partes;
+    const sel = this.editor.sel();
+    const partes = sel.split('/');
+    const codigo = partes.at(-1);
     this.edicionAplicativoService.modificar(this.editor.app(), `eliminó ${NOMBRE_NIVEL[i.nivel].toLowerCase()} ${i.nombre}`, (mods) => {
-      if (a) {
-        const op = mods.find((x) => x.codigo === m)!.opciones.find((x) => x.codigo === o)!;
-        op.acciones = op.acciones.filter((x) => x.codigo !== a);
-      } else if (o) {
-        const mod = mods.find((x) => x.codigo === m)!;
-        mod.opciones = mod.opciones.filter((x) => x.codigo !== o);
-      } else
-        mods.splice(
-          mods.findIndex((x) => x.codigo === m),
-          1,
-        );
+      const lista = this.editor.hermanosDe(mods, sel);
+      const k = lista.findIndex((x) => x.codigo === codigo);
+      if (k >= 0) lista.splice(k, 1);
     });
     this.editor.borrando.set(false);
     this.editor.sel.set(partes.slice(0, -1).join('/'));

@@ -160,7 +160,7 @@ export class Resumen implements OnInit {
         l.push({
           t: `${fallan} ${fallan === 1 ? 'conexión entre sistemas falla' : 'conexiones entre sistemas fallan'}`,
           url: '/admin/aplicativos',
-          q: { ver: 'cuentas' },
+          q: {},
           icono: 'servidor',
           clase: 'bg-red-50 text-red-700',
         });
@@ -212,7 +212,7 @@ export class Resumen implements OnInit {
         quien: 'Oficial de seguridad',
         estado: `${tipos} tipos con su política`,
         ok: tipos > 0,
-        url: '/admin/catalogos',
+        url: '/admin/politicas',
       },
       {
         n: 3,

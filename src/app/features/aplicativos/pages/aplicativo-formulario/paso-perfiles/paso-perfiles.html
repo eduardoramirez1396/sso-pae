@@ -98,11 +98,28 @@
                         {{ moduloCompleto(p, m) ? 'Quitar todo' : 'Dar todo' }}
                       </button>
                     </div>
-                    @for (o of m.opciones; track o.codigo) {
-                      <div class="flex flex-wrap items-center gap-1.5 border-b border-linea px-3 py-2 last:border-0">
+                    @for (f of filas(m); track f.ruta) {
+                      @let o = f.opcion;
+                      <div
+                        class="flex flex-wrap items-center gap-1.5 border-b border-linea py-2 pr-3 last:border-0"
+                        [style.padding-left.px]="12 + f.profundidad * 18">
                         <span class="w-full truncate text-[13px] text-tinta-2 sm:w-44 sm:shrink-0">{{ o.nombre }}</span>
+                        @if (f.soloAcceso) {
+                          <button
+                            type="button"
+                            class="permiso-chip"
+                            [class.activo]="p.permisos.includes(f.ruta)"
+                            [attr.aria-pressed]="p.permisos.includes(f.ruta)"
+                            (click)="alternarPermiso(pi, f.ruta)"
+                            [title]="f.ruta">
+                            @if (p.permisos.includes(f.ruta)) {
+                              <app-icono n="check" [tam]="12" />
+                            }
+                            Acceso
+                          </button>
+                        }
                         @for (a of o.acciones; track a.codigo) {
-                          @let r = m.codigo + '/' + o.codigo + '/' + a.codigo;
+                          @let r = f.ruta + '/' + a.codigo;
                           <button
                             type="button"
                             class="permiso-chip"

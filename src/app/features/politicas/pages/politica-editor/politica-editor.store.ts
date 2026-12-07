@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal, Signal } from '@angular/core';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { MIGA_ADMIN } from '@core/navegacion/migas.data';
-import { MIGA_CATALOGOS, MIGA_TIPOS_USUARIO } from '@features/catalogos/data/migas.data';
+import { MIGA_POLITICAS } from '../../data/migas.data';
 import { VigilanteService } from '@features/sesiones/services/vigilante.service';
 import { TipoUsuarioId } from '@features/usuarios/models/tipo-usuario.model';
 import { ConsultaUsuariosService } from '@features/usuarios/services/consulta-usuarios.service';
@@ -43,6 +43,6 @@ export class PoliticaEditorStore {
 
   fijarTitulo(): void {
     const nombre = this.tiposUsuarioService.nombre(this.tipoId());
-    this.interfazService.fijar(nombre, [MIGA_ADMIN, MIGA_CATALOGOS, MIGA_TIPOS_USUARIO, { t: nombre }]);
+    this.interfazService.fijar(nombre, [MIGA_ADMIN, MIGA_POLITICAS, { t: nombre }]);
   }
 }

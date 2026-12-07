@@ -7,7 +7,7 @@ import { Recurso } from '@features/permisos/models/permiso.model';
 import { ESTRUCTURAS_SEMILLA } from '../data/estructuras.semilla';
 import { ModuloApp } from '../models/estructura.model';
 import { ModuloPermitido } from '../models/que-permite.model';
-import { rutasDe } from '../utils/estructura.util';
+import { NOMBRE_ACCESO, resolver, rutasDe, textoRuta } from '../utils/estructura.util';
 import { ConsultaAplicativosService } from './consulta-aplicativos.service';
 import { PerfilesService } from './perfiles.service';
 
@@ -23,26 +23,34 @@ export class EstructurasService {
   }
 
   recurso(app: string, ruta: string): Recurso {
-    const [m, o, a] = ruta.split('/');
-    const modulo = this.estructura(app).find((x) => x.codigo === m);
-    const opcion = modulo?.opciones.find((x) => x.codigo === o);
-    const accion = opcion?.acciones.find((x) => x.codigo === a);
-    const activo = !!(modulo && opcion && accion) && modulo.estado === 'activo' && opcion.estado === 'activo' && accion.estado === 'activo';
-    return { modulo, opcion, accion, activo, texto: accion ? `${modulo!.nombre} › ${opcion!.nombre} › ${accion.nombre}` : ruta };
+    const mods = this.estructura(app);
+    const r = resolver(mods, ruta);
+    const opcion = r.cadena.at(-1);
+    const hoja = !!opcion && (!!r.accion || !opcion.acciones.length);
+    const activo =
+      r.completa &&
+      hoja &&
+      r.modulo!.estado === 'activo' &&
+      r.cadena.every((o) => o.estado === 'activo') &&
+      (!r.accion || r.accion.estado === 'activo');
+    return { modulo: r.modulo, opcion, accion: r.accion, activo, texto: r.completa ? textoRuta(mods, ruta) : ruta };
   }
 
   modulosDe(perfil: string): ModuloPermitido[] {
     const p = this.perfilesService.perfil(perfil);
     if (!p) return [];
+    const mods = this.estructura(p.app);
     const modulos: ModuloPermitido[] = [];
     for (const ruta of p.permisos ?? []) {
-      const { activo, modulo, opcion, accion } = this.recurso(p.app, ruta);
-      if (!activo || !modulo || !opcion || !accion) continue;
+      const { activo, modulo, accion } = this.recurso(p.app, ruta);
+      if (!activo || !modulo) continue;
+      const r = resolver(mods, ruta);
+      const nombreOpcion = r.cadena.map((o) => o.nombre).join(' › ');
       let m = modulos.find((x) => x.nombre === modulo.nombre);
       if (!m) modulos.push((m = { nombre: modulo.nombre, opciones: [] }));
-      let o = m.opciones.find((x) => x.nombre === opcion.nombre);
-      if (!o) m.opciones.push((o = { nombre: opcion.nombre, acciones: [] }));
-      o.acciones.push(accion.nombre);
+      let o = m.opciones.find((x) => x.nombre === nombreOpcion);
+      if (!o) m.opciones.push((o = { nombre: nombreOpcion, acciones: [] }));
+      o.acciones.push(accion ? accion.nombre : NOMBRE_ACCESO);
     }
     return modulos;
   }

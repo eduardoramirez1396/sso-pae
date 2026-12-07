@@ -3,9 +3,8 @@ import { TipoUsuarioId } from './tipo-usuario.model';
 
 export type EstadoIdentidad = 'pendiente' | 'activa' | 'suspendida' | 'baja';
 
-export type TipoDocumento = 'DNI' | 'CE' | 'PAS' | 'CPP';
-
-export type GradoAcademico = string;
+// DNI, CE, CPP y PAS vienen de fábrica; los demás se agregan en Catálogos generales.
+export type TipoDocumento = string;
 
 export type Sexo = 'F' | 'M';
 
@@ -22,7 +21,6 @@ export interface Identidad {
   sexo?: Sexo;
   nacimiento?: string;
   celular?: string;
-  grado?: GradoAcademico;
   correo: string;
   correoPersonal?: string;
   foto?: string;

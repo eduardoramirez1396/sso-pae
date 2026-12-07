@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { BorradoresService } from '@core/navegacion/borradores.service';
 import { MIGA_ADMIN } from '@core/navegacion/migas.data';
-import { MIGA_CATALOGOS } from '@features/catalogos/data/migas.data';
+import { MIGA_POLITICAS } from '../data/migas.data';
 import { DefAccion } from '@features/confirmaciones/models/accion.model';
 import { PermisosService } from '@features/permisos/services/permisos.service';
 import { TiposUsuarioService } from '@features/usuarios/services/tipos-usuario.service';
@@ -43,11 +43,11 @@ export class AccionesPoliticasService {
           icono: 'ajustes',
           migas: [
             MIGA_ADMIN,
-            MIGA_CATALOGOS,
-            { t: this.tiposUsuarioService.nombre(b.politica.tipo), url: `/admin/catalogos/usuario/${b.politica.tipo}` },
+            MIGA_POLITICAS,
+            { t: this.tiposUsuarioService.nombre(b.politica.tipo), url: `/admin/politicas/${b.politica.tipo}` },
             { t: 'Publicar' },
           ],
-          volver: `/admin/catalogos/usuario/${b.politica.tipo}`,
+          volver: `/admin/politicas/${b.politica.tipo}`,
         };
       },
       autorizado: (_id, a) => this.permisosService.puede(a, 'politicas.publicar'),
@@ -56,7 +56,7 @@ export class AccionesPoliticasService {
         const r = this.politicasService.publicarPolitica(b.politica, actor, b.cerrarSesiones);
         if (!r.ok) throw new Error(r.mensaje);
         this.borradoresService.borrar(id);
-        return { mensaje: r.mensaje, ir: `/admin/catalogos/usuario/${b.politica.tipo}` };
+        return { mensaje: r.mensaje, ir: `/admin/politicas/${b.politica.tipo}` };
       },
     },
   };

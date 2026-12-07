@@ -1,6 +1,15 @@
+import { TIPOS_DOCUMENTO } from '@features/usuarios/data/persona.data';
 import { DefCatalogo, TipoCatalogo } from '../models/catalogo.model';
 
 export const CATALOGOS: DefCatalogo[] = [
+  {
+    id: 'documento',
+    nombre: 'Tipos de documento',
+    singular: 'tipo de documento',
+    articulo: 'el',
+    donde: 'los datos personales del usuario',
+    icono: 'credencial',
+  },
   {
     id: 'modalidad',
     nombre: 'Modalidades de trabajo',
@@ -9,29 +18,14 @@ export const CATALOGOS: DefCatalogo[] = [
     donde: 'la cuenta del usuario',
     icono: 'monitor',
   },
-  {
-    id: 'grado',
-    nombre: 'Grados académicos',
-    singular: 'grado académico',
-    articulo: 'el',
-    donde: 'los datos del usuario',
-    icono: 'documento',
-  },
 ];
 
 export const CATALOGOS_SEMILLA: Record<TipoCatalogo, [string, string][]> = {
+  documento: TIPOS_DOCUMENTO.map((t) => [t.id, t.nombre]),
   modalidad: [
     ['presencial', 'Presencial'],
     ['teletrabajo', 'Teletrabajo'],
     ['virtual', 'Virtual'],
     ['mixta', 'Mixta (presencial y teletrabajo)'],
-  ],
-  grado: [
-    ['secundaria', 'Secundaria completa'],
-    ['tecnico', 'Técnico'],
-    ['bachiller', 'Bachiller'],
-    ['titulado', 'Título profesional'],
-    ['maestria', 'Maestría'],
-    ['doctorado', 'Doctorado'],
   ],
 };

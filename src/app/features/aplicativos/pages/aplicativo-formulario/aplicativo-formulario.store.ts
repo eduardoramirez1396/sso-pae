@@ -8,7 +8,7 @@ import { BorradorAplicativo } from '../../models/borradores-aplicativo.model';
 import { ClienteOidc } from '../../models/cliente-oidc.model';
 import { ModuloApp } from '../../models/estructura.model';
 import { ConsultaAplicativosService } from '../../services/consulta-aplicativos.service';
-import { rutasDe } from '../../utils/estructura.util';
+import { resolver, rutasDe } from '../../utils/estructura.util';
 import { PerfilAsistente } from './perfil-asistente.model';
 
 @Injectable()
@@ -78,7 +78,6 @@ export class AplicativoFormularioStore {
     if (!mods.length) return 'Agrega al menos un módulo.';
     const sinOpc = mods.find((m) => !m.opciones.length);
     if (sinOpc) return `El módulo ${sinOpc.nombre} no tiene opciones.`;
-    for (const m of mods) for (const o of m.opciones) if (!o.acciones.length) return `La opción ${o.nombre} no tiene acciones.`;
     return '';
   });
   readonly errorPerfiles = computed(() => {
@@ -130,8 +129,10 @@ export class AplicativoFormularioStore {
   preset(id: string): string[] {
     const r = this.rutas();
     if (id === 'todo') return [...r];
-    if (id === 'lectura') return r.filter((x) => x.endsWith('/CON') || x.endsWith('/EXP'));
-    if (id === 'consulta') return r.filter((x) => x.endsWith('/CON'));
+    // Entrar a una opción sin acciones cuenta como consulta.
+    const acceso = (x: string) => !resolver(this.modulos(), x).accion;
+    if (id === 'lectura') return r.filter((x) => acceso(x) || x.endsWith('/CON') || x.endsWith('/EXP'));
+    if (id === 'consulta') return r.filter((x) => acceso(x) || x.endsWith('/CON'));
     return [];
   }
 

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { MIGA_TIPOS_USUARIO } from '@features/catalogos/data/migas.data';
+import { MIGA_POLITICAS } from '../../data/migas.data';
 import { AvisoSoloLectura } from './aviso-solo-lectura/aviso-solo-lectura';
 import { CabeceraTipo } from './cabecera-tipo/cabecera-tipo';
 import { CambiosPolitica } from './cambios-politica/cambios-politica';
@@ -30,7 +30,7 @@ export class PoliticaEditor implements OnInit {
   ngOnInit(): void {
     const a = this.editor.actual();
     if (!a) {
-      void this.router.navigateByUrl(MIGA_TIPOS_USUARIO.url);
+      void this.router.navigateByUrl(MIGA_POLITICAS.url);
       return;
     }
     this.editor.b.set({ ...structuredClone(a), primeraClave: a.primeraClave ?? 'enlace' });

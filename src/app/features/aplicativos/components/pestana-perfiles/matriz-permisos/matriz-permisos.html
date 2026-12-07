@@ -40,23 +40,31 @@
           </td>
           <td class="border-b border-linea bg-marca-50" [attr.colspan]="editor.columnas().length"></td>
         </tr>
-        @for (o of m.opciones; track o.codigo) {
-          @let marcadas = cuenta(rutasOpcion(m.codigo, o));
-          <tr class="group" [class.opacity-60]="o.estado === 'inactivo' || m.estado === 'inactivo'">
+        @for (f of filas(m); track f.ruta) {
+          @let o = f.opcion;
+          @let marcadas = cuenta(rutasFila(f));
+          <tr class="group" [class.opacity-60]="f.apagado">
             <td
-              class="sticky left-0 z-10 border-b border-linea py-2 pr-3 pl-6 transition-colors"
+              class="sticky left-0 z-10 border-b border-linea py-2 pr-3 transition-colors"
+              [style.padding-left.px]="24 + f.profundidad * 18"
               [class]="marcadas ? 'celda-marcada font-medium text-tinta' : 'bg-white text-tinta-2 group-hover:bg-slate-50'">
+              @if (f.profundidad) {
+                <span class="mr-1 text-slate-300" aria-hidden="true">└</span>
+              }
               {{ o.nombre }}
+              @if (f.soloAcceso) {
+                <span class="ml-1 text-[11.5px] font-normal text-tenue">(acceso a la opción)</span>
+              }
             </td>
             <td
               class="border-b border-r border-linea text-center transition-colors"
               [class]="marcadas ? 'celda-marcada' : 'group-hover:bg-slate-50'">
               <input
                 type="checkbox"
-                [checked]="todasEn(rutasOpcion(m.codigo, o))"
-                [indeterminate]="algunasEn(rutasOpcion(m.codigo, o))"
-                (change)="editor.alternarRutas(rutasOpcion(m.codigo, o))"
-                [attr.aria-label]="'Todas las acciones de ' + o.nombre" />
+                [checked]="todasEn(rutasFila(f))"
+                [indeterminate]="algunasEn(rutasFila(f))"
+                (change)="editor.alternarRutas(rutasFila(f))"
+                [attr.aria-label]="(f.soloAcceso ? 'Acceso a ' : 'Todo en ') + f.camino" />
             </td>
             @for (c of editor.columnas(); track c) {
               <td
@@ -65,8 +73,8 @@
                 @if (tiene(o.acciones, c)) {
                   <input
                     type="checkbox"
-                    [checked]="b.permisos.includes(m.codigo + '/' + o.codigo + '/' + c)"
-                    (change)="editor.alternarRutas([m.codigo + '/' + o.codigo + '/' + c])"
+                    [checked]="b.permisos.includes(f.ruta + '/' + c)"
+                    (change)="editor.alternarRutas([f.ruta + '/' + c])"
                     [attr.aria-label]="editor.nombreAccion(c) + ' en ' + o.nombre" />
                 } @else {
                   <span class="text-slate-300" aria-hidden="true">·</span>

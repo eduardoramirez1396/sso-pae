@@ -20,12 +20,12 @@ import { EstructurasService } from '../../services/estructuras.service';
 import { PerfilesService } from '../../services/perfiles.service';
 import { cifras } from '../../utils/cifras.util';
 import { AplicativosListaStore } from './aplicativos-lista.store';
-import { Conexiones } from './conexiones/conexiones';
+import { PestanaConexiones } from '../../components/pestana-conexiones/pestana-conexiones';
 import { OrdenAplicativos } from './orden-aplicativos/orden-aplicativos';
 
 @Component({
   selector: 'app-aplicativos',
-  imports: [Conexiones, Encabezado, Esqueleto, Icono, OrdenAplicativos, RouterLink],
+  imports: [Encabezado, PestanaConexiones, Esqueleto, Icono, OrdenAplicativos, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './aplicativos-lista.html',
   providers: [AplicativosListaStore],
@@ -44,8 +44,6 @@ export class AplicativosPagina implements OnInit {
   private readonly router = inject(Router);
   protected readonly pagina = inject(AplicativosListaStore);
 
-  readonly ver = input<string>();
-
   protected readonly listo = cargaInicial();
   protected readonly texto = signal('');
   protected readonly filtro = signal<'todos' | 'activo' | 'inactivo'>('todos');
@@ -55,12 +53,10 @@ export class AplicativosPagina implements OnInit {
     { id: 'inactivo' as const, t: 'De baja' },
   ];
   protected readonly fecha = fecha;
-  protected readonly fallan = computed(() => {
-    this.relojService.ahoraSig();
-    return this.consultaConexionesService.conFalla();
-  });
   protected readonly puedeConexiones = computed(() => this.vigilanteService.contexto().permisos.has('cuentas'));
-  protected readonly vista = computed(() => (this.ver() === 'cuentas' && this.puedeConexiones() ? 'cuentas' : 'apps'));
+  protected readonly conexionesConsola = computed(() =>
+    this.consultaConexionesService.conexiones().some((c) => c.aplicativo === 'consola'),
+  );
   protected readonly puedeOrdenar = computed(() => this.vigilanteService.contexto().permisos.has('aplicativos'));
   protected readonly lista = computed(() => {
     const t = this.texto().trim().toLowerCase();
@@ -98,6 +94,11 @@ export class AplicativosPagina implements OnInit {
 
   protected activar(id: string): void {
     void this.router.navigateByUrl(this.accionesService.url('alternar-aplicativo', id));
+  }
+
+  protected falla(app: string): number {
+    this.relojService.ahoraSig();
+    return this.consultaConexionesService.conFallaDe(app);
   }
 
   protected ref(id: string): string {

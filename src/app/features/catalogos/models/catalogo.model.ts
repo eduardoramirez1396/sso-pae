@@ -1,11 +1,11 @@
-export type TipoCatalogo = 'modalidad' | 'grado';
+export type TipoCatalogo = 'documento' | 'modalidad';
 
 export interface ItemCatalogo {
   id: string;
   nombre: string;
   activo: boolean;
-  creado: number;
-  creadoPor: string;
+  creado?: number;
+  creadoPor?: string;
 }
 
 export interface DefCatalogo {

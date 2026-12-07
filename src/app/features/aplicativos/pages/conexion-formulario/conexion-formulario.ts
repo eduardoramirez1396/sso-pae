@@ -23,7 +23,7 @@ import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
-import { APP_CONSOLA, DATOS_CONEXION, DESTINOS_CONEXION, PLAZOS_CLAVE, RUTA_CONEXIONES } from '../../data/conexion.data';
+import { APP_CONSOLA, DATOS_CONEXION, DESTINOS_CONEXION, PLAZOS_CLAVE } from '../../data/conexion.data';
 import { DatosConexion, ProblemaConexion } from '../../models/conexion.model';
 import { ConexionesService } from '../../services/conexiones.service';
 import { ConsultaAplicativosService } from '../../services/consulta-aplicativos.service';
@@ -64,6 +64,8 @@ export class ConexionFormulario implements OnInit {
   readonly ref = input<string>();
   readonly b = input<string>();
   readonly campo = input<string>();
+  /** Aplicativo desde cuya pestaña Conexiones se pidió crearla. */
+  readonly appQ = input<string>(undefined, { alias: 'app' });
   private readonly cajaClave = viewChild.required<ElementRef<HTMLInputElement>>('cajaClave');
 
   protected readonly PERMISOS = PERMISOS;
@@ -111,6 +113,8 @@ export class ConexionFormulario implements OnInit {
     url: this.url(),
     conClave: !!this.clave().trim(),
   }));
+  /** Pestaña Conexiones del aplicativo, a donde vuelve al cancelar. */
+  protected readonly volver = computed(() => this.consultaConexionesService.ruta(this.app() || this.appQ()));
   protected readonly problema = computed(() => this.consultaConexionesService.problema(this.borrador()));
   protected readonly enlaceOtra = computed(() => {
     const otra = this.problema()?.otra;
@@ -170,11 +174,11 @@ export class ConexionFormulario implements OnInit {
       this.url.set(d.url);
       this.clave.set(this.conexionesService.clavesPorGuardar.get(this.b() ?? '') ?? '');
       this.plazo.set(String(d.rotarDias));
-    }
+    } else if (this.appQ()) this.app.set(this.appQ()!);
     this.interfazService.fijar(p ? p.nombre : 'Nueva conexión', [
       MIGA_ADMIN,
       { t: 'Aplicativos', url: '/admin/aplicativos' },
-      { t: 'Conexiones', url: RUTA_CONEXIONES },
+      { t: `Conexiones de ${this.consultaAplicativosService.nombreApp(this.app())}`, url: this.volver() },
       { t: p ? p.nombre : 'Nueva' },
     ]);
   }

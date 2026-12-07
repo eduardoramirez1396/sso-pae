@@ -35,15 +35,18 @@
   }
 
   <nav class="pestanas mt-3" aria-label="Secciones del aplicativo">
-    @for (t of PESTANAS; track t.id) {
+    @for (t of pestanas(); track t.id) {
       <a
         routerLink="."
         [queryParams]="{ pestana: t.id === 'resumen' ? null : t.id }"
         class="pestana"
         [class.activa]="actual() === t.id"
         [attr.aria-current]="actual() === t.id ? 'page' : null"
-        ><app-icono [n]="t.icono" [tam]="16" /> {{ t.t }}</a
-      >
+        ><app-icono [n]="t.icono" [tam]="16" /> {{ t.t }}
+        @if (t.id === 'conexiones' && fallan()) {
+          <span class="contador !bg-red-100 !text-red-700" title="Con falla">{{ fallan() }}</span>
+        }
+      </a>
     }
   </nav>
 
@@ -60,6 +63,9 @@
         }
         @case ('personas') {
           <div class="animar-aparecer"><app-pestana-personas [app]="c.clientId" /></div>
+        }
+        @case ('conexiones') {
+          <div class="animar-aparecer"><app-pestana-conexiones [app]="c.clientId" /></div>
         }
         @case ('probar') {
           <div class="animar-aparecer"><app-pestana-probar [app]="c.clientId" /></div>

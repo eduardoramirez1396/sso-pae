@@ -4,7 +4,7 @@ export const NOMBRE_NIVEL: Record<Nivel, string> = { app: 'Aplicativo', modulo: 
 
 export const CORTO_NIVEL: Record<Nivel, string> = { app: 'APP', modulo: 'MÓD', opcion: 'OPC', accion: 'ACC' };
 
-export const HIJO_NIVEL: Record<Nivel, string> = { app: 'módulo', modulo: 'opción', opcion: 'acción', accion: '' };
+export const HIJO_NIVEL: Record<Nivel, string> = { app: 'módulo', modulo: 'opción', opcion: 'subopción', accion: '' };
 
 export const TONO_NIVEL: Record<Nivel, string> = {
   app: 'bg-slate-100 text-slate-700',

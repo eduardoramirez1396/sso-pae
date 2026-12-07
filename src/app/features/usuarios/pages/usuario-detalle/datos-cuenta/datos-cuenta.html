@@ -46,15 +46,11 @@
       <dd>{{ sexoEdad(i) || '—' }}</dd>
     </div>
     <div>
-      <dt>Grado académico</dt>
-      <dd>{{ catalogosService.nombre('grado', i.grado) || '—' }}</dd>
-    </div>
-    <div>
       <dt class="flex items-center gap-1">Tipo de usuario <app-ayuda titulo="Tipo de usuario" [texto]="AYUDA.tipo" /></dt>
       <dd>
         {{ tipoNombre(i.tipo) }}
         @if (puedePolitica()) {
-          <a [routerLink]="['/admin/catalogos/usuario', i.tipo]" class="enlace block text-[12px] font-normal">Ver su política de ingreso</a>
+          <a [routerLink]="['/admin/politicas', i.tipo]" class="enlace block text-[12px] font-normal">Ver su política de ingreso</a>
         }
       </dd>
     </div>

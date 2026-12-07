@@ -1,5 +1,5 @@
 import { sinTildes } from '@shared/utils/texto.util';
-import { GradoAcademico, Identidad } from '../models/identidad.model';
+import { Identidad } from '../models/identidad.model';
 import { separarNombre } from '../utils/nombre.util';
 
 const FEMENINOS = new Set([
@@ -30,13 +30,6 @@ export function completarDemo(i: Identidad): Identidad {
   const h = [...i.sub].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1_000_003, 7);
   const primero = sinTildes(s.nombres.split(' ')[0] ?? '');
   const extranjero = n % 17 === 0;
-  const grados: Record<string, GradoAcademico[]> = {
-    personal_pae: ['titulado', 'maestria', 'bachiller', 'titulado'],
-    personal_campo: ['tecnico', 'bachiller'],
-    miembro_cgc: ['secundaria', 'tecnico'],
-    proveedor: ['titulado', 'bachiller'],
-  };
-  const g = grados[i.tipo] ?? ['secundaria'];
   return {
     ...i,
     modalidad: i.modalidad ?? (interno ? modalidadDemo(i) : undefined),
@@ -48,7 +41,6 @@ export function completarDemo(i: Identidad): Identidad {
     sexo: i.sexo ?? (FEMENINOS.has(primero) || (primero.endsWith('a') && primero !== 'luca') ? 'F' : 'M'),
     nacimiento: i.nacimiento ?? `${1966 + (h % 34)}-${String(1 + (h % 12)).padStart(2, '0')}-${String(1 + (h % 28)).padStart(2, '0')}`,
     celular: i.celular ?? `9${String(10_000_000 + ((h * 97) % 89_999_999)).padStart(8, '0')}`,
-    grado: i.grado ?? g[h % g.length],
   };
 }
 

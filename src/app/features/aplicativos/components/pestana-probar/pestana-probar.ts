@@ -10,6 +10,7 @@ import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { esperar } from '@shared/utils/esperar.util';
 import { EstructurasService } from '../../services/estructuras.service';
+import { NOMBRE_ACCESO, todasLasFilas } from '../../utils/estructura.util';
 
 @Component({
   selector: 'app-pestana-probar',
@@ -44,15 +45,15 @@ export class PestanaProbar {
       })),
   );
   protected readonly acciones = computed<OpcionSelector[]>(() =>
-    this.mods().flatMap((m) =>
-      m.opciones.flatMap((o) =>
-        o.acciones.map((a) => ({
-          valor: `${m.codigo}/${o.codigo}/${a.codigo}`,
-          etiqueta: `${o.nombre} › ${a.nombre}`,
-          detalle: `${m.codigo}/${o.codigo}/${a.codigo}`,
-          grupo: m.nombre,
-        })),
-      ),
+    todasLasFilas(this.mods()).flatMap((f) =>
+      f.soloAcceso
+        ? [{ valor: f.ruta, etiqueta: `${f.camino} › ${NOMBRE_ACCESO}`, detalle: f.ruta, grupo: f.modulo.nombre }]
+        : f.opcion.acciones.map((a) => ({
+            valor: `${f.ruta}/${a.codigo}`,
+            etiqueta: `${f.camino} › ${a.nombre}`,
+            detalle: `${f.ruta}/${a.codigo}`,
+            grupo: f.modulo.nombre,
+          })),
     ),
   );
   protected readonly texto = computed(
