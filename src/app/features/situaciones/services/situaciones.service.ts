@@ -1,7 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from '@core/almacenamiento/almacen';
 import { BitacoraService } from '@core/auditoria/bitacora.service';
-import { cambiosDe } from '@core/auditoria/cambios.util';
+import { cambiosDe, conPunto } from '@core/auditoria/cambios.util';
 import { AccionEvento, Cambio } from '@core/auditoria/evento.model';
 import { uuid } from '@core/cripto/aleatorio.util';
 import { isoLocal } from '@core/tiempo/fechas.util';
@@ -148,7 +148,7 @@ export class SituacionesService {
     this.registrar(
       'activar',
       s,
-      `Activó la situación ${this.donde(s, l)}. ${textoPeriodo(l[0])}. Cambia ${reglas} ${reglas === 1 ? 'regla' : 'reglas'}. Sustento: ${comun.sustento}.`,
+      `Activó la situación ${this.donde(s, l)}. ${textoPeriodo(l[0])}. Cambia ${reglas} ${reglas === 1 ? 'regla' : 'reglas'}. Sustento: ${conPunto(comun.sustento)}`,
     );
   }
 
