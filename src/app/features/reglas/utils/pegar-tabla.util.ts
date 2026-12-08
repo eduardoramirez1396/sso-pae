@@ -4,8 +4,8 @@ import { Dato, DefinicionDato } from '../models/dato.model';
 import { Formula } from '../models/formula.model';
 import { Condicion, ItemRegla, Toma } from '../models/regla.model';
 import { leerCelda, Parte } from './celda.util';
-import { leerValor, porQueNo } from './leer.util';
-import { limpio } from './valor.util';
+import { leerValor, opcionesDe, porQueNo } from './leer.util';
+import { limpio, unir } from './valor.util';
 
 // Para qué sirve cada columna pegada: un dato, la respuesta, el mensaje o nada.
 export const RESPONDE = '@responde';
@@ -113,7 +113,7 @@ export function inferir({ nombre, unidad }: Titulo, celdas: string[]): Definicio
 export interface LecturaToma {
   toma?: Toma;
   error?: string;
-  nueva?: string;
+  nuevas?: string[];
 }
 
 // Lo que responde una fila: un valor o el nombre de una fórmula de la regla.
@@ -125,8 +125,10 @@ export function leerToma(texto: string, salida: DefinicionDato, formulas: Formul
   const valor = leerValor(salida, t);
   if (valor) return { toma: { valor, formula: undefined } };
   if (salida.tipo !== 'lista') return { error: porQueNo(salida, t) };
-  const nueva = textoCatalogo(t);
-  return { toma: { valor: nueva, formula: undefined }, nueva };
+  if (!salida.varias) return { toma: { valor: textoCatalogo(t), formula: undefined }, nuevas: [textoCatalogo(t)] };
+  const { valores, nuevas } = opcionesDe(t, salida.opciones ?? []);
+  const propias = nuevas.map(textoCatalogo);
+  return { toma: { valor: unir([...valores, ...propias]), formula: undefined }, nuevas: propias };
 }
 
 export interface Interpretada {
@@ -208,12 +210,12 @@ export function interpretar(h: Hoja, mapa: string[], x: Contexto): Interpretada 
         if (l.error) error(k, l.error);
         return l.condicion;
       });
-      const parte = ks.length === 1 && !(extremos[0] && d.tipo !== 'lista') ? partes[0] : unir(partes, extremos);
+      const parte = ks.length === 1 && !(extremos[0] && d.tipo !== 'lista') ? partes[0] : unirTramo(partes, extremos);
       if (parte) condiciones.push({ id: uuid(), dato: d.id, ...parte });
     }
     const t = leerToma(f[responde[0]], { ...x.salida, opciones: [...(x.salida.opciones ?? []), ...r.respuestas] }, x.formulas);
     if (t.error) error(responde[0], t.error);
-    if (t.nueva) r.respuestas.push(t.nueva);
+    r.respuestas.push(...(t.nuevas ?? []));
     if (!t.toma || mal) return;
     // La fila que no pide nada es para los demás.
     if (!condiciones.length) {
@@ -227,7 +229,7 @@ export function interpretar(h: Hoja, mapa: string[], x: Contexto): Interpretada 
 }
 
 // Desde y hasta en dos columnas hacen un solo tramo.
-function unir(partes: (Parte | undefined)[], extremos: (Extremo | undefined)[]): Parte | undefined {
+function unirTramo(partes: (Parte | undefined)[], extremos: (Extremo | undefined)[]): Parte | undefined {
   const de = partes[extremos.indexOf('desde')]?.valores[0];
   const a = partes[extremos.indexOf('hasta')]?.valores[0];
   if (de && a) return de === a ? { op: 'igual', valores: [de] } : { op: 'entre', valores: [de, a] };

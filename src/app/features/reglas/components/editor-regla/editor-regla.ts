@@ -59,7 +59,9 @@ export class EditorRegla {
   protected readonly c = this.editor.contenido;
   protected readonly detalleSalida = computed(() => {
     const s = this.c().salida;
-    return s.tipo === 'lista' ? (s.opciones ?? []).join(', ') : [nombreTipo(s.tipo).toLowerCase(), s.unidad].filter(Boolean).join(', ');
+    return s.tipo === 'lista'
+      ? (s.varias ? 'una o varias de: ' : '') + (s.opciones ?? []).join(', ')
+      : [nombreTipo(s.tipo).toLowerCase(), s.unidad].filter(Boolean).join(', ');
   });
   protected readonly valorGeneral = computed(() => textoToma(this.c(), this.c()));
 

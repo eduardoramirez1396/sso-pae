@@ -1,11 +1,13 @@
 import { ResultadoCaso } from '../models/caso.model';
 import { Dato, DefinicionDato } from '../models/dato.model';
-import { aNumero, limpio } from './valor.util';
+import { aNumero, limpio, partes } from './valor.util';
 import { faltanFeriados } from '@features/feriados/utils/feriado.util';
 
 const clave = (nombre: string) => limpio(nombre).replace(/[^a-z0-9]+/g, '_');
 
-function json(def: DefinicionDato, v: string): string | number | boolean | null {
+function json(def: DefinicionDato, v: string): string | number | boolean | string[] | null {
+  // Quien recibe varias, recibe siempre una lista.
+  if (def.varias) return partes(v);
   if (!v) return null;
   if (def.tipo === 'numero') return aNumero(v);
   return def.tipo === 'sino' ? v === 'Sí' : v;

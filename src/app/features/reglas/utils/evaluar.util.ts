@@ -5,7 +5,7 @@ import { Condicion, ContenidoRegla, Toma } from '../models/regla.model';
 import { calcular, Calculo } from './calcular.util';
 import { buscarAntes, buscarEn, codigoRegla, EN_LUGAR, Fuente, NORMAL, SITUACION, UNE } from './contexto.util';
 import { textoCondicion } from './describir.util';
-import { aNumero, fechaCorta, limpio, textoValor } from './valor.util';
+import { aNumero, fechaCorta, limpio, partes, textoValor } from './valor.util';
 
 function comparar(op: Condicion['op'], v: number | string, limites: (number | string)[]): boolean {
   const [a, b] = limites;
@@ -39,7 +39,7 @@ export function cumple(op: Condicion['op'], dato: Dato, valor: string, contra: s
   if (dato.tipo === 'fecha') return comparar(op, valor, contra);
   const v = limpio(valor);
   const valores = contra.map(limpio);
-  const trae = dato.origen === 'situacion' ? valor.split(UNE).map(limpio) : [v];
+  const trae = dato.origen === 'situacion' ? valor.split(UNE).map(limpio) : dato.varias ? partes(valor).map(limpio) : [v];
   if (op === 'alguno') return trae.some((x) => valores.includes(x));
   if (op === 'ninguno') return !trae.some((x) => valores.includes(x));
   if (op === 'contiene') return v.includes(valores[0]);

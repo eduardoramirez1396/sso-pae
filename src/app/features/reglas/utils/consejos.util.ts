@@ -1,6 +1,6 @@
 import { Condicion, ContenidoRegla, ItemRegla } from '../models/regla.model';
 import { BuscarDato } from './contexto.util';
-import { aNumero, limpio } from './valor.util';
+import { aNumero, limpio, partes } from './valor.util';
 
 type Tramo = [number | string, number | string];
 
@@ -48,6 +48,6 @@ export function tapados(c: ContenidoRegla, buscar: BuscarDato): { item: number; 
 export function sinDar(c: ContenidoRegla): string[] {
   if (c.tipo !== 'tabla') return [];
   const opciones = c.salida.tipo === 'lista' ? (c.salida.opciones ?? []) : c.salida.tipo === 'sino' ? ['Sí', 'No'] : [];
-  const dan = new Set([c.valor, ...c.items.map((i) => i.valor)]);
+  const dan = new Set([c, ...c.items].flatMap((x) => partes(x.valor)));
   return opciones.filter((o) => !dan.has(o));
 }

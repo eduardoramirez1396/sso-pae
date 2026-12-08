@@ -6,7 +6,7 @@ import { Condicion, ContenidoRegla, ItemRegla, Operador } from '../models/regla.
 import { BuscarDato } from './contexto.util';
 import { textoCondicion, textoItem, textoToma } from './describir.util';
 import { leerValor, opcionesDe, porQueNo } from './leer.util';
-import { conMiles, fechaCorta, limpio } from './valor.util';
+import { conMiles, fechaCorta, juntas, limpio } from './valor.util';
 
 export type Parte = Pick<Condicion, 'op' | 'valores' | 'otro'>;
 
@@ -37,7 +37,7 @@ export function textoCelda(c: Condicion, d: Dato, buscar: BuscarDato): string | 
   }
   if (!c.valores.some(Boolean)) return '…';
   if (d.tipo === 'lista') {
-    const l = c.valores.join(c.valores.some((v) => v.includes(',')) ? '; ' : ', ');
+    const l = juntas(c.valores);
     return c.op === 'ninguno' ? `No es ${l}` : l;
   }
   const v = c.valores.map((x) => (d.tipo === 'fecha' ? fechaCorta(x) : d.tipo === 'numero' ? conMiles(x) : x) || '…');

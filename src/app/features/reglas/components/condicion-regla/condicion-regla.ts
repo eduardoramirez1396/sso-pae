@@ -16,7 +16,7 @@ import { Icono } from '@shared/ui/icono/icono';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
-import { OPERADORES, OPERADORES_DATO } from '../../data/tipos-dato.data';
+import { OPERADORES, operadoresConOtro, operadoresDe } from '../../data/tipos-dato.data';
 import { Dato } from '../../models/dato.model';
 import { Condicion, Operador } from '../../models/regla.model';
 import { DatosService } from '../../services/datos.service';
@@ -59,9 +59,9 @@ export class CondicionRegla {
   protected readonly operadores = computed<OpcionSelector[]>(() => {
     const d = this.dato();
     if (!d) return [];
-    const otros = d.origen === 'situacion' ? [] : OPERADORES_DATO[d.tipo];
+    const otros = d.origen === 'situacion' ? [] : operadoresConOtro(d);
     return [
-      ...OPERADORES[d.tipo].map((o) => ({ valor: o.op, etiqueta: o.t, ...(otros.length ? { grupo: 'Con un valor' } : {}) })),
+      ...operadoresDe(d).map((o) => ({ valor: o.op, etiqueta: o.t, ...(otros.length ? { grupo: 'Con un valor' } : {}) })),
       ...otros.map((o) => ({ valor: `${OTRO}${o.op}`, etiqueta: `${o.t} otro dato`, grupo: 'Con otro dato' })),
     ];
   });
@@ -69,7 +69,7 @@ export class CondicionRegla {
   protected readonly opciones = computed<OpcionSelector[]>(() => (this.dato()?.opciones ?? []).map((o) => ({ valor: o, etiqueta: o })));
   protected readonly comparables = computed<OpcionSelector[]>(() => {
     const d = this.dato();
-    return d ? this.opcionesService.para((x) => x.id !== d.id && x.tipo === d.tipo && x.origen !== 'situacion') : [];
+    return d ? this.opcionesService.para((x) => x.id !== d.id && x.tipo === d.tipo && !x.varias && x.origen !== 'situacion') : [];
   });
   protected readonly creaOpciones = computed(() => !this.dato()?.origen);
   // No se marca en rojo lo que todavía se está llenando por primera vez.

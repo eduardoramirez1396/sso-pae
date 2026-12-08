@@ -13,6 +13,7 @@ import { puedeCalcularse } from '../utils/revisar.util';
 import { ultima } from '../utils/version.util';
 import { DatosService } from './datos.service';
 import { EditorReglaStore } from './editor-regla.store';
+import { partes, unir } from '../utils/valor.util';
 import { ReglasService } from './reglas.service';
 
 // dato: entra en una condición o en una fórmula · situacion: una condición ya hecha · valor y formula: lo que toma el ítem.
@@ -129,7 +130,7 @@ export class PiezasReglaService {
   }
 
   soltarEnGeneral(p: PiezaJalada): void {
-    this.editor.cambiarToma(null, this.toma(p));
+    this.editor.cambiarToma(null, this.toma(p, this.editor.contenido()));
   }
 
   soltarEnFormula(p: PiezaJalada, id: string): void {
@@ -159,7 +160,7 @@ export class PiezasReglaService {
   }
 
   private con(i: ItemRegla, p: PiezaJalada): ItemRegla {
-    if (this.enGeneral(p)) return { ...i, ...this.toma(p) };
+    if (this.enGeneral(p)) return { ...i, ...this.toma(p, i) };
     const d = p.tipo === 'situacion' ? this.datosService.dato(SITUACION) : this.editor.buscar()(p.id);
     if (!d) return i;
     const nueva = p.tipo === 'situacion' ? condicionDe(d, p.id) : condicionDe(d);
@@ -168,8 +169,11 @@ export class PiezasReglaService {
     return { ...i, condiciones: k < 0 ? [...i.condiciones, nueva] : i.condiciones.map((c, x) => (x === k ? nueva : c)) };
   }
 
-  private toma(p: PiezaJalada): Toma {
-    return p.tipo === 'formula' ? { valor: '', formula: p.id } : { valor: p.id, formula: undefined };
+  // Si puede dar varias, la respuesta que se suelta se suma a las que ya tenía.
+  private toma(p: PiezaJalada, antes: Toma): Toma {
+    if (p.tipo === 'formula') return { valor: '', formula: p.id };
+    const puestas = this.editor.contenido().salida.varias ? partes(antes.valor) : [];
+    return { valor: unir([...new Set([...puestas, p.id])]), formula: undefined };
   }
 
   private conPaso(p: PiezaJalada, id: string): Formula | null {

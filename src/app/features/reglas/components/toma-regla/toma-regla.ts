@@ -44,7 +44,8 @@ const RESALTE = [tono('var(--color-marca-200)'), { ...tono('var(--color-marca-20
         (valorChange)="elegir($event)" />
     } @else {
       <app-campo-valor
-        class="max-w-72 min-w-40 flex-1"
+        class="min-w-40 flex-1"
+        [class.max-w-72]="!editor.contenido().salida.varias"
         [def]="editor.contenido().salida"
         [etiqueta]="etiqueta()"
         [vacio]="vacio()"

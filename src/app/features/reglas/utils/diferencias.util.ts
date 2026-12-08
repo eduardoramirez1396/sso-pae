@@ -11,7 +11,8 @@ export type Diferencia = Cambio;
 
 export const EL_DIA = 'El día en que se consulta';
 
-const textoSalida = (d: DefinicionDato) => [d.nombre, d.unidad, d.opciones?.join(', ')].filter(Boolean).join(' · ');
+const textoSalida = (d: DefinicionDato) =>
+  [d.nombre, d.unidad, d.opciones?.join(', '), d.varias ? 'varias a la vez' : ''].filter(Boolean).join(' · ');
 
 const toma = (c: ContenidoRegla, i: ItemRegla) =>
   [`responde ${textoToma(c, i) || 'nada'}`, ...(i.mensaje ? [`dice: ${i.mensaje}`] : [])].join(', ');

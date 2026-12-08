@@ -5,6 +5,8 @@ export interface DefinicionDato {
   tipo: TipoDato;
   unidad?: string;
   opciones?: string[];
+  // Puede responder varias opciones a la vez.
+  varias?: boolean;
 }
 
 // Sin origen, el dato lo manda el sistema que consulta la regla.

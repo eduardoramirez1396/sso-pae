@@ -36,7 +36,21 @@ let secuencia = 0;
     </div>
     @if (def().tipo === 'lista') {
       <div class="animar-aparecer mt-3">
-        <label class="etiqueta requerido" [for]="uid + '-opciones'">Respuestas posibles</label>
+        <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <label class="etiqueta requerido mb-0" [for]="uid + '-opciones'">Respuestas posibles</label>
+          <span class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Cuántas da a la vez">
+            @for (v of CUANTAS; track v.t) {
+              <button
+                type="button"
+                class="h-8 rounded-md px-2.5 text-[13px]"
+                [class]="!!def().varias === v.varias ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
+                [attr.aria-pressed]="!!def().varias === v.varias"
+                (click)="cuantas(v.varias)">
+                {{ v.t }}
+              </button>
+            }
+          </span>
+        </div>
         <app-etiquetas [idCampo]="uid + '-opciones'" [valores]="def().opciones ?? []" (valoresChange)="cambiar({ opciones: $event })" />
       </div>
     }
@@ -65,6 +79,16 @@ export class RespuestaRegla {
   protected readonly tipos = computed(() => RESPUESTAS.filter((t) => !this.calcula() || t.id === 'numero' || t.id === 'fecha'));
   // Para mirar otro tipo y volver sin perder lo escrito.
   private readonly dejadas = new Map<TipoDato, DefinicionDato>();
+
+  protected readonly CUANTAS = [
+    { varias: false, t: 'Da una' },
+    { varias: true, t: 'Puede dar varias' },
+  ];
+
+  protected cuantas(varias: boolean): void {
+    const { varias: _, ...d } = this.def();
+    this.def.set(varias ? { ...d, varias } : d);
+  }
 
   protected cambiar(c: Partial<DefinicionDato>): void {
     this.def.update((d) => ({ ...d, ...c }));

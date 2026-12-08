@@ -58,6 +58,11 @@
             Se creará el dato <b>{{ d.nombre }}</b>: {{ d.detalle }}.
           </p>
         }
+        @if (leida().respuestas.length) {
+          <p>
+            Se agrega a las respuestas: <b>{{ textoFaltan(leida().respuestas) }}</b>.
+          </p>
+        }
         @for (f of porAgregar(); track f.dato.id) {
           <p class="flex flex-wrap items-baseline gap-x-3 text-amber-800">
             {{ f.dato.nombre }} no tiene {{ textoFaltan(f.opciones) }}.

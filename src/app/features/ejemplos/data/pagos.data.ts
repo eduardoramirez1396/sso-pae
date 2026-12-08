@@ -1,6 +1,7 @@
 import { DIA, isoLocal } from '@core/tiempo/fechas.util';
 import { ItemRegla } from '@features/reglas/models/regla.model';
 import { idRegla, SITUACION } from '@features/reglas/utils/contexto.util';
+import { unir } from '@features/reglas/utils/valor.util';
 import { Ejemplo } from '../models/ejemplo.model';
 import { caso, ejemplo, formula, item, si } from '../utils/armar.util';
 import { LOTE, LOTE_MALO, NINO } from './situaciones.data';
@@ -13,6 +14,8 @@ const COMUN = {
 };
 const VALOR = idRegla('PAG-01');
 const PENALIDAD = idRegla('PAG-02');
+
+const SIEMPRE = ['Factura', 'Guía de remisión', 'Acta de entrega'];
 
 export function pagos(ahora: number): Ejemplo[] {
   const dia = (d: number) => isoLocal(ahora + d * DIA);
@@ -160,6 +163,32 @@ export function pagos(ahora: number): Ejemplo[] {
         caso('Noviembre en Amazonas', { firma: dia(-150), entrega: '2026-11-11', 'en:lugar': 'UT Amazonas' }),
         caso('Noviembre en Piura', { firma: dia(-150), entrega: '2026-11-11', 'en:lugar': 'UT Piura' }),
       ],
+    ),
+    ejemplo(
+      ahora,
+      'PAG-05',
+      {
+        ...COMUN,
+        nombre: 'Documentos del expediente de pago',
+        descripcion: 'Lo que el proveedor debe adjuntar para cobrar.',
+        salida: {
+          nombre: 'Documentos',
+          tipo: 'lista',
+          opciones: [...SIEMPRE, 'Sustento del retraso', 'Nota de crédito'],
+          varias: true,
+        },
+      },
+      [
+        {
+          hace: 180,
+          valor: unir(SIEMPRE),
+          items: [
+            item(unir([...SIEMPRE, 'Sustento del retraso']), '', si('justificado', 'igual', 'Sí')),
+            item(unir([...SIEMPRE, 'Nota de crédito']), 'La nota de crédito es por la penalidad.', si(PENALIDAD, 'mayor', '0')),
+          ],
+        },
+      ],
+      [caso('A tiempo', aTiempo), caso('Cuatro días tarde', tarde), caso('Retraso justificado', { ...tarde, justificado: 'Sí' })],
     ),
   ];
 }

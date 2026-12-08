@@ -10,7 +10,7 @@ import { columnasDe, conDato } from '../utils/celda.util';
 import { BuscarDato, buscarEn } from '../utils/contexto.util';
 import { formulaNueva, itemNuevo } from '../utils/item.util';
 import { puedeCalcularse } from '../utils/revisar.util';
-import { limpio } from '../utils/valor.util';
+import { limpio, partes, unir } from '../utils/valor.util';
 import { publicadaAntes, ultima } from '../utils/version.util';
 import { ReglasService } from './reglas.service';
 
@@ -201,15 +201,17 @@ export class EditorReglaStore {
 
   cambiarSalida(salida: DefinicionDato): void {
     const c = this.contenido();
-    const otro = salida.tipo !== c.salida.tipo;
+    const clave = (d: DefinicionDato) => [this.codigo(), d.tipo, d.varias ? 'varias' : 'una'].join();
     const puestas: Record<string, Toma> = Object.fromEntries([['', c], ...c.items.map((i) => [i.id, i])]);
-    if (otro) this.dejadas.set(this.codigo() + c.salida.tipo, puestas);
-    const antes = otro ? (this.dejadas.get(this.codigo() + salida.tipo) ?? {}) : puestas;
+    if (clave(salida) !== clave(c.salida)) this.dejadas.set(clave(c.salida), puestas);
+    const antes = (clave(salida) !== clave(c.salida) && this.dejadas.get(clave(salida))) || (salida.tipo === c.salida.tipo ? puestas : {});
     // Lo que ya no es una respuesta posible tampoco queda puesto en los ítems.
     const alDia = (id: string): Toma => {
       const { valor, formula } = antes[id] ?? { valor: '' };
       if (formula) return c.formulas.some((f) => f.id === formula) ? { valor: '', formula } : { valor: '', formula: undefined };
-      return { valor: salida.tipo !== 'lista' || salida.opciones?.includes(valor) ? valor : '', formula: undefined };
+      if (salida.tipo !== 'lista') return { valor, formula: undefined };
+      const quedan = partes(valor).filter((v) => salida.opciones?.includes(v));
+      return { valor: unir(salida.varias ? quedan : quedan.slice(0, 1)), formula: undefined };
     };
     this.cambiar({ salida, ...alDia(''), items: c.items.map((i) => ({ ...i, ...alDia(i.id) })) });
   }
@@ -219,8 +221,11 @@ export class EditorReglaStore {
     const s = this.contenido().salida;
     const l = s.opciones ?? [];
     const ya = l.find((o) => limpio(o) === limpio(texto));
-    const valor = ya ?? textoCatalogo(texto);
-    if (!ya) this.cambiar({ salida: { ...s, opciones: [...l, valor] } });
+    const nueva = ya ?? textoCatalogo(texto);
+    if (!ya) this.cambiar({ salida: { ...s, opciones: [...l, nueva] } });
+    const c = this.contenido();
+    const puestas = s.varias ? partes((item ? c.items.find((i) => i.id === item)?.valor : c.valor) ?? '') : [];
+    const valor = unir([...new Set([...puestas, nueva])]);
     this.cambiarToma(item, { valor, formula: undefined });
   }
 

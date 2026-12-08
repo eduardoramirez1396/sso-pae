@@ -1,4 +1,4 @@
-import { OPERADORES, OPERADORES_DATO } from '../data/tipos-dato.data';
+import { operadoresDe, OPERADORES_DATO } from '../data/tipos-dato.data';
 import { Formula, PasoFormula } from '../models/formula.model';
 import { Condicion, ContenidoRegla, ItemRegla, Toma } from '../models/regla.model';
 import { BuscarDato } from './contexto.util';
@@ -7,7 +7,7 @@ import { conMiles, textoValor } from './valor.util';
 export function textoCondicion(c: Condicion, buscar: BuscarDato): string {
   const d = buscar(c.dato);
   if (!d) return 'Condición sin terminar';
-  const op = (c.otro ? OPERADORES_DATO : OPERADORES)[d.tipo].find((o) => o.op === c.op)?.t ?? '';
+  const op = (c.otro ? OPERADORES_DATO[d.tipo] : operadoresDe(d)).find((o) => o.op === c.op)?.t ?? '';
   const valores = c.valores.map((v) => (c.otro ? (buscar(v)?.nombre ?? '') : textoValor(d, v)));
   const texto = c.op === 'entre' ? valores.join(d.tipo === 'fecha' ? ' y el ' : ' y ') : valores.join(' o ');
   return `${d.nombre} ${op} ${texto || '…'}`;

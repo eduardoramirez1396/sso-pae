@@ -31,13 +31,16 @@
       [idCampo]="idCampo()"
       [etiqueta]="etiqueta()"
       [invalido]="invalido()"
+      [multiple]="!!def().varias"
       [opciones]="opciones()"
-      [placeholder]="vacio() || (creaOpcion() ? 'Elige o escribe' : 'Elegir')"
+      [placeholder]="vacio() || (creaOpcion() ? (def().varias ? 'Elige una o varias' : 'Elige o escribe') : 'Elegir')"
       [crear]="creaOpcion() ? 'respuesta' : null"
       [creaFuera]="true"
       verboCrear="Agregar"
       [minimoCrear]="1"
       (creado)="opcionCreada.emit($event)"
+      [valores]="elegidas()"
+      (valoresChange)="valor.set(juntar($event))"
       [valor]="valor()"
       (valorChange)="valor.set($event)" />
   }

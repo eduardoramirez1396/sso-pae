@@ -71,7 +71,7 @@ function pedazosDeTramo(d: Dato, l: Condicion[]): Pedazo[] {
 }
 
 function pedazosDe(d: Dato, l: Condicion[]): Pedazo[] | null {
-  if (l.some((c) => c.otro) || d.tipo === 'texto') return null;
+  if (l.some((c) => c.otro) || d.tipo === 'texto' || d.varias) return null;
   // Las situaciones son excepciones: se mira el día normal.
   if (d.origen === 'situacion') return [{ valor: NORMAL }];
   if (d.tipo === 'lista') return (d.opciones ?? []).map((valor) => ({ valor }));

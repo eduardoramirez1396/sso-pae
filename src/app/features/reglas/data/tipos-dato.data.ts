@@ -1,5 +1,5 @@
 import { Operador } from '../models/regla.model';
-import { TipoDato } from '../models/dato.model';
+import { DefinicionDato, TipoDato } from '../models/dato.model';
 
 export const TIPOS_DATO: { id: TipoDato; t: string; ejemplo: string }[] = [
   { id: 'numero', t: 'Número', ejemplo: 'Edad, intentos, monto' },
@@ -11,7 +11,7 @@ export const TIPOS_DATO: { id: TipoDato; t: string; ejemplo: string }[] = [
 
 // Con qué puede responder una regla, con una respuesta de ejemplo.
 export const RESPUESTAS: { id: TipoDato; t: string; ejemplo: string }[] = [
-  { id: 'lista', t: 'Lista', ejemplo: 'Una de varias' },
+  { id: 'lista', t: 'Lista', ejemplo: 'Una o varias' },
   { id: 'sino', t: 'Sí o no', ejemplo: 'Cumple o no' },
   { id: 'numero', t: 'Número', ejemplo: '5 días' },
   { id: 'fecha', t: 'Fecha', ejemplo: '15/03/2027' },
@@ -49,6 +49,14 @@ export const OPERADORES: Record<TipoDato, { op: Operador; t: string }[]> = {
   ],
 };
 
+// Lo que trae varias opciones las incluye o no.
+const INCLUYE: { op: Operador; t: string }[] = [
+  { op: 'alguno', t: 'incluye' },
+  { op: 'ninguno', t: 'no incluye' },
+];
+
+export const operadoresDe = (d: DefinicionDato) => (d.varias ? INCLUYE : OPERADORES[d.tipo]);
+
 // Cuando se compara con otro dato: el monto con la capacidad, la entrega con la fecha programada.
 export const OPERADORES_DATO: Record<TipoDato, { op: Operador; t: string }[]> = {
   numero: OPERADORES.numero.filter((o) => o.op !== 'entre'),
@@ -67,3 +75,6 @@ export const OPERADORES_DATO: Record<TipoDato, { op: Operador; t: string }[]> = 
     { op: 'distinto', t: 'es distinto de' },
   ],
 };
+
+// Con qué otro dato se puede comparar. Una lista de varias opciones, con ninguno.
+export const operadoresConOtro = (d: DefinicionDato) => (d.varias ? [] : OPERADORES_DATO[d.tipo]);

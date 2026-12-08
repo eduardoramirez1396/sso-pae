@@ -11,7 +11,7 @@ import { leerCelda, Parte, textoCelda } from '../../utils/celda.util';
 import { textoToma } from '../../utils/describir.util';
 import { leerToma } from '../../utils/pegar-tabla.util';
 import { puedeCalcularse } from '../../utils/revisar.util';
-import { limpio } from '../../utils/valor.util';
+import { limpio, partes, unir } from '../../utils/valor.util';
 
 export type Hacia = 'abajo' | 'derecha' | 'izquierda' | 'aqui' | 'fuera';
 
@@ -38,7 +38,7 @@ const EJEMPLOS = { numero: '5, 5 a 10, desde 5', fecha: 'Desde 01/03/2026', text
         <app-selector
           class="min-w-0 flex-1"
           [compacto]="true"
-          [multiple]="dato()?.tipo === 'lista'"
+          [multiple]="variasAqui()"
           [opciones]="l"
           [etiqueta]="etiqueta()"
           [placeholder]="dato() ? 'Cualquiera' : 'Elige o escribe'"
@@ -47,7 +47,7 @@ const EJEMPLOS = { numero: '5, 5 a 10, desde 5', fecha: 'Desde 01/03/2026', text
           verboCrear="Agregar"
           [minimoCrear]="1"
           (creado)="agregar($event)"
-          [valores]="condicion()?.valores ?? []"
+          [valores]="dato() ? (condicion()?.valores ?? []) : responde()"
           (valoresChange)="pedir($event)"
           [valor]="dato() ? (condicion()?.valores?.[0] ?? '') : item().valor"
           (valorChange)="elegir($event)" />
@@ -105,6 +105,8 @@ export class CeldaRegla implements AfterViewInit {
     const l = d.tipo === 'lista' ? (d.opciones ?? []) : d.tipo === 'sino' ? ['Sí', 'No'] : null;
     return l && l.map((o) => ({ valor: o, etiqueta: o }));
   });
+  protected readonly variasAqui = computed(() => (this.dato() ? this.dato()!.tipo === 'lista' : !!this.salida().varias));
+  protected readonly responde = computed(() => partes(this.item().valor));
   protected readonly creable = computed(() => {
     const d = this.dato();
     if ((d ?? this.salida()).tipo !== 'lista') return null;
@@ -137,6 +139,7 @@ export class CeldaRegla implements AfterViewInit {
   }
 
   protected pedir(valores: string[]): void {
+    if (!this.dato()) return this.editor.cambiarToma(this.item().id, { valor: unir(valores), formula: undefined });
     this.cambio.emit(valores.length ? { op: this.no() ? 'ninguno' : 'alguno', valores } : null);
   }
 
@@ -155,7 +158,7 @@ export class CeldaRegla implements AfterViewInit {
     const d = this.dato();
     if (!d) {
       this.editor.responder(this.item().id, t);
-      return this.irse('aqui');
+      return this.salida().varias ? undefined : this.irse('aqui');
     }
     try {
       const o = this.datosService.agregarOpcion(d.id, t);
