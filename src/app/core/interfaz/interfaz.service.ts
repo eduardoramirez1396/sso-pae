@@ -15,7 +15,8 @@ export class InterfazService {
     y: number;
     items: ItemMenu[];
     titulo?: string;
-    elegir: (id: string) => void;
+    // También recibe lo que se escribió en el buscador.
+    elegir: (id: string, escrito: string) => void;
     origen?: HTMLElement | null;
   } | null>(null);
 
@@ -39,7 +40,14 @@ export class InterfazService {
     this.avisos.update((l) => l.filter((x) => x.id !== id));
   }
 
-  abrirMenu(x: number, y: number, items: ItemMenu[], elegir: (id: string) => void, titulo?: string, origen?: HTMLElement | null): void {
+  abrirMenu(
+    x: number,
+    y: number,
+    items: ItemMenu[],
+    elegir: (id: string, escrito: string) => void,
+    titulo?: string,
+    origen?: HTMLElement | null,
+  ): void {
     this.menu.set({ x, y, items, elegir, titulo, origen });
   }
 

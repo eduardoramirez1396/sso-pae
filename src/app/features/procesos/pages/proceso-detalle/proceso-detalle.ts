@@ -30,6 +30,7 @@ type Vista = (typeof VISTAS)[number]['id'];
   selector: 'app-proceso-detalle',
   imports: [Encabezado, HistorialCambios, Icono, LienzoReglas, RouterLink, Selector, Tabla],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'flex flex-1 flex-col' },
   templateUrl: './proceso-detalle.html',
 })
 export class ProcesoDetalle {

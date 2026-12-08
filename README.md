@@ -22,9 +22,9 @@ Una regla puede usar el resultado de otra. Las **situaciones** cambian varias re
 
 ## Cómo se usa
 
-- **Lienzo del proceso** (Cómo se conectan): una regla nueva se jala desde Regla nueva; una de otro proceso se trae desde Regla que ya existe. Para conectar, se jala un punto verde hasta la otra regla. Cada regla tiene cuatro puntos; la línea busca sola el mejor lado y con clic derecho se elige otro. Ver en grande usa toda la pantalla.
+- **Lienzo del proceso** (Cómo se conectan): una regla nueva se jala desde Regla nueva; una de otro proceso se trae desde Regla que ya existe. Para conectar, se jala un punto verde hasta la otra regla. Cada regla tiene cuatro puntos; la línea busca sola el mejor lado y con clic derecho se elige otro. Al entrar a un proceso o a una regla el menú se guarda solo y vuelve al salir (las rutas con `amplio` en `app.routes.ts`). Ver en grande usa toda la pantalla.
 - **Clic derecho**: en reglas, líneas, ítems, fórmulas, casos y listas.
-- **Situaciones**: se agregan en su pantalla, con Otra situación en el lienzo, o con clic derecho en una regla, en Prever una situación. Si la regla ya la tiene, sale con un check. El nombre se puede corregir mientras no esté en una regla aprobada o publicada.
+- **Situaciones**: se agregan en su pantalla, con Otra situación en el lienzo, o con clic derecho en una regla, en Prever una situación. Si la regla ya la tiene, sale con un check. En el lienzo salen agrupadas por a qué le pasan (un lugar, un lote, un proveedor, un colegio) y se buscan por su nombre o por lo que explican: lluvia encuentra El Niño. El nombre se puede corregir mientras no esté en una regla aprobada o publicada.
 - **Catálogos**: son los mismos para todos los procesos. No se repiten por mayúsculas ni tildes, y lo que falta se crea desde la misma regla.
   - Datos: con lo que se arman las condiciones.
   - Categorías: si se cambia el nombre, cambia en todas las reglas. Si ya hay otra con ese nombre, se unen.

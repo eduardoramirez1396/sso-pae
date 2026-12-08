@@ -113,6 +113,12 @@ body.jalando * {
   .pieza.elegida {
     @apply border-sky-500 bg-sky-50 font-medium;
   }
+  .pieza-fila {
+    @apply flex min-h-8 items-center gap-2 rounded-lg py-1.5 pr-1.5 pl-7 text-left text-[13px] leading-tight -outline-offset-2 pointer-coarse:min-h-10 transition-colors hover:bg-marca-50 hover:text-marca-800;
+  }
+  .pieza-fila.elegida {
+    @apply bg-sky-50 font-medium text-sky-800;
+  }
   /* De aquí se jala la línea. La zona que responde es más grande que el dibujo. */
   .punto-salida {
     @apply absolute grid size-7 -translate-x-1/2 -translate-y-1/2 cursor-crosshair touch-none place-items-center rounded-full;
@@ -176,6 +182,16 @@ body.jalando * {
   }
 }
 
+/* La paleta ocupa el alto del lienzo; lo que no entra de la lista se desliza. */
+@media (width >= 48rem) {
+  .paleta {
+    min-height: var(--alto-paleta);
+  }
+  .en-grande .paleta {
+    min-height: 0;
+  }
+}
+
 /* El lienzo en toda la pantalla, por encima del menú y la cabecera. */
 html.con-lienzo-grande {
   overflow: hidden;
@@ -191,14 +207,12 @@ html.con-lienzo-grande #contenido {
   border-radius: 0 !important;
   animation: agrandar 260ms ease-out;
 }
-.en-grande app-paleta-reglas {
-  overflow-y: auto;
-}
 .en-grande .lienzo {
   overflow: auto;
 }
 @media (width < 48rem) {
-  .en-grande app-paleta-reglas {
+  .en-grande .paleta {
+    overflow-y: auto;
     max-height: 60dvh;
     flex-shrink: 0;
   }

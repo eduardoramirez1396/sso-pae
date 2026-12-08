@@ -16,7 +16,9 @@ export class MenuLateral {
   protected readonly marco = inject(MarcoStore);
 
   protected readonly menuAbierto = signal(false);
-  protected readonly plegado = computed(() => this.marco.menuOculto() && !this.menuAbierto());
+  protected readonly guardado = computed(() => this.marco.amplio() && !this.marco.menu());
+  protected readonly plegado = computed(() => !this.marco.amplio() && this.marco.menuOculto() && !this.menuAbierto());
+  protected readonly flotando = computed(() => (this.marco.amplio() ? this.marco.menu() : this.marco.menuOculto() && this.menuAbierto()));
   private temporizadorMenu?: ReturnType<typeof setTimeout>;
 
   protected alternarMenu(): void {
@@ -27,7 +29,7 @@ export class MenuLateral {
   }
 
   protected entrarMenu(ya = false): void {
-    if (!this.marco.menuOculto()) return;
+    if (!this.marco.menuOculto() || this.marco.amplio()) return;
     clearTimeout(this.temporizadorMenu);
     if (ya) this.menuAbierto.set(true);
     else this.temporizadorMenu = setTimeout(() => this.menuAbierto.set(true), 90);

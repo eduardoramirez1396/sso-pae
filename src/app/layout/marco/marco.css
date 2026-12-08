@@ -1,10 +1,21 @@
 @media (min-width: 1024px) {
   .marco-grid {
     grid-template-columns: 264px minmax(0, 1fr);
-    transition: grid-template-columns 0.34s cubic-bezier(0.22, 0.8, 0.24, 1);
+    transition: grid-template-columns 0.56s var(--suave);
   }
   .marco-grid.menu-oculto {
     grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .marco-grid.amplio {
+    grid-template-columns: 0px minmax(0, 1fr);
+  }
+  .amplio main {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 1rem;
+  }
+  .amplio footer {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

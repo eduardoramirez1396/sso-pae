@@ -1,15 +1,19 @@
 @if (edita()) {
-  <app-paleta-reglas
-    class="border-linea p-4 max-md:border-b md:w-[212px] md:shrink-0 md:border-r lg:w-[236px]"
+  <div
+    class="paleta relative border-linea max-md:border-b md:w-56 md:shrink-0 md:border-r lg:w-64"
     [class.max-md:hidden]="!agregando() && !!codigos().length"
-    [proceso]="proceso()"
-    [puestas]="codigos()"
-    [crea]="crea()"
-    [situacion]="situacion()"
-    (nueva)="abrirNueva($event)"
-    (pasa)="elegirSituacion($event)"
-    (otra)="abrirOtra()"
-    (traer)="traer($event)" />
+    [style.--alto-paleta]="crea() ? '568px' : '400px'">
+    <app-paleta-reglas
+      class="p-4 md:absolute md:inset-0 md:overflow-y-auto"
+      [proceso]="proceso()"
+      [puestas]="codigos()"
+      [crea]="crea()"
+      [situacion]="situacion()"
+      (nueva)="abrirNueva($event)"
+      (pasa)="elegirSituacion($event)"
+      (otra)="abrirOtra('', $event)"
+      (traer)="traer($event)" />
+  </div>
 }
 <div class="flex min-w-0 flex-1 flex-col">
   @if (codigos().length || grande()) {
@@ -171,6 +175,7 @@
           [style.width.px]="SITUACION"
           [style.left.px]="cabe(o.p.x, SITUACION)"
           [style.top.px]="o.p.y"
+          [nombre]="o.nombre"
           (click)="$event.stopPropagation()"
           (lista)="conOtra($event.nombre, o.codigo)"
           (cancelar)="otra.set(null)" />

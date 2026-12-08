@@ -30,7 +30,7 @@ export class Marco {
       untracked(() => this.marco.menu.set(false));
     });
     effect(() => {
-      document.documentElement.style.overflow = this.marco.menu() ? 'hidden' : '';
+      document.documentElement.classList.toggle('con-menu', this.marco.menu());
     });
   }
 }

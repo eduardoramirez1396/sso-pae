@@ -1,5 +1,5 @@
 import { DIA, isoLocal } from '@core/tiempo/fechas.util';
-import { Situacion } from '@features/situaciones/models/situacion.model';
+import { Alcance, Situacion } from '@features/situaciones/models/situacion.model';
 import { APROBADOR, momento } from '../utils/armar.util';
 
 export const NINO = 'Fenómeno de El Niño';
@@ -12,6 +12,21 @@ export const SIN_CLASES = 'Suspensión de clases';
 // Códigos ficticios, para ver en los casos qué pasa cuando les toca.
 export const LOTE_MALO = 'L-2611-04';
 export const PROVEEDOR_MALO = 'PROV-0147';
+
+// Todavía sin reglas: cada quien decide en cuáles importan.
+const PREVISTAS: [id: string, alcance: Alcance, nombre: string, descripcion: string][] = [
+  ['huaico', 'lugar', 'Huaico', 'El camino queda tapado y no se puede pasar.'],
+  ['bloqueo-vias', 'lugar', 'Paro o bloqueo de vías', 'No hay paso por una protesta o un paro.'],
+  ['sismo', 'lugar', 'Sismo', 'Daños en caminos, almacenes o colegios.'],
+  ['producto-retirado', 'lote', 'Producto retirado', 'El fabricante o la autoridad pide devolverlo.'],
+  ['cadena-frio', 'lote', 'Cadena de frío rota', 'El alimento refrigerado pasó la temperatura permitida.'],
+  ['vehiculo-malogrado', 'proveedor', 'Vehículo malogrado', 'El proveedor no tiene en qué repartir.'],
+  ['registro-vencido', 'proveedor', 'Registro sanitario vencido', 'El proveedor no puede entregar hasta renovarlo.'],
+  ['sin-agua', 'colegio', 'Colegio sin agua', 'No se puede cocinar ni lavar.'],
+  ['sin-luz', 'colegio', 'Colegio sin luz', 'No funciona la refrigeración.'],
+  ['mudanza', 'colegio', 'Colegio en mudanza', 'Atiende en otro local por un tiempo.'],
+  ['intoxicacion', 'colegio', 'Alerta de intoxicación', 'Estudiantes con malestar después de comer.'],
+];
 
 export function situaciones(ahora: number): Situacion[] {
   const hace = (d: number) => ({ ...APROBADOR, t: momento(ahora, d) });
@@ -104,5 +119,6 @@ export function situaciones(ahora: number): Situacion[] {
       descripcion: 'El colegio no atiende por unos días y la entrega se reprograma.',
       activaciones: [],
     },
+    ...PREVISTAS.map(([id, alcance, nombre, descripcion]) => ({ id, alcance, nombre, descripcion, activaciones: [] })),
   ];
 }

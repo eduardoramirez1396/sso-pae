@@ -36,19 +36,23 @@ export const routes: Routes = [
       },
       {
         path: 'procesos/:proceso',
+        data: { amplio: true },
         loadComponent: () => import('@features/procesos/pages/proceso-detalle/proceso-detalle').then((m) => m.ProcesoDetalle),
       },
       {
         path: 'procesos/:proceso/nueva-regla',
+        data: { amplio: true },
         canActivate: [conPermiso('REG/REG/REG')],
         loadComponent: () => import('@features/reglas/pages/regla-nueva/regla-nueva').then((m) => m.ReglaNueva),
       },
       {
         path: 'reglas/:codigo',
+        data: { amplio: true },
         loadComponent: () => import('@features/reglas/pages/regla-detalle/regla-detalle').then((m) => m.ReglaDetalle),
       },
       {
         path: 'reglas/:codigo/:paso',
+        data: { amplio: true },
         loadComponent: () => import('@features/reglas/pages/regla-paso/regla-paso').then((m) => m.ReglaPaso),
       },
       {

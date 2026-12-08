@@ -21,7 +21,9 @@ import { situaciones } from './data/situaciones.data';
 import { supervision } from './data/supervision.data';
 import { eventosDe } from './utils/eventos.util';
 
-const VERSION = 4;
+const VERSION = 5;
+// A quien ya tenía los ejemplos solo le faltan las situaciones nuevas: lo demás no se toca.
+const SOLO_SITUACIONES = 4;
 
 // Los procesos guardados antes no tenían estos campos.
 const SIN_FICHA = { icono: 'capas', dueno: '', sistemas: [], sustento: '', categorias: [] };
@@ -37,8 +39,13 @@ export class EjemplosService {
   private readonly bitacoraService = inject(BitacoraService);
 
   iniciar(): void {
-    if (leer('ejemplos', 0) >= VERSION) return;
+    const cargada = leer<number>('ejemplos', 0);
+    if (cargada >= VERSION) return;
     const ahora = Date.now();
+    if (cargada === SOLO_SITUACIONES) {
+      this.situacionesService.cargar([...this.situacionesService.lista(), ...this.situacionesNuevas(ahora)]);
+      return guardar('ejemplos', VERSION);
+    }
     // Si algo ya existe con otro código, los ejemplos pasan a usar ese.
     const cambio = new Map<string, string>();
     const procesos = this.procesos(cambio);
@@ -62,7 +69,7 @@ export class EjemplosService {
       casos[codigo] = [...ya, ...con<Caso[]>(cambio, e.casos).filter((c) => !ya.some((x) => x.nombre === c.nombre))];
     }
     const propias = this.situacionesService.lista().map((s) => ({ ...s, alcance: s.alcance ?? 'lugar' }));
-    const nuevas = situaciones(ahora).filter((s) => !propias.some((x) => limpio(x.nombre) === limpio(s.nombre)));
+    const nuevas = this.situacionesNuevas(ahora);
 
     this.procesosService.cargar(procesos);
     this.datosService.cargar(datos);
@@ -73,6 +80,11 @@ export class EjemplosService {
     const anotados = this.bitacoraService.eventos().filter((x) => !(x.sub.startsWith('ejemplo-') && codigos.has(x.url ?? '')));
     this.bitacoraService.cargar([...eventosDe(reglas, nuevas), ...anotados]);
     guardar('ejemplos', VERSION);
+  }
+
+  private situacionesNuevas(ahora: number) {
+    const propias = this.situacionesService.lista();
+    return situaciones(ahora).filter((s) => !propias.some((x) => limpio(x.nombre) === limpio(s.nombre)));
   }
 
   private procesos(cambio: Map<string, string>): Proceso[] {

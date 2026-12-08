@@ -38,7 +38,7 @@ export class BandejaPiezas {
   private readonly halladas = computed(() => {
     const t = limpio(this.texto());
     return t
-      ? this.piezas.grupos().flatMap((g) => g.piezas.filter((p) => limpio(p.t).includes(t) || limpio(p.id).includes(t)))
+      ? this.piezas.grupos().flatMap((g) => g.piezas.filter((p) => limpio(`${p.t} ${p.id} ${p.tambien ?? ''}`).includes(t)))
       : (this.grupo()?.piezas ?? []);
   });
   protected readonly todas = linkedSignal({ source: () => [this.elegido(), this.texto()].join(), computation: () => false });

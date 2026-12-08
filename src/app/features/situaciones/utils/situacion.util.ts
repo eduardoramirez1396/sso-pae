@@ -44,3 +44,13 @@ export function textoPeriodo(a: Activacion): string {
   const hasta = fin || (a.hasta ? fechaCorta(a.hasta) : '');
   return `Desde el ${fechaCorta(a.desde)}${hasta ? ` hasta el ${hasta}` : ', sin fecha de fin'}`;
 }
+
+// Por su nombre, por lo que explica o por a qué le pasa. Las que lo dicen en el nombre van primero.
+export function buscarSituaciones(l: Situacion[], texto: string): Situacion[] {
+  const dichas = limpio(texto).split(' ').filter(Boolean);
+  if (!dichas.length) return l;
+  const dice = (t: string) => dichas.every((p) => limpio(t).includes(p));
+  return l
+    .filter((s) => dice(`${s.nombre} ${s.descripcion} ${alcanceDe(s.alcance).t}`))
+    .sort((a, b) => Number(dice(b.nombre)) - Number(dice(a.nombre)));
+}

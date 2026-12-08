@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
 import { InterfazService } from '@core/interfaz/interfaz.service';
@@ -8,8 +8,9 @@ import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
 import { Menu } from '@shared/ui/menu-contextual/menu.directive';
 import { SituacionesService } from '../../services/situaciones.service';
-import { alcanceDe } from '../../data/alcances.data';
-import { activasDe, conMayuscula, dondeActivas, enCurso, ESTADOS } from '../../utils/situacion.util';
+import { ALCANCES, alcanceDe } from '../../data/alcances.data';
+import { Alcance, Situacion } from '../../models/situacion.model';
+import { activasDe, buscarSituaciones, conMayuscula, dondeActivas, enCurso, ESTADOS } from '../../utils/situacion.util';
 
 @Component({
   selector: 'app-situaciones-lista',
@@ -25,7 +26,34 @@ import { activasDe, conMayuscula, dondeActivas, enCurso, ESTADOS } from '../../u
       Cambian las reglas por un tiempo en un lugar, un lote, un proveedor o un colegio. Al terminar, todo vuelve a lo normal.
     </p>
 
-    <div class="tarjetas escalonar mt-4">
+    <div class="mt-4 flex flex-wrap items-center gap-2">
+      <label class="relative min-w-56 flex-1 sm:max-w-sm">
+        <app-icono n="buscar" [tam]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tenue" />
+        <input
+          #caja
+          class="campo !pl-9"
+          type="search"
+          aria-label="Buscar una situación"
+          placeholder="Buscar"
+          autocomplete="off"
+          [value]="texto()"
+          (input)="texto.set(caja.value)" />
+      </label>
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label="A qué le pasa">
+        @for (a of ALCANCES; track a.id) {
+          <button
+            type="button"
+            class="chip-filtro !min-h-10"
+            [class.activo]="alcance() === a.id"
+            [attr.aria-pressed]="alcance() === a.id"
+            (click)="alcance.set(alcance() === a.id ? '' : a.id)">
+            <app-icono [n]="a.icono" [tam]="15" /> {{ a.t }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="tarjetas escalonar mt-3">
       @for (s of lista(); track s.id) {
         <a
           class="tarjeta tarjeta-cuerpo group flex flex-col hover:border-marca-300"
@@ -53,7 +81,9 @@ import { activasDe, conMayuscula, dondeActivas, enCurso, ESTADOS } from '../../u
           </span>
         </a>
       } @empty {
-        <p class="tarjeta tarjeta-cuerpo py-10 text-center text-tenue sm:col-span-2 xl:col-span-3">Todavía no hay situaciones.</p>
+        <p class="tarjeta tarjeta-cuerpo py-10 text-center text-tenue sm:col-span-2 xl:col-span-3">
+          {{ texto() || alcance() ? 'No hay situaciones con ese filtro.' : 'Todavía no hay situaciones.' }}
+        </p>
       }
     </div>
   `,
@@ -65,26 +95,18 @@ export class SituacionesLista {
   private readonly router = inject(Router);
 
   protected readonly puedeCrear = computed(() => this.sesionService.puede('REG/REG/MOD'));
+  protected readonly ALCANCES = ALCANCES;
+  protected readonly texto = signal('');
+  protected readonly alcance = signal<Alcance | ''>('');
   protected readonly lista = computed(() => {
+    const l = buscarSituaciones(this.todas(), this.texto()).map((s) => this.tarjeta(s));
+    return l.filter((s) => !this.alcance() || s.alcance === this.alcance());
+  });
+  // Primero las que están pasando.
+  private readonly todas = computed(() => {
     const hoy = this.situacionesService.hoy();
-    const cuantas = (n: number) => `${n} ${n === 1 ? 'regla' : 'reglas'}`;
-    return this.situacionesService.lista().map((s) => {
-      const rigen = this.reglasService.cambianCon(s.nombre).length;
-      const previstas = this.reglasService.conSituacion(s.nombre).length;
-      const ya = activasDe(s, hoy);
-      const curso = ya.length ? ya : enCurso(s, hoy);
-      return {
-        id: s.id,
-        nombre: s.nombre,
-        icono: alcanceDe(s.alcance).icono,
-        descripcion: s.descripcion,
-        cambia: !rigen && previstas ? `${cuantas(previstas)} sin publicar` : `Cambia ${cuantas(rigen)}`,
-        activa: ya.length > 0,
-        enCurso: curso.length > 0,
-        donde: curso.length ? conMayuscula(dondeActivas(s, curso)) : '',
-        estado: ya.length ? ESTADOS.activa : curso.length ? ESTADOS.programada : ({ t: 'Sin activar', tono: 'neutra' } as const),
-      };
-    });
+    const puntos = (s: Situacion) => (activasDe(s, hoy).length ? 2 : enCurso(s, hoy).length ? 1 : 0);
+    return [...this.situacionesService.lista()].sort((a, b) => puntos(b) - puntos(a));
   });
 
   constructor() {
@@ -103,5 +125,26 @@ export class SituacionesLista {
 
   protected hacer(id: string, situacion: string): void {
     void this.router.navigate(['/situaciones', situacion, ...(id === 'abrir' ? [] : [id])]);
+  }
+
+  private tarjeta(s: Situacion) {
+    const hoy = this.situacionesService.hoy();
+    const cuantas = (n: number) => `${n} ${n === 1 ? 'regla' : 'reglas'}`;
+    const rigen = this.reglasService.cambianCon(s.nombre).length;
+    const previstas = this.reglasService.conSituacion(s.nombre).length;
+    const ya = activasDe(s, hoy);
+    const curso = ya.length ? ya : enCurso(s, hoy);
+    return {
+      id: s.id,
+      nombre: s.nombre,
+      alcance: s.alcance,
+      icono: alcanceDe(s.alcance).icono,
+      descripcion: s.descripcion,
+      cambia: !rigen && previstas ? `${cuantas(previstas)} sin publicar` : `Cambia ${cuantas(rigen)}`,
+      activa: ya.length > 0,
+      enCurso: curso.length > 0,
+      donde: curso.length ? conMayuscula(dondeActivas(s, curso)) : '',
+      estado: ya.length ? ESTADOS.activa : curso.length ? ESTADOS.programada : ({ t: 'Sin activar', tono: 'neutra' } as const),
+    };
   }
 }

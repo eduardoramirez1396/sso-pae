@@ -1,11 +1,13 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { ItemNav, MENU } from '../navegacion/navegacion.data';
 import { leerMenuOculto } from './menu-oculto.util';
+
+const ultimaRuta = (r: ActivatedRouteSnapshot): ActivatedRouteSnapshot => (r.firstChild ? ultimaRuta(r.firstChild) : r);
 
 @Injectable()
 export class MarcoStore {
@@ -22,6 +24,8 @@ export class MarcoStore {
     ),
     { initialValue: this.router.url },
   );
+  // Al armar reglas el menú se guarda y todo el ancho queda para trabajar.
+  readonly amplio = computed(() => !!this.url() && !!ultimaRuta(this.router.routerState.snapshot.root).data['amplio']);
   readonly items = computed(() => MENU.filter((i) => i.permisos.some((p) => this.sesionService.puede(p))));
   private readonly pendientes = computed(
     () =>

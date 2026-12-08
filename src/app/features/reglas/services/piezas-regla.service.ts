@@ -17,7 +17,7 @@ import { ReglasService } from './reglas.service';
 
 // dato: entra en una condición o en una fórmula · situacion: una condición ya hecha · valor y formula: lo que toma el ítem.
 export type TipoPieza = 'dato' | 'situacion' | 'valor' | 'formula';
-export type PiezaRegla = PiezaJalada & { tipo: TipoPieza; icono: string };
+export type PiezaRegla = PiezaJalada & { tipo: TipoPieza; icono: string; tambien?: string };
 export type GrupoPiezas = 'datos' | 'reglas' | 'situaciones' | 'resultados';
 
 const vacia = (c: Condicion) => !c.dato;
@@ -85,9 +85,13 @@ export class PiezasReglaService {
         t: 'Si pasa…',
         piezas: !tabla
           ? []
-          : this.situacionesService
-              .lista()
-              .map((s) => ({ tipo: 'situacion' as const, id: s.nombre, t: s.nombre, icono: alcanceDe(s.alcance).icono })),
+          : this.situacionesService.lista().map((s) => ({
+              tipo: 'situacion' as const,
+              id: s.nombre,
+              t: s.nombre,
+              icono: alcanceDe(s.alcance).icono,
+              tambien: s.descripcion,
+            })),
       },
       {
         id: 'resultados' as const,

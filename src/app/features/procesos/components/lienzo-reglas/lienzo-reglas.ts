@@ -101,7 +101,7 @@ export class LienzoReglas {
   protected readonly conexion = signal('');
   protected readonly nombrando = signal('');
   // Una situación que todavía no existe, y la regla que la espera.
-  protected readonly otra = signal<{ p: Punto; codigo: string } | null>(null);
+  protected readonly otra = signal<{ p: Punto; codigo: string; nombre: string } | null>(null);
   protected readonly situacion = signal('');
   protected readonly grande = signal(false);
   // En el celular las piezas se abren solo para agregar.
@@ -522,12 +522,13 @@ export class LienzoReglas {
       id: s.nombre,
       etiqueta: s.nombre,
       icono: alcanceDe(s.alcance).icono,
+      tambien: s.descripcion,
       ...(puestas.includes(s.nombre) ? { hecho: true, ayuda: 'Ya está en esta regla' } : {}),
     }));
-    items.push({ id: OTRA, etiqueta: 'Otra situación', icono: 'mas', separa: true });
+    items.push({ id: OTRA, etiqueta: 'Otra situación', icono: 'mas', separa: true, siempre: true });
     const { x, y } = this.ventanaMenu;
-    const hacer = (s: string) => {
-      if (s === OTRA) this.abrirOtra(codigo);
+    const hacer = (s: string, escrito: string) => {
+      if (s === OTRA) this.abrirOtra(codigo, escrito);
       else if (puestas.includes(s)) void this.router.navigate(['/reglas', codigo]);
       else this.prever(s, codigo);
     };
@@ -541,10 +542,10 @@ export class LienzoReglas {
       .filter((s) => this.reglasService.conSituacion(s).some((r) => r.codigo === codigo));
   }
 
-  protected abrirOtra(codigo = ''): void {
+  protected abrirOtra(codigo: string, nombre: string): void {
     this.cerrarTodo();
     const p = codigo ? this.store.lugar(codigo) : { x: MARGEN + this.caja().nativeElement.scrollLeft, y: MARGEN };
-    this.otra.set({ p, codigo });
+    this.otra.set({ p, codigo, nombre });
   }
 
   // Si se pidió desde una regla, queda prevista en ella. Si no, falta decir en cuáles.

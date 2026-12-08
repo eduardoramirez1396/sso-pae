@@ -3,7 +3,7 @@
   class="solo-lector focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2"
   >Saltar al contenido</a
 >
-<div class="marco-grid min-h-dvh lg:grid" [class.menu-oculto]="marco.menuOculto()">
+<div class="marco-grid min-h-dvh lg:grid" [class.menu-oculto]="marco.menuOculto()" [class.amplio]="marco.amplio()">
   <app-menu-lateral />
 
   <div class="relative flex min-h-dvh min-w-0 flex-col">
@@ -11,14 +11,15 @@
     <header class="cabecera sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-linea bg-white px-3 sm:gap-2.5 sm:px-5">
       <button
         type="button"
-        class="btn-icono -ml-1 lg:hidden"
+        class="btn-icono animar-aparecer -ml-1"
+        [class.lg:hidden]="!marco.amplio()"
         aria-label="Abrir el menú"
         [attr.aria-expanded]="marco.menu()"
         aria-controls="menu-movil"
         (click)="marco.menu.set(true)">
         <app-icono n="menu" [tam]="22" />
       </button>
-      <a routerLink="/procesos" class="flex shrink-0 items-center gap-2 lg:hidden">
+      <a routerLink="/procesos" class="animar-aparecer flex shrink-0 items-center gap-2" [class.lg:hidden]="!marco.amplio()">
         <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-7 w-auto" />
         <b class="border-l border-linea pl-2 text-[14px]">Motor de reglas</b>
       </a>

@@ -1,14 +1,19 @@
 <aside
   class="sticky top-0 z-40 hidden h-dvh lg:block"
   aria-label="Menú principal"
+  [attr.inert]="guardado() ? '' : null"
   (mouseenter)="entrarMenu()"
   (mouseleave)="salirMenu()"
   (focusin)="entrarMenu(true)"
   (focusout)="salirFoco($event)">
+  @if (marco.amplio() && marco.menu()) {
+    <div class="tapa-menu fixed inset-0 bg-tinta/10" aria-hidden="true" (click)="marco.menu.set(false)"></div>
+  }
   <div
     class="panel-menu flex h-full flex-col border-r border-linea bg-white"
     [class.plegado]="plegado()"
-    [class.flotando]="marco.menuOculto() && menuAbierto()">
+    [class.guardado]="guardado()"
+    [class.flotando]="flotando()">
     <a routerLink="/procesos" class="logo-menu flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-linea px-4">
       <img src="/marca/pae.png" alt="PAE · Programa de Alimentación Escolar" width="83" height="48" class="h-9 w-auto shrink-0" />
       <span class="texto-menu border-l border-linea pl-2.5 leading-tight whitespace-nowrap"
@@ -30,7 +35,7 @@
         </a>
       }
     </nav>
-    <div class="shrink-0 border-t border-linea p-2">
+    <div class="shrink-0 border-t border-linea p-2" [class.hidden]="marco.amplio()">
       <button
         type="button"
         class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] whitespace-nowrap text-tenue transition-colors hover:bg-slate-50 hover:text-tinta"
