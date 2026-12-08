@@ -2,15 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink } from '@angular/router';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
 import { InterfazService } from '@core/interfaz/interfaz.service';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
 import { Menu } from '@shared/ui/menu-contextual/menu.directive';
 import { SituacionesService } from '../../services/situaciones.service';
-import { ALCANCES, alcanceDe } from '../../data/alcances.data';
-import { Alcance, Situacion } from '../../models/situacion.model';
-import { activasDe, buscarSituaciones, conMayuscula, dondeActivas, enCurso, ESTADOS } from '../../utils/situacion.util';
+import { Situacion } from '../../models/situacion.model';
+import { activasDe, conMayuscula, enCurso, ESTADOS } from '../../utils/situacion.util';
 
 @Component({
   selector: 'app-situaciones-lista',
@@ -22,9 +22,7 @@ import { activasDe, buscarSituaciones, conMayuscula, dondeActivas, enCurso, ESTA
         <a class="btn-primario" routerLink="/situaciones/nueva"><app-icono n="mas" [tam]="16" /> Nueva situación</a>
       }
     </app-encabezado>
-    <p class="mt-1 text-tinta-2">
-      Cambian las reglas por un tiempo en un lugar, un lote, un proveedor o un colegio. Al terminar, todo vuelve a lo normal.
-    </p>
+    <p class="mt-1 text-tinta-2">Cambian las reglas por un tiempo y solo donde pasan. Al terminar, todo vuelve a lo normal.</p>
 
     <div class="mt-4 flex flex-wrap items-center gap-2">
       <label class="relative min-w-56 flex-1 sm:max-w-sm">
@@ -40,7 +38,7 @@ import { activasDe, buscarSituaciones, conMayuscula, dondeActivas, enCurso, ESTA
           (input)="texto.set(caja.value)" />
       </label>
       <div class="flex flex-wrap gap-1.5" role="group" aria-label="A qué le pasa">
-        @for (a of ALCANCES; track a.id) {
+        @for (a of alcancesService.lista(); track a.id) {
           <button
             type="button"
             class="chip-filtro !min-h-10"
@@ -90,16 +88,16 @@ import { activasDe, buscarSituaciones, conMayuscula, dondeActivas, enCurso, ESTA
 })
 export class SituacionesLista {
   private readonly situacionesService = inject(SituacionesService);
+  protected readonly alcancesService = inject(AlcancesService);
   private readonly reglasService = inject(ReglasService);
   private readonly sesionService = inject(SesionService);
   private readonly router = inject(Router);
 
   protected readonly puedeCrear = computed(() => this.sesionService.puede('REG/REG/MOD'));
-  protected readonly ALCANCES = ALCANCES;
   protected readonly texto = signal('');
-  protected readonly alcance = signal<Alcance | ''>('');
+  protected readonly alcance = signal('');
   protected readonly lista = computed(() => {
-    const l = buscarSituaciones(this.todas(), this.texto()).map((s) => this.tarjeta(s));
+    const l = this.situacionesService.buscar(this.texto(), this.todas()).map((s) => this.tarjeta(s));
     return l.filter((s) => !this.alcance() || s.alcance === this.alcance());
   });
   // Primero las que están pasando.
@@ -138,12 +136,12 @@ export class SituacionesLista {
       id: s.id,
       nombre: s.nombre,
       alcance: s.alcance,
-      icono: alcanceDe(s.alcance).icono,
+      icono: this.alcancesService.de(s.alcance).icono,
       descripcion: s.descripcion,
       cambia: !rigen && previstas ? `${cuantas(previstas)} sin publicar` : `Cambia ${cuantas(rigen)}`,
       activa: ya.length > 0,
       enCurso: curso.length > 0,
-      donde: curso.length ? conMayuscula(dondeActivas(s, curso)) : '',
+      donde: curso.length ? conMayuscula(this.situacionesService.donde(s, curso)) : '',
       estado: ya.length ? ESTADOS.activa : curso.length ? ESTADOS.programada : ({ t: 'Sin activar', tono: 'neutra' } as const),
     };
   }

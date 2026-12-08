@@ -3,6 +3,8 @@ import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { HistorialCambios } from '@features/bitacora/components/historial-cambios/historial-cambios';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
+import { LUGAR } from '@features/alcances/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { ProcesosService } from '@features/procesos/services/procesos.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
@@ -14,18 +16,8 @@ import { Icono } from '@shared/ui/icono/icono';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
-import { alcanceDe } from '../../data/alcances.data';
 import { SituacionesService } from '../../services/situaciones.service';
-import {
-  activasDe,
-  conMayuscula,
-  dondeActivas,
-  enCurso,
-  estadoActivacion,
-  ESTADOS,
-  textoDonde,
-  textoPeriodo,
-} from '../../utils/situacion.util';
+import { activasDe, conMayuscula, enCurso, estadoActivacion, ESTADOS, textoDonde, textoPeriodo } from '../../utils/situacion.util';
 
 @Component({
   selector: 'app-situacion-detalle',
@@ -35,6 +27,7 @@ import {
 })
 export class SituacionDetalle {
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly reglasService = inject(ReglasService);
   private readonly procesosService = inject(ProcesosService);
   private readonly sesionService = inject(SesionService);
@@ -44,17 +37,17 @@ export class SituacionDetalle {
   readonly id = input.required<string>();
 
   protected readonly actual = computed(() => this.situacionesService.situacion(this.id()));
-  protected readonly def = computed(() => alcanceDe(this.actual()?.alcance ?? 'lugar'));
+  protected readonly def = computed(() => this.alcancesService.de(this.actual()?.alcance ?? LUGAR));
   private readonly hoy = this.situacionesService.hoy;
   protected readonly edita = computed(() => this.sesionService.puede('REG/REG/MOD'));
   protected readonly activa = computed(() => this.sesionService.puede('REG/REG/PUB'));
   protected readonly curso = computed(() => (this.actual() ? enCurso(this.actual()!, this.hoy()) : []));
-  protected readonly nacional = computed(() => this.def().id === 'lugar' && this.curso().some((a) => a.ambitos.includes(AMBITO_NACIONAL)));
+  protected readonly nacional = computed(() => this.def().id === LUGAR && this.curso().some((a) => a.ambitos.includes(AMBITO_NACIONAL)));
   protected readonly dondeAhora = computed(() => {
     const s = this.actual();
     if (!s) return '';
     const ya = activasDe(s, this.hoy());
-    return ya.length ? `Activa ${dondeActivas(s, ya)}` : `Programada ${dondeActivas(s, this.curso())}`;
+    return ya.length ? `Activa ${this.situacionesService.donde(s, ya)}` : `Programada ${this.situacionesService.donde(s, this.curso())}`;
   });
 
   private readonly directas = computed(() => (this.actual() ? this.reglasService.conSituacion(this.actual()!.nombre) : []));
@@ -112,7 +105,7 @@ export class SituacionDetalle {
     return s.activaciones
       .map((a) => ({
         id: a.id,
-        donde: conMayuscula(textoDonde(s.alcance, a.ambitos)),
+        donde: conMayuscula(textoDonde(this.def(), a.ambitos)),
         cuando: textoPeriodo(a),
         sustento: a.sustento,
         enCurso: estadoActivacion(a, this.hoy()) !== 'terminada',

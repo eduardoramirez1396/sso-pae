@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LUGAR } from '@features/alcances/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
-import { ALCANCES } from '@features/situaciones/data/alcances.data';
-import { Alcance } from '@features/situaciones/models/situacion.model';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
 import { Icono } from '@shared/ui/icono/icono';
@@ -20,7 +20,7 @@ import { textoValor } from '../../utils/valor.util';
 import { CampoValor } from '../campo-valor/campo-valor';
 
 // De dónde es el caso: con eso el motor sabe qué situaciones le tocan.
-const idDonde = (a: Alcance) => `en:${a}`;
+const idDonde = (a: string) => `en:${a}`;
 
 @Component({
   selector: 'app-probar-regla',
@@ -35,6 +35,7 @@ export class ProbarRegla {
   private readonly casosService = inject(CasosService);
   private readonly reglasService = inject(ReglasService);
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly catalogosService = inject(CatalogosService);
 
   private readonly elegido = signal<string | null>(null);
@@ -56,17 +57,20 @@ export class ProbarRegla {
   protected readonly situaciones = computed(() =>
     this.previstas().map((s) => ({
       nombre: s.nombre,
-      icono: ALCANCES.find((a) => a.id === s.alcance)!.icono,
+      icono: this.alcancesService.de(s.alcance).icono,
       prendida: this.prendidas().includes(s.nombre),
     })),
   );
   protected readonly donde = computed<Dato[]>(() => {
     const l = new Set(this.previstas().map((s) => s.alcance));
-    return ALCANCES.filter((a) => l.has(a.id)).map((a) =>
-      a.id === 'lugar'
-        ? { id: idDonde(a.id), nombre: a.dato, tipo: 'lista', opciones: this.catalogosService.territorios() }
-        : { id: idDonde(a.id), nombre: a.dato, tipo: 'texto' },
-    );
+    return this.alcancesService
+      .lista()
+      .filter((a) => l.has(a.id))
+      .map((a): Dato =>
+        a.id === LUGAR
+          ? { id: idDonde(a.id), nombre: a.dato, tipo: 'lista', opciones: this.catalogosService.territorios() }
+          : { id: idDonde(a.id), nombre: a.dato, tipo: 'texto' },
+      );
   });
   protected readonly campos = computed(() => [...this.donde(), ...this.datos()]);
 
@@ -116,7 +120,9 @@ export class ProbarRegla {
 
   // Las que hoy están activas para el lugar, el lote, el proveedor o el colegio de este caso.
   private suyas(caso: Caso): string[] {
-    const l = this.situacionesService.deCaso(Object.fromEntries(ALCANCES.map((a) => [a.id, caso.datos[idDonde(a.id)] ?? ''])));
+    const l = this.situacionesService.deCaso(
+      Object.fromEntries(this.alcancesService.lista().map((a) => [a.id, caso.datos[idDonde(a.id)] ?? ''])),
+    );
     return l.filter((s) => this.previstas().some((x) => x.nombre === s));
   }
 

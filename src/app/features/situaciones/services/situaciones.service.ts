@@ -6,6 +6,8 @@ import { AccionEvento, Cambio } from '@core/auditoria/evento.model';
 import { uuid } from '@core/cripto/aleatorio.util';
 import { isoLocal } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
+import { LUGAR } from '@features/alcances/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { Marca } from '@features/reglas/models/regla.model';
 import { NORMAL, UNE } from '@features/reglas/utils/contexto.util';
@@ -14,9 +16,8 @@ import { exigirMotivo } from '@shared/utils/motivo.util';
 import { palabras, parecidas } from '@shared/utils/palabras.util';
 import { textoCatalogo } from '@shared/utils/texto.util';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
-import { alcanceDe } from '../data/alcances.data';
-import { Activacion, Alcance, Situacion } from '../models/situacion.model';
-import { activasDe, cubre, dondeActivas, enCurso, textoPeriodo } from '../utils/situacion.util';
+import { Activacion, Situacion } from '../models/situacion.model';
+import { activasDe, buscarSituaciones, cubre, dondeActivas, enCurso, textoPeriodo } from '../utils/situacion.util';
 
 // Dicen a qué le pasa, no qué pasa.
 const COMUNES = new Set([
@@ -43,6 +44,7 @@ export class SituacionesService {
   private readonly sesionService = inject(SesionService);
   private readonly bitacoraService = inject(BitacoraService);
   private readonly relojService = inject(RelojService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly almacen = new Almacen<Situacion[]>('situaciones', () => []);
 
   readonly hoy = computed(() => isoLocal(this.relojService.ahoraSig()));
@@ -52,15 +54,20 @@ export class SituacionesService {
 
   situacion = (id: string): Situacion | undefined => this.lista().find((s) => s.id === id);
 
+  // Por su nombre, por lo que explica o por a qué le pasa.
+  buscar(texto: string, l = this.lista()): Situacion[] {
+    return buscarSituaciones(l, texto, (a) => this.alcancesService.de(a).nombre);
+  }
+
   // Las que hoy le tocan a un caso, por su lugar, su lote, su proveedor o su colegio.
-  deCaso(donde: Partial<Record<Alcance, string>>): string[] {
+  deCaso(donde: Record<string, string>): string[] {
     return this.activas()
       .filter((s) => activasDe(s, this.hoy()).some((a) => cubre(s.alcance, a.ambitos, donde[s.alcance] ?? '')))
       .map((s) => s.nombre);
   }
 
   // Códigos que ya se escribieron alguna vez, para no volver a teclearlos.
-  conocidos(alcance: Alcance): string[] {
+  conocidos(alcance: string): string[] {
     return [
       ...new Set(
         this.lista()
@@ -81,9 +88,10 @@ export class SituacionesService {
 
   // Para no tener dos que digan lo mismo. Es un aviso: pueden ser cosas distintas.
   parecida(nombre: string, propia = ''): string {
+    const comunes = new Set([...COMUNES, ...this.alcancesService.lista().flatMap((a) => palabras(a.nombre).map((p) => p.limpia))]);
     for (const s of this.lista().filter((x) => x.id !== propia)) {
       const suyas = palabras(`${s.nombre} ${s.descripcion}`);
-      const dicha = palabras(nombre).flatMap((p) => suyas.filter((x) => parecidas(x.limpia, p.limpia) && !COMUNES.has(p.limpia)))[0];
+      const dicha = palabras(nombre).flatMap((p) => suyas.filter((x) => parecidas(x.limpia, p.limpia) && !comunes.has(p.limpia)))[0];
       if (dicha) return `${s.nombre} ya habla de ${dicha.dicha}. Si es lo mismo, usa esa.`;
     }
     return '';
@@ -91,13 +99,13 @@ export class SituacionesService {
 
   errorAmbitos(s: Situacion, ambitos: string[]): string {
     const ya = enCurso(s, this.hoy()).flatMap((a) => a.ambitos);
-    if (s.alcance === 'lugar' && ya.includes(AMBITO_NACIONAL)) return 'Ya está en todo el país.';
+    if (s.alcance === LUGAR && ya.includes(AMBITO_NACIONAL)) return 'Ya está en todo el país.';
     const repetido = ambitos.find((x) => cubre(s.alcance, ya, x));
     return repetido ? `${repetido} ya está en esta situación.` : '';
   }
 
   errorActivacion(s: Situacion, d: DatosActivacion): string {
-    if (!d.ambitos.length) return `Falta: ${alcanceDe(s.alcance).pregunta.toLowerCase()}.`;
+    if (!d.ambitos.length) return `Falta: ${this.alcancesService.de(s.alcance).pregunta.toLowerCase()}.`;
     if (!d.desde) return 'Elige desde cuándo.';
     if (d.desde < this.hoy()) return 'No puede empezar antes de hoy.';
     if (d.hasta && d.hasta < d.desde) return 'Debe terminar después de empezar.';
@@ -117,11 +125,11 @@ export class SituacionesService {
     const antes = this.existente(id);
     const nuevo = this.revisados(d, id);
     if (usada && nuevo.nombre !== antes.nombre) throw new Error('Hay reglas publicadas con ese nombre.');
-    if (antes.activaciones.length && nuevo.alcance !== antes.alcance) throw new Error('Ya se activó antes: no se cambia a qué afecta.');
+    if (antes.activaciones.length && nuevo.alcance !== antes.alcance) throw new Error('Ya se activó antes: no se cambia a qué le pasa.');
     const cambios = cambiosDe([
       ['Nombre', antes.nombre, nuevo.nombre],
       ['Cuándo se activa', antes.descripcion, nuevo.descripcion],
-      ['Afecta a', alcanceDe(antes.alcance).t, alcanceDe(nuevo.alcance).t],
+      ['A qué le pasa', this.alcancesService.de(antes.alcance).nombre, this.alcancesService.de(nuevo.alcance).nombre],
     ]);
     if (!cambios.length) return;
     this.mutar(id, (s) => Object.assign(s, nuevo));
@@ -140,7 +148,7 @@ export class SituacionesService {
     this.registrar(
       'activar',
       s,
-      `Activó la situación ${dondeActivas(s, l)}. ${textoPeriodo(l[0])}. Cambia ${reglas} ${reglas === 1 ? 'regla' : 'reglas'}. Sustento: ${comun.sustento}.`,
+      `Activó la situación ${this.donde(s, l)}. ${textoPeriodo(l[0])}. Cambia ${reglas} ${reglas === 1 ? 'regla' : 'reglas'}. Sustento: ${comun.sustento}.`,
     );
   }
 
@@ -152,12 +160,14 @@ export class SituacionesService {
     if (!l.length) throw new Error('La situación ya terminó ahí.');
     const fin = { ...this.marca(), motivo: m };
     this.mutar(id, (x) => x.activaciones.filter((a) => cuales.includes(a.id)).forEach((a) => (a.terminada = fin)));
-    this.registrar('desactivar', s, `Terminó la situación ${dondeActivas(s, l)}. Las reglas vuelven a lo normal. Motivo: ${m}.`);
+    this.registrar('desactivar', s, `Terminó la situación ${this.donde(s, l)}. Las reglas vuelven a lo normal. Motivo: ${m}.`);
   }
 
   cargar(l: Situacion[]): void {
     this.almacen.fijar(l);
   }
+
+  donde = (s: Situacion, l: Activacion[]): string => dondeActivas(this.alcancesService.de(s.alcance), l);
 
   private existente(id: string): Situacion {
     const s = this.situacion(id);
@@ -168,6 +178,7 @@ export class SituacionesService {
   private revisados(d: DatosSituacion, propia = ''): DatosSituacion {
     const error = this.errorNombre(d.nombre, propia);
     if (error) throw new Error(error);
+    if (!this.alcancesService.alcance(d.alcance)) throw new Error('Elige a qué le pasa.');
     return { nombre: textoCatalogo(d.nombre), descripcion: textoCatalogo(d.descripcion), alcance: d.alcance };
   }
 

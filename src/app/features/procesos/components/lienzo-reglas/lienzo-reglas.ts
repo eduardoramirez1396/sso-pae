@@ -22,7 +22,7 @@ import { AccionesReglaService } from '@features/reglas/services/acciones-regla.s
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { ultima } from '@features/reglas/utils/version.util';
 import { NuevaSituacion } from '@features/situaciones/components/nueva-situacion/nueva-situacion';
-import { alcanceDe } from '@features/situaciones/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { Icono } from '@shared/ui/icono/icono';
 import { PiezaJalada, Soltada } from '@shared/ui/jalar/jalar.model';
@@ -74,6 +74,7 @@ export class LienzoReglas {
   private readonly interfazService = inject(InterfazService);
   private readonly jalarService = inject(JalarService);
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly accionesService = inject(AccionesReglaService);
   private readonly router = inject(Router);
 
@@ -521,7 +522,7 @@ export class LienzoReglas {
     const items: ItemMenu[] = this.situacionesService.lista().map((s) => ({
       id: s.nombre,
       etiqueta: s.nombre,
-      icono: alcanceDe(s.alcance).icono,
+      icono: this.alcancesService.de(s.alcance).icono,
       tambien: s.descripcion,
       ...(puestas.includes(s.nombre) ? { hecho: true, ayuda: 'Ya está en esta regla' } : {}),
     }));

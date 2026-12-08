@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { TIPOS_REGLA } from '@features/reglas/data/tipos-regla.data';
 import { TipoRegla } from '@features/reglas/models/regla.model';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { limpio } from '@features/reglas/utils/valor.util';
-import { ALCANCES, alcanceDe } from '@features/situaciones/data/alcances.data';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
-import { buscarSituaciones } from '@features/situaciones/utils/situacion.util';
 import { Icono } from '@shared/ui/icono/icono';
 import { Pieza } from '@shared/ui/jalar/pieza.directive';
 import { Menu } from '@shared/ui/menu-contextual/menu.directive';
@@ -116,6 +115,7 @@ export class PaletaReglas {
   private readonly reglasService = inject(ReglasService);
   private readonly procesosService = inject(ProcesosService);
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly sesionService = inject(SesionService);
   private readonly router = inject(Router);
 
@@ -135,9 +135,12 @@ export class PaletaReglas {
   protected readonly CON_BUSCADOR = CON_BUSCADOR;
   protected readonly texto = signal('');
   protected readonly cuantas = computed(() => this.situacionesService.lista().length);
-  private readonly halladas = computed(() => buscarSituaciones(this.situacionesService.lista(), this.texto()));
+  private readonly halladas = computed(() => this.situacionesService.buscar(this.texto()));
   protected readonly grupos = computed(() =>
-    ALCANCES.map((a) => ({ ...a, l: this.halladas().filter((s) => alcanceDe(s.alcance) === a) })).filter((g) => g.l.length),
+    this.alcancesService
+      .lista()
+      .map((a) => ({ ...a, l: this.halladas().filter((s) => s.alcance === a.id) }))
+      .filter((g) => g.l.length),
   );
   protected readonly yaExiste = computed(() => this.halladas().some((s) => limpio(s.nombre) === limpio(this.texto())));
   protected readonly otras = computed<OpcionSelector[]>(() =>

@@ -102,4 +102,7 @@ export const TRAZOS_ICONO: Record<string, string> = {
   comparar:
     '<rect x="3" y="4" width="7.500" height="16" rx="1.500"/><rect x="13.500" y="4" width="7.500" height="16" rx="1.500"/><path d="M5.500 8.500h2.500M16 8.500h2.500M16 12h2.500"/>',
   mapa: '<rect x="2.500" y="9" width="6" height="6" rx="1.500"/><rect x="15.500" y="3.500" width="6" height="6" rx="1.500"/><rect x="15.500" y="14.500" width="6" height="6" rx="1.500"/><path d="M8.500 12H12M12 6.500v11M12 6.500h3.500M12 17.500h3.500"/>',
+  almacen: '<path d="M3 20.500V9.500l9-5.500 9 5.500v11M7 20.500v-8h10v8M7 16.500h10"/>',
+  ruta: '<circle cx="5.500" cy="18.500" r="2.500"/><circle cx="18.500" cy="5.500" r="2.500"/><path d="M8 18.500h8a3.500 3.500 0 0 0 0-7H8a3 3 0 0 1 0-6h8"/>',
+  auto: '<circle cx="7.500" cy="16.500" r="2"/><circle cx="16.500" cy="16.500" r="2"/><path d="M5.500 16.500H3v-4l2-1 1.800-4.300A2 2 0 0 1 8.600 6h6.800a2 2 0 0 1 1.800 1.200L19 11.500l2 1v4h-2.500M9.500 16.500h5M5 11.500h14"/>',
 };

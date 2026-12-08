@@ -1,7 +1,11 @@
 import { Evento } from '@core/auditoria/evento.model';
+import { ALCANCES } from '@features/alcances/data/alcances.data';
+import { enTexto } from '@features/alcances/utils/alcance.util';
 import { Marca, Regla } from '@features/reglas/models/regla.model';
-import { Situacion } from '@features/situaciones/models/situacion.model';
+import { Activacion, Situacion } from '@features/situaciones/models/situacion.model';
 import { textoDonde } from '@features/situaciones/utils/situacion.util';
+
+const donde = (s: Situacion, a: Activacion) => textoDonde(enTexto(ALCANCES.find((x) => x.id === s.alcance) ?? ALCANCES[0]), a.ambitos);
 
 type Anotar = (m: Marca | undefined, accion: Evento['accion'], detalle: string) => void;
 
@@ -25,8 +29,8 @@ export function eventosDe(reglas: Regla[], situaciones: Situacion[]): Evento[] {
   for (const s of situaciones)
     for (const a of s.activaciones) {
       const anotar = anotador(l, a.id, s.nombre, `/situaciones/${s.id}`);
-      anotar(a.activada, 'activar', `Activó la situación ${textoDonde(s.alcance, a.ambitos)}. Sustento: ${a.sustento}`);
-      anotar(a.terminada, 'desactivar', `Terminó la situación ${textoDonde(s.alcance, a.ambitos)}. Motivo: ${a.terminada?.motivo}.`);
+      anotar(a.activada, 'activar', `Activó la situación ${donde(s, a)}. Sustento: ${a.sustento}`);
+      anotar(a.terminada, 'desactivar', `Terminó la situación ${donde(s, a)}. Motivo: ${a.terminada?.motivo}.`);
     }
   return l;
 }

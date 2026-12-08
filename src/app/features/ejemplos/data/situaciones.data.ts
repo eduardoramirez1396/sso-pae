@@ -1,5 +1,5 @@
 import { DIA, isoLocal } from '@core/tiempo/fechas.util';
-import { Alcance, Situacion } from '@features/situaciones/models/situacion.model';
+import { Situacion } from '@features/situaciones/models/situacion.model';
 import { APROBADOR, momento } from '../utils/armar.util';
 
 export const NINO = 'Fenómeno de El Niño';
@@ -14,7 +14,7 @@ export const LOTE_MALO = 'L-2611-04';
 export const PROVEEDOR_MALO = 'PROV-0147';
 
 // Todavía sin reglas: cada quien decide en cuáles importan.
-const PREVISTAS: [id: string, alcance: Alcance, nombre: string, descripcion: string][] = [
+const PREVISTAS: [id: string, alcance: string, nombre: string, descripcion: string][] = [
   ['huaico', 'lugar', 'Huaico', 'El camino queda tapado y no se puede pasar.'],
   ['bloqueo-vias', 'lugar', 'Paro o bloqueo de vías', 'No hay paso por una protesta o un paro.'],
   ['sismo', 'lugar', 'Sismo', 'Daños en caminos, almacenes o colegios.'],

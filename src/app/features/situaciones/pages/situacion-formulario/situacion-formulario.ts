@@ -1,41 +1,57 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
+import { NuevoAlcance } from '@features/alcances/components/nuevo-alcance/nuevo-alcance';
+import { LUGAR } from '@features/alcances/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
+import { Icono } from '@shared/ui/icono/icono';
 import { OpcionesTarjeta } from '@shared/ui/opciones-tarjeta/opciones-tarjeta';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
-import { ALCANCES } from '../../data/alcances.data';
-import { Alcance } from '../../models/situacion.model';
 import { SituacionesService } from '../../services/situaciones.service';
 
-const EJEMPLOS: Record<Alcance, string> = {
+const EJEMPLOS: Record<string, string> = {
   lugar: 'Huaico',
   lote: 'Lote vencido',
   proveedor: 'Proveedor sin transporte',
   colegio: 'Colegio sin agua',
 };
 
+const COLUMNAS: Record<number, string> = { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' };
+const ANCHOS: Record<number, string> = { 2: 'lg:col-span-2', 3: 'lg:col-span-3', 4: 'lg:col-span-4' };
+
 @Component({
   selector: 'app-situacion-formulario',
-  imports: [Encabezado, OpcionesTarjeta, RouterLink],
+  imports: [Encabezado, Icono, NuevoAlcance, OpcionesTarjeta, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './situacion-formulario.html',
 })
 export class SituacionFormulario {
   private readonly situacionesService = inject(SituacionesService);
+  protected readonly alcancesService = inject(AlcancesService);
   private readonly reglasService = inject(ReglasService);
   private readonly interfazService = inject(InterfazService);
   private readonly router = inject(Router);
 
   readonly id = input('');
 
-  protected readonly ALCANCES = ALCANCES;
-  protected readonly EJEMPLOS = EJEMPLOS;
+  protected readonly agregando = signal(false);
   protected readonly actual = computed(() => this.situacionesService.situacion(this.id()));
   protected readonly nombre = linkedSignal(() => this.actual()?.nombre ?? '');
   protected readonly descripcion = linkedSignal(() => this.actual()?.descripcion ?? '');
-  protected readonly alcance = linkedSignal<Alcance>(() => this.actual()?.alcance ?? 'lugar');
+  protected readonly alcance = linkedSignal(() => this.actual()?.alcance ?? LUGAR);
+  protected readonly ejemplo = computed(() => (EJEMPLOS[this.alcance()] ? `Por ejemplo, ${EJEMPLOS[this.alcance()]}` : 'Qué le pasa'));
+  // Con la de agregar, que no sobren espacios en la última fila.
+  private readonly enFila = computed(() => {
+    const n = this.alcancesService.lista().length + (this.activada() ? 0 : 1);
+    return n % 4 === 0 ? 4 : n % 5 === 0 ? 5 : n % 3 === 0 ? 3 : 4;
+  });
+  protected readonly columnas = computed(() => COLUMNAS[this.enFila()]);
+  protected readonly anchoOtro = computed(() => {
+    const n = this.alcancesService.lista().length;
+    return `${n % 2 ? '' : 'max-lg:sm:col-span-2'} ${ANCHOS[this.enFila() - (n % this.enFila())] ?? ''}`;
+  });
   protected readonly activada = computed(() => !!this.actual()?.activaciones.length);
   protected readonly cambio = computed(() => {
     const s = this.actual();

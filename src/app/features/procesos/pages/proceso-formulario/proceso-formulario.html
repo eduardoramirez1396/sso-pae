@@ -34,24 +34,12 @@
     </div>
     <div>
       <span class="etiqueta" id="p-icono">Ícono</span>
-      <div class="grid w-fit grid-cols-6 gap-2" role="group" aria-labelledby="p-icono">
-        @for (i of ICONOS; track i.id) {
-          <button
-            type="button"
-            class="inline-flex size-10 items-center justify-center rounded-xl border"
-            [class]="
-              d().icono === i.id
-                ? 'border-marca-500 bg-marca-50 text-marca-700 ring-2 ring-marca-100'
-                : 'border-linea text-tinta-2 hover:border-marca-300'
-            "
-            [attr.aria-pressed]="d().icono === i.id"
-            [attr.aria-label]="i.t"
-            [title]="i.t"
-            (click)="poner({ icono: i.id })">
-            <app-icono [n]="i.id" [tam]="19" />
-          </button>
-        }
-      </div>
+      <app-elegir-icono
+        class="max-w-[17.5rem]"
+        aria-labelledby="p-icono"
+        [opciones]="ICONOS"
+        [valor]="d().icono"
+        (valorChange)="poner({ icono: $event })" />
     </div>
   </section>
 

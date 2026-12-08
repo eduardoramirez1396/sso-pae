@@ -3,7 +3,32 @@
   <section class="tarjeta tarjeta-cuerpo grid gap-4 lg:grid-cols-2">
     <div class="lg:col-span-2">
       <span class="etiqueta requerido" id="s-alcance">¿A qué le pasa?</span>
-      <app-opciones-tarjeta aria-labelledby="s-alcance" [opciones]="ALCANCES" [fijo]="activada()" [(valor)]="alcance" />
+      <app-opciones-tarjeta
+        aria-labelledby="s-alcance"
+        [opciones]="alcancesService.lista()"
+        [fijo]="activada()"
+        [columnas]="columnas()"
+        [(valor)]="alcance">
+        @if (!activada()) {
+          <button
+            type="button"
+            class="flex items-start gap-3 rounded-xl border border-dashed border-marca-300 p-3.5 text-left text-marca-700 hover:bg-marca-50"
+            [class]="anchoOtro()"
+            [attr.aria-expanded]="agregando()"
+            (click)="agregando.set(!agregando())">
+            <app-icono n="mas" [tam]="22" />
+            <span
+              ><b class="block text-[14px]">Otro</b><span class="mt-0.5 block text-[12.5px] text-tenue">Agrégalo al catálogo</span></span
+            >
+          </button>
+        }
+      </app-opciones-tarjeta>
+      @if (agregando()) {
+        <app-nuevo-alcance
+          class="mt-2.5 max-w-lg"
+          (listo)="alcance.set($event.id); agregando.set(false)"
+          (cancelar)="agregando.set(false)" />
+      }
       @if (activada()) {
         <p class="ayuda">No se cambia porque ya se activó antes.</p>
       }
@@ -16,7 +41,7 @@
         class="campo"
         maxlength="50"
         autocomplete="off"
-        [placeholder]="'Por ejemplo, ' + EJEMPLOS[alcance()]"
+        [placeholder]="ejemplo()"
         [value]="nombre()"
         [disabled]="usada()"
         [attr.aria-invalid]="tocado() && !!error()"

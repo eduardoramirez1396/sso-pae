@@ -11,7 +11,7 @@
             [opciones]="activas()"
             placeholder="Elige dónde termina"
             [(valores)]="terminan" />
-        } @else if (s.alcance === 'lugar') {
+        } @else if (esLugar()) {
           <app-selector
             idCampo="a-donde"
             [multiple]="true"
@@ -66,7 +66,7 @@
           <app-campo-sustento
             idCampo="a-sustento"
             [suelto]="true"
-            [pista]="s.alcance === 'lugar' ? 'Por ejemplo, el decreto que declara la emergencia' : 'Por ejemplo, el acta o el informe'"
+            [pista]="esLugar() ? 'Por ejemplo, el decreto que declara la emergencia' : 'Por ejemplo, el acta o el informe'"
             [tema]="s.nombre + ' ' + s.descripcion"
             [(valor)]="sustento" />
         </div>

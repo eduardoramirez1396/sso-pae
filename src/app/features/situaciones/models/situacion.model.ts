@@ -1,11 +1,9 @@
 import { Marca } from '@features/reglas/models/regla.model';
 
-export type Alcance = 'lugar' | 'lote' | 'proveedor' | 'colegio';
-
 // Cada vez que se activó: en qué lugar o lote, desde cuándo, hasta cuándo y quién.
 export interface Activacion {
   id: string;
-  // Unidades territoriales o códigos, según a qué afecta la situación.
+  // Unidades territoriales o códigos, según a qué le pasa.
   ambitos: string[];
   desde: string;
   // Vacío: hasta que alguien la termine.
@@ -20,6 +18,7 @@ export interface Situacion {
   id: string;
   nombre: string;
   descripcion: string;
-  alcance: Alcance;
+  // A qué le pasa, del catálogo.
+  alcance: string;
   activaciones: Activacion[];
 }

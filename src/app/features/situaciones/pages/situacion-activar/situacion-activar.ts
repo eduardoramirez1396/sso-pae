@@ -1,6 +1,8 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
+import { LUGAR } from '@features/alcances/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
@@ -11,7 +13,6 @@ import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
 import { MINIMO_MOTIVO } from '@shared/utils/motivo.util';
-import { alcanceDe } from '../../data/alcances.data';
 import { SituacionesService } from '../../services/situaciones.service';
 import { conMayuscula, enCurso, textoDonde, textoPeriodo } from '../../utils/situacion.util';
 
@@ -24,6 +25,7 @@ import { conMayuscula, enCurso, textoDonde, textoPeriodo } from '../../utils/sit
 })
 export class SituacionActivar {
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly reglasService = inject(ReglasService);
   protected readonly catalogosService = inject(CatalogosService);
   private readonly interfazService = inject(InterfazService);
@@ -36,7 +38,8 @@ export class SituacionActivar {
   readonly de = input<string>();
 
   protected readonly actual = computed(() => this.situacionesService.situacion(this.id()));
-  protected readonly def = computed(() => alcanceDe(this.actual()?.alcance ?? 'lugar'));
+  protected readonly def = computed(() => this.alcancesService.de(this.actual()?.alcance ?? LUGAR));
+  protected readonly esLugar = computed(() => this.def().id === LUGAR);
   protected readonly hoy = this.situacionesService.hoy;
   private readonly curso = computed(() => (this.actual() ? enCurso(this.actual()!, this.hoy()) : []));
   protected readonly activas = computed<OpcionSelector[]>(() =>
@@ -63,7 +66,7 @@ export class SituacionActivar {
           .filter((a) => this.terminan().includes(a.id))
           .flatMap((a) => a.ambitos)
       : this.ambitos();
-    return l.length ? conMayuscula(textoDonde(this.def().id, l)) : '';
+    return l.length ? conMayuscula(textoDonde(this.def(), l)) : '';
   });
   private readonly datos = computed(() => ({
     ambitos: this.ambitos(),

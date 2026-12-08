@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { Icono } from '@shared/ui/icono/icono';
-import { alcanceDe } from '../../data/alcances.data';
 import { SituacionesService } from '../../services/situaciones.service';
-import { activasDe, dondeActivas } from '../../utils/situacion.util';
+import { activasDe } from '../../utils/situacion.util';
 
 // Mientras dura una situación especial, se ve en todos los lugares donde cambia las reglas.
 @Component({
@@ -29,6 +29,7 @@ import { activasDe, dondeActivas } from '../../utils/situacion.util';
 })
 export class AvisoSituacion {
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly reglasService = inject(ReglasService);
 
   protected readonly activas = computed(() =>
@@ -37,8 +38,8 @@ export class AvisoSituacion {
       return {
         id: s.id,
         nombre: s.nombre,
-        icono: alcanceDe(s.alcance).icono,
-        donde: dondeActivas(s, activasDe(s, this.situacionesService.hoy())),
+        icono: this.alcancesService.de(s.alcance).icono,
+        donde: this.situacionesService.donde(s, activasDe(s, this.situacionesService.hoy())),
         detalle: n === 1 ? '1 regla cambia' : `${n} reglas cambian`,
       };
     }),

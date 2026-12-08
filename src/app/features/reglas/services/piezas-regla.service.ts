@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { InterfazService } from '@core/interfaz/interfaz.service';
-import { alcanceDe } from '@features/situaciones/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { PiezaJalada } from '@shared/ui/jalar/jalar.model';
 import { Dato } from '../models/dato.model';
@@ -30,6 +30,7 @@ export class PiezasReglaService {
   private readonly datosService = inject(DatosService);
   private readonly reglasService = inject(ReglasService);
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly interfazService = inject(InterfazService);
 
   // La condición que se acaba de poner, para seguir por su valor.
@@ -89,7 +90,7 @@ export class PiezasReglaService {
               tipo: 'situacion' as const,
               id: s.nombre,
               t: s.nombre,
-              icono: alcanceDe(s.alcance).icono,
+              icono: this.alcancesService.de(s.alcance).icono,
               tambien: s.descripcion,
             })),
       },

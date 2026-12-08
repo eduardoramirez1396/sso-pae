@@ -1,0 +1,65 @@
+<app-encabezado [titulo]="actual()?.nombre ?? '¿A qué más le puede pasar?'" />
+<form class="mt-4 grid gap-3" novalidate (submit)="$event.preventDefault(); guardar()">
+  <section class="tarjeta tarjeta-cuerpo grid gap-4 lg:grid-cols-2">
+    <div>
+      <label class="etiqueta requerido" for="al-nombre">Nombre</label>
+      <input
+        #n
+        id="al-nombre"
+        class="campo"
+        maxlength="30"
+        autocomplete="off"
+        placeholder="Por ejemplo, Vehículo"
+        [value]="nombre()"
+        [disabled]="!edita() || !!fijo()"
+        [attr.aria-invalid]="tocado() && !!error()"
+        aria-describedby="al-error"
+        (input)="nombre.set(n.value); tocado.set(true)" />
+      <p id="al-error" class="error-campo" aria-live="polite">{{ tocado() ? error() : '' }}</p>
+      @if (fijo() && edita()) {
+        <p class="ayuda">{{ fijo() }}</p>
+      }
+    </div>
+    <div>
+      <label class="etiqueta" for="al-ejemplo">Qué le puede pasar</label>
+      <input
+        #e
+        id="al-ejemplo"
+        class="campo"
+        maxlength="60"
+        autocomplete="off"
+        placeholder="Por ejemplo, malogrado o sin permiso"
+        [value]="ejemplo()"
+        [disabled]="!edita()"
+        (input)="ejemplo.set(e.value)" />
+    </div>
+    <div class="lg:col-span-2">
+      <span class="etiqueta" id="al-icono">Ícono</span>
+      <app-elegir-icono aria-labelledby="al-icono" [opciones]="ICONOS" [fijo]="!edita()" [(valor)]="icono" />
+    </div>
+  </section>
+  @if (actual()) {
+    <section class="tarjeta tarjeta-cuerpo">
+      <h2 class="seccion-titulo">Sus situaciones</h2>
+      <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
+        @for (s of situaciones(); track s.id) {
+          <a class="enlace" [routerLink]="['/situaciones', s.id]">{{ s.nombre }}</a>
+        } @empty {
+          <span class="text-tenue">Ninguna todavía.</span>
+        }
+      </div>
+    </section>
+  }
+  <div class="flex flex-wrap justify-end gap-2">
+    @if (sinUso() && edita()) {
+      <button type="button" class="btn mr-auto" (click)="quitar()"><app-icono n="papelera" [tam]="15" /> Quitar</button>
+    }
+    <a class="btn" routerLink="/alcances">{{ edita() ? 'Cancelar' : 'Volver' }}</a>
+    @if (edita()) {
+      <button type="submit" class="btn-primario" [disabled]="!!error() || !cambio()">{{ actual() ? 'Guardar' : 'Agregar' }}</button>
+    }
+  </div>
+</form>
+@if (actual(); as a) {
+  <app-historial-cambios class="mt-3" [urls]="['/alcances/' + a.id]" />
+}

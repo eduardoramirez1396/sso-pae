@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { fechaHora, hora } from '@core/tiempo/fechas.util';
 import { HistorialCambios } from '@features/bitacora/components/historial-cambios/historial-cambios';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
-import { alcanceDe } from '@features/situaciones/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { textoDonde, textoPeriodo } from '@features/situaciones/utils/situacion.util';
 import { CampoFecha } from '@shared/ui/campo-fecha/campo-fecha';
 import { Icono } from '@shared/ui/icono/icono';
@@ -28,6 +28,7 @@ export class VersionesRegla {
   protected readonly editor = inject(EditorReglaStore);
   private readonly reglasService = inject(ReglasService);
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
 
   private readonly regla = computed(() => this.editor.regla()!);
   protected readonly hoy = this.reglasService.hoy;
@@ -88,8 +89,8 @@ export class VersionesRegla {
         s.activaciones.map((a) => ({
           id: a.id,
           s,
-          icono: alcanceDe(s.alcance).icono,
-          donde: textoDonde(s.alcance, a.ambitos),
+          icono: this.alcancesService.de(s.alcance).icono,
+          donde: textoDonde(this.alcancesService.de(s.alcance), a.ambitos),
           cuando: textoPeriodo(a),
         })),
       );

@@ -4,7 +4,7 @@ import { ReglasService } from '@features/reglas/services/reglas.service';
 import { idRegla, reglasUsadas, SITUACION } from '@features/reglas/utils/contexto.util';
 import { usoPendiente } from '@features/reglas/utils/uso.util';
 import { estadoRegla, ultima } from '@features/reglas/utils/version.util';
-import { ALCANCES } from '@features/situaciones/data/alcances.data';
+import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { LienzosService } from '../../services/lienzos.service';
 import { ProcesosService } from '../../services/procesos.service';
@@ -19,6 +19,7 @@ export class LienzoStore {
   private readonly reglasService = inject(ReglasService);
   private readonly procesosService = inject(ProcesosService);
   private readonly situacionesService = inject(SituacionesService);
+  private readonly alcancesService = inject(AlcancesService);
   private readonly lienzosService = inject(LienzosService);
 
   readonly proceso = signal('');
@@ -50,10 +51,12 @@ export class LienzoStore {
         // Solo si viene de otro proceso.
         proceso: propia ? '' : (this.procesosService.proceso(r.proceso)?.nombre ?? ''),
         estado: incompleta ? { t: 'Incompleta', tono: 'aviso' as const } : estadoRegla(r, this.reglasService.hoy()),
-        situaciones: ALCANCES.map((a) => ({
-          icono: a.icono,
-          l: this.situacionesService.lista().filter((s) => s.alcance === a.id && previstas.has(s.nombre)),
-        }))
+        situaciones: this.alcancesService
+          .lista()
+          .map((a) => ({
+            icono: a.icono,
+            l: this.situacionesService.lista().filter((s) => s.alcance === a.id && previstas.has(s.nombre)),
+          }))
           .filter((x) => x.l.length)
           .map((x) => ({ icono: x.icono, cuantas: x.l.length, nombres: x.l.map((s) => s.nombre).join(', ') })),
       };

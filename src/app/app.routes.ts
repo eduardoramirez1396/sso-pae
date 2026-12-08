@@ -128,6 +128,19 @@ export const routes: Routes = [
         loadComponent: () => import('@features/normas/pages/norma-formulario/norma-formulario').then((m) => m.NormaFormulario),
       },
       {
+        path: 'alcances',
+        loadComponent: () => import('@features/alcances/pages/alcances-lista/alcances-lista').then((m) => m.AlcancesLista),
+      },
+      {
+        path: 'alcances/nuevo',
+        canActivate: [conPermiso('REG/REG/MOD')],
+        loadComponent: () => import('@features/alcances/pages/alcance-formulario/alcance-formulario').then((m) => m.AlcanceFormulario),
+      },
+      {
+        path: 'alcances/:id',
+        loadComponent: () => import('@features/alcances/pages/alcance-formulario/alcance-formulario').then((m) => m.AlcanceFormulario),
+      },
+      {
         path: 'por-aprobar',
         canActivate: [conPermiso('REG/REG/APR', 'REG/REG/PUB')],
         loadComponent: () => import('@features/reglas/pages/por-aprobar/por-aprobar').then((m) => m.PorAprobar),

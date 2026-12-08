@@ -6,6 +6,7 @@ import { UsoCategoriasService } from '@features/categorias/services/uso-categori
 import { Regla } from '@features/reglas/models/regla.model';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { CampoSustento } from '@features/normas/components/campo-sustento/campo-sustento';
+import { ElegirIcono } from '@shared/ui/elegir-icono/elegir-icono';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
 import { Selector } from '@shared/ui/selector/selector';
@@ -24,7 +25,7 @@ const conCategoria = (r: Regla, c: string) => r.versiones.some((v) => v.contenid
 // Crear y editar un proceso, siempre en su propia pantalla.
 @Component({
   selector: 'app-proceso-formulario',
-  imports: [CampoSustento, Encabezado, Icono, RouterLink, Selector],
+  imports: [CampoSustento, ElegirIcono, Encabezado, Icono, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proceso-formulario.html',
 })
