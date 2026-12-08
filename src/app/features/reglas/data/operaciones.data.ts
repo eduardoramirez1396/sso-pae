@@ -1,4 +1,4 @@
-import { Operacion } from '../models/formula.model';
+import { Formula, Operacion } from '../models/formula.model';
 import { TipoDato } from '../models/dato.model';
 
 export interface DefOperacion {
@@ -22,8 +22,15 @@ export const OPERACIONES: Partial<Record<TipoDato, DefOperacion[]>> = {
   ],
   fecha: [
     { op: 'dias', t: 'días desde', con: 'fecha', queda: 'numero' },
+    { op: 'habiles', t: 'días hábiles desde', con: 'fecha', queda: 'numero' },
     { op: 'anios', t: 'años desde', con: 'fecha', queda: 'numero' },
     { op: 'mas', t: 'más días', con: 'numero', queda: 'fecha' },
+    { op: 'masHabiles', t: 'más días hábiles', con: 'numero', queda: 'fecha' },
     { op: 'menos', t: 'menos días', con: 'numero', queda: 'fecha' },
+    { op: 'menosHabiles', t: 'menos días hábiles', con: 'numero', queda: 'fecha' },
   ],
 };
+
+const HABILES: Operacion[] = ['habiles', 'masHabiles', 'menosHabiles'];
+
+export const conHabiles = (f: Formula): boolean => f.pasos.some((p, k) => k > 0 && HABILES.includes(p.op));

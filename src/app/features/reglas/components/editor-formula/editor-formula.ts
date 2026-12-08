@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Icono } from '@shared/ui/icono/icono';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
-import { OPERACIONES } from '../../data/operaciones.data';
+import { conHabiles, OPERACIONES } from '../../data/operaciones.data';
 import { Dato } from '../../models/dato.model';
 import { Formula, Operacion, PasoFormula } from '../../models/formula.model';
 import { EditorReglaStore } from '../../services/editor-regla.store';
@@ -20,7 +21,7 @@ const NUMERO = 'num:';
 // Arma una fórmula paso a paso, como en una calculadora: con qué empieza y qué se le hace después.
 @Component({
   selector: 'app-editor-formula',
-  imports: [Icono, NuevoDato, Selector],
+  imports: [Icono, NuevoDato, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   templateUrl: './editor-formula.html',
@@ -39,6 +40,7 @@ export class EditorFormula {
   private readonly buscar = computed(() => buscarAntes(this.editor.contenido().formulas, this.orden(), this.reglasService.fuente));
   private readonly tipos = computed(() => tiposPorPaso(this.formula(), this.buscar()));
   protected readonly esFecha = computed(() => this.tipos().at(-1) === 'fecha');
+  protected readonly habiles = computed(() => conHabiles(this.formula()));
   protected readonly texto = computed(() => textoFormula(this.formula(), this.buscar()));
   protected readonly error = computed(() => {
     const e = this.editor.revision().formulas[this.formula().id] ?? '';

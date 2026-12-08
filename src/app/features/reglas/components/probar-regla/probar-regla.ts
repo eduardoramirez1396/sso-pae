@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { LUGAR } from '@features/alcances/data/alcances.data';
 import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
+import { faltanFeriados, textoSaltados } from '@features/feriados/utils/feriado.util';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
 import { Icono } from '@shared/ui/icono/icono';
@@ -14,13 +15,10 @@ import { DatosService } from '../../services/datos.service';
 import { EditorReglaStore } from '../../services/editor-regla.store';
 import { ReglasService } from '../../services/reglas.service';
 import { pedido, respuesta } from '../../utils/consulta-api.util';
-import { datosPedidos, SITUACION, situacionesPrevistas, UNE } from '../../utils/contexto.util';
+import { cuentaHabiles, datosPedidos, EN_LUGAR, idDonde, SITUACION, situacionesPrevistas, UNE } from '../../utils/contexto.util';
 import { evaluar } from '../../utils/evaluar.util';
 import { textoValor } from '../../utils/valor.util';
 import { CampoValor } from '../campo-valor/campo-valor';
-
-// De dónde es el caso: con eso el motor sabe qué situaciones le tocan.
-const idDonde = (a: string) => `en:${a}`;
 
 @Component({
   selector: 'app-probar-regla',
@@ -61,8 +59,10 @@ export class ProbarRegla {
       prendida: this.prendidas().includes(s.nombre),
     })),
   );
+  private readonly habiles = computed(() => cuentaHabiles(this.editor.contenido(), this.reglasService.fuente, [this.editor.codigo()]));
   protected readonly donde = computed<Dato[]>(() => {
     const l = new Set(this.previstas().map((s) => s.alcance));
+    if (this.habiles()) l.add(LUGAR);
     return this.alcancesService
       .lista()
       .filter((a) => l.has(a.id))
@@ -129,6 +129,17 @@ export class ProbarRegla {
   private evaluar(caso: Caso, pasan: string[]): ResultadoCaso {
     const datos = { ...caso.datos, [SITUACION]: pasan.join(UNE) };
     return evaluar(this.editor.contenido(), datos, this.reglasService.fuente, [this.editor.codigo()]);
+  }
+
+  // Qué feriados se saltó y qué le falta saber para contar bien.
+  protected dias(caso: Caso, r: ResultadoCaso) {
+    if (!this.habiles() || r.falta) return null;
+    return {
+      saltados: textoSaltados(r.saltados),
+      sinLugar: !caso.datos[EN_LUGAR],
+      faltan: faltanFeriados(r.incompletos),
+      anio: r.incompletos[0],
+    };
   }
 
   protected prender(s: string): void {

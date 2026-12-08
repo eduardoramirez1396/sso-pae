@@ -137,5 +137,28 @@ export function pagos(ahora: number): Ejemplo[] {
         caso('Del lote bloqueado', { ...aTiempo, deducciones: '0', 'en:lote': LOTE_MALO }),
       ],
     ),
+    ejemplo(
+      ahora,
+      'PAG-04',
+      {
+        ...COMUN,
+        tipo: 'formula',
+        nombre: 'Fecha límite del expediente de pago',
+        descripcion: 'Hasta cuándo el proveedor presenta su expediente.',
+        salida: { nombre: 'Fecha límite', tipo: 'fecha' },
+      },
+      [
+        {
+          hace: 200,
+          formula: 'f-limite',
+          formulas: [formula('f-limite', 'Cinco días hábiles', '', 0, ['mas', 'entrega'], ['masHabiles', 5])],
+        },
+      ],
+      [
+        caso('Entrega antes de Fiestas Patrias', { entrega: '2026-07-22', 'en:lugar': 'UT Cusco' }),
+        caso('Noviembre en Amazonas', { entrega: '2026-11-11', 'en:lugar': 'UT Amazonas' }),
+        caso('Noviembre en Piura', { entrega: '2026-11-11', 'en:lugar': 'UT Piura' }),
+      ],
+    ),
   ];
 }

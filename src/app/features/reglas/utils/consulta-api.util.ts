@@ -1,6 +1,7 @@
 import { ResultadoCaso } from '../models/caso.model';
 import { Dato, DefinicionDato } from '../models/dato.model';
 import { aNumero, limpio } from './valor.util';
+import { faltanFeriados } from '@features/feriados/utils/feriado.util';
 
 const clave = (nombre: string) => limpio(nombre).replace(/[^a-z0-9]+/g, '_');
 
@@ -26,7 +27,7 @@ export function respuesta(codigo: string, version: number, salida: DefinicionDat
       item: r.item,
       [clave(salida.nombre)]: json(salida, r.valor),
       ...(r.mensaje ? { mensaje: r.mensaje } : {}),
-      ...(r.falta ? { aviso: r.falta } : {}),
+      ...(r.falta || r.incompletos.length ? { aviso: r.falta || faltanFeriados(r.incompletos) } : {}),
     },
     null,
     2,

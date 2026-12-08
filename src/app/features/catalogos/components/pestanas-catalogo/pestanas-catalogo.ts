@@ -7,6 +7,7 @@ const PESTANAS = [
   { t: 'Categorías', url: '/categorias', icono: 'capas', para: 'Para agrupar las reglas de cualquier proceso.' },
   { t: 'Normas', url: '/normas', icono: 'documento', para: 'Las que respaldan las reglas. Se eligen en el sustento.' },
   { t: 'A qué le pasa', url: '/alcances', icono: 'lluvia', para: 'Lo que una situación puede afectar. Se elige al crearla.' },
+  { t: 'Feriados', url: '/feriados', icono: 'calendario', para: 'Los días que no se cuentan como hábiles.' },
 ];
 
 // Lo que se registra una vez y sirve para todos los procesos.

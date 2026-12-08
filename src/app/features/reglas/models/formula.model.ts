@@ -1,4 +1,5 @@
-export type Operacion = 'mas' | 'menos' | 'por' | 'entre' | 'porciento' | 'tope' | 'minimo' | 'dias' | 'anios';
+export type Operacion =
+  'mas' | 'menos' | 'por' | 'entre' | 'porciento' | 'tope' | 'minimo' | 'dias' | 'anios' | 'habiles' | 'masHabiles' | 'menosHabiles';
 
 // Un dato (o el resultado de otra fórmula o regla) o un número escrito.
 export interface Operando {

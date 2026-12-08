@@ -7,6 +7,7 @@ import { RelojService } from '@core/tiempo/reloj.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
 import { CategoriasService } from '@features/categorias/services/categorias.service';
+import { FeriadosService } from '@features/feriados/services/feriados.service';
 import { Permiso, SesionService } from '@features/ingreso/services/sesion.service';
 import { ProcesosService } from '@features/procesos/services/procesos.service';
 import { exigirMotivo } from '@shared/utils/motivo.util';
@@ -35,6 +36,7 @@ export class ReglasService {
   private readonly procesosService = inject(ProcesosService);
   private readonly catalogosService = inject(CatalogosService);
   private readonly categoriasService = inject(CategoriasService);
+  private readonly feriadosService = inject(FeriadosService);
   private readonly almacen = new Almacen<Regla[]>('reglas', () => []);
 
   readonly lista = this.almacen.valor.asReadonly();
@@ -49,6 +51,7 @@ export class ReglasService {
       const r = this.regla(codigo);
       return r && principal(r, this.hoy()).contenido;
     },
+    calendario: this.feriadosService.calendario,
   };
 
   regla(codigo: string): Regla | undefined {

@@ -17,7 +17,9 @@ export function textoItem(i: ItemRegla, buscar: BuscarDato): string {
   return i.condiciones.map((c) => textoCondicion(c, buscar)).join(` ${i.union} `);
 }
 
-const SIGNOS = { mas: '+', menos: '−', por: '×', entre: '÷' } as const;
+const SIGNOS = { mas: '+', menos: '−', por: '×', entre: '÷', masHabiles: '+', menosHabiles: '−' } as const;
+
+const ENTRE_FECHAS = { dias: 'días', anios: 'años', habiles: 'días hábiles' } as const;
 
 // Los paréntesis se ponen solos: lo que está antes se calcula primero.
 export function textoFormula(f: Formula, buscar: BuscarDato): string {
@@ -33,18 +35,20 @@ export function textoFormula(f: Formula, buscar: BuscarDato): string {
       return void (t = o);
     }
     // A una fecha se le suman o restan días.
-    if (fecha && p.numero) o += p.numero === '1' ? ' día' : ' días';
-    if (p.op === 'dias' || p.op === 'anios') fecha = false;
+    const habiles = p.op === 'masHabiles' || p.op === 'menosHabiles';
+    if (fecha && p.numero) o += `${p.numero === '1' ? ' día' : ' días'}${habiles ? (p.numero === '1' ? ' hábil' : ' hábiles') : ''}`;
+    else if (habiles) o += ' en días hábiles';
+    const cuenta = p.op === 'dias' || p.op === 'anios' || p.op === 'habiles' ? ENTRE_FECHAS[p.op] : '';
+    if (cuenta) fecha = false;
     const fuerte = p.op === 'por' || p.op === 'entre' || p.op === 'porciento';
-    if (p.op === 'dias') t = `días desde ${o} hasta ${t}`;
-    else if (p.op === 'anios') t = `años desde ${o} hasta ${t}`;
+    if (p.op === 'dias' || p.op === 'anios' || p.op === 'habiles') t = `${cuenta} desde ${o} hasta ${t}`;
     else if (p.op === 'tope') t = `${t}, sin pasar de ${o}`;
     else if (p.op === 'minimo') t = `${t}, como mínimo ${o}`;
     else {
       const antes = nivel < (fuerte ? 2 : 1) ? `(${t})` : t;
       t = p.op === 'porciento' ? `${antes} × ${o} %` : `${antes} ${SIGNOS[p.op]} ${o}`;
     }
-    nivel = p.op === 'tope' || p.op === 'minimo' || p.op === 'dias' || p.op === 'anios' ? 0 : fuerte ? 2 : 1;
+    nivel = p.op === 'tope' || p.op === 'minimo' || cuenta ? 0 : fuerte ? 2 : 1;
   });
   return t || '…';
 }

@@ -1,4 +1,6 @@
-import { DIA } from '@core/tiempo/fechas.util';
+import { diaDe, isoDe } from '@core/tiempo/fechas.util';
+import { Calendario } from '@features/feriados/models/calendario.model';
+import { habilesEntre, sumarHabiles } from '@features/feriados/utils/calendario.util';
 import { Formula, Operacion } from '../models/formula.model';
 import { BuscarDato } from './contexto.util';
 import { aNumero } from './valor.util';
@@ -10,8 +12,8 @@ export interface Calculo {
 
 export type ValorDe = (id: string) => Calculo;
 
-const dia = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DIA;
-const aFecha = (d: number) => new Date(Math.round(d) * DIA).toISOString().slice(0, 10);
+// Cien años. Más allá de eso es un número mal escrito.
+const MAXIMO_DIAS = 36_525;
 
 export function aniosEntre(desde: string, hasta: string): number {
   const anios = Number(hasta.slice(0, 4)) - Number(desde.slice(0, 4));
@@ -48,7 +50,7 @@ function cuenta(op: Operacion, a: number, b: number): number {
 
 const falta = (t: string): Calculo => ({ valor: '', falta: t });
 
-export function calcular(f: Formula, buscar: BuscarDato, valorDe: ValorDe): Calculo {
+export function calcular(f: Formula, buscar: BuscarDato, valorDe: ValorDe, calendario: Calendario): Calculo {
   let fecha = '';
   let n = 0;
   let entero = false;
@@ -64,14 +66,19 @@ export function calcular(f: Formula, buscar: BuscarDato, valorDe: ValorDe): Calc
       if (esFecha) fecha = trae.valor;
       else n = b;
     } else if (fecha) {
-      if (p.op === 'dias' || p.op === 'anios') {
+      if (p.op === 'dias' || p.op === 'anios' || p.op === 'habiles') {
         if (!esFecha) return falta('La fórmula no está completa');
-        n = p.op === 'dias' ? dia(fecha) - dia(trae.valor) : aniosEntre(trae.valor, fecha);
+        const dias = diaDe(fecha) - diaDe(trae.valor);
+        if (p.op === 'habiles' && Math.abs(dias) > MAXIMO_DIAS) return falta(`Revisa ${d!.nombre}`);
+        n = p.op === 'dias' ? dias : p.op === 'anios' ? aniosEntre(trae.valor, fecha) : habilesEntre(trae.valor, fecha, calendario);
         fecha = '';
         entero = true;
         continue;
       }
-      fecha = aFecha(dia(fecha) + (p.op === 'menos' ? -b : b));
+      if (Math.abs(b) > MAXIMO_DIAS) return falta('Son demasiados días');
+      if (p.op === 'masHabiles' || p.op === 'menosHabiles')
+        fecha = sumarHabiles(fecha, Math.round(p.op === 'masHabiles' ? b : -b), calendario);
+      else fecha = isoDe(diaDe(fecha) + (p.op === 'menos' ? -b : b));
     } else {
       if (p.op === 'entre' && b === 0) return falta('No se puede dividir entre cero');
       n = cuenta(p.op, n, b);

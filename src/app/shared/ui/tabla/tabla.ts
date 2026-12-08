@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { ExportadorService } from '@core/exportar/exportador.service';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
 import { InterfazService } from '@core/interfaz/interfaz.service';
@@ -63,7 +63,7 @@ let secuenciaTabla = 0;
   `,
   templateUrl: './tabla.html',
 })
-export class Tabla<T> {
+export class Tabla<T> implements OnInit {
   private readonly interfazService = inject(InterfazService);
   private readonly exportadorService = inject(ExportadorService);
 
@@ -136,14 +136,11 @@ export class Tabla<T> {
     return [0, ...(ini > 1 ? [null] : []), ...medio, ...(fin < total - 2 ? [null] : []), total - 1];
   });
 
-  constructor() {
-    queueMicrotask(() => {
-      this.tamPagina.set(this.porPagina());
-      if (this.ordenInicial()) {
-        this.ordenCol.set(this.ordenInicial());
-        this.ordenAsc.set(!this.descendente());
-      }
-    });
+  ngOnInit(): void {
+    this.tamPagina.set(this.porPagina());
+    if (!this.ordenInicial()) return;
+    this.ordenCol.set(this.ordenInicial());
+    this.ordenAsc.set(!this.descendente());
   }
 
   protected ir(n: number): void {

@@ -141,6 +141,19 @@ export const routes: Routes = [
         loadComponent: () => import('@features/alcances/pages/alcance-formulario/alcance-formulario').then((m) => m.AlcanceFormulario),
       },
       {
+        path: 'feriados',
+        loadComponent: () => import('@features/feriados/pages/feriados-lista/feriados-lista').then((m) => m.FeriadosLista),
+      },
+      {
+        path: 'feriados/nuevo',
+        canActivate: [conPermiso('REG/REG/MOD')],
+        loadComponent: () => import('@features/feriados/pages/feriado-formulario/feriado-formulario').then((m) => m.FeriadoFormulario),
+      },
+      {
+        path: 'feriados/:id',
+        loadComponent: () => import('@features/feriados/pages/feriado-formulario/feriado-formulario').then((m) => m.FeriadoFormulario),
+      },
+      {
         path: 'por-aprobar',
         canActivate: [conPermiso('REG/REG/APR', 'REG/REG/PUB')],
         loadComponent: () => import('@features/reglas/pages/por-aprobar/por-aprobar').then((m) => m.PorAprobar),

@@ -2,7 +2,7 @@ import { Intermedio, ResultadoCaso } from '../models/caso.model';
 import { Dato } from '../models/dato.model';
 import { Condicion, ContenidoRegla, Toma } from '../models/regla.model';
 import { calcular, Calculo } from './calcular.util';
-import { buscarAntes, buscarEn, codigoRegla, Fuente, NORMAL, SITUACION, UNE } from './contexto.util';
+import { buscarAntes, buscarEn, codigoRegla, EN_LUGAR, Fuente, NORMAL, SITUACION, UNE } from './contexto.util';
 import { textoCondicion } from './describir.util';
 import { aNumero, limpio, textoValor } from './valor.util';
 
@@ -47,7 +47,13 @@ export function cumple(op: Condicion['op'], dato: Dato, valor: string, contra: s
 }
 
 // Los ítems se revisan en orden y manda el primero que se cumple.
-export function evaluar(c: ContenidoRegla, datos: Record<string, string>, fuente: Fuente, vistas: string[] = []): ResultadoCaso {
+export function evaluar(
+  c: ContenidoRegla,
+  datos: Record<string, string>,
+  fuente: Fuente,
+  vistas: string[] = [],
+  calendario = fuente.calendario(datos[EN_LUGAR] ?? ''),
+): ResultadoCaso {
   const buscar = buscarEn(c.formulas, fuente);
   const hechos = new Map<string, Calculo>();
   const intermedios: Intermedio[] = [];
@@ -62,11 +68,11 @@ export function evaluar(c: ContenidoRegla, datos: Record<string, string>, fuente
     const listo = hechos.get(id);
     if (listo) return listo;
     const k = c.formulas.findIndex((f) => f.id === id);
-    if (k >= 0) return anotar(id, calcular(c.formulas[k], buscarAntes(c.formulas, k, fuente), valorDe));
+    if (k >= 0) return anotar(id, calcular(c.formulas[k], buscarAntes(c.formulas, k, fuente), valorDe, calendario));
     const codigo = codigoRegla(id);
     const otra = codigo && !vistas.includes(codigo) ? fuente.regla(codigo) : undefined;
     if (otra) {
-      const r = evaluar(otra, datos, fuente, [...vistas, codigo]);
+      const r = evaluar(otra, datos, fuente, [...vistas, codigo], calendario);
       return anotar(id, { valor: r.valor, falta: r.falta || `${otra.nombre} no da un valor` }, codigo);
     }
     return { valor: datos[id] || (id === SITUACION ? NORMAL : ''), falta: '' };
@@ -81,6 +87,8 @@ export function evaluar(c: ContenidoRegla, datos: Record<string, string>, fuente
     valor: t.valor,
     falta: t.valor ? '' : t.falta,
     intermedios,
+    saltados: calendario.saltados,
+    incompletos: calendario.incompletos,
   });
 
   if (c.tipo === 'parametro') return resultado({}, { valor: c.valor, falta: '' });

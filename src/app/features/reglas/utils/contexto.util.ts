@@ -1,15 +1,22 @@
-import { OPERACIONES } from '../data/operaciones.data';
+import { LUGAR } from '@features/alcances/data/alcances.data';
+import { Calendario } from '@features/feriados/models/calendario.model';
+import { conHabiles, OPERACIONES } from '../data/operaciones.data';
 import { Dato, TipoDato } from '../models/dato.model';
 import { Formula } from '../models/formula.model';
 import { ContenidoRegla } from '../models/regla.model';
 
 export type BuscarDato = (id: string) => Dato | undefined;
 
-// De dónde salen los datos y las otras reglas.
+// De dónde salen los datos, las otras reglas y los días de trabajo.
 export interface Fuente {
   dato: BuscarDato;
   regla: (codigo: string) => ContenidoRegla | undefined;
+  calendario: (unidad: string) => Calendario;
 }
+
+// De dónde es el caso: con eso se sabe qué situaciones y qué feriados le tocan.
+export const idDonde = (alcance: string) => `en:${alcance}`;
+export const EN_LUGAR = idDonde(LUGAR);
 
 export const SITUACION = 'situacion';
 export const NORMAL = 'Normal';
@@ -86,6 +93,18 @@ export function situacionesPrevistas(c: ContenidoRegla, fuente: Fuente, vistas: 
     return otra ? situacionesPrevistas(otra, fuente, [...vistas, codigo]) : [];
   });
   return [...propias, ...otras];
+}
+
+// Si cuenta días hábiles, ella o alguna en la que se apoya.
+export function cuentaHabiles(c: ContenidoRegla, fuente: Fuente, vistas: string[] = []): boolean {
+  if (c.tipo === 'parametro') return false;
+  return (
+    c.formulas.some(conHabiles) ||
+    reglasUsadas(c).some((codigo) => {
+      const otra = vistas.includes(codigo) ? undefined : fuente.regla(codigo);
+      return !!otra && cuentaHabiles(otra, fuente, [...vistas, codigo]);
+    })
+  );
 }
 
 export function dependeDe(c: ContenidoRegla, codigo: string, fuente: Fuente, vistas: string[] = []): boolean {

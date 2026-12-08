@@ -135,6 +135,20 @@
                       }
                     </dl>
                   }
+                  @if (dias(x.caso, x.r); as d) {
+                    @if (d.saltados) {
+                      <p>No se contó: {{ d.saltados }}.</p>
+                    }
+                    @if (d.sinLugar) {
+                      <p class="text-tenue">Sin unidad territorial, solo se miran los feriados de todo el país.</p>
+                    }
+                    @if (d.faltan) {
+                      <p class="text-amber-800">
+                        {{ d.faltan }}: puede cambiar.
+                        <a class="enlace" routerLink="/feriados" [queryParams]="{ anio: d.anio }">Ver</a>
+                      </p>
+                    }
+                  }
                 </div>
               </div>
             }

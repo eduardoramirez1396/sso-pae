@@ -1,3 +1,5 @@
+import { DiaSaltado } from '@features/feriados/models/calendario.model';
+
 export interface Caso {
   id: string;
   nombre: string;
@@ -37,4 +39,7 @@ export interface ResultadoCaso {
   falta: string;
   items: ItemEvaluado[];
   intermedios: Intermedio[];
+  // Al contar días hábiles: los feriados que no se contaron y los años que faltan cargar.
+  saltados: DiaSaltado[];
+  incompletos: number[];
 }

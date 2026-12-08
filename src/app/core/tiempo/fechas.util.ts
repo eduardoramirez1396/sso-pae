@@ -43,3 +43,8 @@ export function isoLocal(ms: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+// Para contar días sin que importen la hora ni el huso: cada fecha es un número.
+export const diaDe = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / DIA;
+
+export const isoDe = (dia: number): string => new Date(Math.round(dia) * DIA).toISOString().slice(0, 10);
