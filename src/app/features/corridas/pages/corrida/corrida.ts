@@ -4,8 +4,10 @@ import { InterfazService } from '@core/interfaz/interfaz.service';
 import { ProcesosService } from '@features/procesos/services/procesos.service';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
+import { Suelta } from '@shared/ui/suelta/suelta';
 import { CorridaCaso } from '../../components/corrida-caso/corrida-caso';
 import { CorridaHoja } from '../../components/corrida-hoja/corrida-hoja';
+import { CorridaHojaStore } from '../../services/corrida-hoja.store';
 
 const VISTAS = [
   { id: 'caso', t: 'Un caso', icono: 'matraz' },
@@ -16,12 +18,13 @@ type Vista = (typeof VISTAS)[number]['id'];
 // Todo el proceso de corrido: con un caso, paso por paso, o con un Excel entero.
 @Component({
   selector: 'app-corrida',
-  imports: [CorridaCaso, CorridaHoja, Encabezado, Icono, RouterLink],
+  imports: [CorridaCaso, CorridaHoja, Encabezado, Icono, RouterLink, Suelta],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './corrida.html',
 })
 export class Corrida {
   private readonly procesosService = inject(ProcesosService);
+  private readonly corridaHojaStore = inject(CorridaHojaStore);
   private readonly interfazService = inject(InterfazService);
   private readonly router = inject(Router);
 
@@ -43,6 +46,14 @@ export class Corrida {
         { t: 'Corrida' },
       ]);
     });
+  }
+
+  // Un Excel soltado en Un caso pasa a Desde Excel. Ahí ya lo recibe su pantalla.
+  protected traer(l: File[]): void {
+    if (this.vista() === 'excel') return;
+    this.corridaHojaStore.proceso.set(this.proceso());
+    this.corridaHojaStore.traer(l);
+    this.ir({ ver: 'excel' });
   }
 
   // Va en la dirección: al volver de una regla se sigue donde estaba.

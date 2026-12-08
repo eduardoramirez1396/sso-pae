@@ -1,20 +1,19 @@
 @if (!corrida.hoja()) {
   <section class="tarjeta tarjeta-cuerpo">
-    <app-pega-hoja
-      texto="Copia los casos en Excel, uno por fila y con sus títulos, y pégalos aquí"
-      [maximo]="MAXIMO"
-      (filas)="corrida.pegar($event)" />
+    <app-pega-hoja [(soltados)]="corrida.soltados" [maximo]="MAXIMO" (filas)="corrida.pegar($event)" />
     <p class="mt-3 text-[13.5px] text-tinta-2">Columnas que reconoce: {{ reconoce() }}. Lo que no venga se completa después.</p>
   </section>
 } @else {
-  <div class="flex flex-wrap items-center gap-2">
+  <div appSuelta #suelta="suelta" class="flex flex-wrap items-center gap-2" (soltado)="corrida.traer($event)">
     <p class="flex-1 text-tinta-2" role="status">
       <b class="num text-tinta">{{ miles(corrida.filas().length) }}</b> filas
       @if (corrida.corriendo()) {
         · Corriendo {{ corrida.hechasVan() }} de {{ corrida.reglas().length }} reglas…
       }
     </p>
-    <button type="button" class="btn btn-sm" (click)="corrida.pegar(null)">Traer otro</button>
+    <button type="button" class="btn-sm" [class]="suelta.encima() ? 'btn-primario' : 'btn'" (click)="corrida.traer()">
+      {{ suelta.encima() ? 'Suéltalo para traerlo' : 'Traer otro' }}
+    </button>
     <button type="button" class="btn btn-sm" [disabled]="corrida.corriendo()" (click)="descargar()">
       <app-icono n="descargar" [tam]="15" /> Descargar
     </button>

@@ -80,7 +80,16 @@ export class CorridaHojaStore {
   // La fila abierta de un resultado.
   readonly abierta = linkedSignal<unknown, string>({ source: this.deQue, computation: () => '' });
 
+  // Lo que se arrastró estando en otra parte de la corrida.
+  readonly soltados = signal<File[]>([]);
+
   private vuelta = 0;
+
+  // Con archivos los abre; sin ellos, deja elegir otro.
+  traer(l: File[] = []): void {
+    this.soltados.set(l);
+    this.pegar(null);
+  }
 
   pegar(filas: string[][] | null): void {
     this.pegadosService.fijar(this.proceso(), filas);

@@ -14,7 +14,7 @@
 
   @if (!casos.hoja()) {
     <section class="tarjeta tarjeta-cuerpo mt-4">
-      <app-pega-hoja texto="Copia los casos en Excel, uno por fila y con sus títulos, y pégalos aquí" (filas)="casos.pegar($event)">
+      <app-pega-hoja (filas)="casos.pegar($event)">
         <button type="button" class="btn btn-sm" (click)="plantilla()">
           <app-icono n="descargar" [tam]="15" /> Descargar una plantilla
         </button>

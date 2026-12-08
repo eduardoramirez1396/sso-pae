@@ -6,6 +6,7 @@ import { ProcesosService } from '@features/procesos/services/procesos.service';
 import { conMiles } from '@features/reglas/utils/valor.util';
 import { Icono } from '@shared/ui/icono/icono';
 import { PegaHoja } from '@shared/ui/pega-hoja/pega-hoja';
+import { Suelta } from '@shared/ui/suelta/suelta';
 import { ReglaCorrida } from '../../models/corrida.model';
 import { CorridaHojaStore, MAXIMO, ReglaHecha } from '../../services/corrida-hoja.store';
 import { DetalleRegla } from '../detalle-regla/detalle-regla';
@@ -17,7 +18,7 @@ const CABEN = 3;
 // Un Excel entero por todas las reglas: a la izquierda qué respondió cada una, a la derecha fila por fila.
 @Component({
   selector: 'app-corrida-hoja',
-  imports: [DetalleRegla, DetalleResultado, Icono, PegaHoja, RouterLink],
+  imports: [DetalleRegla, DetalleResultado, Icono, PegaHoja, RouterLink, Suelta],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   templateUrl: './corrida-hoja.html',
