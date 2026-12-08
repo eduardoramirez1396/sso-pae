@@ -46,6 +46,7 @@ export class ReglaDetalle {
   readonly codigo = input.required<string>();
   readonly ver = input<string>();
   readonly v = input<string>();
+  readonly caso = input<string>();
 
   protected readonly PESTANAS = PESTANAS;
   protected readonly pestana = computed(() => PESTANAS.find((p) => p.id === this.ver())?.id ?? 'regla');

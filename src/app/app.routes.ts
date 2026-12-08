@@ -51,6 +51,11 @@ export const routes: Routes = [
         loadComponent: () => import('@features/reglas/pages/regla-detalle/regla-detalle').then((m) => m.ReglaDetalle),
       },
       {
+        path: 'reglas/:codigo/casos',
+        data: { amplio: true },
+        loadComponent: () => import('@features/reglas/pages/probar-casos/probar-casos').then((m) => m.ProbarCasos),
+      },
+      {
         path: 'reglas/:codigo/:paso',
         data: { amplio: true },
         loadComponent: () => import('@features/reglas/pages/regla-paso/regla-paso').then((m) => m.ReglaPaso),

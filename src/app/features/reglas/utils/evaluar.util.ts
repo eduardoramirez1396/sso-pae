@@ -127,11 +127,16 @@ export function evaluar(
       const trae = valorDe(d.id).valor;
       const contra = x.otro ? x.valores.map((v) => valorDe(v).valor) : x.valores;
       const otro = x.otro ? buscar(x.valores[0] ?? '') : undefined;
-      const tiene = trae ? `tiene ${textoValor(d, trae)}` : 'sin dato';
+      // Los textos se arman solo si alguien los lee: con miles de casos, casi ninguno se lee.
       return {
-        texto: textoCondicion(x, buscar),
+        get texto() {
+          return textoCondicion(x, buscar);
+        },
         cumple: cumple(x.op, d, trae, contra),
-        trae: otro ? `${tiene}; ${otro.nombre}: ${textoValor(otro, contra[0]) || 'sin dato'}` : tiene,
+        get trae() {
+          const tiene = trae ? `tiene ${textoValor(d, trae)}` : 'sin dato';
+          return otro ? `${tiene}; ${otro.nombre}: ${textoValor(otro, contra[0]) || 'sin dato'}` : tiene;
+        },
       };
     });
     const si = i.union === 'y' ? condiciones.every((x) => x.cumple) : condiciones.some((x) => x.cumple);

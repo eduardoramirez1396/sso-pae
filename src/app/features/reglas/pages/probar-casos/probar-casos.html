@@ -1,0 +1,176 @@
+@if (editor.version(); as version) {
+  <app-encabezado titulo="Probar muchos casos">
+    @if (casos.hoja()) {
+      <button type="button" class="btn" (click)="casos.pegar(null)">Traer otros</button>
+    }
+    <a class="btn" [routerLink]="['/reglas', codigo()]"><app-icono n="flecha-izq" [tam]="15" /> Volver a la regla</a>
+  </app-encabezado>
+  <p class="mt-1 text-tinta-2">
+    {{ editor.contenido().nombre }} · versión {{ version.n }}
+    @if (prueba.deHoy(); as h) {
+      frente a la {{ h.n }}, que rige hoy
+    }
+  </p>
+
+  @if (!casos.hoja()) {
+    <section class="tarjeta tarjeta-cuerpo mt-4">
+      <app-pega-hoja texto="Copia los casos en Excel, uno por fila y con sus títulos, y pégalos aquí" (filas)="casos.pegar($event)">
+        <button type="button" class="btn btn-sm" (click)="plantilla()">
+          <app-icono n="descargar" [tam]="15" /> Descargar una plantilla
+        </button>
+      </app-pega-hoja>
+      @if (necesita()) {
+        <p class="mt-3 text-[13.5px] text-tinta-2">Columnas: {{ necesita() }}.</p>
+      }
+      <p class="mt-1 text-[13.5px] text-tenue">Si agregas la columna {{ ESPERA }}, se revisa que coincida.</p>
+    </section>
+  } @else if (casos.demasiados()) {
+    <p class="aviso-alerta mt-4">
+      <app-icono n="alerta" [tam]="18" /> Son {{ miles(casos.total()) }} casos. Se prueban hasta {{ MAXIMO }} a la vez.
+    </p>
+  } @else {
+    @if (casos.porElegir().length) {
+      <section class="tarjeta tarjeta-cuerpo mt-4 flex flex-wrap items-end gap-x-4 gap-y-3">
+        @for (c of casos.porElegir(); track c.id) {
+          @let k = casos.mapa().datos[c.id];
+          @let l = opciones(c.id);
+          <div class="w-56 max-w-full">
+            <span class="etiqueta">{{ c.nombre }}</span>
+            @if (l.length) {
+              <app-selector
+                placeholder="¿Qué columna es?"
+                [compacto]="true"
+                [opciones]="l"
+                [etiqueta]="'Columna de ' + c.nombre"
+                [valor]="k < 0 ? '' : '' + k"
+                (valorChange)="casos.elegirColumna(c.id, $event ? +$event : -1)" />
+            } @else {
+              <p class="text-amber-800">No vino en la hoja</p>
+            }
+          </div>
+        }
+      </section>
+    }
+    @if (sinUsar()) {
+      <p class="mt-3 text-[13px] text-tinta-2">No se usa: {{ sinUsar() }}.</p>
+    }
+
+    @if (!casos.listo()) {
+      <p class="mt-4 text-tinta-2" role="status">Probando {{ miles(casos.hechos()) }} de {{ miles(casos.total()) }}…</p>
+    } @else {
+      <section class="tarjeta mt-4 overflow-clip">
+        <div class="flex flex-wrap items-center gap-2 px-4 py-3">
+          <div class="flex flex-1 flex-wrap gap-1.5" role="group" aria-label="Qué casos ver">
+            @for (f of filtros(); track f.id) {
+              <button
+                type="button"
+                class="chip-filtro"
+                [class.activo]="filtro() === f.id"
+                [attr.aria-pressed]="filtro() === f.id"
+                [disabled]="!f.n"
+                (click)="filtro.set(f.id)">
+                {{ f.t }} <b class="num font-semibold">{{ miles(f.n) }}</b>
+              </button>
+            }
+          </div>
+          <button type="button" class="btn btn-sm" [disabled]="!filas().length" (click)="descargar()">
+            <app-icono n="descargar" [tam]="15" /> Descargar
+          </button>
+        </div>
+        @if (dinero(); as d) {
+          <p class="num border-t border-linea px-4 py-2.5 text-[13.5px] text-tinta-2">
+            En total, hoy {{ d.hoy }} y con el cambio {{ d.ahora }}:
+            <b class="text-tinta">{{ d.igual ? 'lo mismo' : d.diferencia + (d.sube ? ' más' : ' menos') }}</b>.
+          </p>
+        }
+        <div class="max-h-[65vh] overflow-auto border-t border-linea">
+          <table class="hoja">
+            <thead>
+              <tr>
+                <th scope="col" class="numero"><span class="solo-lector">Fila</span></th>
+                <th scope="col">Caso</th>
+                @for (c of columnas(); track c.id) {
+                  <th scope="col">{{ c.nombre }}</th>
+                }
+                @if (prueba.deHoy()) {
+                  <th scope="col">Hoy</th>
+                  <th scope="col" class="responde">Con el cambio</th>
+                } @else {
+                  <th scope="col" class="responde">{{ editor.contenido().salida.nombre }}</th>
+                }
+                @if (conEspera()) {
+                  <th scope="col">{{ ESPERA }}</th>
+                }
+                <th scope="col"><span class="solo-lector">Ver por qué</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of visibles(); track f.k) {
+                <tr>
+                  <th scope="row" class="numero">{{ f.k + 1 }}</th>
+                  <td>
+                    <span class="celda font-medium">{{ f.caso.nombre }}</span>
+                  </td>
+                  @for (c of columnas(); track c.id) {
+                    <td [class.mal]="f.caso.errores[c.id]">
+                      <span class="celda num">{{ celda(f, c.id) }}</span>
+                    </td>
+                  }
+                  @if (f.error) {
+                    <td [attr.colspan]="(prueba.deHoy() ? 2 : 1) + (conEspera() ? 1 : 0)">
+                      <span class="celda text-red-700">{{ f.error }}</span>
+                    </td>
+                  } @else {
+                    @if (f.hoy; as h) {
+                      <td>
+                        <span class="celda num"
+                          >{{ h.texto }}
+                          @if (h.porque) {
+                            <small class="ml-1 inline-block whitespace-nowrap text-[12px] font-normal text-tenue">{{ h.porque }}</small>
+                          }
+                        </span>
+                      </td>
+                    }
+                    <td [class.responde]="!f.hoy || f.cambio">
+                      <span class="celda num"
+                        >{{ f.ahora!.texto }}
+                        @if (f.ahora!.porque) {
+                          <small class="ml-1 inline-block whitespace-nowrap text-[12px] font-normal text-tenue">{{
+                            f.ahora!.porque
+                          }}</small>
+                        }
+                      </span>
+                    </td>
+                    @if (conEspera()) {
+                      <td [class.mal]="f.bien === false">
+                        <span class="celda num">{{ f.caso.espera }}</span>
+                      </td>
+                    }
+                  }
+                  <td class="w-11">
+                    @if (!f.error) {
+                      <button
+                        type="button"
+                        class="btn-icono"
+                        title="Ver por qué"
+                        [attr.aria-label]="'Ver por qué en ' + f.caso.nombre"
+                        (click)="ver(f)">
+                        <app-icono n="chevron-der" [tam]="16" />
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (filas().length > visibles().length) {
+          <div class="flex items-center gap-3 border-t border-linea px-4 py-2.5 text-[13px] text-tenue">
+            <span class="flex-1">Se ven {{ miles(visibles().length) }} de {{ miles(filas().length) }}</span>
+            <button type="button" class="btn btn-sm" (click)="mas()">Ver más</button>
+          </div>
+        }
+      </section>
+    }
+  }
+}

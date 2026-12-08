@@ -86,7 +86,7 @@
         <app-consejos-regla />
         <div class="grid grid-cols-1 gap-3" [class.xl:grid-cols-2]="!ancha()">
           <app-editor-regla />
-          <app-probar-regla />
+          <app-probar-regla [caso]="caso()" />
         </div>
       }
     }

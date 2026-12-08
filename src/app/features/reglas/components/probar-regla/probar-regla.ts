@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
 import { AlcancesService } from '@features/alcances/services/alcances.service';
@@ -29,7 +29,9 @@ export class ProbarRegla {
   private readonly casosService = inject(CasosService);
   private readonly alcancesService = inject(AlcancesService);
 
-  private readonly elegido = signal<string | null>(null);
+  // El caso con el que se llega desde Probar muchos casos.
+  readonly caso = input<string>();
+  private readonly elegido = linkedSignal<string | null>(() => this.caso() ?? null);
   // Un valor para todos no tiene casos, salvo que cambie según la fecha de cada uno.
   protected readonly conCasos = computed(() => this.editor.contenido().tipo !== 'parametro' || !!this.editor.contenido().manda);
   // ¿Y si pasa…? Se prende una o varias a la vez, sin activarlas de verdad.

@@ -39,18 +39,18 @@ const EXTREMOS: Record<string, Extremo> = {
 
 const DICEN_RESPUESTA = ['responde', 'respuesta', 'resultado', 'valor'];
 const DICEN_MENSAJE = ['mensaje', 'le dice', 'y le dice'];
-const DICEN_NUMERO = ['#', 'n', 'n.', 'n.°', 'n°', 'nº', 'nro', 'nro.', 'no.', 'num', 'numero', 'item', 'fila', 'orden'];
+export const DICEN_NUMERO = ['#', 'n', 'n.', 'n.°', 'n°', 'nº', 'nro', 'nro.', 'no.', 'num', 'numero', 'item', 'fila', 'orden'];
 
 const igual = (a: string, b: string) => limpio(a) === limpio(b);
 
-function partir(t: string): Titulo {
+export function partirTitulo(t: string): Titulo {
   const [, sin, unidad = ''] = /^(.*?)\s*(?:\(([^)]*)\))?$/.exec(t.trim())!;
   return { nombre: sin || t, unidad };
 }
 
 // Monto (soles) es el dato Monto, en soles. Edad desde y Edad hasta son el mismo dato.
 export function leerTitulos(titulos: string[], datos: Dato[]): Titulo[] {
-  const enteros = titulos.map(partir);
+  const enteros = titulos.map(partirTitulo);
   const cortos = enteros.map((t): Titulo => {
     const palabras = t.nombre.split(' ');
     const k = [palabras.length - 1, 0].find((i) => palabras.length > 1 && EXTREMOS[limpio(palabras[i])]);

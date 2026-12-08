@@ -3,6 +3,7 @@
     <div class="flex items-center gap-2 px-4 py-3">
       <h2 class="seccion-titulo flex-1">Probar</h2>
       @if (conCasos() && prueba.datos().length) {
+        <a class="btn btn-sm" [routerLink]="['/reglas', editor.codigo(), 'casos']"><app-icono n="rejilla" [tam]="15" /> Desde Excel</a>
         <button type="button" class="btn btn-sm" (click)="agregar()"><app-icono n="mas" [tam]="15" /> Agregar caso</button>
       }
     </div>

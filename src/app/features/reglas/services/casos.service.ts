@@ -20,11 +20,11 @@ export class CasosService {
     return (this.guarda() ? undefined : this.soloAqui()[regla]) ?? this.almacen.valor()[regla] ?? [];
   }
 
-  agregar(regla: string, copia?: Caso): Caso {
+  agregar(regla: string, copia?: Pick<Caso, 'datos'>, nombre = ''): Caso {
     const usados = new Set(this.de(regla).map((c) => c.nombre));
     let n = this.de(regla).length + 1;
     while (usados.has(`Caso ${n}`)) n++;
-    const c: Caso = { id: uuid(), nombre: `Caso ${n}`, datos: { ...copia?.datos } };
+    const c: Caso = { id: uuid(), nombre: nombre || `Caso ${n}`, datos: { ...copia?.datos } };
     this.fijar(regla, [...this.de(regla), c]);
     return c;
   }

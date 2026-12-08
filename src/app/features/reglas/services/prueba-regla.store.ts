@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { LUGAR } from '@features/alcances/data/alcances.data';
 import { AlcancesService } from '@features/alcances/services/alcances.service';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
@@ -9,7 +9,7 @@ import { ContenidoRegla, VersionRegla } from '../models/regla.model';
 import { cuentaHabiles, datosPedidos, idDonde, SITUACION, situacionesPrevistas, UNE } from '../utils/contexto.util';
 import { evaluar, sinValor } from '../utils/evaluar.util';
 import { fechaCorta, textoValor } from '../utils/valor.util';
-import { enUso, regia } from '../utils/version.util';
+import { enUso, regia, vigente } from '../utils/version.util';
 import { DatosService } from './datos.service';
 import { EditorReglaStore } from './editor-regla.store';
 import { ReglasService } from './reglas.service';
@@ -33,11 +33,21 @@ export class PruebaReglaStore {
   private readonly alcancesService = inject(AlcancesService);
   private readonly catalogosService = inject(CatalogosService);
 
+  // Al comparar con lo que rige hoy se piden también los datos de esa versión.
+  readonly compara = signal(false);
+  // La versión que rige hoy, si es otra. Con una fecha que manda, lo publicado ya responde igual.
+  readonly deHoy = computed(() => {
+    const v = this.editor.version()!;
+    const x = vigente(this.editor.regla()!, this.reglasService.hoy());
+    return x && x !== v && !(v.estado === 'publicada' && v.contenido.manda) ? x : undefined;
+  });
+
   // Con una fecha que manda, un caso puede caer en una versión anterior.
   private readonly contenidos = computed<ContenidoRegla[]>(() => {
     const c = this.editor.contenido();
-    const otras = c.manda ? enUso(this.editor.regla()!).filter((v) => v.estado === 'publicada') : [];
-    return [c, ...otras.map((v) => v.contenido)];
+    const hoy = this.compara() ? this.deHoy()?.contenido : undefined;
+    const otras = c.manda || hoy?.manda ? enUso(this.editor.regla()!).filter((v) => v.estado === 'publicada') : [];
+    return [c, ...(hoy ? [hoy] : []), ...otras.map((v) => v.contenido)];
   });
 
   private enTodos<T>(fn: (c: ContenidoRegla) => T[]): T[] {
@@ -86,7 +96,7 @@ export class PruebaReglaStore {
     const { manda } = con.contenido;
     if (!manda) return { ...con, r: this.evaluar(con.contenido, datos, pasan), nota: '' };
     const dia = datos[manda];
-    if (!dia) return { ...con, r: sinValor(`Falta ${this.datosService.dato(manda)?.nombre}`), nota: '' };
+    if (!dia) return { ...con, r: this.sinFecha(manda), nota: '' };
     const suya = regia(this.editor.regla()!, dia);
     // Lo que todavía no se publica se prueba siempre, aunque a ese caso no le vaya a tocar.
     if (v.estado !== 'publicada') {
@@ -97,15 +107,41 @@ export class PruebaReglaStore {
         nota: sigue ? `Por su fecha, seguirá con la versión ${suya.n}` : '',
       };
     }
-    if (!suya) return { ...con, r: sinValor(`Ninguna versión regía el ${fechaCorta(dia)}`), nota: '' };
+    if (!suya) return { ...con, r: this.sinRegir(dia), nota: '' };
     return this.deVersion(suya, datos, pasan, dia, suya.n === v.n ? '' : `Versión ${suya.n}, la que regía el ${fechaCorta(dia)}`);
+  }
+
+  // Lo que el caso recibe hoy y lo que recibirá cuando se publique lo que se está viendo.
+  comparar(datos: Record<string, string>, pasan: string[]): { hoy?: Respuesta; ahora: Respuesta } {
+    const x = this.deHoy();
+    const ahora = this.responder(datos, pasan);
+    if (!x) return { ahora };
+    const hoy = this.enHoy(x, datos, pasan);
+    const { manda, desde } = this.editor.contenido();
+    const dia = datos[manda ?? ''];
+    if (!dia || dia >= (desde || this.reglasService.hoy())) return { hoy, ahora };
+    // Por su fecha, a este caso no le toca el cambio.
+    const suya = regia(this.editor.regla()!, dia);
+    return { hoy, ahora: suya ? this.deVersion(suya, datos, pasan, dia) : { ...ahora, r: this.sinRegir(dia) } };
   }
 
   texto({ r, contenido }: Pick<Respuesta, 'r' | 'contenido'>): string {
     return textoValor(contenido.salida, r.valor) || (r.falta ? 'Falta un dato' : r.califica ? 'Sin valor' : 'No califica');
   }
 
-  private deVersion(v: VersionRegla, datos: Record<string, string>, pasan: string[], dia: string, nota: string): Respuesta {
+  private enHoy(v: VersionRegla, datos: Record<string, string>, pasan: string[]): Respuesta {
+    const { manda } = v.contenido;
+    if (!manda) return this.deVersion(v, datos, pasan);
+    const dia = datos[manda];
+    const suya = dia ? regia(this.editor.regla()!, dia) : undefined;
+    if (suya) return this.deVersion(suya, datos, pasan, dia);
+    return { contenido: v.contenido, n: v.n, r: dia ? this.sinRegir(dia) : this.sinFecha(manda), nota: '' };
+  }
+
+  private readonly sinFecha = (manda: string) => sinValor(`Falta ${this.datosService.dato(manda)?.nombre}`);
+  private readonly sinRegir = (dia: string) => sinValor(`Ninguna versión regía el ${fechaCorta(dia)}`);
+
+  private deVersion(v: VersionRegla, datos: Record<string, string>, pasan: string[], dia?: string, nota = ''): Respuesta {
     return { contenido: v.contenido, n: v.n, r: this.evaluar(v.contenido, datos, pasan, dia), nota };
   }
 
