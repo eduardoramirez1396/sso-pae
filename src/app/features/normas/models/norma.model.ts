@@ -1,3 +1,6 @@
+import { Archivo, ArchivoElegido } from '@core/archivos/archivo.model';
+import { Marca } from '@features/reglas/models/regla.model';
+
 export type EstadoNorma = 'vigente' | 'revisar' | 'derogada';
 
 export interface DatosNorma {
@@ -12,8 +15,21 @@ export interface DatosNorma {
   reemplazo: string;
 }
 
+export interface ArchivoNorma extends Archivo {
+  version: number;
+  subido: Marca;
+  // Por qué se cambió el anterior.
+  motivo: string;
+}
+
+export interface ArchivoNuevo extends ArchivoElegido {
+  motivo: string;
+}
+
 export interface Norma extends DatosNorma {
   id: string;
+  // El último es el que vale. Los anteriores no se borran.
+  archivos?: ArchivoNorma[];
   // Cómo se citaba antes de corregirla: las versiones publicadas se quedan con ese texto.
   antes?: string[];
 }

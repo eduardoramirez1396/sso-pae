@@ -4,53 +4,12 @@
     <h2 class="seccion-titulo">La norma</h2>
     @if (edita()) {
       <app-campos-norma [valor]="d()" (valorChange)="poner($event)" />
-      <div>
-        <label class="etiqueta" for="n-enlace">Dónde leerla</label>
-        <input
-          #enlace
-          id="n-enlace"
-          class="campo"
-          type="url"
-          maxlength="300"
-          autocomplete="off"
-          placeholder="https://"
-          [value]="d().enlace"
-          (input)="poner({ enlace: enlace.value })" />
-      </div>
-      <p class="error-campo !mt-0" aria-live="polite">{{ tocado() ? error() : '' }}</p>
       @if (cambiaCita() && reglas().length) {
         <p class="ayuda !mt-0">Se corrige en los procesos y borradores. Lo publicado se queda como está.</p>
       }
     } @else {
       <p>{{ cita() }}</p>
     }
-    @if (actual()?.enlace; as url) {
-      <a class="enlace inline-flex w-fit items-center gap-1.5 text-[13.5px]" target="_blank" rel="noopener noreferrer" [href]="url"
-        ><app-icono n="externo" [tam]="14" /> Leer la norma</a
-      >
-    }
-  </section>
-
-  <section class="tarjeta tarjeta-cuerpo grid content-start gap-3">
-    <h2 class="seccion-titulo">Cuándo se sugiere</h2>
-    <div>
-      <label class="etiqueta" for="n-palabras">Si la regla dice alguna de estas palabras</label>
-      @if (edita()) {
-        <app-selector
-          idCampo="n-palabras"
-          [multiple]="true"
-          [opciones]="[]"
-          crear="palabra"
-          verboCrear="Agregar"
-          [minimoCrear]="3"
-          placeholder="Escribe una palabra y pulsa Enter"
-          [valores]="palabras()"
-          (valoresChange)="poner({ palabras: $event }); propias.set(true)" />
-      } @else {
-        <p>{{ d().palabras.join(', ') || '—' }}</p>
-      }
-      <p class="ayuda" aria-live="polite">{{ saldria() }}</p>
-    </div>
     <div>
       <span class="etiqueta" id="n-estado">¿Sigue vigente?</span>
       <div class="flex flex-wrap gap-1.5" role="group" aria-labelledby="n-estado">
@@ -81,6 +40,41 @@
     }
   </section>
 
+  <section class="tarjeta tarjeta-cuerpo flex flex-col gap-3">
+    <app-documento-norma
+      [norma]="actual()"
+      [edita]="edita()"
+      [enlace]="d().enlace"
+      (enlaceChange)="poner({ enlace: $event })"
+      [nuevo]="nuevo()"
+      (nuevoChange)="nuevo.set($event); tocado.set(true)" />
+  </section>
+
+  <section class="tarjeta tarjeta-cuerpo grid content-start gap-3 lg:col-span-2">
+    <h2 class="seccion-titulo">Cuándo se sugiere</h2>
+    <div>
+      <label class="etiqueta" for="n-palabras">Si la regla dice alguna de estas palabras</label>
+      @if (edita()) {
+        <app-selector
+          idCampo="n-palabras"
+          [multiple]="true"
+          [opciones]="[]"
+          crear="palabra"
+          verboCrear="Agregar"
+          [minimoCrear]="3"
+          placeholder="Escribe una palabra y pulsa Enter"
+          [valores]="palabras()"
+          (valoresChange)="poner({ palabras: $event }); propias.set(true)" />
+      } @else {
+        <p>{{ d().palabras.join(', ') || '—' }}</p>
+      }
+      <p class="ayuda" aria-live="polite">{{ saldria() }}</p>
+    </div>
+  </section>
+
+  @if (anteriores().length) {
+    <app-archivos-anteriores class="lg:col-span-2" [archivos]="anteriores()" />
+  }
   @if (actual()) {
     <section class="tarjeta tarjeta-cuerpo lg:col-span-2">
       <h2 class="seccion-titulo">{{ actual()!.estado === 'derogada' && reglas().length ? 'Reglas por revisar' : 'Reglas que la usan' }}</h2>
@@ -98,13 +92,25 @@
       </ul>
     </section>
   }
-  <div class="flex flex-wrap justify-end gap-2 lg:col-span-2">
+  <div class="flex flex-wrap items-center justify-end gap-2 lg:col-span-2">
     @if (sinUso() && edita()) {
-      <button type="button" class="btn mr-auto" (click)="quitar()"><app-icono n="papelera" [tam]="15" /> Quitar</button>
+      <span class="mr-auto flex items-center gap-2 max-sm:w-full">
+        <button type="button" class="btn" [disabled]="conArchivos()" (click)="quitar()">
+          <app-icono n="papelera" [tam]="15" /> Quitar
+        </button>
+        @if (conArchivos()) {
+          <small class="text-[12.5px] text-tinta-2">Tiene archivos. Si no sirve, márcala como Ya no rige.</small>
+        }
+      </span>
+    }
+    @if (edita()) {
+      <p class="text-[12.5px] font-medium text-red-700" aria-live="polite">{{ tocado() ? error() : '' }}</p>
     }
     <a class="btn" routerLink="/normas">{{ edita() ? 'Cancelar' : 'Volver' }}</a>
     @if (edita()) {
-      <button type="submit" class="btn-primario" [disabled]="!!error() || !cambio()">{{ actual() ? 'Guardar' : 'Crear norma' }}</button>
+      <button type="submit" class="btn-primario" [class.btn-cargando]="guardando()" [disabled]="!!error() || !cambio() || guardando()">
+        {{ actual() ? 'Guardar' : 'Crear norma' }}
+      </button>
     }
   </div>
 </form>

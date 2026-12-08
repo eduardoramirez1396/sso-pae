@@ -2,11 +2,12 @@
 @for (d of dias(); track d.dia) {
   <section class="border-t border-linea">
     <h3 class="bg-slate-50 px-4 py-1.5 text-[12.5px] font-semibold text-tinta-2">{{ d.t }}</h3>
-    <ol class="divide-y divide-linea">
+    <ol class="py-1.5">
       @for (e of d.eventos; track e.id) {
-        <li class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 px-4 py-3">
-          <time class="num pt-0.5 text-[13px] text-tenue">{{ e.hora }}</time>
-          <div class="min-w-0">
+        <li class="paso-tiempo grid grid-cols-[2.5rem_1.75rem_minmax(0,1fr)] gap-x-3 px-4 py-2">
+          <time class="num pt-1 text-[13px] text-tenue">{{ e.hora }}</time>
+          <app-avatar class="self-start" [nombre]="e.actor" [tam]="28" />
+          <div class="min-w-0 pt-0.5">
             <p>
               <b class="font-medium">{{ e.actor }}</b>
               <span class="mx-1.5" [class]="'i-' + e.hizo.tono">{{ e.hizo.t }}</span>
@@ -20,10 +21,20 @@
                 @for (c of e.cambios; track $index) {
                   <div class="grid gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
                     <dt class="text-tenue">{{ c.campo }}</dt>
-                    <dd>
-                      <span class="text-red-800 line-through decoration-red-300">{{ c.antes }}</span>
-                      <span class="mx-1.5 text-tenue" aria-label="ahora">→</span>
-                      <span class="font-medium text-emerald-800">{{ c.ahora }}</span>
+                    <dd class="min-w-0 break-words">
+                      @if (c.archivos; as f) {
+                        @if (f.antes; as a) {
+                          <button type="button" class="text-left text-tinta-2 underline-offset-2 hover:underline" (click)="abrir(a)">
+                            {{ c.antes }}
+                          </button>
+                          <span class="mx-1.5 text-tenue" aria-label="ahora">→</span>
+                        }
+                        <button type="button" class="enlace text-left" (click)="abrir(f.ahora)">{{ c.ahora }}</button>
+                      } @else {
+                        <span class="text-red-800 line-through decoration-red-300">{{ c.antes }}</span>
+                        <span class="mx-1.5 text-tenue" aria-label="ahora">→</span>
+                        <span class="font-medium text-emerald-800">{{ c.ahora }}</span>
+                      }
                     </dd>
                   </div>
                 }

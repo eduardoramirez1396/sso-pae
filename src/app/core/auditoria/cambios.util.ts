@@ -5,4 +5,4 @@ export const cambiosDe = (l: [campo: string, antes: string, ahora: string][]): C
   l.filter(([, a, b]) => a !== b).map(([campo, a, b]) => ({ campo, antes: a || 'vacío', ahora: b || 'vacío' }));
 
 export const textoEvento = (e: Evento): string =>
-  [e.detalle, ...(e.cambios ?? []).map((c) => `${c.campo}: ${c.antes} → ${c.ahora}.`)].filter(Boolean).join(' ');
+  [e.detalle, ...(e.cambios ?? []).map((c) => `${c.campo}: ${[c.antes, c.ahora].filter(Boolean).join(' → ')}.`)].filter(Boolean).join(' ');

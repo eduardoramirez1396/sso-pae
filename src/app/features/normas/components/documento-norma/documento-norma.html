@@ -1,0 +1,93 @@
+<h2 class="seccion-titulo">El documento</h2>
+<div class="flex min-w-0 grow flex-col">
+  <span class="etiqueta">Archivo</span>
+  @if (elegido(); as x) {
+    <div class="animar-aparecer flex grow items-center gap-3 rounded-lg border border-marca-200 bg-marca-50/50 px-3 py-2">
+      <app-icono n="documento" [tam]="20" class="shrink-0 text-marca-700" />
+      <p class="min-w-0 flex-1 text-[14px]">
+        <span class="block truncate font-medium" [title]="x.nombre">{{ x.nombre }}</span>
+        <small class="text-[12.5px] text-tenue">{{ x.detalle }}</small>
+      </p>
+      <button type="button" class="btn-icono" title="Quitar" aria-label="Quitar el archivo elegido" (click)="nuevo.set(null)">
+        <app-icono n="x" [tam]="16" />
+      </button>
+    </div>
+    @if (x.ya) {
+      <p class="ayuda">{{ x.ya }}</p>
+    }
+  } @else if (actual(); as a) {
+    <div class="flex grow flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-linea px-3 py-2">
+      <app-icono n="documento" [tam]="20" class="shrink-0 text-marca-700" />
+      <p class="min-w-40 flex-1 text-[14px]">
+        <span class="block truncate font-medium" [title]="a.nombre">{{ a.nombre }}</span>
+        <small class="block text-[12.5px] text-tenue">{{ a.detalle }}</small>
+        <small class="block text-[12.5px] text-tenue">{{ a.subio }}</small>
+      </p>
+      <span class="flex gap-2">
+        <button type="button" class="btn btn-sm" (click)="abrir(a)">{{ a.abre }}</button>
+        @if (edita()) {
+          <label class="btn-suave btn-sm relative cursor-pointer focus-within:ring-2 focus-within:ring-marca-300">
+            <input #otro type="file" class="solo-lector" [accept]="EXTENSIONES" (change)="elegir(otro.files); otro.value = ''" />
+            Cambiar
+          </label>
+        }
+      </span>
+    </div>
+  } @else if (edita()) {
+    <label
+      class="relative flex min-h-16 grow cursor-pointer items-center gap-3 rounded-lg border border-dashed px-3 py-2 transition-colors focus-within:ring-2 focus-within:ring-marca-300 hover:border-marca-400 hover:bg-marca-50/50"
+      [class]="encima() ? 'border-marca-500 bg-marca-50' : 'border-slate-300'"
+      (dragover)="$event.preventDefault(); encima.set(true)"
+      (dragleave)="encima.set(false)"
+      (drop)="soltar($event)">
+      <input #primero type="file" class="solo-lector" [accept]="EXTENSIONES" (change)="elegir(primero.files); primero.value = ''" />
+      <app-icono n="adjuntar" [tam]="20" class="shrink-0 text-marca-700" />
+      <span class="text-[14px]"
+        ><span class="block">{{ leyendo() ? 'Leyendo…' : 'Elige el archivo o suéltalo aquí' }}</span
+        ><small class="text-[12.5px] text-tenue">PDF, Word o imagen, hasta 20 MB</small></span
+      >
+    </label>
+  } @else {
+    <p>—</p>
+  }
+  @if (fallo()) {
+    <p class="error-campo" role="alert">{{ fallo() }}</p>
+  }
+</div>
+
+@if (elegido() && actual()) {
+  <div class="animar-aparecer">
+    <label class="etiqueta requerido" for="n-motivo">Por qué cambia</label>
+    <input
+      #motivo
+      id="n-motivo"
+      class="campo"
+      maxlength="160"
+      autocomplete="off"
+      placeholder="Salió una modificatoria"
+      [value]="nuevo()!.motivo"
+      (input)="ponerMotivo(motivo.value)" />
+  </div>
+}
+<div>
+  <label class="etiqueta" for="n-enlace">Enlace</label>
+  @if (edita()) {
+    <input
+      #direccion
+      id="n-enlace"
+      class="campo"
+      type="url"
+      maxlength="300"
+      autocomplete="off"
+      placeholder="https://"
+      [value]="enlace()"
+      (input)="enlace.set(direccion.value)" />
+  }
+  @if (norma()?.enlace; as url) {
+    <a class="enlace mt-1.5 inline-flex items-center gap-1.5 text-[13.5px]" target="_blank" rel="noopener noreferrer" [href]="url"
+      ><app-icono n="externo" [tam]="14" /> Abrir el enlace</a
+    >
+  } @else if (!edita()) {
+    <p>—</p>
+  }
+</div>

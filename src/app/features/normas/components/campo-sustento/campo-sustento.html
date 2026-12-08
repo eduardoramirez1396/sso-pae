@@ -12,16 +12,8 @@
                   <span class="i-peligro ml-1">Ya no rige</span>
                 }
               </span>
-              @if (p.norma?.enlace; as url) {
-                <a
-                  class="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-tenue hover:bg-slate-100 hover:text-tinta"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Leer la norma"
-                  [href]="url"
-                  [attr.aria-label]="'Leer ' + p.titulo"
-                  ><app-icono n="externo" [tam]="14"
-                /></a>
+              @if (p.norma; as n) {
+                <app-leer-norma [norma]="n" />
               }
               <button
                 type="button"

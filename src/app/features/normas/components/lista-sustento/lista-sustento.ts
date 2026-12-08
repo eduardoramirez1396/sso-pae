@@ -1,22 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { Icono } from '@shared/ui/icono/icono';
 import { NormasService } from '../../services/normas.service';
 import { UsoNormasService } from '../../services/uso-normas.service';
+import { LeerNorma } from '../leer-norma/leer-norma';
 
 // El sustento para leerlo: tal como se guardó, con dónde leer cada norma y si ya no rige.
 @Component({
   selector: 'app-lista-sustento',
-  imports: [Icono],
+  imports: [LeerNorma],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul class="grid gap-1">
       @for (r of lista(); track $index) {
         <li>
           {{ r.t }}
-          @if (r.norma?.enlace; as url) {
-            <a class="enlace ml-1 inline-flex items-center gap-1 text-[13px]" target="_blank" rel="noopener noreferrer" [href]="url"
-              >Leer <app-icono n="externo" [tam]="13"
-            /></a>
+          @if (r.norma; as n) {
+            <app-leer-norma [norma]="n" />
           }
           @if (r.norma?.estado === 'derogada') {
             <span class="i-peligro ml-1">Ya no rige</span>

@@ -8,12 +8,13 @@ import { NormasService } from '../../services/normas.service';
 import { UsoNormasService } from '../../services/uso-normas.service';
 import { cita, corta } from '../../utils/cita.util';
 import { escribirSustento, MAXIMO_RESPALDOS } from '../../utils/sustento.util';
+import { LeerNorma } from '../leer-norma/leer-norma';
 import { NuevaNorma } from '../nueva-norma/nueva-norma';
 
 // El sustento se arma eligiendo normas del catálogo. La que falte se crea aquí mismo.
 @Component({
   selector: 'app-campo-sustento',
-  imports: [Icono, NuevaNorma, Selector],
+  imports: [Icono, LeerNorma, NuevaNorma, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: '@container block' },
   templateUrl: './campo-sustento.html',

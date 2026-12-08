@@ -33,10 +33,10 @@ export class NuevaNorma {
   protected readonly norma = linkedSignal(() => leerCita(this.texto()));
   protected readonly error = computed(() => this.normasService.error(this.norma()));
 
-  protected guardar(): void {
+  protected async guardar(): Promise<void> {
     if (this.error()) return;
     try {
-      this.lista.emit(this.normasService.crear(this.norma()));
+      this.lista.emit(await this.normasService.crear(this.norma()));
     } catch (e) {
       this.interfazService.avisar(mensajeError(e), 'peligro');
     }

@@ -41,3 +41,18 @@
     animation: none;
   }
 }
+
+/* La raya que une a quien hizo cada cambio con el siguiente. */
+.paso-tiempo {
+  position: relative;
+}
+.paso-tiempo:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: calc(1rem + 2.5rem + 0.75rem + 0.875rem - 1px);
+  top: calc(0.5rem + 30px);
+  bottom: calc(-0.5rem + 2px);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-linea);
+}

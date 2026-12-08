@@ -8,9 +8,11 @@ import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
 import { Selector } from '@shared/ui/selector/selector';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
+import { ArchivosAnteriores } from '../../components/archivos-anteriores/archivos-anteriores';
 import { CamposNorma } from '../../components/campos-norma/campos-norma';
+import { DocumentoNorma } from '../../components/documento-norma/documento-norma';
 import { ESTADOS_NORMA } from '../../data/estados-norma.data';
-import { DatosNorma } from '../../models/norma.model';
+import { ArchivoNuevo, DatosNorma } from '../../models/norma.model';
 import { NormasService } from '../../services/normas.service';
 import { UsoNormasService } from '../../services/uso-normas.service';
 import { cita, corta, ordenada, palabrasDe } from '../../utils/cita.util';
@@ -20,7 +22,7 @@ const VISIBLES = 4;
 
 @Component({
   selector: 'app-norma-formulario',
-  imports: [CamposNorma, Encabezado, HistorialCambios, Icono, RouterLink, Selector],
+  imports: [ArchivosAnteriores, CamposNorma, DocumentoNorma, Encabezado, HistorialCambios, Icono, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './norma-formulario.html',
 })
@@ -39,7 +41,9 @@ export class NormaFormulario {
   protected readonly titulo = computed(() => (this.actual() ? corta(this.actual()!) : 'Nueva norma'));
   protected readonly edita = computed(() => this.sesionService.puede('REG/REG/MOD'));
   protected readonly d = linkedSignal<DatosNorma>(() => this.actual() ?? VACIA);
+  protected readonly nuevo = signal<ArchivoNuevo | null>(null);
   protected readonly tocado = signal(false);
+  protected readonly guardando = signal(false);
   // En una norma nueva las palabras salen de su nombre, hasta que alguien las cambia.
   protected readonly propias = signal(false);
   protected readonly palabras = computed(() => (this.actual() || this.propias() ? this.d().palabras : palabrasDe(this.d().nombre)));
@@ -51,8 +55,14 @@ export class NormaFormulario {
   });
   protected readonly cita = computed(() => cita(this.d()));
   protected readonly cambiaCita = computed(() => !!this.actual() && cita(ordenada(this.d())) !== cita(this.actual()!));
-  protected readonly error = computed(() => this.normasService.error(this.d(), this.id()));
-  protected readonly cambio = computed(() => JSON.stringify(this.d()) !== JSON.stringify(this.actual()));
+  protected readonly error = computed(() => {
+    const nuevo = this.nuevo();
+    return this.normasService.error(this.d(), this.id()) || (nuevo ? this.normasService.errorArchivo(nuevo, this.id()) : '');
+  });
+  protected readonly cambio = computed(() => !!this.nuevo() || JSON.stringify(this.d()) !== JSON.stringify(this.actual()));
+  // Con uno nuevo elegido, el que estaba pasa a ser anterior.
+  protected readonly anteriores = computed(() => (this.actual()?.archivos ?? []).slice(0, this.nuevo() ? undefined : -1));
+  protected readonly conArchivos = computed(() => !!this.actual()?.archivos?.length);
   protected readonly otras = computed(() =>
     this.normasService
       .lista()
@@ -78,25 +88,28 @@ export class NormaFormulario {
 
   protected guardar(): void {
     this.tocado.set(true);
-    if (this.error() || !this.cambio()) return;
+    if (this.error() || !this.cambio() || this.guardando()) return;
     const d = { ...this.d(), palabras: this.palabras() };
-    this.hacer(this.actual() ? 'Se guardó la norma.' : 'Se creó la norma.', () => {
-      if (this.actual()) this.usoNormasService.corregir(this.id(), d);
-      else this.normasService.crear(d);
+    void this.hacer(this.actual() ? 'Se guardó la norma.' : 'Se creó la norma.', async () => {
+      if (this.actual()) await this.usoNormasService.corregir(this.id(), d, this.nuevo());
+      else await this.normasService.crear(d, this.nuevo());
     });
   }
 
   protected quitar(): void {
-    this.hacer('Se quitó la norma.', () => this.usoNormasService.quitar(this.id()));
+    void this.hacer('Se quitó la norma.', () => this.usoNormasService.quitar(this.id()));
   }
 
-  private hacer(listo: string, fn: () => void): void {
+  private async hacer(listo: string, fn: () => void | Promise<void>): Promise<void> {
+    this.guardando.set(true);
     try {
-      fn();
+      await fn();
       this.interfazService.avisar(listo);
       void this.router.navigate(['/normas'], { replaceUrl: true });
     } catch (e) {
       this.interfazService.avisar(mensajeError(e), 'peligro');
+    } finally {
+      this.guardando.set(false);
     }
   }
 }

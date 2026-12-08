@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { FORMATOS } from '@core/archivos/formatos.data';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { PestanasCatalogo } from '@features/catalogos/components/pestanas-catalogo/pestanas-catalogo';
 import { SesionService } from '@features/ingreso/services/sesion.service';
@@ -13,7 +14,13 @@ import { estadoNorma, ESTADOS_NORMA } from '../../data/estados-norma.data';
 import { Norma } from '../../models/norma.model';
 import { NormasService } from '../../services/normas.service';
 import { UsoNormasService } from '../../services/uso-normas.service';
+import { vigente } from '../../utils/archivo-norma.util';
 import { corta } from '../../utils/cita.util';
+
+const textoArchivo = (n: Norma): string => {
+  const a = vigente(n);
+  return a ? `${FORMATOS[a.formato].t}, versión ${a.version}` : '—';
+};
 
 @Component({
   selector: 'app-normas-lista',
@@ -66,6 +73,7 @@ export class NormasLista {
   protected readonly columnas: Columna<Norma>[] = [
     { id: 'norma', titulo: 'Norma', larga: true, valor: corta, sub: (n) => (n.numero ? n.nombre : n.tipo) },
     { id: 'estado', titulo: 'Estado', movil: true, valor: (n) => estadoNorma(n.estado).t, tono: (n) => estadoNorma(n.estado).tono },
+    { id: 'archivo', titulo: 'Archivo', valor: (n) => textoArchivo(n) },
     { id: 'palabras', titulo: 'Se sugiere si dice', larga: true, valor: (n) => n.palabras.join(', ') || '—' },
     {
       id: 'reglas',

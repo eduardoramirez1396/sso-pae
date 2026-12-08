@@ -6,7 +6,7 @@ import { ReglasService } from '@features/reglas/services/reglas.service';
 import { limpio } from '@features/reglas/utils/valor.util';
 import { principal, ultima } from '@features/reglas/utils/version.util';
 import { coincide, porque } from '@shared/utils/palabras.util';
-import { DatosNorma, Recomendada, Respaldo } from '../models/norma.model';
+import { ArchivoNuevo, DatosNorma, Recomendada, Respaldo } from '../models/norma.model';
 import { cita } from '../utils/cita.util';
 import { escribirSustento, leerSustento } from '../utils/sustento.util';
 import { NormasService } from './normas.service';
@@ -70,8 +70,8 @@ export class UsoNormasService {
   }
 
   // Los procesos y los borradores toman la cita corregida; lo publicado no se toca.
-  corregir(id: string, d: DatosNorma): void {
-    this.normasService.corregir(id, d);
+  async corregir(id: string, d: DatosNorma, nuevo?: ArchivoNuevo | null): Promise<void> {
+    await this.normasService.corregir(id, d, nuevo);
     const alDia = (s: string) => {
       const l = this.leer(s);
       return l.some((r) => r.norma === id) ? escribirSustento(l, this.normasService.lista()) : s;

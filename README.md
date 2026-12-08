@@ -28,9 +28,9 @@ Una regla puede usar el resultado de otra. Las **situaciones** cambian varias re
 - **Catálogos**: son los mismos para todos los procesos. No se repiten por mayúsculas ni tildes, y lo que falta se crea desde la misma regla.
   - Datos: con lo que se arman las condiciones.
   - Categorías: si se cambia el nombre, cambia en todas las reglas. Si ya hay otra con ese nombre, se unen.
-  - Normas: cada una tiene las palabras con las que se sugiere y dice si sigue vigente. Si una ya no rige, sus reglas lo muestran y ofrecen la que la reemplaza. Al corregirla, lo aprobado y lo publicado no cambian.
+  - Normas: cada una tiene las palabras con las que se sugiere y dice si sigue vigente. Si una ya no rige, sus reglas lo muestran y ofrecen la que la reemplaza. Al corregirla, lo aprobado y lo publicado no cambian. Se le adjunta su archivo (PDF, Word o imagen, hasta 20 MB). Al cambiarlo se pide el motivo y el anterior queda guardado, con quién lo subió y cuándo. Una norma con archivos no se quita: se marca como Ya no rige.
 - **Ideas y consejos**: en Para qué sirve, en el sustento y mientras se arma la regla. Salen de una lista escrita a mano, comparando palabras de la misma familia (dieta, dietas; alimento, alimentación). No hay inteligencia artificial ni consultas a internet, y cada sugerencia dice por qué sale.
-- **Historial**: cada cambio queda con su antes y después, aunque haya varios el mismo día. ¿Cuál regía un día? muestra las versiones con su hora.
+- **Línea de tiempo**: cada cambio queda con quién lo hizo, su hora, su antes y después, aunque haya varios el mismo día. Desde ahí también se abren los archivos. ¿Cuál regía un día? muestra las versiones con su hora.
 - **Permisos**: vienen del SSO. Quien solo consulta puede probar las reglas, pero no cambia nada de los demás.
 
 ## Frente al TDR N.° 210
@@ -38,4 +38,5 @@ Una regla puede usar el resultado de otra. Las **situaciones** cambian varias re
 - Cubre: parámetros, tablas de decisión, código, versión, vigencia, ámbito, sustento, dueño y los estados borrador, aprobada y publicada. Las versiones anteriores no se modifican.
 - Va más allá y hay que acordarlo con el área usuaria: fórmulas guiadas (el TDR excluye las fórmulas libres), situaciones, el lienzo y más de tres reglas de ejemplo.
 - Por confirmar: todas las cifras (gramos, días, porcentajes, plazos) son ficticias. Quien aprueba puede aprobar una regla que hizo; falta decidir si eso se permite. Las 11 normas públicas del catálogo empiezan Por revisar: alguien del área debe confirmar su número y si siguen vigentes. Las otras 10 son documentos ficticios de los ejemplos.
+- No incluye: un servidor. Los archivos y los datos se guardan solo en el navegador donde se usó.
 - No incluye: conectar los sistemas reales del PAE para que consulten las reglas.
