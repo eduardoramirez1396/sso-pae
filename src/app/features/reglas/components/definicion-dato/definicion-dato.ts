@@ -9,7 +9,8 @@ let secuencia = 0;
   selector: 'app-definicion-dato',
   imports: [Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block' },
+  // Se acomoda al ancho que le toca, no al de la pantalla: también va dentro de un ítem.
+  host: { class: '@container block' },
   templateUrl: './definicion-dato.html',
 })
 export class DefinicionDatoCampos {

@@ -1,4 +1,4 @@
-<div class="grid gap-3 sm:grid-cols-[minmax(9rem,1fr)_auto]">
+<div class="grid gap-3 @lg:grid-cols-[minmax(9rem,1fr)_auto]">
   <div>
     <label class="etiqueta requerido" [for]="uid + '-nombre'">{{ titulo() }}</label>
     <input
@@ -13,7 +13,7 @@
   </div>
   <div>
     <span class="etiqueta" [id]="uid + '-tipo'">Tipo</span>
-    <div class="flex gap-1 max-sm:flex-wrap" role="group" [attr.aria-labelledby]="uid + '-tipo'">
+    <div class="flex flex-wrap gap-1 @lg:flex-nowrap" role="group" [attr.aria-labelledby]="uid + '-tipo'">
       @for (t of TIPOS; track t.id) {
         <button
           type="button"
@@ -42,7 +42,7 @@
     </div>
   }
   @if (def().tipo === 'lista') {
-    <div class="animar-aparecer sm:col-span-2">
+    <div class="animar-aparecer @lg:col-span-2">
       <label class="etiqueta requerido" [for]="uid + '-opciones'">Opciones</label>
       <app-selector
         [idCampo]="uid + '-opciones'"
