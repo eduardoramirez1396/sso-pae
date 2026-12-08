@@ -1,3 +1,4 @@
+import { Cambio } from '@core/auditoria/evento.model';
 import { nombreTipoRegla } from '../data/tipos-regla.data';
 import { DefinicionDato } from '../models/dato.model';
 import { Formula } from '../models/formula.model';
@@ -6,11 +7,7 @@ import { BuscarDato, buscarEn, Fuente } from './contexto.util';
 import { textoCondicion, textoFormula, textoItem, textoToma } from './describir.util';
 import { fechaCorta } from './valor.util';
 
-export interface Diferencia {
-  campo: string;
-  antes: string;
-  ahora: string;
-}
+export type Diferencia = Cambio;
 
 const textoSalida = (d: DefinicionDato) => [d.nombre, d.unidad, d.opciones?.join(', ')].filter(Boolean).join(' · ');
 
@@ -78,5 +75,3 @@ export function diferencias(a: ContenidoRegla, b: ContenidoRegla, fuente: Fuente
   comparar('Sustento', a.sustento, b.sustento);
   return l;
 }
-
-export const textoDiferencia = (d: Diferencia) => `${d.campo}: ${d.antes} → ${d.ahora}`;

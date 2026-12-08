@@ -2,7 +2,7 @@ import { Intermedio, ResultadoCaso } from '../models/caso.model';
 import { Dato } from '../models/dato.model';
 import { Condicion, ContenidoRegla, Toma } from '../models/regla.model';
 import { calcular, Calculo } from './calcular.util';
-import { buscarAntes, buscarEn, codigoRegla, Fuente, NORMAL, SITUACION } from './contexto.util';
+import { buscarAntes, buscarEn, codigoRegla, Fuente, NORMAL, SITUACION, UNE } from './contexto.util';
 import { textoCondicion } from './describir.util';
 import { aNumero, limpio, textoValor } from './valor.util';
 
@@ -38,8 +38,9 @@ export function cumple(op: Condicion['op'], dato: Dato, valor: string, contra: s
   if (dato.tipo === 'fecha') return comparar(op, valor, contra);
   const v = limpio(valor);
   const valores = contra.map(limpio);
-  if (op === 'alguno') return valores.includes(v);
-  if (op === 'ninguno') return !valores.includes(v);
+  const trae = dato.origen === 'situacion' ? valor.split(UNE).map(limpio) : [v];
+  if (op === 'alguno') return trae.some((x) => valores.includes(x));
+  if (op === 'ninguno') return !trae.some((x) => valores.includes(x));
   if (op === 'contiene') return v.includes(valores[0]);
   if (op === 'empieza') return v.startsWith(valores[0]);
   return comparar(op, v, valores);
@@ -93,7 +94,7 @@ export function evaluar(c: ContenidoRegla, datos: Record<string, string>, fuente
       if (!d) return { texto: textoCondicion(x, buscar), cumple: false, trae: '' };
       const trae = valorDe(d.id).valor;
       const contra = x.otro ? x.valores.map((v) => valorDe(v).valor) : x.valores;
-      const otro = x.otro ? buscar(x.valores[0]) : undefined;
+      const otro = x.otro ? buscar(x.valores[0] ?? '') : undefined;
       const tiene = trae ? `tiene ${textoValor(d, trae)}` : 'sin dato';
       return {
         texto: textoCondicion(x, buscar),

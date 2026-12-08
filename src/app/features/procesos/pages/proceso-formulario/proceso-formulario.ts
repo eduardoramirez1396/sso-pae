@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
+import { CampoSustento } from '@features/sustentos/components/campo-sustento/campo-sustento';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
 import { Selector } from '@shared/ui/selector/selector';
@@ -17,7 +18,7 @@ const VACIO: DatosProceso = { nombre: '', descripcion: '', icono: 'capas', dueno
 // Crear y editar un proceso, siempre en su propia pantalla.
 @Component({
   selector: 'app-proceso-formulario',
-  imports: [Encabezado, Icono, RouterLink, Selector],
+  imports: [CampoSustento, Encabezado, Icono, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proceso-formulario.html',
 })

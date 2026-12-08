@@ -1,0 +1,45 @@
+<app-encabezado [titulo]="actual() ? 'Editar situación' : 'Nueva situación'" />
+<form class="mt-4 grid gap-3" novalidate (submit)="$event.preventDefault(); guardar()">
+  <section class="tarjeta tarjeta-cuerpo grid gap-4 lg:grid-cols-2">
+    <div class="lg:col-span-2">
+      <span class="etiqueta requerido" id="s-alcance">¿A qué le pasa?</span>
+      <app-opciones-tarjeta aria-labelledby="s-alcance" [opciones]="ALCANCES" [fijo]="activada()" [(valor)]="alcance" />
+      @if (activada()) {
+        <p class="ayuda">No se cambia porque ya se activó antes.</p>
+      }
+    </div>
+    <div>
+      <label class="etiqueta requerido" for="s-nombre">Nombre</label>
+      <input
+        #n
+        id="s-nombre"
+        class="campo"
+        maxlength="50"
+        autocomplete="off"
+        [placeholder]="'Por ejemplo, ' + EJEMPLOS[alcance()]"
+        [value]="nombre()"
+        [disabled]="usada()"
+        [attr.aria-invalid]="tocado() && !!error()"
+        (input)="nombre.set(n.value); tocado.set(true)" />
+      <p class="error-campo" aria-live="polite">{{ tocado() ? error() : '' }}</p>
+      @if (usada()) {
+        <p class="ayuda">El nombre no se cambia porque hay reglas que ya la usan.</p>
+      }
+    </div>
+    <div>
+      <label class="etiqueta" for="s-descripcion">Cuándo se activa</label>
+      <textarea
+        #d
+        id="s-descripcion"
+        rows="2"
+        maxlength="200"
+        class="campo !h-auto py-2"
+        [value]="descripcion()"
+        (input)="descripcion.set(d.value)"></textarea>
+    </div>
+  </section>
+  <div class="flex justify-end gap-2">
+    <a class="btn" [routerLink]="actual() ? ['/situaciones', id()] : ['/situaciones']">Cancelar</a>
+    <button type="submit" class="btn-primario" [disabled]="!!error() || !cambio()">{{ actual() ? 'Guardar' : 'Crear situación' }}</button>
+  </div>
+</form>

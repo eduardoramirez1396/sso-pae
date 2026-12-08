@@ -10,24 +10,18 @@ function json(def: DefinicionDato, v: string): string | number | boolean | null 
   return def.tipo === 'sino' ? v === 'Sí' : v;
 }
 
-// Con la unidad territorial el motor sabe si ahí hay una situación especial.
-export function pedido(datos: Dato[], valores: Record<string, string>, unidad: string): string {
-  return JSON.stringify(
-    {
-      ...(unidad ? { unidad_territorial: unidad } : {}),
-      datos: Object.fromEntries(datos.map((d) => [clave(d.nombre), json(d, valores[d.id] ?? '')])),
-    },
-    null,
-    2,
-  );
+// Con el lugar, el lote, el proveedor o el colegio, el motor sabe qué situaciones le tocan al caso.
+export function pedido(donde: Dato[], datos: Dato[], valores: Record<string, string>): string {
+  const campos = (l: Dato[]) => Object.fromEntries(l.map((d) => [clave(d.nombre), json(d, valores[d.id] ?? '')]));
+  return JSON.stringify({ ...campos(donde), datos: campos(datos) }, null, 2);
 }
 
-export function respuesta(codigo: string, version: number, salida: DefinicionDato, r: ResultadoCaso, situacion: string): string {
+export function respuesta(codigo: string, version: number, salida: DefinicionDato, r: ResultadoCaso, situaciones: string[]): string {
   return JSON.stringify(
     {
       regla: codigo,
       version,
-      ...(situacion ? { situacion } : {}),
+      ...(situaciones.length ? { situaciones } : {}),
       califica: r.califica,
       item: r.item,
       [clave(salida.nombre)]: json(salida, r.valor),

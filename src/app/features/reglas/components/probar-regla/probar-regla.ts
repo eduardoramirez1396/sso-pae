@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CatalogosService } from '@features/catalogos/services/catalogos.service';
+import { ALCANCES } from '@features/situaciones/data/alcances.data';
+import { Alcance } from '@features/situaciones/models/situacion.model';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
-import { enCurso } from '@features/situaciones/utils/situacion.util';
 import { Icono } from '@shared/ui/icono/icono';
 import { Caso, ResultadoCaso } from '../../models/caso.model';
 import { Dato } from '../../models/dato.model';
@@ -10,10 +12,13 @@ import { DatosService } from '../../services/datos.service';
 import { EditorReglaStore } from '../../services/editor-regla.store';
 import { ReglasService } from '../../services/reglas.service';
 import { pedido, respuesta } from '../../utils/consulta-api.util';
-import { datosPedidos, NORMAL, SITUACION, situacionesPrevistas } from '../../utils/contexto.util';
+import { datosPedidos, SITUACION, situacionesPrevistas, UNE } from '../../utils/contexto.util';
 import { evaluar } from '../../utils/evaluar.util';
 import { textoValor } from '../../utils/valor.util';
 import { CampoValor } from '../campo-valor/campo-valor';
+
+// De dónde es el caso: con eso el motor sabe qué situaciones le tocan.
+const idDonde = (a: Alcance) => `en:${a}`;
 
 @Component({
   selector: 'app-probar-regla',
@@ -28,6 +33,7 @@ export class ProbarRegla {
   private readonly casosService = inject(CasosService);
   private readonly reglasService = inject(ReglasService);
   private readonly situacionesService = inject(SituacionesService);
+  private readonly catalogosService = inject(CatalogosService);
 
   private readonly elegido = signal<string | null>(null);
   protected readonly conCasos = computed(() => this.editor.contenido().tipo !== 'parametro');
@@ -39,21 +45,37 @@ export class ProbarRegla {
       .map(this.datosService.dato)
       .filter((d): d is Dato => !!d),
   );
-  protected readonly situaciones = computed(() => {
-    const l = situacionesPrevistas(this.editor.contenido(), this.reglasService.fuente, [this.editor.codigo()]);
-    return l.length ? this.situacionesService.nombres().filter((s) => s === NORMAL || l.includes(s)) : [];
+  private readonly previstas = computed(() => {
+    const l = new Set(situacionesPrevistas(this.editor.contenido(), this.reglasService.fuente, [this.editor.codigo()]));
+    return this.situacionesService.lista().filter((s) => l.has(s.nombre));
   });
-  protected readonly situacion = linkedSignal<string[], string>({
-    source: this.situaciones,
-    computation: (l, antes) => (antes && l.includes(antes.value) ? antes.value : NORMAL),
+  // ¿Y si pasa…? Se prende una o varias a la vez, sin activarlas de verdad.
+  private readonly prendidas = signal<string[]>([]);
+  protected readonly situaciones = computed(() =>
+    this.previstas().map((s) => ({
+      nombre: s.nombre,
+      icono: ALCANCES.find((a) => a.id === s.alcance)!.icono,
+      prendida: this.prendidas().includes(s.nombre),
+    })),
+  );
+  protected readonly donde = computed<Dato[]>(() => {
+    const l = new Set(this.previstas().map((s) => s.alcance));
+    return ALCANCES.filter((a) => l.has(a.id)).map((a) =>
+      a.id === 'lugar'
+        ? { id: idDonde(a.id), nombre: a.dato, tipo: 'lista', opciones: this.catalogosService.territorios() }
+        : { id: idDonde(a.id), nombre: a.dato, tipo: 'texto' },
+    );
   });
+  protected readonly campos = computed(() => [...this.donde(), ...this.datos()]);
 
   protected readonly casos = computed(() =>
     this.casosService.de(this.editor.codigo()).map((caso) => {
-      const r = this.evaluar(caso, this.situacion());
+      const suyas = this.suyas(caso);
+      const pasan = [...new Set([...suyas, ...this.prendidas().filter((s) => this.previstas().some((x) => x.nombre === s))])];
+      const r = this.evaluar(caso, pasan);
       const texto = this.texto(r);
-      const normal = this.situacion() === NORMAL ? texto : this.texto(this.evaluar(caso, NORMAL));
-      return { caso, r, texto, antes: normal === texto ? '' : normal };
+      const normal = pasan.length ? this.texto(this.evaluar(caso, [])) : texto;
+      return { caso, r, texto, pasan, suyas: suyas.join(', '), antes: normal === texto ? '' : normal };
     }),
   );
   protected readonly abierto = computed(
@@ -68,14 +90,12 @@ export class ProbarRegla {
   protected readonly api = computed(() => {
     const c = this.editor.contenido();
     const caso = this.abierto()?.caso;
-    const s = this.situaciones().length ? this.situacion() : '';
-    const r = evaluar(c, { ...caso?.datos, [SITUACION]: s }, this.reglasService.fuente, [this.editor.codigo()]);
-    const activa = this.situacionesService.lista().find((x) => x.nombre === s);
-    const unidad = s ? ((activa && enCurso(activa, this.reglasService.hoy())?.ambitos[0]) ?? 'UT Piura') : '';
+    const pasan = this.abierto()?.pasan ?? [];
+    const r = this.evaluar(caso ?? { id: '', nombre: '', datos: {} }, pasan);
     return {
       ruta: `POST /api/v1/reglas/${this.editor.codigo()}/evaluar`,
-      pedido: pedido(this.datos(), caso?.datos ?? {}, unidad),
-      respuesta: respuesta(this.editor.codigo(), this.editor.version()!.n, c.salida, r, s),
+      pedido: pedido(this.donde(), this.datos(), caso?.datos ?? {}),
+      respuesta: respuesta(this.editor.codigo(), this.editor.version()!.n, c.salida, r, pasan),
     };
   });
   protected readonly valorUnico = computed(() => textoValor(this.editor.contenido().salida, this.editor.contenido().valor));
@@ -92,8 +112,19 @@ export class ProbarRegla {
     });
   }
 
-  private evaluar(caso: Caso, situacion: string): ResultadoCaso {
-    return evaluar(this.editor.contenido(), { ...caso.datos, [SITUACION]: situacion }, this.reglasService.fuente, [this.editor.codigo()]);
+  // Las que hoy están activas para el lugar, el lote, el proveedor o el colegio de este caso.
+  private suyas(caso: Caso): string[] {
+    const l = this.situacionesService.deCaso(Object.fromEntries(ALCANCES.map((a) => [a.id, caso.datos[idDonde(a.id)] ?? ''])));
+    return l.filter((s) => this.previstas().some((x) => x.nombre === s));
+  }
+
+  private evaluar(caso: Caso, pasan: string[]): ResultadoCaso {
+    const datos = { ...caso.datos, [SITUACION]: pasan.join(UNE) };
+    return evaluar(this.editor.contenido(), datos, this.reglasService.fuente, [this.editor.codigo()]);
+  }
+
+  protected prender(s: string): void {
+    this.prendidas.update((l) => (l.includes(s) ? l.filter((x) => x !== s) : [...l, s]));
   }
 
   private texto(r: ResultadoCaso): string {

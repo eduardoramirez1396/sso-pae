@@ -48,6 +48,7 @@ export const DATOS: Dato[] = [
   sino('certificado', 'Certificado de calidad'),
   numero('temperatura', 'Temperatura al llegar', '°C'),
   lista('nivel', 'Nivel educativo', 'Inicial', 'Primaria', 'Secundaria'),
+  lista('muestra', 'Resultado del laboratorio', 'Sin muestra', 'En análisis', 'Apto', 'No apto'),
   numero('estudiantes', 'Estudiantes atendidos'),
   numero('dias-atencion', 'Días de atención', 'días'),
   // Pagos

@@ -48,6 +48,10 @@
   }
 </section>
 
+@if (editor.editable() && c().tipo !== 'parametro') {
+  <app-bandeja-piezas />
+}
+
 @if (conFormulas()) {
   <app-formulas-regla />
 }
@@ -79,12 +83,17 @@
       <button
         type="button"
         class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-marca-300 font-medium text-marca-700 hover:bg-marca-50"
+        [appSuelta]="piezas.enItem"
+        (soltada)="piezas.soltarEnNuevo($event.pieza)"
         (click)="editor.agregarItem()">
         <app-icono n="mas" [tam]="16" /> Agregar ítem
       </button>
     </div>
   }
-  <section class="tarjeta-cuerpo flex flex-wrap items-center gap-3">
+  <section
+    class="tarjeta-cuerpo flex flex-wrap items-center gap-3"
+    [appSuelta]="piezas.enGeneral"
+    (soltada)="piezas.soltarEnGeneral($event.pieza)">
     <span class="text-[13px] font-semibold text-tenue">Si no cumple ninguno</span>
     @if (editor.editable()) {
       <app-toma-regla [toma]="c()" etiqueta="Valor si no cumple ninguno" vacio="No califica" />

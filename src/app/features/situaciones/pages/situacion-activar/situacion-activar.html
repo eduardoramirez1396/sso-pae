@@ -2,8 +2,38 @@
   <app-encabezado [titulo]="(termina() ? 'Terminar ' : 'Activar ') + s.nombre" />
   <form class="par mt-4" novalidate (submit)="$event.preventDefault(); confirmar()">
     <section class="tarjeta tarjeta-cuerpo grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label class="etiqueta requerido" for="a-donde">{{ def().pregunta }}</label>
+        @if (termina()) {
+          <app-selector
+            idCampo="a-donde"
+            [multiple]="true"
+            [opciones]="activas()"
+            placeholder="Elige dónde termina"
+            [(valores)]="terminan" />
+        } @else if (s.alcance === 'lugar') {
+          <app-selector
+            idCampo="a-donde"
+            [multiple]="true"
+            [opciones]="catalogosService.ambitos()"
+            [placeholder]="def().pista"
+            [invalido]="!!errorDonde()"
+            [valores]="ambitos()"
+            (valoresChange)="elegirLugares($event)" />
+        } @else {
+          <app-selector
+            idCampo="a-donde"
+            [multiple]="true"
+            [opciones]="conocidos()"
+            crear="código"
+            verboCrear="Agregar"
+            [placeholder]="def().pista"
+            [invalido]="!!errorDonde()"
+            [(valores)]="ambitos" />
+        }
+        <p class="error-campo" aria-live="polite">{{ errorDonde() }}</p>
+      </div>
       @if (termina()) {
-        <p class="sm:col-span-2">Las reglas vuelven a lo normal en {{ donde() }}. Queda guardado todo lo que se decidió mientras duró.</p>
         <div class="sm:col-span-2">
           <label class="etiqueta requerido" for="a-motivo">¿Por qué termina?</label>
           <textarea
@@ -16,16 +46,6 @@
             (input)="motivo.set(m.value)"></textarea>
         </div>
       } @else {
-        <div class="sm:col-span-2">
-          <label class="etiqueta requerido" for="a-donde">Dónde</label>
-          <app-selector
-            idCampo="a-donde"
-            [multiple]="true"
-            [opciones]="catalogosService.ambitos()"
-            placeholder="Elige las unidades territoriales"
-            [valores]="ambitos()"
-            (valoresChange)="elegirAmbitos($event)" />
-        </div>
         <div>
           <label class="etiqueta requerido" for="a-desde">Desde</label>
           <app-fecha idCampo="a-desde" [min]="hoy()" [valor]="desde()" (valorChange)="desde.set($event)" />
@@ -43,20 +63,19 @@
         </div>
         <div class="sm:col-span-2">
           <label class="etiqueta requerido" for="a-sustento">Sustento</label>
-          <textarea
-            #x
-            id="a-sustento"
-            rows="3"
-            maxlength="300"
-            class="campo !h-auto py-2"
-            placeholder="Por ejemplo, el decreto que declara la emergencia"
-            [value]="sustento()"
-            (input)="sustento.set(x.value)"></textarea>
+          <app-campo-sustento
+            idCampo="a-sustento"
+            [pista]="s.alcance === 'lugar' ? 'Por ejemplo, el decreto que declara la emergencia' : 'Por ejemplo, el acta o el informe'"
+            [tema]="s.nombre + ' ' + s.descripcion"
+            [(valor)]="sustento" />
         </div>
       }
     </section>
     <section class="tarjeta tarjeta-cuerpo">
       <h2 class="seccion-titulo">{{ termina() ? 'Vuelven a lo normal' : 'Reglas que cambian' }}</h2>
+      @if (donde()) {
+        <p class="mt-1 text-tinta-2">{{ donde() }}. En los demás casos todo sigue igual.</p>
+      }
       <ul class="mt-2 divide-y divide-linea">
         @for (r of reglas(); track r.codigo) {
           <li class="flex items-baseline gap-2 py-2">

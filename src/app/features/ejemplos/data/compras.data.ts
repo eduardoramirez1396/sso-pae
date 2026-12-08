@@ -1,6 +1,8 @@
 import { DIA, isoLocal } from '@core/tiempo/fechas.util';
 import { Ejemplo } from '../models/ejemplo.model';
+import { SITUACION } from '@features/reglas/utils/contexto.util';
 import { caso, ejemplo, formula, item, itemO, si, siOtro } from '../utils/armar.util';
+import { PROVEEDOR, PROVEEDOR_MALO } from './situaciones.data';
 
 const DUENO = 'Sede central · Unidad de Compras';
 
@@ -28,6 +30,34 @@ export function compras(ahora: number): Ejemplo[] {
     'contratos-vigentes': '1200000',
     'monto-propuesta': '650000',
   };
+
+  const disponible = formula(
+    'f-disponible',
+    'Capacidad disponible',
+    'soles',
+    2,
+    ['mas', 'capacidad-maxima'],
+    ['menos', 'contratos-vigentes'],
+    ['minimo', 0],
+  );
+  const postular = [
+    item('Fuera de plazo', 'La convocatoria ya cerró.', siOtro('presentacion', 'mayor', 'cierre')),
+    item(
+      'Supera su capacidad',
+      'El monto es mayor que su capacidad disponible.',
+      si('registro', 'alguno', 'Aprobado'),
+      siOtro('monto-propuesta', 'mayor', 'f-disponible'),
+    ),
+    item(
+      'Puede postular',
+      '',
+      si('registro', 'alguno', 'Aprobado'),
+      si('rnp', 'igual', 'Sí'),
+      si('impedimentos', 'igual', 'No'),
+      siOtro('presentacion', 'menorIgual', 'cierre'),
+      siOtro('monto-propuesta', 'menorIgual', 'f-disponible'),
+    ),
+  ];
 
   return [
     ejemplo(
@@ -95,38 +125,13 @@ export function compras(ahora: number): Ejemplo[] {
         dueno: DUENO,
       },
       [
+        { hace: 120, valor: 'No puede postular', formulas: [disponible], items: postular },
         {
-          hace: 120,
+          hace: 45,
+          cambio: 'Un proveedor suspendido no postula.',
           valor: 'No puede postular',
-          formulas: [
-            formula(
-              'f-disponible',
-              'Capacidad disponible',
-              'soles',
-              2,
-              ['mas', 'capacidad-maxima'],
-              ['menos', 'contratos-vigentes'],
-              ['minimo', 0],
-            ),
-          ],
-          items: [
-            item('Fuera de plazo', 'La convocatoria ya cerró.', siOtro('presentacion', 'mayor', 'cierre')),
-            item(
-              'Supera su capacidad',
-              'El monto es mayor que su capacidad disponible.',
-              si('registro', 'alguno', 'Aprobado'),
-              siOtro('monto-propuesta', 'mayor', 'f-disponible'),
-            ),
-            item(
-              'Puede postular',
-              '',
-              si('registro', 'alguno', 'Aprobado'),
-              si('rnp', 'igual', 'Sí'),
-              si('impedimentos', 'igual', 'No'),
-              siOtro('presentacion', 'menorIgual', 'cierre'),
-              siOtro('monto-propuesta', 'menorIgual', 'f-disponible'),
-            ),
-          ],
+          formulas: [disponible],
+          items: [item('No puede postular', 'Está suspendido.', si(SITUACION, 'alguno', PROVEEDOR)), ...postular],
         },
       ],
       [
@@ -134,6 +139,7 @@ export function compras(ahora: number): Ejemplo[] {
         caso('Muchos contratos', { ...proveedor, 'contratos-vigentes': '1700000' }),
         caso('Llegó tarde', { ...proveedor, presentacion: dia(0), cierre: dia(-2) }),
         caso('Registro observado', { ...proveedor, registro: 'Observado' }),
+        caso('Suspendido', { ...proveedor, 'en:proveedor': PROVEEDOR_MALO }),
       ],
     ),
     ejemplo(

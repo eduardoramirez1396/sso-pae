@@ -40,8 +40,14 @@ export function formula(id: string, nombre: string, unidad: string, decimales: n
 
 export const caso = (nombre: string, datos: Record<string, string>): Caso => ({ id: `k${++n}`, nombre, datos });
 
+// En horas de trabajo, y cada cosa a la suya.
+export function momento(ahora: number, dias: number): number {
+  if (dias < 1) return ahora;
+  return new Date(ahora - dias * DIA).setHours(9 + ((dias * 5) % 8), (dias * 17) % 60, 0, 0);
+}
+
 export function ejemplo(ahora: number, codigo: string, ficha: FichaEjemplo, versiones: VersionEjemplo[], casos: Caso[]): Ejemplo {
-  const hace = (quien: Omit<Marca, 't'>, dias: number): Marca => ({ ...quien, t: ahora - dias * DIA });
+  const hace = (quien: Omit<Marca, 't'>, dias: number): Marca => ({ ...quien, t: momento(ahora, dias) });
   const armar = (v: VersionEjemplo, k: number): VersionRegla => {
     const estado = v.estado ?? 'publicada';
     return {
@@ -53,6 +59,7 @@ export function ejemplo(ahora: number, codigo: string, ficha: FichaEjemplo, vers
         hasta: '',
         ambito: AMBITO_NACIONAL,
         ...ficha,
+        ...(v.tipo ? { tipo: v.tipo } : {}),
         valor: v.valor ?? '',
         ...(v.formula ? { formula: v.formula } : {}),
         formulas: v.formulas ?? [],

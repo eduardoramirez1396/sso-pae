@@ -68,15 +68,12 @@
     </div>
     <div>
       <label class="etiqueta" for="p-sustento">Sustento normativo</label>
-      <textarea
-        #sustento
-        id="p-sustento"
-        rows="2"
-        maxlength="300"
-        class="campo !h-auto py-2"
-        placeholder="Norma o documento que respalda el proceso"
-        [value]="d().sustento"
-        (input)="poner({ sustento: sustento.value })"></textarea>
+      <app-campo-sustento
+        idCampo="p-sustento"
+        pista="Norma o documento que respalda el proceso"
+        [tema]="d().nombre + ' ' + d().descripcion"
+        [valor]="d().sustento"
+        (valorChange)="poner({ sustento: $event })" />
     </div>
     <div>
       <label class="etiqueta" for="p-sistemas">Sistemas que las usan</label>

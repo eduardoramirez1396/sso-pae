@@ -21,7 +21,7 @@ import { situaciones } from './data/situaciones.data';
 import { supervision } from './data/supervision.data';
 import { eventosDe } from './utils/eventos.util';
 
-const VERSION = 2;
+const VERSION = 4;
 
 // Los procesos guardados antes no tenían estos campos.
 const SIN_FICHA = { icono: 'capas', dueno: '', sistemas: [], sustento: '' };
@@ -43,25 +43,30 @@ export class EjemplosService {
     const cambio = new Map<string, string>();
     const procesos = this.procesos(cambio);
     const datos = this.datos(cambio);
-    const previas = this.reglasService.lista().map(alDia).filter(sirve);
+    const guardadas = this.reglasService.lista().map(alDia);
+    // Los ejemplos que nadie tocó se cambian por los nuevos; los demás se quedan como están.
+    const previas = guardadas.filter(tocada);
     const casos = { ...this.casosService.todos() };
     const reglas: Regla[] = [];
     for (const e of [seguridad, compras, alimentacion, pagos, supervision].flatMap((f) => f(ahora))) {
       const proceso = cambio.get(e.regla.proceso) ?? e.regla.proceso;
-      const suyas = [...previas, ...reglas].filter((r) => r.proceso === proceso);
       const nombre = ultima(e.regla).contenido.nombre;
-      const igual = suyas.find((r) => limpio(ultima(r).contenido.nombre) === limpio(nombre));
-      const codigo = igual?.codigo ?? this.libre(proceso, e.regla.codigo, suyas);
+      const suyas = [...previas, ...reglas].filter((r) => r.proceso === proceso);
+      const mismo = (r: Regla) => r.proceso === proceso && limpio(ultima(r).contenido.nombre) === limpio(nombre);
+      const igual = suyas.find(mismo);
+      const codigo = (igual ?? guardadas.find(mismo))?.codigo ?? this.libre(proceso, e.regla.codigo, suyas);
       if (codigo !== e.regla.codigo) cambio.set(`regla:${e.regla.codigo}`, `regla:${codigo}`);
       if (igual) continue;
       reglas.push({ ...con(cambio, e.regla), codigo, proceso });
-      if (e.casos.length) casos[codigo] = con<Caso[]>(cambio, e.casos);
+      const ya = casos[codigo] ?? [];
+      casos[codigo] = [...ya, ...con<Caso[]>(cambio, e.casos).filter((c) => !ya.some((x) => x.nombre === c.nombre))];
     }
-    const nuevas = situaciones(ahora).filter((s) => !this.situacionesService.lista().some((x) => limpio(x.nombre) === limpio(s.nombre)));
+    const propias = this.situacionesService.lista().map((s) => ({ ...s, alcance: s.alcance ?? 'lugar' }));
+    const nuevas = situaciones(ahora).filter((s) => !propias.some((x) => limpio(x.nombre) === limpio(s.nombre)));
 
     this.procesosService.cargar(procesos);
     this.datosService.cargar(datos);
-    this.situacionesService.cargar([...this.situacionesService.lista(), ...nuevas]);
+    this.situacionesService.cargar([...propias, ...nuevas]);
     this.reglasService.cargar([...previas, ...reglas].sort((a, b) => a.codigo.localeCompare(b.codigo)));
     this.casosService.cargar(casos);
     const codigos = new Set(reglas.map((r) => `/reglas/${r.codigo}`));
@@ -113,9 +118,7 @@ const alDia = (r: Regla): Regla => ({
   versiones: r.versiones.map((v) => ({ ...v, contenido: { ...v.contenido, formulas: v.contenido.formulas ?? [] } })),
 });
 
-// El ejemplo anterior del comité se cambia por el nuevo solo si nadie lo tocó.
-function sirve(r: Regla): boolean {
-  if (r.codigo !== 'COM-01') return true;
+function tocada(r: Regla): boolean {
   const marcas = r.versiones.flatMap((v) => [v.creada, v.editada, v.pedida, v.devuelta, v.aprobada, v.publicada, v.descartada]);
   return !r.activa || marcas.some((m) => m && !m.sub.startsWith('ejemplo-'));
 }

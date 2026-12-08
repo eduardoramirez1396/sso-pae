@@ -2,7 +2,7 @@ import { DIA, isoLocal } from '@core/tiempo/fechas.util';
 import { idRegla, SITUACION } from '@features/reglas/utils/contexto.util';
 import { Ejemplo } from '../models/ejemplo.model';
 import { caso, ejemplo, formula, item, itemO, si, siOtro } from '../utils/armar.util';
-import { FRIAJE, NINO } from './situaciones.data';
+import { FRIAJE, LOTE, LOTE_MALO, NINO, SIN_CLASES } from './situaciones.data';
 
 const COMUN = { sistemas: ['sgi-web', 'app-campo'], dueno: 'Sede central · Unidad de Operaciones' };
 const ALIMENTO = idRegla('ALI-01');
@@ -25,6 +25,28 @@ export function alimentacion(ahora: number): Ejemplo[] {
   const cerca = { cocina: 'Sí', refrigeracion: 'Sí', traslado: '1' };
   const lejos = { cocina: 'No', refrigeracion: 'No', traslado: '14' };
   const llega = { entrega: dia(0), envase: 'Bueno', certificado: 'Sí' };
+
+  const vida = formula('f-vida', 'Días que le quedan', 'días', 0, ['mas', 'vencimiento'], ['dias', 'entrega']);
+  const recepcion = [
+    itemO('Rechazar', 'No es seguro servirlo.', si('envase', 'alguno', 'Abierto'), si('certificado', 'igual', 'No')),
+    item('Rechazar', 'Vence antes de lo permitido.', siOtro('f-vida', 'menor', VIDA_MINIMA)),
+    item('Rechazar', 'Se perdió la cadena de frío.', si(ALIMENTO, 'alguno', 'Frío'), si('temperatura', 'mayor', '5')),
+    item('Observar', 'Se recibe con acta.', si('envase', 'alguno', 'Golpeado')),
+    item('Recibir', '', si('envase', 'alguno', 'Bueno'), si('certificado', 'igual', 'Sí'), siOtro('f-vida', 'mayorIgual', VIDA_MINIMA)),
+  ];
+  const conservas = { ...lejos, ...llega, vencimiento: dia(200), temperatura: '24' };
+  const kilos = formula(
+    'f-kilos',
+    'Kilos del periodo',
+    'kilos',
+    1,
+    ['mas', 'estudiantes'],
+    ['por', 'dias-atencion'],
+    ['por', RACION],
+    ['entre', 1000],
+  );
+  const reserva = formula('f-reserva', 'Kilos con reserva', 'kilos', 1, ['mas', 'f-kilos'], ['porciento', 120]);
+  const conReserva = item('f-reserva', 'Lleva 20 % más por si se cierra el camino.', si(SITUACION, 'alguno', NINO));
 
   return [
     ejemplo(
@@ -96,31 +118,22 @@ export function alimentacion(ahora: number): Ejemplo[] {
         sustento: 'Protocolo de recepción de alimentos (dato ficticio).',
       },
       [
+        { hace: 290, valor: 'Observar', formulas: [vida], items: recepcion },
         {
-          hace: 290,
+          hace: 60,
+          cambio: 'Un lote bloqueado ya no se recibe.',
           valor: 'Observar',
-          formulas: [formula('f-vida', 'Días que le quedan', 'días', 0, ['mas', 'vencimiento'], ['dias', 'entrega'])],
-          items: [
-            itemO('Rechazar', 'No es seguro servirlo.', si('envase', 'alguno', 'Abierto'), si('certificado', 'igual', 'No')),
-            item('Rechazar', 'Vence antes de lo permitido.', siOtro('f-vida', 'menor', VIDA_MINIMA)),
-            item('Rechazar', 'Se perdió la cadena de frío.', si(ALIMENTO, 'alguno', 'Frío'), si('temperatura', 'mayor', '5')),
-            item('Observar', 'Se recibe con acta.', si('envase', 'alguno', 'Golpeado')),
-            item(
-              'Recibir',
-              '',
-              si('envase', 'alguno', 'Bueno'),
-              si('certificado', 'igual', 'Sí'),
-              siOtro('f-vida', 'mayorIgual', VIDA_MINIMA),
-            ),
-          ],
+          formulas: [vida],
+          items: [item('Rechazar', 'El lote está bloqueado por salubridad.', si(SITUACION, 'alguno', LOTE)), ...recepcion],
         },
       ],
       [
         caso('Pan del día', { ...cerca, ...llega, vencimiento: dia(1), temperatura: '22' }),
-        caso('Conservas', { ...lejos, ...llega, vencimiento: dia(200), temperatura: '24' }),
+        caso('Conservas', { ...conservas, 'en:lugar': 'UT Piura', 'en:lote': 'L-2611-01' }),
+        caso('Conservas del lote bloqueado', { ...conservas, 'en:lugar': 'UT Piura', 'en:lote': LOTE_MALO }),
         caso('Conservas por vencer', { ...lejos, ...llega, vencimiento: dia(20), temperatura: '24' }),
         caso('Yogur sin frío', { cocina: 'No', refrigeracion: 'Sí', traslado: '5', ...llega, vencimiento: dia(12), temperatura: '14' }),
-        caso('Caja golpeada', { ...lejos, ...llega, envase: 'Golpeado', vencimiento: dia(200), temperatura: '24' }),
+        caso('Caja golpeada', { ...conservas, envase: 'Golpeado' }),
       ],
     ),
     ejemplo(
@@ -158,28 +171,58 @@ export function alimentacion(ahora: number): Ejemplo[] {
         sustento: 'Tabla de raciones (dato ficticio).',
       },
       [
+        { hace: 285, formula: 'f-kilos', formulas: [kilos, reserva], items: [conReserva] },
         {
-          hace: 285,
+          hace: 55,
+          cambio: 'Si el colegio no tiene clases, no se entrega.',
           formula: 'f-kilos',
-          formulas: [
-            formula(
-              'f-kilos',
-              'Kilos del periodo',
-              'kilos',
-              1,
-              ['mas', 'estudiantes'],
-              ['por', 'dias-atencion'],
-              ['por', RACION],
-              ['entre', 1000],
-            ),
-            formula('f-reserva', 'Kilos con reserva', 'kilos', 1, ['mas', 'f-kilos'], ['porciento', 120]),
-          ],
-          items: [item('f-reserva', 'Lleva 20 % más por si se cierra el camino.', si(SITUACION, 'alguno', NINO))],
+          formulas: [kilos, reserva],
+          items: [item('0', 'No hay clases: la entrega se reprograma.', si(SITUACION, 'alguno', SIN_CLASES)), conReserva],
         },
       ],
       [
-        caso('Primaria, 180 estudiantes', { nivel: 'Primaria', estudiantes: '180', 'dias-atencion': '20' }),
+        caso('Primaria, 180 estudiantes', {
+          'en:lugar': 'UT Piura',
+          'en:colegio': 'IE 0412',
+          nivel: 'Primaria',
+          estudiantes: '180',
+          'dias-atencion': '20',
+        }),
         caso('Inicial, 45 estudiantes', { nivel: 'Inicial', estudiantes: '45', 'dias-atencion': '20' }),
+      ],
+    ),
+    ejemplo(
+      ahora,
+      'ALI-06',
+      {
+        ...COMUN,
+        nombre: 'Qué hacer con un lote entregado',
+        descripcion: 'Si el alimento que ya está en el colegio se sirve, se guarda o se retira.',
+        categoria: 'Calidad',
+        salida: { nombre: 'Destino del lote', tipo: 'lista', opciones: ['Se sirve', 'Se guarda sin servir', 'Se retira'] },
+        sustento: 'Protocolo de recepción de alimentos (dato ficticio).',
+      },
+      [
+        {
+          hace: 60,
+          valor: 'Se sirve',
+          items: [
+            item('Se retira', 'El proveedor lo recoge y lo cambia por otro lote.', si('muestra', 'alguno', 'No apto')),
+            item(
+              'Se retira',
+              'Hay estudiantes con malestar: avisar a la red de salud.',
+              si(SITUACION, 'alguno', LOTE),
+              si('afectados', 'mayorIgual', '1'),
+            ),
+            item('Se guarda sin servir', 'Espera hasta que se libere el lote.', si(SITUACION, 'alguno', LOTE)),
+          ],
+        },
+      ],
+      [
+        caso('Lote normal', { 'en:lote': 'L-2611-01', muestra: 'Sin muestra', afectados: '0' }),
+        caso('Lote bloqueado', { 'en:lote': LOTE_MALO, muestra: 'En análisis', afectados: '0' }),
+        caso('Bloqueado y con malestar', { 'en:lote': LOTE_MALO, muestra: 'En análisis', afectados: '3' }),
+        caso('No pasó el laboratorio', { 'en:lote': 'L-2611-09', muestra: 'No apto', afectados: '0' }),
       ],
     ),
   ];

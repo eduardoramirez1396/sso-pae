@@ -1,4 +1,11 @@
-<div class="item-regla tarjeta-cuerpo" [class.marcado]="marcado()">
+<div
+  class="item-regla tarjeta-cuerpo"
+  [class.marcado]="marcado()"
+  [appSuelta]="piezas.enItem"
+  (soltada)="piezas.soltarEnItem($event.pieza, item().id)"
+  [appMenu]="acciones"
+  [menuTitulo]="'Ítem ' + n()"
+  (menuElegido)="hacer($event)">
   <div class="flex items-center gap-2">
     <ng-content select="[agarre]" />
     <h3 class="text-[13.5px] font-semibold">Ítem {{ n() }}</h3>
@@ -22,6 +29,7 @@
           [union]="item().union"
           [primera]="primera"
           [unica]="item().condiciones.length === 1"
+          [reciente]="piezas.reciente() === c.id"
           [error]="editor.revision().condiciones[c.id] ?? ''"
           [corrigiendo]="corrigiendo() === c.id"
           (corrigiendoChange)="corrigiendo.set($event ? c.id : null)"

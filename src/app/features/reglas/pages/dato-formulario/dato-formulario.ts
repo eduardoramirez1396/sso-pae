@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
+import { HistorialCambios } from '@features/bitacora/components/historial-cambios/historial-cambios';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Selector } from '@shared/ui/selector/selector';
@@ -13,7 +14,7 @@ import { ReglasService } from '../../services/reglas.service';
 
 @Component({
   selector: 'app-dato-formulario',
-  imports: [DefinicionDatoCampos, Encabezado, RouterLink, Selector],
+  imports: [DefinicionDatoCampos, Encabezado, HistorialCambios, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dato-formulario.html',
 })

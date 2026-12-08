@@ -4,22 +4,22 @@
       <a class="btn" [routerLink]="['/situaciones', s.id, 'editar']"><app-icono n="lapiz" [tam]="15" /> Editar</a>
     }
     @if (activa()) {
-      @if (curso()) {
-        <a class="btn-primario" [routerLink]="['/situaciones', s.id, 'terminar']"><app-icono n="check" [tam]="16" /> Terminar</a>
-      } @else {
-        <a class="btn-primario" [routerLink]="['/situaciones', s.id, 'activar']"><app-icono n="play" [tam]="16" /> Activar</a>
+      @if (curso().length) {
+        <a class="btn" [routerLink]="['/situaciones', s.id, 'terminar']"><app-icono n="check" [tam]="16" /> Terminar</a>
+      }
+      @if (!nacional()) {
+        <a class="btn-primario" [routerLink]="['/situaciones', s.id, 'activar']"
+          ><app-icono n="play" [tam]="16" /> {{ curso().length ? 'Activar en otro' : 'Activar' }}</a
+        >
       }
     }
   </app-encabezado>
   <p class="mt-1 text-tinta-2">{{ s.descripcion }}</p>
 
-  @if (curso(); as c) {
+  @if (curso().length) {
     <div class="mt-4 flex items-center gap-3 rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sky-950">
-      <app-icono n="lluvia" [tam]="22" class="text-sky-700" />
-      <span
-        ><b>{{ c.estado === 'activa' ? 'Activa' : 'Programada' }} en {{ c.donde }}</b
-        ><small class="block text-[13px]">{{ c.cuando }}. {{ c.a.sustento }}</small></span
-      >
+      <app-icono [n]="def().icono" [tam]="22" class="text-sky-700" />
+      <b>{{ dondeAhora() }}</b>
     </div>
   }
 
@@ -38,15 +38,13 @@
             </div>
             @for (i of r.items; track i.id) {
               <p class="mt-1 flex items-baseline gap-2 text-[13.5px]">
-                <span class="min-w-0 flex-1 text-tinta-2">{{ i.si ? 'Si ' + i.si : 'En todos los casos' }}</span>
-                <span class="i-info !whitespace-normal">{{ r.salida }}: {{ i.toma }}</span>
+                <span class="min-w-0 flex-1 text-tinta-2">{{ i.si ? 'Si ' + i.si : i.todos }}</span>
+                <span class="i-info !whitespace-normal">{{ r.salida }}: {{ i.toma || 'por completar' }}</span>
               </p>
             }
           </li>
         } @empty {
-          <li class="px-4 py-6 text-tenue">
-            Ninguna regla la prevé todavía. En la regla, agrega un ítem con la condición Situación es {{ s.nombre }}.
-          </li>
+          <li class="px-4 py-3 text-tenue">Ninguna regla la prevé todavía.</li>
         }
         @if (tambien().length) {
           <li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
@@ -56,27 +54,40 @@
             }
           </li>
         }
+        @if (edita()) {
+          <li class="px-4 py-3">
+            <app-selector
+              etiqueta="Prever en otra regla"
+              placeholder="¿Qué otra regla debe cambiar?"
+              [opciones]="otras()"
+              valor=""
+              (valorChange)="prever($event)" />
+          </li>
+        }
       </ul>
     </section>
     <section class="tarjeta">
-      <h2 class="seccion-titulo px-4 pt-4 pb-2">Historial</h2>
+      <h2 class="seccion-titulo px-4 pt-4 pb-2">Cuándo pasó</h2>
       <ol class="divide-y divide-linea">
-        @for (h of historial(); track h.id) {
+        @for (h of veces(); track h.id) {
           <li class="px-4 py-3">
             <p class="flex items-center gap-2">
-              <b class="flex-1">{{ h.donde }}</b><span [class]="'i-' + h.estado.tono">{{ h.estado.t }}</span>
+              <b class="flex-1">{{ h.donde }}</b>
+              @if (h.enCurso && activa()) {
+                <a class="enlace text-[13px]" [routerLink]="['/situaciones', s.id, 'terminar']" [queryParams]="{ de: h.id }">Terminar</a>
+              }
+              <span [class]="'i-' + h.estado.tono">{{ h.estado.t }}</span>
             </p>
-            <p class="mt-1 text-[13px] text-tinta-2">{{ h.cuando }}</p>
-            <p class="mt-1 text-[13px]">{{ h.sustento }}</p>
-            <p class="mt-2 text-[12.5px] text-tenue">{{ h.quien }}</p>
+            <p class="mt-1 text-[13px] text-tinta-2">{{ h.cuando }}. {{ h.sustento }}</p>
             @if (h.fin) {
-              <p class="text-[12.5px] text-tenue">{{ h.fin }}</p>
+              <p class="mt-0.5 text-[13px] text-tinta-2">{{ h.fin }}</p>
             }
           </li>
         } @empty {
-          <li class="px-4 py-6 text-tenue">Nunca se activó.</li>
+          <li class="px-4 py-3 text-tenue">Nunca se activó.</li>
         }
       </ol>
     </section>
   </div>
+  <app-historial-cambios class="mt-3" [urls]="['/situaciones/' + s.id]" />
 }

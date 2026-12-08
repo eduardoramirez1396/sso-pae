@@ -13,6 +13,8 @@ export interface Fuente {
 
 export const SITUACION = 'situacion';
 export const NORMAL = 'Normal';
+// Pueden pasar varias a la vez: un lote bloqueado en un lugar con lluvias.
+export const UNE = ' + ';
 
 const PREFIJO = 'regla:';
 export const idRegla = (codigo: string) => PREFIJO + codigo;

@@ -33,6 +33,8 @@ export class CatalogosService {
       .map((u) => ({ valor: u.nombre, etiqueta: u.nombre, grupo: u.grupo })),
   ]);
 
+  readonly territorios = computed(() => this.copia.valor().unidades.flatMap((u) => (u.territorial ? [u.nombre] : [])));
+
   nombreSistema = (id: string): string => this.copia.valor().sistemas.find((s) => s.id === id)?.nombre ?? id;
 
   async cargar(): Promise<void> {

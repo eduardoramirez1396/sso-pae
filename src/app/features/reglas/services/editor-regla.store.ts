@@ -151,8 +151,10 @@ export class EditorReglaStore {
     else this.cambiar(t);
   }
 
-  agregarItem(): void {
-    this.items([...this.contenido().items, itemNuevo()]);
+  agregarItem(en = this.contenido().items.length): void {
+    const l = [...this.contenido().items];
+    l.splice(en, 0, itemNuevo());
+    this.items(l);
   }
 
   cambiarItem(id: string, c: Partial<ItemRegla>): void {

@@ -1,0 +1,42 @@
+<h2 class="seccion-titulo px-4 pt-4 pb-2">{{ titulo() }}</h2>
+@for (d of dias(); track d.dia) {
+  <section class="border-t border-linea">
+    <h3 class="bg-slate-50 px-4 py-1.5 text-[12.5px] font-semibold text-tinta-2">{{ d.t }}</h3>
+    <ol class="divide-y divide-linea">
+      @for (e of d.eventos; track e.id) {
+        <li class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 px-4 py-3">
+          <time class="num pt-0.5 text-[13px] text-tenue">{{ e.hora }}</time>
+          <div class="min-w-0">
+            <p>
+              <b class="font-medium">{{ e.actor }}</b>
+              <span class="mx-1.5" [class]="'i-' + e.hizo.tono">{{ e.hizo.t }}</span>
+              <span class="text-tinta-2">{{ e.detalle }}</span>
+              @if (conNombre()) {
+                <a class="enlace ml-1.5 text-[13.5px]" [routerLink]="e.url">{{ e.objeto }}</a>
+              }
+            </p>
+            @if (e.cambios.length) {
+              <dl class="mt-1.5 grid gap-1.5 text-[13.5px]">
+                @for (c of e.cambios; track $index) {
+                  <div class="grid gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                    <dt class="text-tenue">{{ c.campo }}</dt>
+                    <dd>
+                      <span class="text-red-800 line-through decoration-red-300">{{ c.antes }}</span>
+                      <span class="mx-1.5 text-tenue" aria-label="ahora">→</span>
+                      <span class="font-medium text-emerald-800">{{ c.ahora }}</span>
+                    </dd>
+                  </div>
+                }
+              </dl>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+} @empty {
+  <p class="border-t border-linea px-4 py-5 text-tenue">Todavía no hay cambios.</p>
+}
+@if (faltan()) {
+  <button type="button" class="enlace w-full border-t border-linea px-4 py-3 text-center" (click)="mas()">Ver {{ faltan() }} más</button>
+}

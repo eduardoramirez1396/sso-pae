@@ -10,7 +10,11 @@
   </div>
   <ul class="mt-2 divide-y divide-linea">
     @for (x of formulas(); track x.f.id) {
-      <li class="py-2.5 first:pt-1 last:pb-0" [attr.data-f]="x.f.id">
+      <li
+        class="py-2.5 first:pt-1 last:pb-0"
+        [attr.data-f]="x.f.id"
+        [appSuelta]="piezas.enFormula(x.f.id)"
+        (soltada)="piezas.soltarEnFormula($event.pieza, x.f.id)">
         @if (editor.editable() && editor.formulaAbierta() === x.f.id) {
           <app-editor-formula class="animar-aparecer" [formula]="x.f" (listo)="editor.formulaAbierta.set(null)" />
         } @else {

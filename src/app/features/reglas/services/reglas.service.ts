@@ -1,7 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from '@core/almacenamiento/almacen';
 import { BitacoraService } from '@core/auditoria/bitacora.service';
-import { AccionEvento } from '@core/auditoria/evento.model';
+import { AccionEvento, Cambio } from '@core/auditoria/evento.model';
 import { isoLocal } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
@@ -11,8 +11,9 @@ import { ProcesosService } from '@features/procesos/services/procesos.service';
 import { exigirMotivo } from '@shared/utils/motivo.util';
 import { textoCatalogo } from '@shared/utils/texto.util';
 import { ContenidoRegla, EstadoVersion, Marca, Regla, VersionRegla } from '../models/regla.model';
-import { dependeDe, Fuente, reglasUsadas, SITUACION, usados } from '../utils/contexto.util';
-import { Diferencia, diferencias, textoDiferencia } from '../utils/diferencias.util';
+import { conSituacion, conUso, sinUso } from '../utils/conectar.util';
+import { buscarEn, dependeDe, Fuente, idRegla, reglasUsadas, SITUACION, usados } from '../utils/contexto.util';
+import { Diferencia, diferencias } from '../utils/diferencias.util';
 import { revisar, Revision, textoFaltan } from '../utils/revisar.util';
 import { limpio } from '../utils/valor.util';
 import { formulaNueva, itemNuevo } from '../utils/item.util';
@@ -181,14 +182,14 @@ export class ReglasService {
     if (error) throw new Error(error);
     const nuevo = { ...contenido, nombre: textoCatalogo(contenido.nombre), descripcion: textoCatalogo(contenido.descripcion) };
     if (dependeDe(nuevo, codigo, this.fuente)) throw new Error('Las reglas se llaman en círculo. Quita una de las dos.');
-    const l = this.diferencias(v.contenido, nuevo).map(textoDiferencia);
-    if (cambio !== v.cambio) l.push(`Qué cambia: ${cambio}`);
+    const l = this.diferencias(v.contenido, nuevo);
+    if (cambio !== v.cambio) l.push({ campo: 'Qué cambia', antes: v.cambio || 'vacío', ahora: cambio || 'vacío' });
     this.mutar(codigo, v.n, (x) => {
       x.contenido = nuevo;
       x.cambio = cambio;
       x.editada = this.marca();
     });
-    this.registrar('cambiar', r, `Versión ${v.n}. ${l.join('. ') || 'Sin cambios'}.`);
+    this.registrar('cambiar', r, `Versión ${v.n}.`, l);
   }
 
   pedirAprobacion(codigo: string): void {
@@ -272,6 +273,71 @@ export class ReglasService {
     this.registrar('crear', r, `Creó la versión ${n} a partir de la ${v.n}.`);
   }
 
+  // Por qué esta regla no se puede tocar ahora. Vacío: se puede.
+  errorTocar(a: string): string {
+    const r = this.regla(a);
+    if (!r?.activa) return 'Está desactivada.';
+    const v = ultima(r);
+    if (v.estado === 'aprobada') return `${a} ya está aprobada. Publícala o devuélvela primero.`;
+    return v.estado === 'borrador' && v.pedida ? `${a} está por aprobarse. Primero retira el pedido.` : '';
+  }
+
+  errorConectar(de: string, a: string): string {
+    if (de === a) return 'Una regla no se usa a sí misma.';
+    const r = this.regla(a);
+    if (r && reglasUsadas(ultima(r).contenido).includes(de)) return `${a} ya usa ${de}.`;
+    if (this.regla(de) && dependeDe(ultima(this.regla(de)!).contenido, a, this.fuente))
+      return `${de} ya depende de ${a}: se llamarían en círculo.`;
+    return this.errorTocar(a);
+  }
+
+  // La regla a empieza a usar el resultado de la regla de.
+  conectar(de: string, a: string): void {
+    const error = this.errorConectar(de, a);
+    if (error) throw new Error(error);
+    const d = buscarEn([], this.fuente)(idRegla(de));
+    if (!d) throw new Error('Esa regla no existe.');
+    this.retocar(a, `Ahora usa ${d.nombre}.`, (c) => conUso(c, d, buscarEn(c.formulas, this.fuente)));
+  }
+
+  desconectar(de: string, a: string): void {
+    this.retocar(a, `Ya no usa ${this.nombre(this.existente(de))}.`, (c) => sinUso(c, idRegla(de)));
+  }
+
+  renombrar(codigo: string, nombre: string): void {
+    const error = this.errorNombre(nombre, this.existente(codigo).proceso, codigo);
+    if (error) throw new Error(error);
+    this.retocar(codigo, 'Se cambió el nombre.', (c) => ({ ...c, nombre }));
+  }
+
+  duplicar(codigo: string): Regla {
+    const r = this.existente(codigo);
+    const { items: _i, formulas: _f, formula: _g, valor: _v, ...ficha } = ultima(r).contenido;
+    const base = `Copia de ${ficha.nombre}`.slice(0, 76);
+    let nombre = base;
+    for (let n = 2; this.errorNombre(nombre, r.proceso); n++) nombre = `${base} ${n}`;
+    return this.crear(r.proceso, { ...ficha, nombre, desde: '', hasta: '', copiaDe: codigo });
+  }
+
+  // Deja un ítem al inicio para decir qué pasa en esa situación.
+  prever(situacion: string, a: string): void {
+    const c = ultima(this.existente(a)).contenido;
+    if (c.tipo === 'tabla' && c.items.some((i) => i.condiciones.some((x) => x.dato === SITUACION && x.valores.includes(situacion))))
+      throw new Error(`${a} ya prevé ${situacion}.`);
+    this.retocar(a, `Se prevé ${situacion}.`, (x) => conSituacion(x, this.datosService.situacion(), situacion));
+  }
+
+  // Si ya está publicada, el cambio va en una versión nueva: la anterior sigue rigiendo.
+  private retocar(codigo: string, cambio: string, fn: (c: ContenidoRegla) => ContenidoRegla): void {
+    this.sesionService.exigir('REG/REG/MOD');
+    const error = this.errorTocar(codigo);
+    if (error) throw new Error(error);
+    if (ultima(this.existente(codigo)).estado === 'publicada') this.nuevaVersion(codigo);
+    const v = ultima(this.existente(codigo));
+    const motivo = v.n === 1 || v.cambio.includes(cambio) ? v.cambio : [v.cambio, cambio].filter(Boolean).join(' ');
+    this.guardar(codigo, fn(structuredClone(v.contenido)), motivo, (v.editada ?? v.creada).t);
+  }
+
   descartar(codigo: string, motivo: string): void {
     const m = exigirMotivo(motivo);
     const { r, v } = this.version(codigo, 'REG/REG/MOD', 'borrador');
@@ -327,13 +393,14 @@ export class ReglasService {
     this.almacen.mutar((l) => fn(l.find((x) => x.codigo === codigo)!.versiones.find((x) => x.n === n)!));
   }
 
-  private registrar(accion: AccionEvento, r: Regla, detalle: string): void {
+  private registrar(accion: AccionEvento, r: Regla, detalle: string, cambios?: Cambio[]): void {
     const actual = this.regla(r.codigo) ?? r;
     this.bitacoraService.registrar({
       accion,
       objeto: `${r.codigo} ${ultima(actual).contenido.nombre}`,
       url: `/reglas/${r.codigo}`,
       detalle,
+      ...(cambios?.length ? { cambios } : {}),
     });
   }
 }

@@ -1,7 +1,8 @@
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
-import { fechaCorta } from '@features/reglas/utils/valor.util';
+import { fechaCorta, limpio } from '@features/reglas/utils/valor.util';
 import { Tono } from '@shared/models/tono.model';
-import { Activacion, Situacion } from '../models/situacion.model';
+import { alcanceDe } from '../data/alcances.data';
+import { Activacion, Alcance, Situacion } from '../models/situacion.model';
 
 export type EstadoActivacion = 'activa' | 'programada' | 'terminada';
 
@@ -10,11 +11,13 @@ export function estadoActivacion(a: Activacion, hoy: string): EstadoActivacion {
   return a.desde > hoy ? 'programada' : 'activa';
 }
 
-// La que rige o la que está por empezar.
-export const enCurso = (s: Situacion, hoy: string): Activacion | undefined =>
-  s.activaciones.find((a) => estadoActivacion(a, hoy) !== 'terminada');
+// Las que rigen y las que están por empezar.
+export const enCurso = (s: Situacion, hoy: string): Activacion[] => s.activaciones.filter((a) => estadoActivacion(a, hoy) !== 'terminada');
 
-export const estaActiva = (s: Situacion, hoy: string) => s.activaciones.some((a) => estadoActivacion(a, hoy) === 'activa');
+export const activasDe = (s: Situacion, hoy: string): Activacion[] => s.activaciones.filter((a) => estadoActivacion(a, hoy) === 'activa');
+
+export const cubre = (alcance: Alcance, ambitos: string[], donde: string): boolean =>
+  (alcance === 'lugar' && ambitos.includes(AMBITO_NACIONAL)) || (!!donde && ambitos.some((x) => limpio(x) === limpio(donde)));
 
 export const ESTADOS: Record<EstadoActivacion, { t: string; tono: Tono }> = {
   activa: { t: 'Activa', tono: 'aviso' },
@@ -22,7 +25,19 @@ export const ESTADOS: Record<EstadoActivacion, { t: string; tono: Tono }> = {
   terminada: { t: 'Terminó', tono: 'neutra' },
 };
 
-export const textoAmbitos = (a: Activacion) => (a.ambitos.includes(AMBITO_NACIONAL) ? 'todo el país' : a.ambitos.join(', '));
+const MUCHOS = 4;
+
+// En UT Piura; en los lotes L-1, L-2; con el proveedor P-1.
+export function textoDonde(alcance: Alcance, ambitos: string[]): string {
+  if (alcance === 'lugar' && ambitos.includes(AMBITO_NACIONAL)) return 'en todo el país';
+  const def = alcanceDe(alcance);
+  const resto = ambitos.length - MUCHOS;
+  return (ambitos.length > 1 ? def.varios : def.uno) + ambitos.slice(0, MUCHOS).join(', ') + (resto > 0 ? ` y ${resto} más` : '');
+}
+
+export const dondeActivas = (s: Situacion, l: Activacion[]): string => textoDonde(s.alcance, [...new Set(l.flatMap((a) => a.ambitos))]);
+
+export const conMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function textoPeriodo(a: Activacion): string {
   const fin = a.terminada ? new Date(a.terminada.t).toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';

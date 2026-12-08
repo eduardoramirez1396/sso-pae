@@ -74,3 +74,13 @@
 .escalonar > *:nth-child(n + 7) {
   animation-delay: 330ms;
 }
+@keyframes aparecer-suave {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { Icono } from '@shared/ui/icono/icono';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
@@ -33,6 +44,8 @@ export class CondicionRegla {
   readonly primera = input(false);
   readonly error = input('');
   readonly unica = input(false);
+  // Se acaba de soltar aquí: se sigue por su valor.
+  readonly reciente = input(false);
   readonly corrigiendo = model(false);
   readonly cambio = output<Partial<Condicion>>();
   readonly alternar = output<void>();
@@ -59,6 +72,15 @@ export class CondicionRegla {
   protected readonly creaOpciones = computed(() => !this.dato()?.origen);
   // No se marca en rojo lo que todavía se está llenando por primera vez.
   protected readonly mostrarError = computed(() => !!this.error() && this.condicion().valores.some((v) => !!v));
+
+  constructor() {
+    const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterNextRender(() => {
+      if (!this.reciente()) return;
+      el.classList.add('animar-aparecer');
+      el.querySelector<HTMLElement>('[data-valor] input:not([readonly]), [data-valor] button')?.focus({ preventScroll: true });
+    });
+  }
 
   protected elegirDato(id: string): void {
     const d = this.editor.buscar()(id);

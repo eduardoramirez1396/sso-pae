@@ -12,6 +12,8 @@ export function fecha(ms: number | undefined): string {
   return new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(ms);
 }
 
+export const hora = (ms: number) => new Intl.DateTimeFormat('es-PE', { timeStyle: 'short', hourCycle: 'h23' }).format(ms);
+
 export function duracion(ms: number): string {
   if (ms <= 0) return '0 s';
   const s = Math.floor(ms / 1000);

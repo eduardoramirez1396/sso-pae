@@ -8,6 +8,7 @@ import { Icono } from '@shared/ui/icono/icono';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
 import { AccionesRegla } from '../../components/acciones-regla/acciones-regla';
 import { Comparacion } from '../../components/comparacion/comparacion';
+import { ConsejosRegla } from '../../components/consejos-regla/consejos-regla';
 import { EditorRegla } from '../../components/editor-regla/editor-regla';
 import { FichaRegla } from '../../components/ficha-regla/ficha-regla';
 import { ProbarRegla } from '../../components/probar-regla/probar-regla';
@@ -26,7 +27,7 @@ const PESTANAS = [
 
 @Component({
   selector: 'app-regla-detalle',
-  imports: [AccionesRegla, Comparacion, EditorRegla, Encabezado, FichaRegla, Icono, ProbarRegla, RouterLink, VersionesRegla],
+  imports: [AccionesRegla, Comparacion, ConsejosRegla, EditorRegla, Encabezado, FichaRegla, Icono, ProbarRegla, RouterLink, VersionesRegla],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './regla-detalle.html',
   providers: [EditorReglaStore],

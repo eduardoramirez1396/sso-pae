@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from '@core/almacenamiento/almacen';
 import { BitacoraService } from '@core/auditoria/bitacora.service';
+import { cambiosDe } from '@core/auditoria/cambios.util';
 import { uuid } from '@core/cripto/aleatorio.util';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
@@ -60,15 +61,15 @@ export class DatosService {
     // Si una regla ya lo usa, solo se le agregan opciones: las versiones publicadas no cambian de sentido.
     if (usado && (nuevo.nombre !== antes.nombre || nuevo.tipo !== antes.tipo || nuevo.unidad !== antes.unidad || perdidas.length))
       throw new Error('Una regla ya lo usa. Solo puedes agregar opciones.');
-    const texto = (x: Dato) => [x.nombre, nombreTipo(x.tipo).toLowerCase(), x.unidad, x.opciones?.join(', ')].filter(Boolean).join(' · ');
-    if (texto(antes) === texto(nuevo)) return;
+    const cambios = cambiosDe([
+      ['Nombre', antes.nombre, nuevo.nombre],
+      ['Tipo', nombreTipo(antes.tipo), nombreTipo(nuevo.tipo)],
+      ['Se mide en', antes.unidad ?? '', nuevo.unidad ?? ''],
+      ['Opciones', antes.opciones?.join(', ') ?? '', nuevo.opciones?.join(', ') ?? ''],
+    ]);
+    if (!cambios.length) return;
     this.almacen.fijar(this.almacen.valor().map((x) => (x.id === id ? nuevo : x)));
-    this.bitacoraService.registrar({
-      accion: 'cambiar',
-      objeto: nuevo.nombre,
-      url: `/datos/${id}`,
-      detalle: `Dato: ${texto(antes)} → ${texto(nuevo)}.`,
-    });
+    this.bitacoraService.registrar({ accion: 'cambiar', objeto: nuevo.nombre, url: `/datos/${id}`, detalle: '', cambios });
   }
 
   agregarOpcion(id: string, opcion: string): string {

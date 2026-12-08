@@ -22,6 +22,10 @@
   @for (p of procesos(); track p.codigo) {
     <a
       [routerLink]="['/procesos', p.codigo]"
+      [appMenu]="menu"
+      [menuDe]="p.activo"
+      [menuTitulo]="p.nombre"
+      (menuElegido)="hacer($event, p.codigo)"
       class="tarjeta tarjeta-cuerpo group flex flex-col hover:border-marca-300"
       [class.tarjeta-apagada]="!p.activo">
       <span class="flex items-center gap-3">
@@ -70,7 +74,13 @@
   <ul class="tarjeta mt-2 divide-y divide-linea">
     @for (r of reglas(); track r.codigo) {
       <li>
-        <a [routerLink]="['/reglas', r.codigo]" class="flex items-center gap-3 px-4 py-3 hover:bg-marca-50/50">
+        <a
+          [routerLink]="['/reglas', r.codigo]"
+          [appMenu]="menuRegla"
+          [menuDe]="r.codigo"
+          [menuTitulo]="r.codigo + ' ' + r.nombre"
+          (menuElegido)="accionesService.hacer($event, r.codigo)"
+          class="flex items-center gap-3 px-4 py-3 hover:bg-marca-50/50">
           <span class="min-w-0 flex-1"
             ><b class="block truncate font-medium">{{ r.nombre }}</b
             ><small class="block truncate text-tenue">{{ r.codigo }} · {{ r.proceso }}</small></span

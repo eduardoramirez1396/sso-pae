@@ -94,15 +94,12 @@
     </div>
     <div class="sm:col-span-2">
       <label class="etiqueta" for="r-sustento">Sustento normativo</label>
-      <textarea
-        #sustento
-        id="r-sustento"
-        rows="2"
-        class="campo !h-auto py-2"
-        maxlength="300"
-        placeholder="Norma o documento que la respalda"
-        [value]="ficha().sustento"
-        (input)="poner({ sustento: sustento.value })"></textarea>
+      <app-campo-sustento
+        idCampo="r-sustento"
+        [tema]="tema()"
+        [proceso]="proceso()"
+        [valor]="ficha().sustento"
+        (valorChange)="poner({ sustento: $event })" />
     </div>
   </section>
 
@@ -118,22 +115,12 @@
         [valor]="copiaDe()"
         (valorChange)="copiar($event)" />
     </div>
-    <div class="grid gap-2 sm:grid-cols-3" role="group" aria-labelledby="r-tipo">
-      @for (t of TIPOS; track t.id) {
-        <button
-          type="button"
-          class="flex items-start gap-3 rounded-xl border p-3.5 text-left"
-          [class]="tipo() === t.id ? 'border-marca-500 bg-marca-50 ring-2 ring-marca-100' : 'border-linea bg-white hover:border-marca-300'"
-          [attr.aria-pressed]="tipo() === t.id"
-          (click)="elegirTipo(t.id)">
-          <app-icono [n]="t.icono" [tam]="22" [class]="tipo() === t.id ? 'text-marca-700' : 'text-tenue'" />
-          <span class="min-w-0"
-            ><b class="block text-[14px]">{{ t.t }}</b
-            ><span class="mt-0.5 block text-[12.5px] text-tenue">{{ t.ejemplo }}</span></span
-          >
-        </button>
-      }
-    </div>
+    <app-opciones-tarjeta
+      aria-labelledby="r-tipo"
+      columnas="sm:!grid-cols-3"
+      [opciones]="TIPOS"
+      [valor]="tipo()"
+      (valorChange)="elegirTipo($event)" />
     <div>
       <app-definicion-dato titulo="Qué devuelve" [ejemplo]="'Por ejemplo, ' + EJEMPLOS[tipo()]" [(def)]="salida" />
       <p class="error-campo" aria-live="polite">{{ errorCalculo() }}</p>

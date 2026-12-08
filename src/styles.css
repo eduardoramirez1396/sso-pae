@@ -6,6 +6,7 @@
 @import './styles/navegacion.css';
 @import './styles/superficies.css';
 @import './styles/movimiento.css';
+@import './styles/jalar.css';
 @import './styles/carga.css';
 @import './styles/escena/escena.css';
 @import './styles/escena/personajes.css';
@@ -15,7 +16,6 @@
 @import './styles/disposicion.css';
 @import './styles/marco.css';
 @import './styles/asistente.css';
-@import './styles/sugerencias.css';
 @import './styles/linea-tiempo.css';
 @import './styles/accesibilidad.css';
 

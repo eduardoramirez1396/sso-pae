@@ -1,0 +1,138 @@
+/* Jalar y soltar: la pieza que va con el puntero y los lugares donde cae. */
+.pieza-fantasma {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  border: 1px solid var(--color-marca-500);
+  border-radius: 999px;
+  background: #fff;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-marca-800);
+  box-shadow: 0 10px 26px -10px rgb(0 60 30 / 0.45);
+}
+body.jalando,
+body.jalando * {
+  cursor: grabbing !important;
+}
+.pieza-jalada {
+  opacity: 0.45;
+}
+.suelta-lista {
+  outline: 2px dashed var(--color-marca-300);
+  outline-offset: -2px;
+  transition:
+    outline-color 200ms,
+    background-color 200ms;
+}
+.suelta-encima {
+  outline: 2px solid var(--color-marca-500);
+  background-color: color-mix(in srgb, var(--color-marca-50) 85%, #fff);
+}
+
+.lienzo {
+  background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+.lienzo .linea {
+  fill: none;
+  stroke: #94a3b8;
+  stroke-width: 1.8;
+  transition:
+    stroke 300ms,
+    opacity 300ms;
+}
+.lienzo .linea.pendiente {
+  stroke: #d97706;
+  stroke-dasharray: 6 5;
+}
+.lienzo .linea.viva {
+  stroke: var(--color-marca-600);
+  stroke-width: 2.4;
+}
+/* Por la línea corre el resultado de una regla hacia la otra. */
+.lienzo .corre {
+  fill: none;
+  stroke: var(--color-marca-500);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 22;
+  animation: correr 1.6s linear infinite;
+}
+@keyframes correr {
+  to {
+    stroke-dashoffset: -23;
+  }
+}
+.lienzo .jalada {
+  fill: none;
+  stroke: var(--color-marca-600);
+  stroke-width: 2.6;
+  stroke-dasharray: 7 6;
+  animation: correr 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lienzo .corre,
+  .lienzo .jalada {
+    animation: none;
+  }
+}
+.lienzo .jalada.mala {
+  stroke: #b91c1c;
+}
+.lienzo .llegada {
+  fill: #94a3b8;
+}
+.lienzo .llegada.pendiente {
+  fill: #d97706;
+}
+.lienzo .llegada.viva {
+  fill: var(--color-marca-600);
+}
+
+/* La línea es fina: para tocarla hay una franja más ancha que no se ve. */
+.lienzo .toque {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+@layer components {
+  .pieza {
+    @apply flex items-center gap-2 rounded-lg border border-linea bg-white px-2.5 py-2 text-left text-[13px] leading-tight transition-colors hover:border-marca-400 hover:bg-marca-50 disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .pieza.elegida {
+    @apply border-sky-500 bg-sky-50 font-medium;
+  }
+  /* De aquí se jala la línea. La zona que responde es más grande que el dibujo. */
+  .punto-salida {
+    @apply absolute top-1/2 right-0 grid size-9 translate-x-1/2 -translate-y-1/2 cursor-crosshair touch-none place-items-center rounded-full;
+  }
+  .punto-salida::before {
+    content: '';
+    @apply size-3.5 rounded-full border-2 border-white bg-marca-500 transition-transform duration-300;
+    box-shadow: 0 0 0 1.5px var(--color-marca-500);
+  }
+  .punto-salida:hover::before,
+  .punto-salida:focus-visible::before {
+    @apply scale-150;
+  }
+  .nudo {
+    @apply absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-slate-300 bg-white text-slate-500 transition-colors hover:border-marca-500 hover:text-marca-700;
+  }
+  .nudo.viva {
+    @apply border-marca-500 text-marca-700;
+  }
+  .nudo.pendiente {
+    @apply border-amber-500 bg-amber-50 text-amber-700;
+  }
+}

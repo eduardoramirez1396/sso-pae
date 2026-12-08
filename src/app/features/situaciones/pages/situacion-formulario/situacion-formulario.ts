@@ -3,53 +3,24 @@ import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
+import { OpcionesTarjeta } from '@shared/ui/opciones-tarjeta/opciones-tarjeta';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
+import { ALCANCES } from '../../data/alcances.data';
+import { Alcance } from '../../models/situacion.model';
 import { SituacionesService } from '../../services/situaciones.service';
+
+const EJEMPLOS: Record<Alcance, string> = {
+  lugar: 'Fenómeno de El Niño',
+  lote: 'Lote bloqueado',
+  proveedor: 'Proveedor suspendido',
+  colegio: 'Suspensión de clases',
+};
 
 @Component({
   selector: 'app-situacion-formulario',
-  imports: [Encabezado, RouterLink],
+  imports: [Encabezado, OpcionesTarjeta, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-encabezado [titulo]="actual() ? 'Editar situación' : 'Nueva situación'" />
-    <form class="mt-4 grid gap-3" novalidate (submit)="$event.preventDefault(); guardar()">
-      <section class="tarjeta tarjeta-cuerpo grid gap-4 lg:grid-cols-2">
-        <div>
-          <label class="etiqueta requerido" for="s-nombre">Nombre</label>
-          <input
-            #n
-            id="s-nombre"
-            class="campo"
-            maxlength="50"
-            autocomplete="off"
-            placeholder="Por ejemplo, Fenómeno de El Niño"
-            [value]="nombre()"
-            [disabled]="usada()"
-            [attr.aria-invalid]="tocado() && !!error()"
-            (input)="nombre.set(n.value); tocado.set(true)" />
-          <p class="error-campo" aria-live="polite">{{ tocado() ? error() : '' }}</p>
-          @if (usada()) {
-            <p class="ayuda">El nombre no se cambia porque hay reglas que ya la usan.</p>
-          }
-        </div>
-        <div>
-          <label class="etiqueta" for="s-descripcion">Cuándo se activa</label>
-          <textarea
-            #d
-            id="s-descripcion"
-            rows="3"
-            maxlength="200"
-            class="campo !h-auto py-2"
-            [value]="descripcion()"
-            (input)="descripcion.set(d.value)"></textarea>
-        </div>
-      </section>
-      <div class="flex justify-end gap-2">
-        <a class="btn" [routerLink]="actual() ? ['/situaciones', id()] : ['/situaciones']">Cancelar</a>
-        <button type="submit" class="btn-primario" [disabled]="!!error()">{{ actual() ? 'Guardar' : 'Crear situación' }}</button>
-      </div>
-    </form>
-  `,
+  templateUrl: './situacion-formulario.html',
 })
 export class SituacionFormulario {
   private readonly situacionesService = inject(SituacionesService);
@@ -59,9 +30,17 @@ export class SituacionFormulario {
 
   readonly id = input('');
 
+  protected readonly ALCANCES = ALCANCES;
+  protected readonly EJEMPLOS = EJEMPLOS;
   protected readonly actual = computed(() => this.situacionesService.situacion(this.id()));
   protected readonly nombre = linkedSignal(() => this.actual()?.nombre ?? '');
   protected readonly descripcion = linkedSignal(() => this.actual()?.descripcion ?? '');
+  protected readonly alcance = linkedSignal<Alcance>(() => this.actual()?.alcance ?? 'lugar');
+  protected readonly activada = computed(() => !!this.actual()?.activaciones.length);
+  protected readonly cambio = computed(() => {
+    const s = this.actual();
+    return !s || s.nombre !== this.nombre().trim() || s.descripcion !== this.descripcion().trim() || s.alcance !== this.alcance();
+  });
   protected readonly tocado = signal(false);
   protected readonly usada = computed(() => !!this.actual() && this.reglasService.nombranSituacion(this.actual()!.nombre));
   protected readonly error = computed(() => this.situacionesService.errorNombre(this.nombre(), this.id()));
@@ -82,7 +61,7 @@ export class SituacionFormulario {
   protected guardar(): void {
     this.tocado.set(true);
     if (this.error()) return;
-    const d = { nombre: this.nombre(), descripcion: this.descripcion() };
+    const d = { nombre: this.nombre(), descripcion: this.descripcion(), alcance: this.alcance() };
     try {
       const s = this.actual();
       if (s) this.situacionesService.cambiar(s.id, d, this.usada());

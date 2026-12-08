@@ -23,7 +23,10 @@ import { Icono } from '../icono/icono';
         @if (m.titulo) {
           <p class="truncate px-2.5 pt-1 pb-1.5 text-[12px] font-semibold text-tenue">{{ m.titulo }}</p>
         }
-        @for (it of m.items; track it.id) {
+        @for (it of m.items; track it.id; let primero = $first) {
+          @if (it.separa && !primero) {
+            <hr class="mx-1 my-1 border-linea" />
+          }
           <button
             type="button"
             role="menuitem"
@@ -52,7 +55,7 @@ export class MenuContextual {
     const m = this.interfazService.menu();
     if (!m) return { x: 0, y: 0 };
     const ancho = 256;
-    const alto = 48 + m.items.length * 40;
+    const alto = 48 + m.items.length * 40 + m.items.filter((i) => i.separa).length * 9;
     const x = Math.max(8, Math.min(m.x - (m.x > window.innerWidth - ancho ? ancho : 0), window.innerWidth - ancho - 8));
     const y = Math.max(8, Math.min(m.y, window.innerHeight - alto - 8));
     return { x, y };

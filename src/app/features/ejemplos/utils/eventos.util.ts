@@ -1,7 +1,7 @@
 import { Evento } from '@core/auditoria/evento.model';
 import { Marca, Regla } from '@features/reglas/models/regla.model';
 import { Situacion } from '@features/situaciones/models/situacion.model';
-import { textoAmbitos } from '@features/situaciones/utils/situacion.util';
+import { textoDonde } from '@features/situaciones/utils/situacion.util';
 
 type Anotar = (m: Marca | undefined, accion: Evento['accion'], detalle: string) => void;
 
@@ -25,8 +25,8 @@ export function eventosDe(reglas: Regla[], situaciones: Situacion[]): Evento[] {
   for (const s of situaciones)
     for (const a of s.activaciones) {
       const anotar = anotador(l, a.id, s.nombre, `/situaciones/${s.id}`);
-      anotar(a.activada, 'activar', `Activó la situación en ${textoAmbitos(a)}. Sustento: ${a.sustento}`);
-      anotar(a.terminada, 'desactivar', `Terminó la situación en ${textoAmbitos(a)}. Motivo: ${a.terminada?.motivo}.`);
+      anotar(a.activada, 'activar', `Activó la situación ${textoDonde(s.alcance, a.ambitos)}. Sustento: ${a.sustento}`);
+      anotar(a.terminada, 'desactivar', `Terminó la situación ${textoDonde(s.alcance, a.ambitos)}. Motivo: ${a.terminada?.motivo}.`);
     }
   return l;
 }

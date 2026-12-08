@@ -1,0 +1,41 @@
+<div class="flex flex-wrap items-center gap-x-1 gap-y-2">
+  @for (g of piezas.grupos(); track g.id) {
+    <button
+      type="button"
+      class="rounded-lg px-2.5 py-1.5 text-[13px] whitespace-nowrap"
+      [class]="grupo()?.id === g.id && !texto() ? 'bg-marca-50 font-semibold text-marca-700' : 'text-tinta-2 hover:bg-slate-50'"
+      [attr.aria-pressed]="grupo()?.id === g.id && !texto()"
+      (click)="elegir(g.id)">
+      {{ g.t }}
+    </button>
+  }
+  <label class="relative ml-auto min-w-32 flex-1 sm:max-w-44">
+    <app-icono n="buscar" [tam]="14" class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-tenue" />
+    <input
+      #caja
+      class="campo !h-9 !pl-8 !text-[13px]"
+      aria-label="Buscar una pieza"
+      placeholder="Buscar"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="texto.set(caja.value)" />
+  </label>
+</div>
+<div class="mt-2 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+  @for (p of visibles(); track p.tipo + p.id) {
+    <button type="button" class="pieza !gap-1.5 !px-2 !py-1.5" [appPieza]="p" (click)="piezas.tocar(p)">
+      <app-icono [n]="p.icono" [tam]="14" [class]="COLORES[p.tipo]" /> <span class="max-w-52 truncate">{{ p.t }}</span>
+    </button>
+  }
+  @if (faltan(); as n) {
+    <button type="button" class="enlace px-2 text-[13px]" (click)="todas.set(true)">{{ n }} más</button>
+  }
+  @if (texto().trim().length > 1 && !visibles().length) {
+    <button type="button" class="pieza !px-2 !py-1.5 !text-marca-700" (click)="creando.set(texto().trim())">
+      <app-icono n="mas" [tam]="14" /> Crear el dato {{ texto().trim() }}
+    </button>
+  }
+</div>
+@if (creando(); as n) {
+  <app-nuevo-dato class="mt-2" [nombre]="n" (listo)="creado($event)" (cancelar)="creando.set('')" />
+}

@@ -1,20 +1,23 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from '@core/almacenamiento/almacen';
 import { BitacoraService } from '@core/auditoria/bitacora.service';
-import { AccionEvento } from '@core/auditoria/evento.model';
+import { cambiosDe } from '@core/auditoria/cambios.util';
+import { AccionEvento, Cambio } from '@core/auditoria/evento.model';
 import { uuid } from '@core/cripto/aleatorio.util';
 import { isoLocal } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { Marca } from '@features/reglas/models/regla.model';
-import { NORMAL } from '@features/reglas/utils/contexto.util';
+import { NORMAL, UNE } from '@features/reglas/utils/contexto.util';
 import { limpio } from '@features/reglas/utils/valor.util';
 import { exigirMotivo } from '@shared/utils/motivo.util';
 import { textoCatalogo } from '@shared/utils/texto.util';
-import { Activacion, Situacion } from '../models/situacion.model';
-import { enCurso, estaActiva, textoAmbitos, textoPeriodo } from '../utils/situacion.util';
+import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
+import { alcanceDe } from '../data/alcances.data';
+import { Activacion, Alcance, Situacion } from '../models/situacion.model';
+import { activasDe, cubre, dondeActivas, enCurso, textoPeriodo } from '../utils/situacion.util';
 
-export type DatosSituacion = Pick<Situacion, 'nombre' | 'descripcion'>;
+export type DatosSituacion = Pick<Situacion, 'nombre' | 'descripcion' | 'alcance'>;
 export type DatosActivacion = Pick<Activacion, 'ambitos' | 'desde' | 'hasta' | 'sustento'>;
 
 // Al activar una situación no se toca ninguna regla: empiezan a contar los ítems que ya la tenían prevista.
@@ -27,25 +30,51 @@ export class SituacionesService {
 
   readonly hoy = computed(() => isoLocal(this.relojService.ahoraSig()));
   readonly lista = computed(() => [...this.almacen.valor()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')));
-  readonly activas = computed(() => this.lista().filter((s) => estaActiva(s, this.hoy())));
+  readonly activas = computed(() => this.lista().filter((s) => activasDe(s, this.hoy()).length));
   readonly nombres = computed(() => [NORMAL, ...this.lista().map((s) => s.nombre)]);
 
   situacion = (id: string): Situacion | undefined => this.lista().find((s) => s.id === id);
 
+  // Las que hoy le tocan a un caso, por su lugar, su lote, su proveedor o su colegio.
+  deCaso(donde: Partial<Record<Alcance, string>>): string[] {
+    return this.activas()
+      .filter((s) => activasDe(s, this.hoy()).some((a) => cubre(s.alcance, a.ambitos, donde[s.alcance] ?? '')))
+      .map((s) => s.nombre);
+  }
+
+  // Códigos que ya se escribieron alguna vez, para no volver a teclearlos.
+  conocidos(alcance: Alcance): string[] {
+    return [
+      ...new Set(
+        this.lista()
+          .filter((s) => s.alcance === alcance)
+          .flatMap((s) => s.activaciones.flatMap((a) => a.ambitos)),
+      ),
+    ].sort();
+  }
+
   errorNombre(nombre: string, propia = ''): string {
     const n = limpio(nombre);
     if (n.length < 4) return 'Escribe al menos 4 letras.';
+    if (nombre.includes(UNE.trim())) return `No uses el signo ${UNE.trim()}.`;
     if (n === limpio(NORMAL)) return 'Normal es cuando no pasa nada especial.';
     const otra = this.lista().find((s) => s.id !== propia && limpio(s.nombre) === n);
     return otra ? `La situación ${otra.nombre} ya existe.` : '';
   }
 
-  errorActivacion(d: DatosActivacion): string {
-    if (!d.ambitos.length) return 'Elige dónde.';
+  errorAmbitos(s: Situacion, ambitos: string[]): string {
+    const ya = enCurso(s, this.hoy()).flatMap((a) => a.ambitos);
+    if (s.alcance === 'lugar' && ya.includes(AMBITO_NACIONAL)) return 'Ya está en todo el país.';
+    const repetido = ambitos.find((x) => cubre(s.alcance, ya, x));
+    return repetido ? `${repetido} ya está en esta situación.` : '';
+  }
+
+  errorActivacion(s: Situacion, d: DatosActivacion): string {
+    if (!d.ambitos.length) return `Falta: ${alcanceDe(s.alcance).pregunta.toLowerCase()}.`;
     if (!d.desde) return 'Elige desde cuándo.';
     if (d.desde < this.hoy()) return 'No puede empezar antes de hoy.';
     if (d.hasta && d.hasta < d.desde) return 'Debe terminar después de empezar.';
-    return d.sustento.trim().length < 5 ? 'Escribe el sustento.' : '';
+    return this.errorAmbitos(s, d.ambitos) || (d.sustento.trim().length < 5 ? 'Escribe el sustento.' : '');
   }
 
   crear(d: DatosSituacion): Situacion {
@@ -61,40 +90,42 @@ export class SituacionesService {
     const antes = this.existente(id);
     const nuevo = this.revisados(d, id);
     if (usada && nuevo.nombre !== antes.nombre) throw new Error('Hay reglas que la usan con ese nombre.');
-    const cambios = [
-      ...(antes.nombre === nuevo.nombre ? [] : [`Nombre: ${antes.nombre} → ${nuevo.nombre}`]),
-      ...(antes.descripcion === nuevo.descripcion
-        ? []
-        : [`Descripción: ${antes.descripcion || 'vacío'} → ${nuevo.descripcion || 'vacío'}`]),
-    ];
+    if (antes.activaciones.length && nuevo.alcance !== antes.alcance) throw new Error('Ya se activó antes: no se cambia a qué afecta.');
+    const cambios = cambiosDe([
+      ['Nombre', antes.nombre, nuevo.nombre],
+      ['Cuándo se activa', antes.descripcion, nuevo.descripcion],
+      ['Afecta a', alcanceDe(antes.alcance).t, alcanceDe(nuevo.alcance).t],
+    ]);
     if (!cambios.length) return;
     this.mutar(id, (s) => Object.assign(s, nuevo));
-    this.registrar('cambiar', { ...antes, ...nuevo }, `${cambios.join('. ')}.`);
+    this.registrar('cambiar', { ...antes, ...nuevo }, '', cambios);
   }
 
+  // Cada lugar o lote lleva su propia activación: así se termina en uno sin tocar los demás.
   activar(id: string, d: DatosActivacion, reglas: number): void {
     this.sesionService.exigir('REG/REG/PUB');
     const s = this.existente(id);
-    if (enCurso(s, this.hoy())) throw new Error('Ya está activa. Primero termínala.');
-    const error = this.errorActivacion(d);
+    const error = this.errorActivacion(s, d);
     if (error) throw new Error(error);
-    const a: Activacion = { id: uuid(), ...d, sustento: d.sustento.trim(), activada: this.marca() };
-    this.mutar(id, (x) => x.activaciones.unshift(a));
+    const comun = { desde: d.desde, hasta: d.hasta, sustento: d.sustento.trim(), activada: this.marca() };
+    const l = d.ambitos.map((x): Activacion => ({ id: uuid(), ambitos: [textoCatalogo(x)], ...comun }));
+    this.mutar(id, (x) => x.activaciones.unshift(...l));
     this.registrar(
       'activar',
       s,
-      `Activó la situación en ${textoAmbitos(a)}. ${textoPeriodo(a)}. Cambia ${reglas} ${reglas === 1 ? 'regla' : 'reglas'}. Sustento: ${a.sustento}.`,
+      `Activó la situación ${dondeActivas(s, l)}. ${textoPeriodo(l[0])}. Cambia ${reglas} ${reglas === 1 ? 'regla' : 'reglas'}. Sustento: ${comun.sustento}.`,
     );
   }
 
-  terminar(id: string, motivo: string): void {
+  terminar(id: string, cuales: string[], motivo: string): void {
     this.sesionService.exigir('REG/REG/PUB');
     const m = exigirMotivo(motivo);
     const s = this.existente(id);
-    const a = enCurso(s, this.hoy());
-    if (!a) throw new Error('La situación ya terminó.');
-    this.mutar(id, (x) => (x.activaciones.find((y) => y.id === a.id)!.terminada = { ...this.marca(), motivo: m }));
-    this.registrar('desactivar', s, `Terminó la situación en ${textoAmbitos(a)}. Las reglas vuelven a lo normal. Motivo: ${m}.`);
+    const l = enCurso(s, this.hoy()).filter((a) => cuales.includes(a.id));
+    if (!l.length) throw new Error('La situación ya terminó ahí.');
+    const fin = { ...this.marca(), motivo: m };
+    this.mutar(id, (x) => x.activaciones.filter((a) => cuales.includes(a.id)).forEach((a) => (a.terminada = fin)));
+    this.registrar('desactivar', s, `Terminó la situación ${dondeActivas(s, l)}. Las reglas vuelven a lo normal. Motivo: ${m}.`);
   }
 
   cargar(l: Situacion[]): void {
@@ -110,7 +141,7 @@ export class SituacionesService {
   private revisados(d: DatosSituacion, propia = ''): DatosSituacion {
     const error = this.errorNombre(d.nombre, propia);
     if (error) throw new Error(error);
-    return { nombre: textoCatalogo(d.nombre), descripcion: textoCatalogo(d.descripcion) };
+    return { nombre: textoCatalogo(d.nombre), descripcion: textoCatalogo(d.descripcion), alcance: d.alcance };
   }
 
   private marca(): Marca {
@@ -122,7 +153,7 @@ export class SituacionesService {
     this.almacen.mutar((l) => fn(l.find((x) => x.id === id)!));
   }
 
-  private registrar(accion: AccionEvento, s: Situacion, detalle: string): void {
-    this.bitacoraService.registrar({ accion, objeto: s.nombre, url: `/situaciones/${s.id}`, detalle });
+  private registrar(accion: AccionEvento, s: Situacion, detalle: string, cambios?: Cambio[]): void {
+    this.bitacoraService.registrar({ accion, objeto: s.nombre, url: `/situaciones/${s.id}`, detalle, ...(cambios ? { cambios } : {}) });
   }
 }

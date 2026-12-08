@@ -4,9 +4,11 @@ import { InterfazService } from '@core/interfaz/interfaz.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
 import { ProcesosService } from '@features/procesos/services/procesos.service';
+import { CampoSustento } from '@features/sustentos/components/campo-sustento/campo-sustento';
 import { CampoFecha } from '@shared/ui/campo-fecha/campo-fecha';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
+import { OpcionesTarjeta } from '@shared/ui/opciones-tarjeta/opciones-tarjeta';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
@@ -24,7 +26,7 @@ const EJEMPLOS: Record<TipoRegla, string> = { tabla: 'Tipo de alimento', formula
 
 @Component({
   selector: 'app-regla-nueva',
-  imports: [CampoFecha, DefinicionDatoCampos, Encabezado, Icono, RouterLink, Selector],
+  imports: [CampoFecha, CampoSustento, DefinicionDatoCampos, Encabezado, Icono, OpcionesTarjeta, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './regla-nueva.html',
 })
@@ -58,6 +60,9 @@ export class ReglaNueva {
   protected readonly salida = signal<DefinicionDato>({ nombre: '', tipo: 'lista', opciones: [] });
   protected readonly copiaDe = signal('');
 
+  protected readonly tema = computed(() =>
+    [this.procesosService.proceso(this.proceso())?.nombre, this.ficha().nombre, this.ficha().descripcion, this.ficha().categoria].join(' '),
+  );
   protected readonly categorias = computed<OpcionSelector[]>(() =>
     this.reglasService.categorias(this.proceso()).map((x) => ({ valor: x, etiqueta: x })),
   );

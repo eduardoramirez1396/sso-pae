@@ -3,7 +3,7 @@ import { ItemRegla } from '@features/reglas/models/regla.model';
 import { idRegla, SITUACION } from '@features/reglas/utils/contexto.util';
 import { Ejemplo } from '../models/ejemplo.model';
 import { caso, ejemplo, formula, item, si } from '../utils/armar.util';
-import { NINO } from './situaciones.data';
+import { LOTE, LOTE_MALO, NINO } from './situaciones.data';
 
 const COMUN = {
   categoria: 'Valorización',
@@ -38,6 +38,17 @@ export function pagos(ahora: number): Ejemplo[] {
     union: 'o',
     condiciones: [...justificado.condiciones, si(SITUACION, 'alguno', NINO)],
   };
+
+  const porPagar = formula(
+    'f-pagar',
+    'Monto por pagar',
+    'soles',
+    2,
+    ['mas', VALOR],
+    ['menos', PENALIDAD],
+    ['menos', 'deducciones'],
+    ['minimo', 0],
+  );
 
   const valor = { estudiantes: '180', 'dias-atencion': '20', 'precio-racion': '3.5' };
   const aTiempo = { ...valor, 'plazo-entrega': '30', programada: dia(-10), entrega: dia(-10), justificado: 'No' };
@@ -110,24 +121,21 @@ export function pagos(ahora: number): Ejemplo[] {
         salida: { nombre: 'Monto por pagar', tipo: 'numero', unidad: 'soles' },
       },
       [
+        { hace: 450, formula: 'f-pagar', formulas: [porPagar] },
         {
-          hace: 450,
+          hace: 58,
+          tipo: 'tabla',
+          cambio: 'No se paga un lote bloqueado.',
           formula: 'f-pagar',
-          formulas: [
-            formula(
-              'f-pagar',
-              'Monto por pagar',
-              'soles',
-              2,
-              ['mas', VALOR],
-              ['menos', PENALIDAD],
-              ['menos', 'deducciones'],
-              ['minimo', 0],
-            ),
-          ],
+          formulas: [porPagar],
+          items: [item('0', 'El pago espera hasta que se libere el lote.', si(SITUACION, 'alguno', LOTE))],
         },
       ],
-      [caso('A tiempo', { ...aTiempo, deducciones: '0' }), caso('Cuatro días tarde', { ...tarde, deducciones: '150' })],
+      [
+        caso('A tiempo', { ...aTiempo, deducciones: '0' }),
+        caso('Cuatro días tarde', { ...tarde, deducciones: '150' }),
+        caso('Del lote bloqueado', { ...aTiempo, deducciones: '0', 'en:lote': LOTE_MALO }),
+      ],
     ),
   ];
 }

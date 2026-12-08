@@ -1,7 +1,8 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Almacen } from '@core/almacenamiento/almacen';
 import { BitacoraService } from '@core/auditoria/bitacora.service';
-import { AccionEvento } from '@core/auditoria/evento.model';
+import { cambiosDe } from '@core/auditoria/cambios.util';
+import { AccionEvento, Cambio } from '@core/auditoria/evento.model';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { exigirMotivo } from '@shared/utils/motivo.util';
@@ -42,19 +43,17 @@ export class ProcesosService {
     if (!antes) throw new Error('Ese proceso no existe.');
     const nuevo = this.revisados(d, codigo);
     const sistemas = (p: DatosProceso) => p.sistemas.map(this.catalogosService.nombreSistema).join(', ');
-    const cambios = [
+    const cambios = cambiosDe([
       ['Nombre', antes.nombre, nuevo.nombre],
       ['Descripción', antes.descripcion, nuevo.descripcion],
       ['Ícono', antes.icono, nuevo.icono],
       ['Unidad responsable', antes.dueno, nuevo.dueno],
       ['Sistemas', sistemas(antes), sistemas(nuevo)],
       ['Sustento', antes.sustento, nuevo.sustento],
-    ]
-      .filter(([, a, b]) => a !== b)
-      .map(([campo, a, b]) => `${campo}: ${a || 'vacío'} → ${b || 'vacío'}`);
+    ]);
     if (!cambios.length) return;
     this.mutar(codigo, (p) => Object.assign(p, nuevo));
-    this.registrar('cambiar', { ...antes, ...nuevo }, cambios.join('. ') + '.');
+    this.registrar('cambiar', { ...antes, ...nuevo }, '', cambios);
   }
 
   cambiarEstado(codigo: string, activo: boolean, motivo: string, reglasActivas: number): void {
@@ -105,7 +104,7 @@ export class ProcesosService {
     });
   }
 
-  private registrar(accion: AccionEvento, p: Proceso, detalle: string): void {
-    this.bitacoraService.registrar({ accion, objeto: p.nombre, url: `/procesos/${p.codigo}`, detalle });
+  private registrar(accion: AccionEvento, p: Proceso, detalle: string, cambios?: Cambio[]): void {
+    this.bitacoraService.registrar({ accion, objeto: p.nombre, url: `/procesos/${p.codigo}`, detalle, ...(cambios ? { cambios } : {}) });
   }
 }

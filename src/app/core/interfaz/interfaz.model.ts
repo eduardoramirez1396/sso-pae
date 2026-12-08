@@ -14,4 +14,6 @@ export interface ItemMenu {
   tono?: 'peligro' | 'normal';
   deshabilitado?: boolean;
   ayuda?: string;
+  // Una raya antes, para separar grupos.
+  separa?: boolean;
 }

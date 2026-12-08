@@ -1,17 +1,25 @@
 import { DIA, isoLocal } from '@core/tiempo/fechas.util';
 import { Situacion } from '@features/situaciones/models/situacion.model';
-import { APROBADOR } from '../utils/armar.util';
+import { APROBADOR, momento } from '../utils/armar.util';
 
 export const NINO = 'Fenómeno de El Niño';
 export const FRIAJE = 'Friaje';
 export const SANITARIA = 'Emergencia sanitaria';
+export const LOTE = 'Lote bloqueado';
+export const PROVEEDOR = 'Proveedor suspendido';
+export const SIN_CLASES = 'Suspensión de clases';
+
+// Códigos ficticios, para ver en los casos qué pasa cuando les toca.
+export const LOTE_MALO = 'L-2611-04';
+export const PROVEEDOR_MALO = 'PROV-0147';
 
 export function situaciones(ahora: number): Situacion[] {
-  const hace = (d: number) => ({ ...APROBADOR, t: ahora - d * DIA });
+  const hace = (d: number) => ({ ...APROBADOR, t: momento(ahora, d) });
   return [
     {
       id: 'el-nino',
       nombre: NINO,
+      alcance: 'lugar',
       descripcion: 'Lluvias y huaicos que cierran caminos y retrasan las entregas.',
       activaciones: [
         {
@@ -28,6 +36,7 @@ export function situaciones(ahora: number): Situacion[] {
     {
       id: 'friaje',
       nombre: FRIAJE,
+      alcance: 'lugar',
       descripcion: 'Bajas temperaturas en zonas altas.',
       activaciones: [
         {
@@ -40,6 +49,60 @@ export function situaciones(ahora: number): Situacion[] {
         },
       ],
     },
-    { id: 'emergencia-sanitaria', nombre: SANITARIA, descripcion: 'Brotes o cuarentenas que cambian la atención.', activaciones: [] },
+    {
+      id: 'emergencia-sanitaria',
+      nombre: SANITARIA,
+      alcance: 'lugar',
+      descripcion: 'Brotes o cuarentenas que cambian la atención.',
+      activaciones: [],
+    },
+    {
+      id: 'lote-bloqueado',
+      nombre: LOTE,
+      alcance: 'lote',
+      descripcion: 'No pasó la inspección o hay una alerta de salubridad: no se recibe, no se sirve y no se paga.',
+      activaciones: [
+        {
+          id: 'lote-2',
+          ambitos: [LOTE_MALO],
+          desde: isoLocal(ahora - 2 * DIA),
+          hasta: '',
+          sustento: 'Acta de inspección del almacén (dato ficticio).',
+          activada: hace(2),
+        },
+        {
+          id: 'lote-1',
+          ambitos: ['L-2610-17'],
+          desde: isoLocal(ahora - 40 * DIA),
+          hasta: '',
+          sustento: 'Muestra enviada al laboratorio (dato ficticio).',
+          activada: hace(40),
+          terminada: { ...hace(34), motivo: 'El laboratorio lo dio por apto' },
+        },
+      ],
+    },
+    {
+      id: 'proveedor-suspendido',
+      nombre: PROVEEDOR,
+      alcance: 'proveedor',
+      descripcion: 'Tiene una sanción o perdió una autorización.',
+      activaciones: [
+        {
+          id: 'proveedor-1',
+          ambitos: [PROVEEDOR_MALO],
+          desde: isoLocal(ahora - 12 * DIA),
+          hasta: isoLocal(ahora + 48 * DIA),
+          sustento: 'Resolución de sanción (dato ficticio).',
+          activada: hace(12),
+        },
+      ],
+    },
+    {
+      id: 'sin-clases',
+      nombre: SIN_CLASES,
+      alcance: 'colegio',
+      descripcion: 'El colegio no atiende por unos días y la entrega se reprograma.',
+      activaciones: [],
+    },
   ];
 }

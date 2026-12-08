@@ -89,15 +89,13 @@
       </div>
       <div class="sm:col-span-2">
         <label class="etiqueta requerido" for="f-sustento">Sustento normativo</label>
-        <textarea
-          #sustento
-          id="f-sustento"
-          rows="2"
-          class="campo !h-auto py-2"
-          maxlength="300"
-          placeholder="Norma o documento que la respalda"
-          [value]="c().sustento"
-          (input)="editor.cambiar({ sustento: sustento.value })"></textarea>
+        <app-campo-sustento
+          idCampo="f-sustento"
+          [tema]="tema()"
+          [proceso]="editor.regla()!.proceso"
+          [regla]="editor.codigo()"
+          [valor]="c().sustento"
+          (valorChange)="editor.cambiar({ sustento: $event })" />
       </div>
       @if (editor.version()!.n > 1) {
         <div class="sm:col-span-2">

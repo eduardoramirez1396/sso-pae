@@ -21,22 +21,22 @@
     }
   </div>
 
-  @if (hayMapa()) {
-    <div class="mt-4 inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Cómo verlas">
-      @for (v of VISTAS; track v.id) {
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px]"
-          [class]="vista() === v.id ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
-          [attr.aria-pressed]="vista() === v.id"
-          (click)="vista.set(v.id)">
-          <app-icono [n]="v.icono" [tam]="15" /> {{ v.t }}
-        </button>
-      }
-    </div>
-  }
-  @if (hayMapa() && vista() === 'mapa') {
-    <app-mapa-reglas class="mt-3" [reglas]="todas()" />
+  <div class="mt-4 inline-flex max-w-full overflow-x-auto rounded-xl bg-slate-100 p-1" role="group" aria-label="Qué ver">
+    @for (v of VISTAS; track v.id) {
+      <button
+        type="button"
+        class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px]"
+        [class]="vista() === v.id ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
+        [attr.aria-pressed]="vista() === v.id"
+        (click)="mirar(v.id)">
+        <app-icono [n]="v.icono" [tam]="15" /> {{ v.t }}
+      </button>
+    }
+  </div>
+  @if (vista() === 'conexiones') {
+    <app-lienzo-reglas class="mt-3" [proceso]="p.codigo" />
+  } @else if (vista() === 'historial') {
+    <app-historial-cambios class="mt-3" titulo="El proceso y sus reglas" [conNombre]="true" [urls]="urls()" />
   } @else {
     <app-tabla
       class="mt-3 block"
@@ -46,6 +46,8 @@
       buscador="Buscar una regla"
       [exportar]="'Reglas de ' + p.nombre"
       [vacio]="activas() ? 'No hay reglas con ese filtro.' : 'Este proceso todavía no tiene reglas.'"
+      [acciones]="menu"
+      (accion)="accionesService.hacer($event.id, $event.fila.codigo)"
       (abrir)="abrir($event)">
       <ng-container ngProjectAs="[filtros]">
         <app-selector

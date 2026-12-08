@@ -19,16 +19,19 @@
       <p class="border-t border-linea px-4 py-3.5 text-tenue">Elige los datos de la regla para probarla.</p>
     } @else {
       @if (situaciones().length) {
-        <div class="flex flex-wrap items-center gap-1.5 border-t border-linea bg-sky-50/60 px-4 py-2.5" role="group" aria-label="Situación">
-          <app-icono n="lluvia" [tam]="17" class="mr-0.5 text-sky-700" />
-          @for (s of situaciones(); track s) {
+        <div
+          class="flex flex-wrap items-center gap-1.5 border-t border-linea bg-sky-50/60 px-4 py-2.5"
+          role="group"
+          aria-label="¿Y si pasa…?">
+          <span class="mr-0.5 text-[13px] font-medium text-sky-900">¿Y si pasa…?</span>
+          @for (s of situaciones(); track s.nombre) {
             <button
               type="button"
               class="chip-filtro"
-              [class.activo]="situacion() === s"
-              [attr.aria-pressed]="situacion() === s"
-              (click)="situacion.set(s)">
-              {{ s }}
+              [class.activo]="s.prendida"
+              [attr.aria-pressed]="s.prendida"
+              (click)="prender(s.nombre)">
+              <app-icono [n]="s.icono" [tam]="15" /> {{ s.nombre }}
             </button>
           }
         </div>
@@ -42,7 +45,12 @@
               class="flex w-full items-center gap-2.5 px-4 py-3 text-left hover:bg-slate-50"
               [attr.aria-expanded]="esAbierto"
               (click)="abrir(x.caso.id)">
-              <b class="min-w-0 flex-1 truncate font-medium">{{ x.caso.nombre }}</b>
+              <span class="min-w-0 flex-1"
+                ><b class="block truncate font-medium">{{ x.caso.nombre }}</b>
+                @if (x.suyas) {
+                  <small class="block truncate text-[12px] text-sky-800">{{ x.suyas }}</small>
+                }
+              </span>
               @if (x.antes) {
                 <span class="text-[12px] text-tenue line-through">{{ x.antes }}</span>
               }
@@ -75,7 +83,7 @@
                       </button>
                     </div>
                   </div>
-                  @for (d of datos(); track d.id) {
+                  @for (d of campos(); track d.id) {
                     <div class="min-w-0">
                       <span class="etiqueta truncate">{{ d.nombre }}</span>
                       <app-campo-valor

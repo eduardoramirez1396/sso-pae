@@ -69,9 +69,9 @@
       <ul class="divide-y divide-linea">
         @for (x of situaciones(); track x.id) {
           <li class="flex items-center gap-3 px-4 py-2.5">
-            <app-icono n="lluvia" [tam]="18" class="text-sky-700" />
+            <app-icono [n]="x.icono" [tam]="18" class="text-sky-700" />
             <span class="min-w-0 flex-1"
-              ><a class="enlace" [routerLink]="['/situaciones', x.s.id]">{{ x.s.nombre }}</a> en {{ x.donde }}
+              ><a class="enlace" [routerLink]="['/situaciones', x.s.id]">{{ x.s.nombre }}</a> {{ x.donde }}
               <small class="block text-tenue">{{ x.cuando }}</small></span
             >
           </li>
@@ -80,3 +80,5 @@
     }
   </section>
 </div>
+
+<app-historial-cambios titulo="Todos los cambios" [urls]="['/reglas/' + editor.codigo()]" />

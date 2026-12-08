@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { fechaHora } from '@core/tiempo/fechas.util';
+import { HistorialCambios } from '@features/bitacora/components/historial-cambios/historial-cambios';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
-import { textoAmbitos, textoPeriodo } from '@features/situaciones/utils/situacion.util';
+import { alcanceDe } from '@features/situaciones/data/alcances.data';
+import { textoDonde, textoPeriodo } from '@features/situaciones/utils/situacion.util';
 import { CampoFecha } from '@shared/ui/campo-fecha/campo-fecha';
 import { Icono } from '@shared/ui/icono/icono';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
@@ -17,7 +19,7 @@ import { Comparacion } from '../comparacion/comparacion';
 
 @Component({
   selector: 'app-versiones-regla',
-  imports: [CampoFecha, Comparacion, Icono, RouterLink, Selector],
+  imports: [CampoFecha, Comparacion, HistorialCambios, Icono, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'grid gap-3' },
   templateUrl: './versiones-regla.html',
@@ -79,7 +81,15 @@ export class VersionesRegla {
     return this.situacionesService
       .lista()
       .filter((s) => l.has(s.nombre))
-      .flatMap((s) => s.activaciones.map((a) => ({ id: a.id, s, donde: textoAmbitos(a), cuando: textoPeriodo(a) })));
+      .flatMap((s) =>
+        s.activaciones.map((a) => ({
+          id: a.id,
+          s,
+          icono: alcanceDe(s.alcance).icono,
+          donde: textoDonde(s.alcance, a.ambitos),
+          cuando: textoPeriodo(a),
+        })),
+      );
   });
 
   private readonly cuadro = viewChild<ElementRef<HTMLElement>>('cambio');

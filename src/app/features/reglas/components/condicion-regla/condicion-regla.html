@@ -42,6 +42,7 @@
             (valorChange)="cambio.emit({ valores: [$event] })" />
         } @else if (d.tipo === 'lista') {
           <app-selector
+            data-valor
             class="@xs:@max-xl:col-span-2"
             [multiple]="true"
             [opciones]="opciones()"
@@ -56,7 +57,7 @@
             [valores]="condicion().valores"
             (valoresChange)="cambio.emit({ valores: $event })" />
         } @else {
-          <div class="grid gap-2 @xs:@max-xl:col-span-2" [class.grid-cols-2]="condicion().op === 'entre'">
+          <div data-valor class="grid gap-2 @xs:@max-xl:col-span-2" [class.grid-cols-2]="condicion().op === 'entre'">
             <app-campo-valor
               [def]="d"
               [etiqueta]="'Valor de ' + d.nombre"
