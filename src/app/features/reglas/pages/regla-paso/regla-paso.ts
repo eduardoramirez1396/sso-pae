@@ -86,7 +86,8 @@ export class ReglaPaso {
   protected readonly efectos = computed(() => {
     const r = this.regla()!;
     const hoy = this.reglasService.hoy();
-    const apoyadas = this.reglasService.apoyadasEn(r.codigo).map((x) => ({ codigo: x.codigo, nombre: this.reglasService.nombre(x) }));
+    // Las que la usan y las que usan a esas.
+    const apoyadas = this.reglasService.arrastradas([r]).map((x) => ({ codigo: x.codigo, nombre: this.reglasService.nombre(x) }));
     if (this.paso() !== 'publicar') return { texto: '', apoyadas: [] };
     const { desde } = this.version().contenido;
     const actual = vigente(r, hoy);
