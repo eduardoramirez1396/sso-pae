@@ -65,6 +65,7 @@
           <label class="etiqueta requerido" for="a-sustento">Sustento</label>
           <app-campo-sustento
             idCampo="a-sustento"
+            [suelto]="true"
             [pista]="s.alcance === 'lugar' ? 'Por ejemplo, el decreto que declara la emergencia' : 'Por ejemplo, el acta o el informe'"
             [tema]="s.nombre + ' ' + s.descripcion"
             [(valor)]="sustento" />
@@ -82,7 +83,7 @@
             <span class="min-w-0 flex-1">{{ r.nombre }}</span><small class="text-tenue">{{ r.codigo }}</small>
           </li>
         } @empty {
-          <li class="py-2 text-amber-800">Ninguna regla la prevé todavía: activarla no cambia nada.</li>
+          <li class="py-2 text-amber-800">Ninguna regla publicada la prevé: activarla todavía no cambia nada.</li>
         }
       </ul>
     </section>

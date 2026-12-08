@@ -9,7 +9,8 @@ export interface Nodo {
   nombre: string;
   proceso: string;
   estado: { t: string; tono: Tono };
-  situaciones: { nombre: string; icono: string }[];
+  // Las que tiene previstas, juntas las que le pasan a lo mismo.
+  situaciones: { icono: string; cuantas: number; nombres: string }[];
 }
 
 // vale: se puede soltar aquí · noVale: no se puede · cambia: le afecta la situación elegida · apagada: no tiene que ver.
@@ -40,8 +41,10 @@ const MODOS: Record<ModoNodo, string> = {
       (pointerdown)="agarrar.emit($event)">
       <span class="flex h-5 items-center gap-1.5 text-[12px] text-tenue">
         <span class="shrink-0">{{ n.codigo }}</span>
-        @for (s of n.situaciones.slice(0, 3); track s.nombre) {
-          <app-icono [n]="s.icono" [tam]="14" class="text-sky-700" [title]="'Prevé ' + s.nombre" />
+        @for (s of n.situaciones; track s.icono) {
+          <span class="inline-flex shrink-0 items-center gap-0.5 text-sky-700" [title]="'Prevé ' + s.nombres"
+            ><app-icono [n]="s.icono" [tam]="14" />{{ s.cuantas > 1 ? s.cuantas : '' }}</span
+          >
         }
         <span class="ml-auto truncate !py-0 !text-[11px]" [class]="'i-' + n.estado.tono">{{ n.estado.t }}</span>
       </span>

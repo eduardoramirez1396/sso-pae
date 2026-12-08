@@ -24,8 +24,12 @@ Una regla puede usar el resultado de otra. Las **situaciones** cambian varias re
 
 - **Lienzo del proceso** (Cómo se conectan): una regla nueva se jala desde Regla nueva; una de otro proceso se trae desde Regla que ya existe. Para conectar, se jala un punto verde hasta la otra regla. Cada regla tiene cuatro puntos; la línea busca sola el mejor lado y con clic derecho se elige otro. Ver en grande usa toda la pantalla.
 - **Clic derecho**: en reglas, líneas, ítems, fórmulas, casos y listas.
-- **Categorías**: se crean en Editar del proceso, o escribiéndolas en la regla. Si se cambia el nombre, cambia en todas sus reglas.
-- **Ideas y consejos**: en Para qué sirve, en el sustento y mientras se arma la regla. Son sugerencias: la norma se revisa antes de publicar.
+- **Situaciones**: se agregan en su pantalla, con Otra situación en el lienzo, o con clic derecho en una regla, en Prever una situación. Si la regla ya la tiene, sale con un check. El nombre se puede corregir mientras no esté en una regla aprobada o publicada.
+- **Catálogos**: son los mismos para todos los procesos. No se repiten por mayúsculas ni tildes, y lo que falta se crea desde la misma regla.
+  - Datos: con lo que se arman las condiciones.
+  - Categorías: si se cambia el nombre, cambia en todas las reglas. Si ya hay otra con ese nombre, se unen.
+  - Normas: cada una tiene las palabras con las que se sugiere y dice si sigue vigente. Si una ya no rige, sus reglas lo muestran y ofrecen la que la reemplaza. Al corregirla, lo aprobado y lo publicado no cambian.
+- **Ideas y consejos**: en Para qué sirve, en el sustento y mientras se arma la regla. Salen de una lista escrita a mano, comparando palabras de la misma familia (dieta, dietas; alimento, alimentación). No hay inteligencia artificial ni consultas a internet, y cada sugerencia dice por qué sale.
 - **Historial**: cada cambio queda con su antes y después, aunque haya varios el mismo día. ¿Cuál regía un día? muestra las versiones con su hora.
 - **Permisos**: vienen del SSO. Quien solo consulta puede probar las reglas, pero no cambia nada de los demás.
 
@@ -33,5 +37,5 @@ Una regla puede usar el resultado de otra. Las **situaciones** cambian varias re
 
 - Cubre: parámetros, tablas de decisión, código, versión, vigencia, ámbito, sustento, dueño y los estados borrador, aprobada y publicada. Las versiones anteriores no se modifican.
 - Va más allá y hay que acordarlo con el área usuaria: fórmulas guiadas (el TDR excluye las fórmulas libres), situaciones, el lienzo y más de tres reglas de ejemplo.
-- Por confirmar: todas las cifras (gramos, días, porcentajes, plazos) son ficticias. Quien aprueba puede aprobar una regla que hizo; falta decidir si eso se permite. Las normas sugeridas deben revisarse en su texto vigente.
+- Por confirmar: todas las cifras (gramos, días, porcentajes, plazos) son ficticias. Quien aprueba puede aprobar una regla que hizo; falta decidir si eso se permite. Las 11 normas públicas del catálogo empiezan Por revisar: alguien del área debe confirmar su número y si siguen vigentes. Las otras 10 son documentos ficticios de los ejemplos.
 - No incluye: conectar los sistemas reales del PAE para que consulten las reglas.

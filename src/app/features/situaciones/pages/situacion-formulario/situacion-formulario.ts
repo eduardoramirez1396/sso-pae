@@ -10,10 +10,10 @@ import { Alcance } from '../../models/situacion.model';
 import { SituacionesService } from '../../services/situaciones.service';
 
 const EJEMPLOS: Record<Alcance, string> = {
-  lugar: 'Fenómeno de El Niño',
-  lote: 'Lote bloqueado',
-  proveedor: 'Proveedor suspendido',
-  colegio: 'Suspensión de clases',
+  lugar: 'Huaico',
+  lote: 'Lote vencido',
+  proveedor: 'Proveedor sin transporte',
+  colegio: 'Colegio sin agua',
 };
 
 @Component({
@@ -44,6 +44,7 @@ export class SituacionFormulario {
   protected readonly tocado = signal(false);
   protected readonly usada = computed(() => !!this.actual() && this.reglasService.nombranSituacion(this.actual()!.nombre));
   protected readonly error = computed(() => this.situacionesService.errorNombre(this.nombre(), this.id()));
+  protected readonly parecida = computed(() => (this.actual() ? '' : this.situacionesService.parecida(this.nombre())));
 
   constructor() {
     effect(() => {
@@ -64,7 +65,10 @@ export class SituacionFormulario {
     const d = { nombre: this.nombre(), descripcion: this.descripcion(), alcance: this.alcance() };
     try {
       const s = this.actual();
-      if (s) this.situacionesService.cambiar(s.id, d, this.usada());
+      if (s) {
+        this.situacionesService.cambiar(s.id, d, this.usada());
+        this.reglasService.renombrarSituacion(s.nombre, this.situacionesService.situacion(s.id)!.nombre);
+      }
       const id = s?.id ?? this.situacionesService.crear(d).id;
       this.interfazService.avisar(s ? 'Se guardó la situación.' : 'Se creó. Ahora úsala en las reglas que deben cambiar.');
       void this.router.navigate(['/situaciones', id], { replaceUrl: true });

@@ -1,6 +1,6 @@
 @if (editor.editable()) {
   <div class="par">
-    <section class="tarjeta tarjeta-cuerpo grid gap-3">
+    <section class="tarjeta tarjeta-cuerpo flex flex-col gap-3">
       <div>
         <label class="etiqueta requerido" for="f-nombre">Nombre</label>
         <input
@@ -14,9 +14,10 @@
           (input)="editor.cambiar({ nombre: nombre.value })" />
         <p class="error-campo" aria-live="polite">{{ editor.errorNombre() }}</p>
       </div>
-      <div>
+      <div class="flex flex-1 flex-col">
         <label class="etiqueta" for="f-descripcion">Para qué sirve</label>
         <app-campo-proposito
+          class="flex-1"
           idCampo="f-descripcion"
           [nombre]="c().nombre"
           [proceso]="editor.regla()!.proceso"
@@ -24,6 +25,21 @@
           [valor]="c().descripcion"
           (valorChange)="editor.cambiar({ descripcion: $event })" />
       </div>
+      @if (editor.version()!.n > 1) {
+        <div>
+          <label class="etiqueta requerido" for="f-cambio">Qué cambia en esta versión</label>
+          <textarea
+            #cambio
+            id="f-cambio"
+            rows="2"
+            class="campo !h-auto py-2"
+            maxlength="300"
+            [value]="editor.cambio()"
+            (input)="editor.cambiarMotivo(cambio.value)"></textarea>
+        </div>
+      }
+    </section>
+    <section class="tarjeta tarjeta-cuerpo grid gap-3 sm:grid-cols-2">
       <div>
         <label class="etiqueta requerido" for="f-sistema">Sistema que la usa</label>
         <app-selector
@@ -45,8 +61,6 @@
           (valorChange)="editor.cambiar({ categoria: $event })" />
         <p class="ayuda">Para agrupar. Si no está, escríbela y se crea.</p>
       </div>
-    </section>
-    <section class="tarjeta tarjeta-cuerpo grid gap-3 sm:grid-cols-2">
       <div>
         <label class="etiqueta" for="f-desde">Rige desde</label>
         <app-fecha
@@ -87,29 +101,16 @@
           [valor]="c().dueno"
           (valorChange)="editor.cambiar({ dueno: $event })" />
       </div>
-      <div class="sm:col-span-2">
-        <label class="etiqueta requerido" for="f-sustento">Sustento normativo</label>
-        <app-campo-sustento
-          idCampo="f-sustento"
-          [tema]="tema()"
-          [proceso]="editor.regla()!.proceso"
-          [regla]="editor.codigo()"
-          [valor]="c().sustento"
-          (valorChange)="editor.cambiar({ sustento: $event })" />
-      </div>
-      @if (editor.version()!.n > 1) {
-        <div class="sm:col-span-2">
-          <label class="etiqueta requerido" for="f-cambio">Qué cambia en esta versión</label>
-          <textarea
-            #cambio
-            id="f-cambio"
-            rows="2"
-            class="campo !h-auto py-2"
-            maxlength="300"
-            [value]="editor.cambio()"
-            (input)="editor.cambiarMotivo(cambio.value)"></textarea>
-        </div>
-      }
+    </section>
+    <section class="tarjeta tarjeta-cuerpo lg:col-span-2">
+      <label class="etiqueta requerido" for="f-sustento">Sustento normativo</label>
+      <app-campo-sustento
+        idCampo="f-sustento"
+        [tema]="tema()"
+        [proceso]="editor.regla()!.proceso"
+        [regla]="editor.codigo()"
+        [valor]="c().sustento"
+        (valorChange)="editor.cambiar({ sustento: $event })" />
     </section>
   </div>
 } @else {
@@ -120,5 +121,9 @@
         <dd>{{ x.v || '—' }}</dd>
       </div>
     }
+    <div class="grid gap-0.5 px-4 py-3 sm:grid-cols-[160px_minmax(0,1fr)]">
+      <dt class="text-tenue">Sustento</dt>
+      <dd><app-lista-sustento [texto]="c().sustento" /></dd>
+    </div>
   </dl>
 }

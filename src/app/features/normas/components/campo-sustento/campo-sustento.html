@@ -1,0 +1,93 @@
+<div class="grid gap-2" [class.@3xl:grid-cols-2]="recomendadas().length">
+  <div class="min-w-0">
+    @if (puestas().length) {
+      <ul class="mb-2 grid gap-1.5" aria-label="Normas elegidas">
+        @for (p of puestas(); track $index; let k = $index) {
+          <li class="animar-aparecer rounded-lg border border-linea px-3 py-2">
+            <div class="flex items-start gap-2">
+              <app-icono n="documento" [tam]="16" class="mt-0.5 shrink-0 text-marca-700" />
+              <span class="min-w-0 flex-1 text-[13.5px]">
+                {{ p.titulo }}
+                @if (p.norma?.estado === 'derogada') {
+                  <span class="i-peligro ml-1">Ya no rige</span>
+                }
+              </span>
+              @if (p.norma?.enlace; as url) {
+                <a
+                  class="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-tenue hover:bg-slate-100 hover:text-tinta"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Leer la norma"
+                  [href]="url"
+                  [attr.aria-label]="'Leer ' + p.titulo"
+                  ><app-icono n="externo" [tam]="14"
+                /></a>
+              }
+              <button
+                type="button"
+                class="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-tenue hover:bg-slate-100 hover:text-tinta"
+                title="Quitar"
+                [attr.aria-label]="'Quitar ' + p.titulo"
+                (click)="quitar(k)">
+                <app-icono n="x" [tam]="14" />
+              </button>
+            </div>
+            @if (p.cambio; as nueva) {
+              <button type="button" class="enlace mt-1 ml-6 text-[13px]" (click)="cambiarPor(k, nueva.id)">
+                Cambiar por {{ nueva.t }}
+              </button>
+            } @else if (!p.norma && puedeCrear() && !suelto()) {
+              <button type="button" class="enlace mt-1 ml-6 text-[13px]" (click)="creando.set({ texto: p.texto, k })">
+                Guardar en el catálogo
+              </button>
+            } @else if (p.norma) {
+              <input
+                #parte
+                class="mt-1 ml-6 w-[calc(100%-1.5rem)] border-b border-dashed border-slate-300 bg-transparent py-1 text-[13px] outline-none placeholder:text-slate-400 focus:border-marca-500"
+                maxlength="60"
+                autocomplete="off"
+                placeholder="Artículo o numeral, si lo sabes"
+                [attr.aria-label]="'Artículo o numeral de ' + p.titulo"
+                [value]="p.parte"
+                (input)="ponerParte(k, parte.value)" />
+            }
+          </li>
+        }
+      </ul>
+    }
+    @if (creando(); as x) {
+      <app-nueva-norma [texto]="x.texto" (lista)="creada($event.id, x.k)" (cancelar)="creando.set(null)" />
+    } @else if (puestas().length < MAXIMO) {
+      <app-selector
+        [idCampo]="idCampo()"
+        [opciones]="opciones()"
+        [placeholder]="puestas().length ? 'Agregar otra' : pista()"
+        [crear]="suelto() || puedeCrear() ? 'norma' : null"
+        [textoCrear]="TEXTO_CREAR"
+        [creaFuera]="true"
+        [minimoCrear]="3"
+        valor=""
+        (valorChange)="elegir($event)"
+        (creado)="nueva($event)" />
+    }
+  </div>
+  @if (recomendadas().length) {
+    <ul class="grid content-start gap-1" aria-label="Normas sugeridas">
+      @for (r of recomendadas(); track r.texto) {
+        <li>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-left text-[13px] hover:bg-marca-50"
+            (click)="agregar(r)">
+            <app-icono n="bombilla" [tam]="16" class="text-amber-600" />
+            <span class="min-w-0 flex-1"
+              ><span class="block">{{ r.texto }}</span
+              ><small class="text-tenue">{{ r.porque }}</small></span
+            >
+            <app-icono n="mas" [tam]="15" class="text-marca-700" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</div>

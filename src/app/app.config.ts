@@ -8,6 +8,7 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { ACTOR_ACTUAL } from '@core/auditoria/actor-actual.token';
+import { UsoCategoriasService } from '@features/categorias/services/uso-categorias.service';
 import { EjemplosService } from '@features/ejemplos/ejemplos.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { routes } from './app.routes';
@@ -15,7 +16,10 @@ import { routes } from './app.routes';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideAppInitializer(() => inject(EjemplosService).iniciar()),
+    provideAppInitializer(() => {
+      inject(EjemplosService).iniciar();
+      inject(UsoCategoriasService).completar();
+    }),
     provideRouter(
       routes,
       withPreloading(PreloadAllModules),

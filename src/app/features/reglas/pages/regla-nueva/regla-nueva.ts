@@ -3,8 +3,9 @@ import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
+import { UsoCategoriasService } from '@features/categorias/services/uso-categorias.service';
 import { ProcesosService } from '@features/procesos/services/procesos.service';
-import { CampoSustento } from '@features/sustentos/components/campo-sustento/campo-sustento';
+import { CampoSustento } from '@features/normas/components/campo-sustento/campo-sustento';
 import { CampoFecha } from '@shared/ui/campo-fecha/campo-fecha';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
@@ -34,6 +35,7 @@ type Ficha = Omit<NuevaRegla, 'tipo' | 'salida' | 'copiaDe'>;
 export class ReglaNueva {
   protected readonly reglasService = inject(ReglasService);
   private readonly procesosService = inject(ProcesosService);
+  private readonly usoCategoriasService = inject(UsoCategoriasService);
   protected readonly catalogosService = inject(CatalogosService);
   private readonly interfazService = inject(InterfazService);
   private readonly router = inject(Router);
@@ -61,12 +63,8 @@ export class ReglaNueva {
   protected readonly salida = signal<DefinicionDato>({ nombre: '', tipo: 'lista', opciones: [] });
   protected readonly copiaDe = signal('');
 
-  protected readonly tema = computed(() =>
-    [this.procesosService.proceso(this.proceso())?.nombre, this.ficha().nombre, this.ficha().descripcion, this.ficha().categoria].join(' '),
-  );
-  protected readonly categorias = computed<OpcionSelector[]>(() =>
-    this.reglasService.categorias(this.proceso()).map((x) => ({ valor: x, etiqueta: x })),
-  );
+  protected readonly tema = computed(() => [this.ficha().nombre, this.ficha().descripcion, this.ficha().categoria].join(' '));
+  protected readonly categorias = computed(() => this.usoCategoriasService.opciones(this.proceso()));
   protected readonly copiables = computed<OpcionSelector[]>(() =>
     this.reglasService.lista().map((r) => ({
       valor: r.codigo,

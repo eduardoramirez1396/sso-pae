@@ -28,33 +28,31 @@
         (valorChange)="poner({ descripcion: $event })"
         (idea)="usarIdea($event)" />
     </div>
-    <div class="grid gap-3 sm:grid-cols-2">
-      <div>
-        <label class="etiqueta requerido" for="r-sistema">Sistema que la usa</label>
-        <app-selector
-          idCampo="r-sistema"
-          [multiple]="true"
-          [opciones]="catalogosService.sistemas()"
-          placeholder="Elige uno o varios"
-          [valores]="ficha().sistemas"
-          (valoresChange)="poner({ sistemas: $event })" />
-      </div>
-      <div>
-        <label class="etiqueta" for="r-categoria">Categoría</label>
-        <app-selector
-          idCampo="r-categoria"
-          [opciones]="categorias()"
-          crear="categoría"
-          placeholder="Elige o escribe una"
-          [valor]="ficha().categoria"
-          (valorChange)="poner({ categoria: $event })" />
-        <p class="ayuda">Para agrupar. Si no está, escríbela y se crea.</p>
-      </div>
-    </div>
   </section>
 
   <section class="tarjeta tarjeta-cuerpo grid gap-3 sm:grid-cols-2">
-    <h2 class="seccion-titulo sm:col-span-2">Quién responde y desde cuándo</h2>
+    <h2 class="seccion-titulo sm:col-span-2">Quién la usa y desde cuándo</h2>
+    <div>
+      <label class="etiqueta requerido" for="r-sistema">Sistema que la usa</label>
+      <app-selector
+        idCampo="r-sistema"
+        [multiple]="true"
+        [opciones]="catalogosService.sistemas()"
+        placeholder="Elige uno o varios"
+        [valores]="ficha().sistemas"
+        (valoresChange)="poner({ sistemas: $event })" />
+    </div>
+    <div>
+      <label class="etiqueta" for="r-categoria">Categoría</label>
+      <app-selector
+        idCampo="r-categoria"
+        [opciones]="categorias()"
+        crear="categoría"
+        placeholder="Elige o escribe una"
+        [valor]="ficha().categoria"
+        (valorChange)="poner({ categoria: $event })" />
+      <p class="ayuda">Para agrupar. Si no está, escríbela y se crea.</p>
+    </div>
     <div>
       <label class="etiqueta" for="r-dueno">Dueño</label>
       <app-selector
@@ -93,15 +91,6 @@
         (valorChange)="poner({ hasta: $event })" />
       <p class="error-campo" aria-live="polite">{{ errorHasta() }}</p>
     </div>
-    <div class="sm:col-span-2">
-      <label class="etiqueta" for="r-sustento">Sustento normativo</label>
-      <app-campo-sustento
-        idCampo="r-sustento"
-        [tema]="tema()"
-        [proceso]="proceso()"
-        [valor]="ficha().sustento"
-        (valorChange)="poner({ sustento: $event })" />
-    </div>
   </section>
 
   <section class="tarjeta tarjeta-cuerpo grid gap-4 lg:col-span-2">
@@ -126,6 +115,16 @@
       <app-definicion-dato titulo="Qué devuelve" [ejemplo]="ejemplo()" [(def)]="salida" />
       <p class="error-campo" aria-live="polite">{{ errorCalculo() }}</p>
     </div>
+  </section>
+
+  <section class="tarjeta tarjeta-cuerpo lg:col-span-2">
+    <label class="etiqueta" for="r-sustento">Sustento normativo</label>
+    <app-campo-sustento
+      idCampo="r-sustento"
+      [tema]="tema()"
+      [proceso]="proceso()"
+      [valor]="ficha().sustento"
+      (valorChange)="poner({ sustento: $event })" />
   </section>
 
   <div class="flex justify-end gap-2 lg:col-span-2">

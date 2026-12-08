@@ -22,8 +22,11 @@
         [attr.aria-invalid]="tocado() && !!error()"
         (input)="nombre.set(n.value); tocado.set(true)" />
       <p class="error-campo" aria-live="polite">{{ tocado() ? error() : '' }}</p>
+      @if (!error() && parecida()) {
+        <p class="ayuda" aria-live="polite">{{ parecida() }}</p>
+      }
       @if (usada()) {
-        <p class="ayuda">El nombre no se cambia porque hay reglas que ya la usan.</p>
+        <p class="ayuda">El nombre no se cambia porque ya está en reglas publicadas.</p>
       }
     </div>
     <div>

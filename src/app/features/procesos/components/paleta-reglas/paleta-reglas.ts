@@ -40,27 +40,28 @@ import { ProcesosService } from '../../services/procesos.service';
         }
       </div>
     }
-    @if (situaciones().length) {
-      <h3 class="seccion-titulo mt-4">¿Y si pasa…?</h3>
-      <div class="mt-2 grid auto-rows-fr gap-1.5 max-md:grid-cols-3 max-sm:grid-cols-2">
-        @for (s of situaciones(); track s.id) {
-          <button
-            type="button"
-            class="pieza"
-            [class.elegida]="situacion() === s.nombre"
-            [attr.aria-pressed]="situacion() === s.nombre"
-            [title]="s.descripcion"
-            [appPieza]="{ tipo: 'situacion', id: s.nombre, t: s.nombre }"
-            [appMenu]="menu"
-            [menuDe]="s.nombre"
-            [menuTitulo]="s.nombre"
-            (menuElegido)="hacer($event, s)"
-            (click)="pasa.emit(situacion() === s.nombre ? '' : s.nombre)">
-            <app-icono [n]="s.icono" [tam]="17" class="text-sky-700" /> <span class="min-w-0 flex-1">{{ s.nombre }}</span>
-          </button>
-        }
-      </div>
-    }
+    <h3 class="seccion-titulo mt-4">¿Y si pasa…?</h3>
+    <div class="mt-2 grid auto-rows-fr gap-1.5 max-md:grid-cols-3 max-sm:grid-cols-2">
+      @for (s of situaciones(); track s.id) {
+        <button
+          type="button"
+          class="pieza"
+          [class.elegida]="situacion() === s.nombre"
+          [attr.aria-pressed]="situacion() === s.nombre"
+          [title]="s.descripcion"
+          [appPieza]="{ tipo: 'situacion', id: s.nombre, t: s.nombre }"
+          [appMenu]="menu"
+          [menuDe]="s.nombre"
+          [menuTitulo]="s.nombre"
+          (menuElegido)="hacer($event, s)"
+          (click)="pasa.emit(situacion() === s.nombre ? '' : s.nombre)">
+          <app-icono [n]="s.icono" [tam]="17" class="text-sky-700" /> <span class="min-w-0 flex-1">{{ s.nombre }}</span>
+        </button>
+      }
+      <button type="button" class="pieza !cursor-pointer border-dashed !text-marca-700" (click)="otra.emit()">
+        <app-icono n="mas" [tam]="17" /> <span class="min-w-0 flex-1">Otra situación</span>
+      </button>
+    </div>
     <h3 class="seccion-titulo mt-4 mb-2">Regla que ya existe</h3>
     <app-selector
       [compacto]="true"
@@ -87,6 +88,7 @@ export class PaletaReglas {
 
   readonly nueva = output<TipoRegla>();
   readonly pasa = output<string>();
+  readonly otra = output<void>();
   readonly traer = output<string>();
 
   protected readonly TIPOS = TIPOS_REGLA;

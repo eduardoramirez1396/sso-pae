@@ -14,6 +14,8 @@ export interface ItemMenu {
   tono?: 'peligro' | 'normal';
   deshabilitado?: boolean;
   ayuda?: string;
+  // Ya está puesto: se marca con un check.
+  hecho?: boolean;
   // Una raya antes, para separar grupos.
   separa?: boolean;
 }

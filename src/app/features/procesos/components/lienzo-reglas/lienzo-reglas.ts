@@ -21,6 +21,7 @@ import { TipoRegla } from '@features/reglas/models/regla.model';
 import { AccionesReglaService } from '@features/reglas/services/acciones-regla.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { ultima } from '@features/reglas/utils/version.util';
+import { NuevaSituacion } from '@features/situaciones/components/nueva-situacion/nueva-situacion';
 import { alcanceDe } from '@features/situaciones/data/alcances.data';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { Icono } from '@shared/ui/icono/icono';
@@ -42,6 +43,8 @@ import { LienzoStore } from './lienzo.store';
 
 const VIAJE = 320;
 const FORMULARIO = 264;
+const SITUACION = 300;
+const OTRA = ' otra';
 const TACTIL = matchMedia('(hover: none)').matches;
 const CON_MOUSE = 'Jala un punto verde hasta la regla que usa su resultado. Con clic derecho hay más opciones.';
 
@@ -53,7 +56,7 @@ type Linea = ReturnType<LienzoStore['rutas']>[number];
 // Las reglas se conectan jalando una línea: el resultado de una entra en la otra.
 @Component({
   selector: 'app-lienzo-reglas',
-  imports: [ConexionReglas, Icono, Menu, NodoRegla, PaletaReglas, ReglaRapida, RenombrarRegla, Suelta],
+  imports: [ConexionReglas, Icono, Menu, NodoRegla, NuevaSituacion, PaletaReglas, ReglaRapida, RenombrarRegla, Suelta],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [LienzoStore],
   host: {
@@ -81,6 +84,7 @@ export class LienzoReglas {
   protected readonly ANCHO = ANCHO;
   protected readonly ALTO = ALTO;
   protected readonly FORMULARIO = FORMULARIO;
+  protected readonly SITUACION = SITUACION;
 
   protected readonly titulo = computed(() => this.procesosService.proceso(this.proceso())?.nombre ?? '');
   private readonly activo = computed(() => !!this.procesosService.proceso(this.proceso())?.activo);
@@ -96,6 +100,8 @@ export class LienzoReglas {
   protected readonly nueva = signal<{ tipo: TipoRegla; p: Punto; de?: string; lado?: Lado; queda: boolean } | null>(null);
   protected readonly conexion = signal('');
   protected readonly nombrando = signal('');
+  // Una situación que todavía no existe, y la regla que la espera.
+  protected readonly otra = signal<{ p: Punto; codigo: string } | null>(null);
   protected readonly situacion = signal('');
   protected readonly grande = signal(false);
   // En el celular las piezas se abren solo para agregar.
@@ -122,8 +128,8 @@ export class LienzoReglas {
     if (!this.edita()) return 'Toca una línea para ver cómo una regla usa a la otra.';
     if (!this.situacion()) return TACTIL ? 'Toca un punto verde y después la regla que usa su resultado.' : CON_MOUSE;
     const n = this.cambian().length;
-    const cuantas = n ? `cambia ${n} ${n === 1 ? 'regla' : 'reglas'}` : 'no cambia ninguna regla';
-    return `${this.situacion()} ${cuantas} de aquí. Toca otra si también debe cambiar.`;
+    if (!n) return `Toca las reglas que deben cambiar con ${this.situacion()}.`;
+    return `${this.situacion()} cambia ${n} ${n === 1 ? 'regla' : 'reglas'} de aquí. Toca otra si también debe cambiar.`;
   });
 
   protected readonly trazos = computed(() => {
@@ -132,7 +138,7 @@ export class LienzoReglas {
       ...l,
       punta: `translate(${l.fin.x} ${l.fin.y}) rotate(${l.gira})`,
       viva: this.conexion() === l.id || this.sobreLinea() === l.id || this.sobre() === l.de || this.sobre() === l.a,
-      opaca: !!this.desde() || (!!this.situacion() && !(c.includes(l.de) && c.includes(l.a))),
+      opaca: !!this.desde() || (!!c.length && !(c.includes(l.de) && c.includes(l.a))),
     }));
   });
 
@@ -239,7 +245,7 @@ export class LienzoReglas {
     }
     const p = this.jalarService.pieza();
     if (p?.tipo === 'situacion') return this.errorPrever(p.id, codigo) ? 'noVale' : 'vale';
-    if (this.situacion()) return this.cambian().includes(codigo) ? 'cambia' : 'apagada';
+    if (this.situacion() && this.cambian().length) return this.cambian().includes(codigo) ? 'cambia' : 'apagada';
     return '';
   }
 
@@ -358,7 +364,7 @@ export class LienzoReglas {
   protected escapar(e: Event): void {
     if (this.tira() || this.situacion()) return this.cerrarTodo();
     const encima = (e.target as HTMLElement).closest?.(
-      'app-regla-rapida, app-renombrar-regla, app-conexion-reglas, app-selector, [role=menu]',
+      'app-regla-rapida, app-nueva-situacion, app-renombrar-regla, app-conexion-reglas, app-selector, [role=menu]',
     );
     if (this.grande() && !encima && !e.defaultPrevented) this.grande.set(false);
   }
@@ -368,6 +374,7 @@ export class LienzoReglas {
     this.tira.set(null);
     this.nueva.set(null);
     this.nombrando.set('');
+    this.otra.set(null);
     this.conexion.set('');
     this.situacion.set('');
   }
@@ -468,7 +475,12 @@ export class LienzoReglas {
   }
 
   private elegirLado(l: Linea, punta: 'de' | 'a'): void {
-    const items = LADOS.map((x) => ({ id: x.id, etiqueta: x.t, icono: x.icono, deshabilitado: l.lados?.[punta] === x.id }));
+    const items = LADOS.map((x) => ({
+      id: x.id,
+      etiqueta: x.t,
+      icono: x.icono,
+      ...(l.lados?.[punta] === x.id ? { deshabilitado: true, hecho: true } : {}),
+    }));
     const { x, y } = this.ventanaMenu;
     const titulo = punta === 'de' ? `¿Por dónde sale de ${l.de}?` : `¿Por dónde llega a ${l.a}?`;
     this.interfazService.abrirMenu(x, y, items, (lado) => this.store.ponerLados(l.id, { ...l.lados, [punta]: lado as Lado }), titulo);
@@ -505,12 +517,41 @@ export class LienzoReglas {
   }
 
   private elegirCual(codigo: string): void {
-    const items = this.situacionesService.lista().map((s) => {
-      const ayuda = this.errorPrever(s.nombre, codigo);
-      return { id: s.nombre, etiqueta: s.nombre, icono: alcanceDe(s.alcance).icono, ...(ayuda ? { deshabilitado: true, ayuda } : {}) };
-    });
+    const puestas = this.puestas(codigo);
+    const items: ItemMenu[] = this.situacionesService.lista().map((s) => ({
+      id: s.nombre,
+      etiqueta: s.nombre,
+      icono: alcanceDe(s.alcance).icono,
+      ...(puestas.includes(s.nombre) ? { hecho: true, ayuda: 'Ya está en esta regla' } : {}),
+    }));
+    items.push({ id: OTRA, etiqueta: 'Otra situación', icono: 'mas', separa: true });
     const { x, y } = this.ventanaMenu;
-    this.interfazService.abrirMenu(x, y, items, (s) => this.prever(s, codigo), '¿Qué puede pasar?');
+    const hacer = (s: string) => {
+      if (s === OTRA) this.abrirOtra(codigo);
+      else if (puestas.includes(s)) void this.router.navigate(['/reglas', codigo]);
+      else this.prever(s, codigo);
+    };
+    this.interfazService.abrirMenu(x, y, items, hacer, '¿Qué puede pasar?');
+  }
+
+  private puestas(codigo: string): string[] {
+    return this.situacionesService
+      .lista()
+      .map((s) => s.nombre)
+      .filter((s) => this.reglasService.conSituacion(s).some((r) => r.codigo === codigo));
+  }
+
+  protected abrirOtra(codigo = ''): void {
+    this.cerrarTodo();
+    const p = codigo ? this.store.lugar(codigo) : { x: MARGEN + this.caja().nativeElement.scrollLeft, y: MARGEN };
+    this.otra.set({ p, codigo });
+  }
+
+  // Si se pidió desde una regla, queda prevista en ella. Si no, falta decir en cuáles.
+  protected conOtra(situacion: string, codigo: string): void {
+    this.otra.set(null);
+    if (codigo) this.prever(situacion, codigo);
+    else this.elegirSituacion(situacion);
   }
 
   protected renombrar(codigo: string, nombre: string): void {

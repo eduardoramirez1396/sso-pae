@@ -47,7 +47,7 @@ export class DatoFormulario {
       const d = this.actual();
       if (this.id() && !d) return void this.router.navigate(['/datos'], { replaceUrl: true });
       const t = d?.nombre ?? 'Nuevo dato';
-      this.interfazService.fijar(t, [{ t: 'Datos', url: '/datos' }, { t }]);
+      this.interfazService.fijar(t, [{ t: 'Catálogos' }, { t: 'Datos', url: '/datos' }, { t }]);
     });
   }
 

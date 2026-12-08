@@ -4,7 +4,7 @@ import { InterfazService } from '@core/interfaz/interfaz.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
-import { CampoSustento } from '@features/sustentos/components/campo-sustento/campo-sustento';
+import { CampoSustento } from '@features/normas/components/campo-sustento/campo-sustento';
 import { CampoFecha } from '@shared/ui/campo-fecha/campo-fecha';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';

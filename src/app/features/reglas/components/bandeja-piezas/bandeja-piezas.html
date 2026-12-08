@@ -30,12 +30,27 @@
   @if (faltan(); as n) {
     <button type="button" class="enlace px-2 text-[13px]" (click)="todas.set(true)">{{ n }} más</button>
   }
+  @if (conSituaciones() && (grupo()?.id === 'situaciones' || !visibles().length) && !(texto() && visibles().length)) {
+    <button
+      type="button"
+      class="pieza !cursor-pointer border-dashed !px-2 !py-1.5 !text-marca-700"
+      (click)="otra.set({ nombre: texto().trim() })">
+      <app-icono n="mas" [tam]="14" /> {{ texto().trim() ? 'Crear la situación ' + texto().trim() : 'Otra situación' }}
+    </button>
+  }
   @if (texto().trim().length > 1 && !visibles().length) {
     <button type="button" class="pieza !px-2 !py-1.5 !text-marca-700" (click)="creando.set(texto().trim())">
       <app-icono n="mas" [tam]="14" /> Crear el dato {{ texto().trim() }}
     </button>
   }
 </div>
+@if (otra(); as o) {
+  <app-nueva-situacion
+    class="mt-2 max-w-md border border-marca-200 bg-marca-50/40"
+    [nombre]="o.nombre"
+    (lista)="conOtra($event.nombre)"
+    (cancelar)="otra.set(null)" />
+}
 @if (creando(); as n) {
   <app-nuevo-dato class="mt-2" [nombre]="n" (listo)="creado($event)" (cancelar)="creando.set('')" />
 }

@@ -5,7 +5,7 @@ import { TIPOS_REGLA } from '../../data/tipos-regla.data';
 import { IdeaRegla } from '../../models/idea.model';
 import { TipoRegla } from '../../models/regla.model';
 import { ReglasService } from '../../services/reglas.service';
-import { ideasNuevas, ideasPara } from '../../utils/ideas.util';
+import { Ideas, ideasDe, ideasNuevas, ideasPara } from '../../utils/ideas.util';
 import { ultima } from '../../utils/version.util';
 
 const MINIMO = 4;
@@ -27,7 +27,10 @@ const MINIMO = 4;
       [value]="valor()"
       (input)="valor.set(caja.value)"></textarea>
     @if (ideas().length) {
-      <ul class="mt-2 grid auto-rows-fr gap-1" aria-label="Ideas">
+      @if (ofrece()?.porque; as p) {
+        <p class="mt-2 text-[12.5px] text-tenue">{{ p }}</p>
+      }
+      <ul class="mt-1 grid auto-rows-fr gap-1" aria-label="Ideas">
         @for (i of ideas(); track i.para) {
           <li>
             <button
@@ -61,23 +64,27 @@ export class CampoProposito {
   readonly tipo = input<TipoRegla>();
   readonly idea = output<IdeaRegla>();
 
-  private readonly posibles = computed(() => {
+  private readonly posibles = computed<Ideas>(() => {
     const p = this.procesosService.proceso(this.proceso());
-    if (this.nombre().trim().length >= MINIMO) return ideasPara(this.nombre()).filter((i) => !this.tipo() || i.tipo === this.tipo());
+    const tema = `${p?.nombre} ${p?.descripcion}`;
     const ya = this.reglasService.deProceso(this.proceso()).map((r) => ultima(r).contenido.nombre);
-    return this.tipo() ? [] : ideasNuevas(`${p?.nombre} ${p?.descripcion}`, ya);
+    const conNombre = this.nombre().trim().length >= MINIMO;
+    if (this.tipo()) return { ideas: conNombre ? ideasPara(this.nombre()).filter((i) => i.tipo === this.tipo()) : [], porque: '' };
+    return conNombre ? ideasDe(this.nombre(), tema, ya) : ideasNuevas(tema, ya);
   });
   // Las que se veían al elegir una, para poder cambiarla por otra.
-  private readonly vistas = signal<IdeaRegla[]>([]);
+  private readonly vistas = signal<Ideas>({ ideas: [], porque: '' });
   // Cuando la persona escribe lo suyo, las ideas ya no estorban.
-  protected readonly ideas = computed(() => {
+  protected readonly ofrece = computed<Ideas | undefined>(() => {
     const v = this.valor();
-    const l = !v.trim() ? this.posibles() : ([this.posibles(), this.vistas()].find((x) => x.some((i) => i.para === v)) ?? []);
-    return l.map((i) => ({ ...i, forma: TIPOS_REGLA.find((t) => t.id === i.tipo)!.t }));
+    return v.trim() ? [this.vistas(), this.posibles()].find((x) => x.ideas.some((i) => i.para === v)) : this.posibles();
   });
+  protected readonly ideas = computed(() =>
+    (this.ofrece()?.ideas ?? []).map((i) => ({ ...i, forma: TIPOS_REGLA.find((t) => t.id === i.tipo)!.t })),
+  );
 
   protected usar(i: IdeaRegla): void {
-    this.vistas.set(this.ideas());
+    this.vistas.set(this.ofrece()!);
     this.valor.set(i.para);
     this.idea.emit(i);
   }

@@ -1,4 +1,4 @@
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { Icono } from '../icono/icono';
 
@@ -16,7 +16,7 @@ import { Icono } from '../icono/icono';
         #caja
         role="menu"
         [attr.aria-label]="m.titulo ?? 'Acciones'"
-        class="animar-aparecer fixed z-[61] w-64 rounded-xl border border-linea bg-white p-1.5"
+        class="animar-aparecer fixed z-[61] max-h-[calc(100dvh-16px)] w-64 overflow-y-auto overscroll-contain rounded-xl border border-linea bg-white p-1.5"
         [style.left.px]="pos().x"
         [style.top.px]="pos().y"
         (keydown)="teclas($event)">
@@ -30,15 +30,19 @@ import { Icono } from '../icono/icono';
           <button
             type="button"
             role="menuitem"
-            class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] hover:bg-slate-100 focus:bg-slate-100 focus:outline-none disabled:opacity-45"
+            class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] hover:bg-slate-100 focus:bg-slate-100 focus:outline-none disabled:hover:bg-transparent"
             [class.text-red-700]="it.tono === 'peligro'"
             [disabled]="it.deshabilitado"
-            [attr.title]="it.ayuda ?? null"
             (click)="elegir(it.id)">
-            <app-icono [n]="it.icono ?? 'chevron-der'" [tam]="16" />
-            <span class="flex-1">{{ it.etiqueta }}</span>
-            @if (it.deshabilitado && it.ayuda) {
-              <app-icono n="candado" [tam]="13" class="text-tenue" />
+            <app-icono [n]="it.icono ?? 'chevron-der'" [tam]="16" [class.opacity-45]="it.deshabilitado" />
+            <span class="min-w-0 flex-1"
+              ><span [class.opacity-45]="it.deshabilitado">{{ it.etiqueta }}</span>
+              @if (it.ayuda) {
+                <small class="block text-[12px] text-tenue">{{ it.ayuda }}</small>
+              }
+            </span>
+            @if (it.hecho) {
+              <app-icono n="check" [tam]="15" class="text-marca-700" />
             }
           </button>
         }
@@ -51,25 +55,25 @@ export class MenuContextual {
 
   private readonly caja = viewChild<ElementRef<HTMLElement>>('caja');
 
+  private readonly alto = signal(0);
   protected readonly pos = computed(() => {
     const m = this.interfazService.menu();
     if (!m) return { x: 0, y: 0 };
     const ancho = 256;
-    const alto = 48 + m.items.length * 40 + m.items.filter((i) => i.separa).length * 9;
     const x = Math.max(8, Math.min(m.x - (m.x > window.innerWidth - ancho ? ancho : 0), window.innerWidth - ancho - 8));
-    const y = Math.max(8, Math.min(m.y, window.innerHeight - alto - 8));
+    const y = Math.max(8, Math.min(m.y, window.innerHeight - this.alto() - 8));
     return { x, y };
   });
 
   constructor() {
     afterRenderEffect(() => {
       const c = this.caja();
-      if (c) c.nativeElement.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+      if (!c || !this.interfazService.menu()) return;
+      this.alto.set(c.nativeElement.offsetHeight);
+      c.nativeElement.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
     });
-    window.addEventListener('scroll', () => this.interfazService.menu() && this.interfazService.cerrarMenu(), {
-      passive: true,
-      capture: true,
-    });
+    const seFue = (e: Event) => e.target !== this.caja()?.nativeElement && this.interfazService.menu() && this.interfazService.cerrarMenu();
+    window.addEventListener('scroll', seFue, { passive: true, capture: true });
     window.addEventListener('resize', () => this.interfazService.menu() && this.interfazService.cerrarMenu());
   }
 

@@ -6,6 +6,7 @@ import { isoLocal } from '@core/tiempo/fechas.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
+import { CategoriasService } from '@features/categorias/services/categorias.service';
 import { Permiso, SesionService } from '@features/ingreso/services/sesion.service';
 import { ProcesosService } from '@features/procesos/services/procesos.service';
 import { exigirMotivo } from '@shared/utils/motivo.util';
@@ -22,6 +23,9 @@ import { DatosService } from './datos.service';
 
 export type NuevaRegla = Omit<ContenidoRegla, 'valor' | 'formula' | 'formulas' | 'items'> & { copiaDe?: string };
 
+const nombran = (v: VersionRegla, situacion: string) =>
+  v.contenido.items.flatMap((i) => i.condiciones.filter((x) => x.dato === SITUACION && x.valores.includes(situacion)));
+
 @Injectable({ providedIn: 'root' })
 export class ReglasService {
   private readonly sesionService = inject(SesionService);
@@ -30,6 +34,7 @@ export class ReglasService {
   private readonly datosService = inject(DatosService);
   private readonly procesosService = inject(ProcesosService);
   private readonly catalogosService = inject(CatalogosService);
+  private readonly categoriasService = inject(CategoriasService);
   private readonly almacen = new Almacen<Regla[]>('reglas', () => []);
 
   readonly lista = this.almacen.valor.asReadonly();
@@ -65,17 +70,18 @@ export class ReglasService {
   }
 
   // La categoría solo agrupa: cambiarle el nombre no cambia lo que la regla decide, así que no crea otra versión.
-  // Van todas juntas, por si dos se cambian el nombre entre ellas.
-  renombrarCategorias(proceso: string, nuevas: Map<string, string>): void {
-    this.sesionService.exigir('REG/PRO/MOD');
-    const versiones = (l: Regla[]) => l.filter((r) => r.proceso === proceso).flatMap((r) => r.versiones.map((v) => v.contenido));
-    const cambia = (c: ContenidoRegla) => (nuevas.get(c.categoria) ?? c.categoria) !== c.categoria;
-    if (!versiones(this.almacen.valor()).some(cambia)) return;
-    this.almacen.mutar((l) =>
-      versiones(l)
-        .filter(cambia)
-        .forEach((c) => (c.categoria = nuevas.get(c.categoria)!)),
-    );
+  renombrarCategorias(nuevas: Map<string, string>): void {
+    const contenidos = (l: Regla[]) => l.flatMap((r) => r.versiones.map((v) => v.contenido)).filter((c) => nuevas.has(c.categoria));
+    if (contenidos(this.almacen.valor()).length)
+      this.almacen.mutar((l) => contenidos(l).forEach((c) => (c.categoria = nuevas.get(c.categoria)!)));
+  }
+
+  // Corrige cómo se cita una norma en los borradores. Lo aprobado y lo publicado se quedan como están.
+  corregirSustentos(alDia: (s: string) => string): void {
+    const borradores = (l: Regla[]) =>
+      l.map((r) => ultima(r)).filter((v) => v.estado === 'borrador' && alDia(v.contenido.sustento) !== v.contenido.sustento);
+    if (borradores(this.almacen.valor()).length)
+      this.almacen.mutar((l) => borradores(l).forEach((v) => (v.contenido.sustento = alDia(v.contenido.sustento))));
   }
 
   errorNombre(nombre: string, proceso: string, propia = ''): string {
@@ -129,14 +135,25 @@ export class ReglasService {
 
   // Las que de verdad cambian al activarla: solo cuentan las que ya rigen.
   cambianCon(situacion: string): Regla[] {
-    const l = this.conSituacion(situacion);
-    return [...l, ...this.arrastradas(l)].filter((r) => vigente(r, this.hoy())).sort((a, b) => a.codigo.localeCompare(b.codigo));
+    const rige = (r: Regla) => vigente(r, this.hoy());
+    const l = this.conSituacion(situacion).filter((r) => rige(r) && nombran(rige(r)!, situacion).length);
+    return [...l, ...this.arrastradas(l)].filter(rige).sort((a, b) => a.codigo.localeCompare(b.codigo));
   }
 
-  // Alguna versión la nombra, aunque ya no rija: por eso su nombre no se cambia.
+  // Alguna versión aprobada o publicada la nombra, aunque ya no rija: por eso su nombre no se cambia.
   nombranSituacion(nombre: string): boolean {
-    return this.lista().some((r) =>
-      r.versiones.some((v) => v.contenido.items.some((i) => i.condiciones.some((x) => x.dato === SITUACION && x.valores.includes(nombre)))),
+    return this.lista().some((r) => r.versiones.some((v) => v.estado !== 'borrador' && nombran(v, nombre).length));
+  }
+
+  // Mientras solo está en borradores, el nombre se corrige en todos.
+  renombrarSituacion(antes: string, ahora: string): void {
+    const borradores = (l: Regla[]) => l.flatMap((r) => r.versiones).filter((v) => v.estado === 'borrador' && nombran(v, antes).length);
+    if (antes === ahora || !borradores(this.almacen.valor()).length) return;
+    this.almacen.mutar((l) =>
+      borradores(l).forEach((v) => {
+        v.cambio = v.cambio.replace(antes, ahora);
+        nombran(v, antes).forEach((x) => (x.valores = x.valores.map((s) => (s === antes ? ahora : s))));
+      }),
     );
   }
 
@@ -168,7 +185,7 @@ export class ReglasService {
       ...ficha,
       nombre: textoCatalogo(d.nombre),
       descripcion: textoCatalogo(d.descripcion),
-      categoria: textoCatalogo(d.categoria),
+      categoria: this.categoriasService.asegurar([d.categoria])[0] ?? '',
       ambito: d.ambito || AMBITO_NACIONAL,
       sustento: d.sustento.trim(),
       valor: base?.valor ?? '',
@@ -200,9 +217,10 @@ export class ReglasService {
       ...contenido,
       nombre: textoCatalogo(contenido.nombre),
       descripcion: textoCatalogo(contenido.descripcion),
-      categoria: textoCatalogo(contenido.categoria),
+      categoria: '',
     };
     if (dependeDe(nuevo, codigo, this.fuente)) throw new Error('Las reglas se llaman en círculo. Quita una de las dos.');
+    nuevo.categoria = this.categoriasService.asegurar([contenido.categoria])[0] ?? '';
     const l = this.diferencias(v.contenido, nuevo);
     this.procesosService.sumarCategoria(r.proceso, nuevo.categoria);
     if (cambio !== v.cambio) l.push({ campo: 'Qué cambia', antes: v.cambio || 'vacío', ahora: cambio || 'vacío' });

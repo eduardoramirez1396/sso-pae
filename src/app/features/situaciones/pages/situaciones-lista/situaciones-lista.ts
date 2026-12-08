@@ -48,7 +48,7 @@ import { activasDe, conMayuscula, dondeActivas, enCurso, ESTADOS } from '../../u
             <b class="mt-2 block text-[13px] font-medium text-sky-900">{{ s.donde }}</b>
           }
           <span class="mt-3 flex items-center gap-2 text-[13px]">
-            <span class="flex-1 font-medium">Cambia {{ s.reglas }} {{ s.reglas === 1 ? 'regla' : 'reglas' }}</span>
+            <span class="flex-1 font-medium">{{ s.cambia }}</span>
             <span [class]="'i-' + s.estado.tono">{{ s.estado.t }}</span>
           </span>
         </a>
@@ -67,7 +67,10 @@ export class SituacionesLista {
   protected readonly puedeCrear = computed(() => this.sesionService.puede('REG/REG/MOD'));
   protected readonly lista = computed(() => {
     const hoy = this.situacionesService.hoy();
+    const cuantas = (n: number) => `${n} ${n === 1 ? 'regla' : 'reglas'}`;
     return this.situacionesService.lista().map((s) => {
+      const rigen = this.reglasService.cambianCon(s.nombre).length;
+      const previstas = this.reglasService.conSituacion(s.nombre).length;
       const ya = activasDe(s, hoy);
       const curso = ya.length ? ya : enCurso(s, hoy);
       return {
@@ -75,7 +78,7 @@ export class SituacionesLista {
         nombre: s.nombre,
         icono: alcanceDe(s.alcance).icono,
         descripcion: s.descripcion,
-        reglas: this.reglasService.cambianCon(s.nombre).length,
+        cambia: !rigen && previstas ? `${cuantas(previstas)} sin publicar` : `Cambia ${cuantas(rigen)}`,
         activa: ya.length > 0,
         enCurso: curso.length > 0,
         donde: curso.length ? conMayuscula(dondeActivas(s, curso)) : '',

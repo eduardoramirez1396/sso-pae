@@ -11,6 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { InterfazService } from '@core/interfaz/interfaz.service';
+import { NuevaSituacion } from '@features/situaciones/components/nueva-situacion/nueva-situacion';
 import { Icono } from '@shared/ui/icono/icono';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
@@ -28,7 +29,7 @@ const OTRO = 'otro:';
 
 @Component({
   selector: 'app-condicion-regla',
-  imports: [CampoValor, Icono, NuevoDato, Selector],
+  imports: [CampoValor, Icono, NuevaSituacion, NuevoDato, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   templateUrl: './condicion-regla.html',
@@ -52,6 +53,7 @@ export class CondicionRegla {
   readonly quitar = output<void>();
 
   protected readonly creando = signal<string | null>(null);
+  protected readonly otra = signal('');
   protected readonly dato = computed(() => this.editor.buscar()(this.condicion().dato));
   // Cada comparación se puede hacer con un valor escrito o con otro dato.
   protected readonly operadores = computed<OpcionSelector[]>(() => {
@@ -92,6 +94,11 @@ export class CondicionRegla {
   protected creado(d: Dato): void {
     this.creando.set(null);
     this.elegirDato(d.id);
+  }
+
+  protected conOtra(nombre: string): void {
+    this.otra.set('');
+    this.cambio.emit({ valores: [...this.condicion().valores, nombre] });
   }
 
   protected corregido(d: Dato): void {

@@ -4,6 +4,7 @@ import { BitacoraService } from '@core/auditoria/bitacora.service';
 import { cambiosDe } from '@core/auditoria/cambios.util';
 import { AccionEvento, Cambio } from '@core/auditoria/evento.model';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
+import { CategoriasService } from '@features/categorias/services/categorias.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { exigirMotivo } from '@shared/utils/motivo.util';
 import { sinTildes, textoCatalogo } from '@shared/utils/texto.util';
@@ -14,6 +15,7 @@ export class ProcesosService {
   private readonly sesionService = inject(SesionService);
   private readonly bitacoraService = inject(BitacoraService);
   private readonly catalogosService = inject(CatalogosService);
+  private readonly categoriasService = inject(CategoriasService);
   private readonly almacen = new Almacen<Proceso[]>('procesos', () => []);
 
   readonly lista = computed(() =>
@@ -66,8 +68,18 @@ export class ProcesosService {
   // La que se escribe al crear una regla queda también en el proceso.
   sumarCategoria(codigo: string, categoria: string): void {
     const p = this.proceso(codigo);
-    if (!p || !categoria || p.categorias.some((c) => sinTildes(c) === sinTildes(categoria))) return;
+    if (!p || !categoria || p.categorias.includes(categoria)) return;
     this.mutar(codigo, (x) => (x.categorias = [...(x.categorias ?? []), categoria]));
+  }
+
+  renombrarCategorias(nuevas: Map<string, string>): void {
+    if (!this.lista().some((p) => p.categorias.some((c) => nuevas.has(c)))) return;
+    this.almacen.mutar((l) => l.forEach((p) => (p.categorias = [...new Set((p.categorias ?? []).map((c) => nuevas.get(c) ?? c))])));
+  }
+
+  corregirSustentos(alDia: (s: string) => string): void {
+    if (this.lista().some((p) => alDia(p.sustento) !== p.sustento))
+      this.almacen.mutar((l) => l.forEach((p) => (p.sustento = alDia(p.sustento))));
   }
 
   cambiarEstado(codigo: string, activo: boolean, motivo: string, reglasActivas: number): void {
@@ -91,8 +103,8 @@ export class ProcesosService {
       ...d,
       nombre: textoCatalogo(d.nombre).slice(0, 60),
       descripcion: textoCatalogo(d.descripcion).slice(0, 160),
-      sustento: d.sustento.trim().slice(0, 300),
-      categorias: [...new Map(d.categorias.map((c) => [sinTildes(textoCatalogo(c)), textoCatalogo(c)])).values()].filter(Boolean),
+      sustento: d.sustento.trim(),
+      categorias: this.categoriasService.asegurar(d.categorias),
     };
   }
 

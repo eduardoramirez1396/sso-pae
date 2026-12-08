@@ -8,6 +8,7 @@
     [situacion]="situacion()"
     (nueva)="abrirNueva($event)"
     (pasa)="elegirSituacion($event)"
+    (otra)="abrirOtra()"
     (traer)="traer($event)" />
 }
 <div class="flex min-w-0 flex-1 flex-col">
@@ -45,7 +46,7 @@
       #plano
       class="relative min-h-full min-w-full"
       [style.width.px]="store.tamano().ancho"
-      [style.height.px]="store.tamano().alto + (nueva() || conexion() || nombrando() ? 200 : 0)"
+      [style.height.px]="store.tamano().alto + (nueva() || otra() || conexion() || nombrando() ? 200 : 0)"
       [appSuelta]="recibeRegla"
       [appMenu]="menuFondo"
       menuTitulo="Nueva regla aquí"
@@ -163,6 +164,16 @@
           (click)="$event.stopPropagation()"
           (creada)="creada($event)"
           (cancelada)="nueva.set(null)" />
+      }
+      @if (otra(); as o) {
+        <app-nueva-situacion
+          class="absolute z-30 border-[1.5px] border-marca-500 bg-white shadow-lg ring-4 ring-marca-100"
+          [style.width.px]="SITUACION"
+          [style.left.px]="cabe(o.p.x, SITUACION)"
+          [style.top.px]="o.p.y"
+          (click)="$event.stopPropagation()"
+          (lista)="conOtra($event.nombre, o.codigo)"
+          (cancelar)="otra.set(null)" />
       }
       @if (nombrando(); as c) {
         @let q = store.lugar(c);

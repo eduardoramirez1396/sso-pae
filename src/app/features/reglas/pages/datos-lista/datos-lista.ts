@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { InterfazService } from '@core/interfaz/interfaz.service';
+import { PestanasCatalogo } from '@features/catalogos/components/pestanas-catalogo/pestanas-catalogo';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Icono } from '@shared/ui/icono/icono';
@@ -15,17 +16,17 @@ import { ReglasService } from '../../services/reglas.service';
 
 @Component({
   selector: 'app-datos-lista',
-  imports: [Encabezado, Icono, RouterLink, Selector, Tabla],
+  imports: [Encabezado, Icono, PestanasCatalogo, RouterLink, Selector, Tabla],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-encabezado titulo="Datos">
+    <app-encabezado titulo="Catálogos">
       @if (puedeCrear()) {
         <a class="btn-primario" routerLink="/datos/nuevo"><app-icono n="mas" [tam]="16" /> Nuevo dato</a>
       }
     </app-encabezado>
-    <p class="mt-1 text-tinta-2">Lo que los sistemas mandan para que las reglas decidan. Cada dato sirve para todas las reglas.</p>
+    <app-pestanas-catalogo actual="/datos" />
     <app-tabla
-      class="mt-4 block"
+      class="mt-3 block"
       [filas]="filas()"
       [columnas]="columnas"
       [idFila]="idFila"
@@ -74,7 +75,7 @@ export class DatosLista {
   ];
 
   constructor() {
-    inject(InterfazService).fijar('Datos', []);
+    inject(InterfazService).fijar('Catálogos', []);
   }
 
   private codigos(d: Dato): string {

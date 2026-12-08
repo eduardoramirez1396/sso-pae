@@ -1,16 +1,16 @@
 import { DefinicionDato } from '../models/dato.model';
 import { IdeaRegla } from '../models/idea.model';
 
-type Idea = IdeaRegla & { nombre: string; salida: DefinicionDato };
+export type Idea = IdeaRegla & { nombre: string; salida: DefinicionDato };
 
 const lista = (nombre: string, ...opciones: string[]): DefinicionDato => ({ nombre, tipo: 'lista', opciones });
 const numero = (nombre: string, unidad: string): DefinicionDato => ({ nombre, tipo: 'numero', unidad });
 const siNo = (nombre: string): DefinicionDato => ({ nombre, tipo: 'sino' });
 
-// Se ofrecen según de qué trata el proceso: basta con que su nombre o descripción diga alguna de estas palabras.
+// Se ofrecen si el proceso o el nombre de la regla dicen alguna de estas palabras, o una de su misma familia.
 export const IDEAS_POR_TEMA: { temas: string[]; ideas: Idea[] }[] = [
   {
-    temas: ['aliment', 'racion', 'cocina', 'menu', 'comida'],
+    temas: ['alimento', 'ración', 'cocina', 'menú', 'comida', 'dieta', 'alergia'],
     ideas: [
       {
         nombre: 'Temperatura al recibir',
@@ -33,7 +33,7 @@ export const IDEAS_POR_TEMA: { temas: string[]; ideas: Idea[] }[] = [
     ],
   },
   {
-    temas: ['compra', 'postul', 'comite', 'propuesta', 'contrat'],
+    temas: ['compra', 'postular', 'comité', 'propuesta', 'contrato'],
     ideas: [
       {
         nombre: 'Documentos para postular',
@@ -56,7 +56,7 @@ export const IDEAS_POR_TEMA: { temas: string[]; ideas: Idea[] }[] = [
     ],
   },
   {
-    temas: ['pago', 'pagar', 'penalidad', 'factura', 'valoriz'],
+    temas: ['pago', 'pagar', 'penalidad', 'factura', 'valorización'],
     ideas: [
       {
         nombre: 'Tope de penalidades',
@@ -79,7 +79,7 @@ export const IDEAS_POR_TEMA: { temas: string[]; ideas: Idea[] }[] = [
     ],
   },
   {
-    temas: ['supervis', 'visita', 'alerta', 'campo', 'monitor'],
+    temas: ['supervisión', 'visita', 'alerta', 'campo', 'monitoreo', 'inspección'],
     ideas: [
       {
         nombre: 'Visitas por colegio',
@@ -102,7 +102,7 @@ export const IDEAS_POR_TEMA: { temas: string[]; ideas: Idea[] }[] = [
     ],
   },
   {
-    temas: ['seguridad', 'ingreso', 'contrasena', 'acceso', 'cuenta'],
+    temas: ['seguridad', 'ingreso', 'contraseña', 'acceso', 'cuenta'],
     ideas: [
       {
         nombre: 'Días para cambiar la contraseña',
@@ -125,7 +125,7 @@ export const IDEAS_POR_TEMA: { temas: string[]; ideas: Idea[] }[] = [
     ],
   },
   {
-    temas: ['almacen', 'transport', 'ruta', 'vehiculo', 'inventario', 'distribu'],
+    temas: ['almacén', 'transporte', 'traslado', 'ruta', 'vehículo', 'viaje', 'carga', 'inventario', 'distribución'],
     ideas: [
       {
         nombre: 'Vehículo para la ruta',
@@ -134,21 +134,21 @@ export const IDEAS_POR_TEMA: { temas: string[]; ideas: Idea[] }[] = [
         salida: lista('Vehículo', 'Camión', 'Camioneta', 'Bote'),
       },
       {
-        nombre: 'Cantidad mínima en almacén',
-        para: 'Desde qué cantidad hay que pedir más.',
-        tipo: 'parametro',
-        salida: numero('Cantidad mínima', 'kilos'),
-      },
-      {
         nombre: 'Viajes necesarios',
         para: 'Cuántos viajes hacen falta para llevar toda la carga.',
         tipo: 'formula',
         salida: numero('Viajes', 'viajes'),
       },
+      {
+        nombre: 'Cantidad mínima en almacén',
+        para: 'Desde qué cantidad hay que pedir más.',
+        tipo: 'parametro',
+        salida: numero('Cantidad mínima', 'kilos'),
+      },
     ],
   },
   {
-    temas: ['personal', 'capacit', 'beca', 'trabajador', 'vacacion', 'emplead'],
+    temas: ['personal', 'capacitación', 'beca', 'trabajador', 'vacaciones', 'empleado'],
     ideas: [
       {
         nombre: 'Quién debe capacitarse',

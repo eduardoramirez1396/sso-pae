@@ -96,6 +96,34 @@ export const routes: Routes = [
         loadComponent: () => import('@features/reglas/pages/dato-formulario/dato-formulario').then((m) => m.DatoFormulario),
       },
       {
+        path: 'categorias',
+        loadComponent: () => import('@features/categorias/pages/categorias-lista/categorias-lista').then((m) => m.CategoriasLista),
+      },
+      {
+        path: 'categorias/nueva',
+        canActivate: [conPermiso('REG/REG/MOD')],
+        loadComponent: () =>
+          import('@features/categorias/pages/categoria-formulario/categoria-formulario').then((m) => m.CategoriaFormulario),
+      },
+      {
+        path: 'categorias/:id',
+        loadComponent: () =>
+          import('@features/categorias/pages/categoria-formulario/categoria-formulario').then((m) => m.CategoriaFormulario),
+      },
+      {
+        path: 'normas',
+        loadComponent: () => import('@features/normas/pages/normas-lista/normas-lista').then((m) => m.NormasLista),
+      },
+      {
+        path: 'normas/nueva',
+        canActivate: [conPermiso('REG/REG/MOD')],
+        loadComponent: () => import('@features/normas/pages/norma-formulario/norma-formulario').then((m) => m.NormaFormulario),
+      },
+      {
+        path: 'normas/:id',
+        loadComponent: () => import('@features/normas/pages/norma-formulario/norma-formulario').then((m) => m.NormaFormulario),
+      },
+      {
         path: 'por-aprobar',
         canActivate: [conPermiso('REG/REG/APR', 'REG/REG/PUB')],
         loadComponent: () => import('@features/reglas/pages/por-aprobar/por-aprobar').then((m) => m.PorAprobar),

@@ -53,10 +53,6 @@
         }
       </div>
     </div>
-    <div>
-      <span class="etiqueta">Categorías para agrupar sus reglas</span>
-      <app-categorias-proceso [usos]="usosCategoria()" [(valor)]="categorias" />
-    </div>
   </section>
 
   <section class="tarjeta tarjeta-cuerpo grid gap-4">
@@ -71,15 +67,6 @@
         (valorChange)="poner({ dueno: $event })" />
     </div>
     <div>
-      <label class="etiqueta" for="p-sustento">Sustento normativo</label>
-      <app-campo-sustento
-        idCampo="p-sustento"
-        pista="Norma o documento que respalda el proceso"
-        [tema]="d().nombre + ' ' + d().descripcion"
-        [valor]="d().sustento"
-        (valorChange)="poner({ sustento: $event })" />
-    </div>
-    <div>
       <label class="etiqueta" for="p-sistemas">Sistemas que las usan</label>
       <app-selector
         idCampo="p-sistemas"
@@ -89,6 +76,31 @@
         [valores]="d().sistemas"
         (valoresChange)="poner({ sistemas: $event })" />
     </div>
+    <div>
+      <label class="etiqueta" for="p-categorias">Categorías para agrupar sus reglas</label>
+      <app-selector
+        idCampo="p-categorias"
+        [multiple]="true"
+        [opciones]="usoCategoriasService.opciones()"
+        crear="categoría"
+        placeholder="Elige o escribe una"
+        [minimoCrear]="3"
+        [valores]="d().categorias"
+        (valoresChange)="elegirCategorias($event)" />
+      <p class="ayuda" aria-live="polite">
+        {{ avisoCategorias() || 'Son las mismas para todos los procesos. Si no está, escríbela y se crea.' }}
+      </p>
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta-cuerpo lg:col-span-2">
+    <label class="etiqueta" for="p-sustento">Sustento normativo</label>
+    <app-campo-sustento
+      idCampo="p-sustento"
+      [proceso]="proceso()"
+      [tema]="d().nombre + ' ' + d().descripcion"
+      [valor]="d().sustento"
+      (valorChange)="poner({ sustento: $event })" />
   </section>
 
   <div class="flex flex-wrap justify-end gap-2 lg:col-span-2">

@@ -11,11 +11,28 @@ import { Marca } from '@features/reglas/models/regla.model';
 import { NORMAL, UNE } from '@features/reglas/utils/contexto.util';
 import { limpio } from '@features/reglas/utils/valor.util';
 import { exigirMotivo } from '@shared/utils/motivo.util';
+import { palabras, parecidas } from '@shared/utils/palabras.util';
 import { textoCatalogo } from '@shared/utils/texto.util';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { alcanceDe } from '../data/alcances.data';
 import { Activacion, Alcance, Situacion } from '../models/situacion.model';
 import { activasDe, cubre, dondeActivas, enCurso, textoPeriodo } from '../utils/situacion.util';
+
+// Dicen a qué le pasa, no qué pasa.
+const COMUNES = new Set([
+  'lugar',
+  'zona',
+  'zonas',
+  'lote',
+  'lotes',
+  'proveedor',
+  'proveedores',
+  'colegio',
+  'colegios',
+  'dias',
+  'emergencia',
+  'fenomeno',
+]);
 
 export type DatosSituacion = Pick<Situacion, 'nombre' | 'descripcion' | 'alcance'>;
 export type DatosActivacion = Pick<Activacion, 'ambitos' | 'desde' | 'hasta' | 'sustento'>;
@@ -62,6 +79,16 @@ export class SituacionesService {
     return otra ? `La situación ${otra.nombre} ya existe.` : '';
   }
 
+  // Para no tener dos que digan lo mismo. Es un aviso: pueden ser cosas distintas.
+  parecida(nombre: string, propia = ''): string {
+    for (const s of this.lista().filter((x) => x.id !== propia)) {
+      const suyas = palabras(`${s.nombre} ${s.descripcion}`);
+      const dicha = palabras(nombre).flatMap((p) => suyas.filter((x) => parecidas(x.limpia, p.limpia) && !COMUNES.has(p.limpia)))[0];
+      if (dicha) return `${s.nombre} ya habla de ${dicha.dicha}. Si es lo mismo, usa esa.`;
+    }
+    return '';
+  }
+
   errorAmbitos(s: Situacion, ambitos: string[]): string {
     const ya = enCurso(s, this.hoy()).flatMap((a) => a.ambitos);
     if (s.alcance === 'lugar' && ya.includes(AMBITO_NACIONAL)) return 'Ya está en todo el país.';
@@ -89,7 +116,7 @@ export class SituacionesService {
     this.sesionService.exigir('REG/REG/MOD');
     const antes = this.existente(id);
     const nuevo = this.revisados(d, id);
-    if (usada && nuevo.nombre !== antes.nombre) throw new Error('Hay reglas que la usan con ese nombre.');
+    if (usada && nuevo.nombre !== antes.nombre) throw new Error('Hay reglas publicadas con ese nombre.');
     if (antes.activaciones.length && nuevo.alcance !== antes.alcance) throw new Error('Ya se activó antes: no se cambia a qué afecta.');
     const cambios = cambiosDe([
       ['Nombre', antes.nombre, nuevo.nombre],
