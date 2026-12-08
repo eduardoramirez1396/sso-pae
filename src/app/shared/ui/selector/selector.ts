@@ -138,6 +138,14 @@ export class Selector {
     this.abierto.set(true);
     const i = this.filtradas().findIndex((o) => this.esElegida(o.valor));
     this.activa.set(Math.max(0, i));
+    if (i > 0) setTimeout(() => this.irAElegida());
+  }
+
+  // Se abre donde está lo elegido, sin tener que bajar a buscarlo.
+  private irAElegida(): void {
+    const o = document.getElementById(`${this.uid}-${this.activa()}`);
+    const lista = o?.parentElement;
+    if (o && lista) lista.scrollTop = o.offsetTop - (lista.clientHeight - o.offsetHeight) / 2;
   }
 
   private ubicar(): void {

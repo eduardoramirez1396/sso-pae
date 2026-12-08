@@ -38,9 +38,25 @@
           (quitar)="quitarCondicion(c.id)" />
       }
     </div>
-    <button type="button" class="btn-fantasma btn-sm mt-1.5 ml-9 !text-marca-700" (click)="agregarCondicion()">
-      <app-icono n="mas" [tam]="15" /> Condición
-    </button>
+    <div class="mt-1.5 ml-9 flex flex-wrap items-center justify-between gap-2">
+      <button type="button" class="btn-fantasma btn-sm !text-marca-700" (click)="agregarCondicion()">
+        <app-icono n="mas" [tam]="15" /> Condición
+      </button>
+      @if (item().condiciones.length > 1) {
+        <div class="animar-aparecer inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Cuántas deben cumplirse">
+          @for (u of UNIONES; track u.id) {
+            <button
+              type="button"
+              class="h-8 rounded-md px-2.5 text-[13px]"
+              [class]="item().union === u.id ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
+              [attr.aria-pressed]="item().union === u.id"
+              (click)="editor.cambiarItem(item().id, { union: u.id })">
+              {{ u.t }}
+            </button>
+          }
+        </div>
+      }
+    </div>
     <div class="mt-2 grid items-center gap-x-3 gap-y-2 border-t border-linea pt-3 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
       <span class="text-[13px] font-semibold whitespace-nowrap text-tenue">Responde</span>
       <app-toma-regla [toma]="item()" [item]="item().id" [etiqueta]="'Qué responde el ítem ' + n()" />

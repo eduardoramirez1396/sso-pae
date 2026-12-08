@@ -44,7 +44,7 @@
     [attr.aria-describedby]="descrito() || null"
     [attr.aria-label]="etiqueta() || null"
     [disabled]="deshabilitado()"
-    [placeholder]="multiple() && elegidas().length ? '' : unica() ? '' : placeholder()"
+    [placeholder]="multiple() && elegidas().length ? '' : (unica()?.etiqueta ?? placeholder())"
     [value]="texto()"
     (focus)="abrir()"
     (input)="escribir($event)"
