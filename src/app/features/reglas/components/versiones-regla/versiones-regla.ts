@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { fechaHora } from '@core/tiempo/fechas.util';
+import { fechaHora, hora } from '@core/tiempo/fechas.util';
 import { HistorialCambios } from '@features/bitacora/components/historial-cambios/historial-cambios';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { alcanceDe } from '@features/situaciones/data/alcances.data';
@@ -14,7 +14,7 @@ import { EditorReglaStore } from '../../services/editor-regla.store';
 import { ReglasService } from '../../services/reglas.service';
 import { SITUACION, usados } from '../../utils/contexto.util';
 import { fechaCorta } from '../../utils/valor.util';
-import { enUso, estadoVersion, publicadaAntes, regia } from '../../utils/version.util';
+import { delDia, enUso, estadoVersion, publicadaAntes } from '../../utils/version.util';
 import { Comparacion } from '../comparacion/comparacion';
 
 @Component({
@@ -63,10 +63,13 @@ export class VersionesRegla {
   });
 
   protected readonly dia = signal('');
+  // Si se publicó más de una el mismo día, dice cuál rigió a cada hora.
   protected readonly regiaEse = computed(() => {
-    if (!this.dia()) return null;
-    const v = regia(this.regla(), this.dia());
-    return v ? { n: v.n, t: `Regía la versión ${v.n}.` } : { n: 0, t: 'Ese día no regía ninguna versión.' };
+    const horas = this.dia() ? delDia(this.regla(), this.dia()) : [];
+    return horas.map(({ v, desde, hasta }) => ({
+      n: v.n,
+      t: [`Versión ${v.n}`, desde && `desde las ${hora(desde)}`, hasta && `hasta las ${hora(hasta)}`].filter(Boolean).join(' '),
+    }));
   });
 
   // Las veces que una situación especial cambió el resultado sin tocar la regla.

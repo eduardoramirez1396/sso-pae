@@ -9,6 +9,7 @@ import { SituacionesService } from '@features/situaciones/services/situaciones.s
 import { LienzosService } from '../../services/lienzos.service';
 import { ProcesosService } from '../../services/procesos.service';
 import { acomodar, ALTO, ANCHO, libre, MARGEN, Punto } from '../../utils/lienzo.util';
+import { Lados, Ruta, ruta } from '../../utils/ruta.util';
 
 const usa = (r: Regla) => reglasUsadas(ultima(r).contenido);
 
@@ -92,14 +93,43 @@ export class LienzoStore {
     return m?.codigo === codigo ? m.p : (this.paso()?.[codigo] ?? this.lugares()[codigo] ?? { x: MARGEN, y: MARGEN });
   }
 
-  fijar(codigo: string, p: Punto): void {
-    this.lienzosService.poner(this.proceso(), { [codigo]: { x: Math.round(p.x), y: Math.round(p.y) } });
+  // Mientras algo se mueve solo se vuelven a trazar sus líneas; al soltar, todas buscan su mejor camino.
+  private readonly trazadas = new Map<string, { corta: string; total: string; r: Ruta }>();
+  readonly rutas = computed(() => {
+    const puntos = new Map(this.reglas().map((r) => [r.codigo, this.lugar(r.codigo)]));
+    const quieto = !this.movida() && !this.paso();
+    const mapa = quieto ? [...puntos.values()].map((p) => `${p.x},${p.y}`).join() : '';
+    const lados = this.lienzosService.de(this.proceso()).lados ?? {};
+    return this.lineas().map((l) => {
+      const [p, q, suyos] = [puntos.get(l.de)!, puntos.get(l.a)!, lados[l.id]];
+      const corta = [p.x, p.y, q.x, q.y, suyos?.de, suyos?.a].join();
+      const total = `${corta}|${mapa}`;
+      const antes = this.trazadas.get(l.id);
+      const sirve = antes && (quieto ? antes.total === total : antes.corta === corta);
+      const r = sirve ? antes.r : ruta(p, q, this.sinEllas(puntos, l.de, l.a), suyos);
+      if (!sirve) this.trazadas.set(l.id, { corta, total, r });
+      return { ...l, ...r, lados: suyos };
+    });
+  });
+
+  private sinEllas(puntos: Map<string, Punto>, ...codigos: string[]): Punto[] {
+    return [...puntos].filter(([c]) => !codigos.includes(c)).map(([, p]) => p);
   }
 
-  // Si al conectarlas la línea queda al revés, la que se usa va a su lugar, a la izquierda.
-  enderezar(de: string, a: string): void {
-    const l = this.lugares();
-    if (l[de] && l[a] && l[a].x < l[de].x + ANCHO) this.lienzosService.soltar(this.proceso(), de);
+  // Cómo quedaría la línea antes de soltarla.
+  probar(de: string, a: string, lados: Lados): Ruta {
+    const puntos = new Map(this.reglas().map((r) => [r.codigo, this.lugar(r.codigo)]));
+    return ruta(this.lugar(de), this.lugar(a), this.sinEllas(puntos, de, a), lados);
+  }
+
+  // Desde que alguien pone una a mano, las demás se quedan donde están. Solo se mueven con Ordenar.
+  fijar(codigo: string, p: Punto): void {
+    const { [codigo]: _, ...otras } = this.lugares();
+    this.lienzosService.poner(this.proceso(), { ...otras, [codigo]: libre(p, Object.values(otras)) });
+  }
+
+  ponerLados(linea: string, lados?: Lados): void {
+    this.lienzosService.ponerLados(this.proceso(), linea, lados);
   }
 
   ordenar(): void {
@@ -120,5 +150,8 @@ export class LienzoStore {
     this.lienzosService.sacar(this.proceso(), codigo);
   }
 
-  readonly movidas = computed(() => this.reglas().some((r) => this.lienzosService.de(this.proceso()).lugares[r.codigo]));
+  readonly movidas = computed(() => {
+    const { lugares, lados } = this.lienzosService.de(this.proceso());
+    return this.reglas().some((r) => lugares[r.codigo]) || this.lineas().some((l) => lados?.[l.id]);
+  });
 }

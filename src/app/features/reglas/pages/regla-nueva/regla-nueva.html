@@ -1,7 +1,7 @@
 <app-encabezado titulo="Nueva regla" />
 
 <form class="par mt-4" novalidate (submit)="$event.preventDefault(); crear()">
-  <section class="tarjeta tarjeta-cuerpo grid gap-3">
+  <section class="tarjeta tarjeta-cuerpo flex flex-col gap-3">
     <h2 class="seccion-titulo">La regla</h2>
     <div>
       <label class="etiqueta requerido" for="r-nombre">Nombre</label>
@@ -14,19 +14,19 @@
         placeholder="Por ejemplo, Quién ve los montos"
         [value]="ficha().nombre"
         [attr.aria-invalid]="!!ficha().nombre && !!errorNombre()"
-        (input)="poner({ nombre: nombre.value })" />
+        (input)="nombrar(nombre.value)" />
       <p class="error-campo" aria-live="polite">{{ ficha().nombre ? errorNombre() : '' }}</p>
     </div>
-    <div>
+    <div class="flex flex-1 flex-col">
       <label class="etiqueta" for="r-descripcion">Para qué sirve</label>
-      <textarea
-        #descripcion
-        id="r-descripcion"
-        rows="2"
-        class="campo !h-auto py-2"
-        maxlength="160"
-        [value]="ficha().descripcion"
-        (input)="poner({ descripcion: descripcion.value })"></textarea>
+      <app-campo-proposito
+        class="flex-1"
+        idCampo="r-descripcion"
+        [nombre]="ficha().nombre"
+        [proceso]="proceso()"
+        [valor]="ficha().descripcion"
+        (valorChange)="poner({ descripcion: $event })"
+        (idea)="usarIdea($event)" />
     </div>
     <div class="grid gap-3 sm:grid-cols-2">
       <div>
@@ -48,6 +48,7 @@
           placeholder="Elige o escribe una"
           [valor]="ficha().categoria"
           (valorChange)="poner({ categoria: $event })" />
+        <p class="ayuda">Para agrupar. Si no está, escríbela y se crea.</p>
       </div>
     </div>
   </section>
@@ -122,7 +123,7 @@
       [valor]="tipo()"
       (valorChange)="elegirTipo($event)" />
     <div>
-      <app-definicion-dato titulo="Qué devuelve" [ejemplo]="'Por ejemplo, ' + EJEMPLOS[tipo()]" [(def)]="salida" />
+      <app-definicion-dato titulo="Qué devuelve" [ejemplo]="ejemplo()" [(def)]="salida" />
       <p class="error-campo" aria-live="polite">{{ errorCalculo() }}</p>
     </div>
   </section>

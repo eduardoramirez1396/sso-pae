@@ -22,8 +22,9 @@ import { ProcesosService } from '../../services/procesos.service';
   host: { class: 'block' },
   template: `
     @if (crea()) {
-      <h3 class="seccion-titulo">Jala una regla</h3>
-      <div class="mt-2 grid auto-rows-fr gap-1.5 max-lg:grid-cols-3 max-sm:grid-cols-1">
+      <h3 class="seccion-titulo">Regla nueva</h3>
+      <p class="mt-0.5 text-[12.5px] text-tenue">Jálala al lienzo y ponle nombre.</p>
+      <div class="mt-2 grid auto-rows-fr gap-1.5 max-md:grid-cols-3 max-sm:grid-cols-1">
         @for (t of TIPOS; track t.id) {
           <button
             type="button"
@@ -31,14 +32,17 @@ import { ProcesosService } from '../../services/procesos.service';
             [title]="t.ejemplo"
             [appPieza]="{ tipo: 'nueva', id: t.id, t: t.t }"
             (click)="nueva.emit(t.id)">
-            <app-icono [n]="t.icono" [tam]="17" class="text-marca-700" /> <span class="min-w-0 flex-1">{{ t.t }}</span>
+            <app-icono [n]="t.icono" [tam]="17" class="text-marca-700" />
+            <span class="min-w-0 flex-1"
+              >{{ t.t }}<small class="mt-0.5 block text-[12px] text-tenue">{{ t.uno }}</small></span
+            >
           </button>
         }
       </div>
     }
     @if (situaciones().length) {
       <h3 class="seccion-titulo mt-4">¿Y si pasa…?</h3>
-      <div class="mt-2 grid auto-rows-fr gap-1.5 max-lg:grid-cols-3 max-sm:grid-cols-2">
+      <div class="mt-2 grid auto-rows-fr gap-1.5 max-md:grid-cols-3 max-sm:grid-cols-2">
         @for (s of situaciones(); track s.id) {
           <button
             type="button"
@@ -57,11 +61,11 @@ import { ProcesosService } from '../../services/procesos.service';
         }
       </div>
     }
-    <h3 class="seccion-titulo mt-4 mb-2" id="pr-otro">De otro proceso</h3>
+    <h3 class="seccion-titulo mt-4 mb-2">Regla que ya existe</h3>
     <app-selector
       [compacto]="true"
       etiqueta="Traer una regla de otro proceso"
-      placeholder="Traer una regla"
+      placeholder="Traer de otro proceso"
       [opciones]="otras()"
       valor=""
       (valorChange)="$event && traer.emit($event)" />

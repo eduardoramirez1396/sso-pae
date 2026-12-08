@@ -24,7 +24,7 @@ import { eventosDe } from './utils/eventos.util';
 const VERSION = 4;
 
 // Los procesos guardados antes no tenían estos campos.
-const SIN_FICHA = { icono: 'capas', dueno: '', sistemas: [], sustento: '' };
+const SIN_FICHA = { icono: 'capas', dueno: '', sistemas: [], sustento: '', categorias: [] };
 
 // Los ejemplos se agregan a lo que ya hay: lo que alguien creó o cambió en este navegador se queda como está.
 @Injectable({ providedIn: 'root' })

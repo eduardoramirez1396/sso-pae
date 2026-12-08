@@ -59,8 +59,23 @@ export class ReglasService {
   }
 
   categorias(proceso: string): string[] {
-    const todas = this.deProceso(proceso).map((r) => ultima(r).contenido.categoria);
+    const suyas = this.procesosService.proceso(proceso)?.categorias ?? [];
+    const todas = [...suyas, ...this.deProceso(proceso).map((r) => ultima(r).contenido.categoria)];
     return [...new Set(todas.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  // La categoría solo agrupa: cambiarle el nombre no cambia lo que la regla decide, así que no crea otra versión.
+  // Van todas juntas, por si dos se cambian el nombre entre ellas.
+  renombrarCategorias(proceso: string, nuevas: Map<string, string>): void {
+    this.sesionService.exigir('REG/PRO/MOD');
+    const versiones = (l: Regla[]) => l.filter((r) => r.proceso === proceso).flatMap((r) => r.versiones.map((v) => v.contenido));
+    const cambia = (c: ContenidoRegla) => (nuevas.get(c.categoria) ?? c.categoria) !== c.categoria;
+    if (!versiones(this.almacen.valor()).some(cambia)) return;
+    this.almacen.mutar((l) =>
+      versiones(l)
+        .filter(cambia)
+        .forEach((c) => (c.categoria = nuevas.get(c.categoria)!)),
+    );
   }
 
   errorNombre(nombre: string, proceso: string, propia = ''): string {
@@ -169,6 +184,7 @@ export class ReglasService {
       versiones: [{ n: 1, estado: 'borrador', contenido, cambio: '', creada: this.marca() }],
     };
     this.almacen.fijar([...this.almacen.valor(), r]);
+    this.procesosService.sumarCategoria(proceso, contenido.categoria);
     this.registrar('crear', r, copia ? `Creó la regla a partir de ${copia.codigo}.` : 'Creó la regla.');
     return r;
   }
@@ -180,9 +196,15 @@ export class ReglasService {
       throw new Error(`${(v.editada ?? v.creada).por} guardó cambios mientras editabas. Vuelve a abrir la regla.`);
     const error = this.errorNombre(contenido.nombre, r.proceso, codigo);
     if (error) throw new Error(error);
-    const nuevo = { ...contenido, nombre: textoCatalogo(contenido.nombre), descripcion: textoCatalogo(contenido.descripcion) };
+    const nuevo = {
+      ...contenido,
+      nombre: textoCatalogo(contenido.nombre),
+      descripcion: textoCatalogo(contenido.descripcion),
+      categoria: textoCatalogo(contenido.categoria),
+    };
     if (dependeDe(nuevo, codigo, this.fuente)) throw new Error('Las reglas se llaman en círculo. Quita una de las dos.');
     const l = this.diferencias(v.contenido, nuevo);
+    this.procesosService.sumarCategoria(r.proceso, nuevo.categoria);
     if (cambio !== v.cambio) l.push({ campo: 'Qué cambia', antes: v.cambio || 'vacío', ahora: cambio || 'vacío' });
     this.mutar(codigo, v.n, (x) => {
       x.contenido = nuevo;

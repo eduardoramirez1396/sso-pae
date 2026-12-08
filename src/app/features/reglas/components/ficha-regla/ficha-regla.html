@@ -15,15 +15,14 @@
         <p class="error-campo" aria-live="polite">{{ editor.errorNombre() }}</p>
       </div>
       <div>
-        <label class="etiqueta" for="f-descripcion">Descripción</label>
-        <input
-          #descripcion
-          id="f-descripcion"
-          class="campo"
-          maxlength="160"
-          autocomplete="off"
-          [value]="c().descripcion"
-          (input)="editor.cambiar({ descripcion: descripcion.value })" />
+        <label class="etiqueta" for="f-descripcion">Para qué sirve</label>
+        <app-campo-proposito
+          idCampo="f-descripcion"
+          [nombre]="c().nombre"
+          [proceso]="editor.regla()!.proceso"
+          [tipo]="c().tipo"
+          [valor]="c().descripcion"
+          (valorChange)="editor.cambiar({ descripcion: $event })" />
       </div>
       <div>
         <label class="etiqueta requerido" for="f-sistema">Sistema que la usa</label>
@@ -44,6 +43,7 @@
           placeholder="Elige o escribe una"
           [valor]="c().categoria"
           (valorChange)="editor.cambiar({ categoria: $event })" />
+        <p class="ayuda">Para agrupar. Si no está, escríbela y se crea.</p>
       </div>
     </section>
     <section class="tarjeta tarjeta-cuerpo grid gap-3 sm:grid-cols-2">

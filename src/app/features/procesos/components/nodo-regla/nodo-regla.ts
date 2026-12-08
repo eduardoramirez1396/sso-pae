@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { RouterLink } from '@angular/router';
 import { Tono } from '@shared/models/tono.model';
 import { Icono } from '@shared/ui/icono/icono';
+import { Lado, LADOS } from '../../utils/ruta.util';
 
 export interface Nodo {
   codigo: string;
@@ -27,7 +28,7 @@ const MODOS: Record<ModoNodo, string> = {
   selector: 'app-nodo-regla',
   imports: [Icono, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'absolute block' },
+  host: { class: 'nodo absolute top-0 left-0 block' },
   template: `
     @let n = nodo();
     <a
@@ -38,7 +39,7 @@ const MODOS: Record<ModoNodo, string> = {
       (dragstart)="$event.preventDefault()"
       (pointerdown)="agarrar.emit($event)">
       <span class="flex h-5 items-center gap-1.5 text-[12px] text-tenue">
-        {{ n.codigo }}
+        <span class="shrink-0">{{ n.codigo }}</span>
         @for (s of n.situaciones.slice(0, 3); track s.nombre) {
           <app-icono [n]="s.icono" [tam]="14" class="text-sky-700" [title]="'Prevé ' + s.nombre" />
         }
@@ -58,13 +59,17 @@ const MODOS: Record<ModoNodo, string> = {
         [title]="bloqueo() || t"
         (click)="elegida.emit()"></button>
     } @else if (conecta()) {
-      <button
-        type="button"
-        class="punto-salida"
-        title="Jala hasta la regla que usa este resultado"
-        [attr.aria-label]="'Conectar ' + n.nombre + ' con otra regla'"
-        (pointerdown)="jalar.emit($event)"
-        (click)="tocar.emit($event)"></button>
+      @for (l of LADOS; track l.id) {
+        <button
+          type="button"
+          [class]="'punto-salida ' + l.id"
+          [class.marcado]="llega() === l.id"
+          title="Jala hasta la regla que usa este resultado"
+          [tabindex]="l.id === 'derecha' ? 0 : -1"
+          [attr.aria-label]="'Conectar ' + n.nombre + ' con otra regla' + (l.id === 'derecha' ? '' : ', ' + l.t.toLowerCase())"
+          (pointerdown)="jalar.emit({ e: $event, lado: l.id })"
+          (click)="tocar.emit({ e: $event, lado: l.id })"></button>
+      }
     }
   `,
 })
@@ -75,11 +80,15 @@ export class NodoRegla {
   // Mientras se elige una regla, toda la ficha es el botón.
   readonly elegir = input('');
   readonly bloqueo = input('');
+  // El punto por el que entraría la línea si se suelta ahora.
+  readonly llega = input<Lado>();
 
   readonly agarrar = output<PointerEvent>();
-  readonly jalar = output<PointerEvent>();
-  readonly tocar = output<MouseEvent>();
+  // Se jala de cualquiera de sus cuatro puntos.
+  readonly jalar = output<{ e: PointerEvent; lado: Lado }>();
+  readonly tocar = output<{ e: MouseEvent; lado: Lado }>();
   readonly elegida = output<void>();
 
   protected readonly MODOS = MODOS;
+  protected readonly LADOS = LADOS;
 }

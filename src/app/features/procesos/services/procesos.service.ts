@@ -16,7 +16,13 @@ export class ProcesosService {
   private readonly catalogosService = inject(CatalogosService);
   private readonly almacen = new Almacen<Proceso[]>('procesos', () => []);
 
-  readonly lista = computed(() => [...this.almacen.valor()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')));
+  readonly lista = computed(() =>
+    this.almacen
+      .valor()
+      // Los guardados antes no tenían categorías propias.
+      .map((p) => ({ ...p, categorias: p.categorias ?? [] }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+  );
 
   proceso(codigo: string): Proceso | undefined {
     return this.lista().find((p) => p.codigo === codigo);
@@ -50,10 +56,18 @@ export class ProcesosService {
       ['Unidad responsable', antes.dueno, nuevo.dueno],
       ['Sistemas', sistemas(antes), sistemas(nuevo)],
       ['Sustento', antes.sustento, nuevo.sustento],
+      ['Categorías', antes.categorias.join(', '), nuevo.categorias.join(', ')],
     ]);
     if (!cambios.length) return;
     this.mutar(codigo, (p) => Object.assign(p, nuevo));
     this.registrar('cambiar', { ...antes, ...nuevo }, '', cambios);
+  }
+
+  // La que se escribe al crear una regla queda también en el proceso.
+  sumarCategoria(codigo: string, categoria: string): void {
+    const p = this.proceso(codigo);
+    if (!p || !categoria || p.categorias.some((c) => sinTildes(c) === sinTildes(categoria))) return;
+    this.mutar(codigo, (x) => (x.categorias = [...(x.categorias ?? []), categoria]));
   }
 
   cambiarEstado(codigo: string, activo: boolean, motivo: string, reglasActivas: number): void {
@@ -78,6 +92,7 @@ export class ProcesosService {
       nombre: textoCatalogo(d.nombre).slice(0, 60),
       descripcion: textoCatalogo(d.descripcion).slice(0, 160),
       sustento: d.sustento.trim().slice(0, 300),
+      categorias: [...new Map(d.categorias.map((c) => [sinTildes(textoCatalogo(c)), textoCatalogo(c)])).values()].filter(Boolean),
     };
   }
 

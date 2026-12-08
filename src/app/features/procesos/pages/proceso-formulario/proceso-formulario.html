@@ -53,6 +53,10 @@
         }
       </div>
     </div>
+    <div>
+      <span class="etiqueta">Categorías para agrupar sus reglas</span>
+      <app-categorias-proceso [usos]="usosCategoria()" [(valor)]="categorias" />
+    </div>
   </section>
 
   <section class="tarjeta tarjeta-cuerpo grid gap-4">
@@ -94,7 +98,7 @@
       </button>
     }
     <a class="btn" [routerLink]="volver()">Cancelar</a>
-    <button type="submit" class="btn-primario" [disabled]="!!error() || !cambio()">{{ actual() ? 'Guardar' : 'Crear proceso' }}</button>
+    <button type="submit" class="btn-primario" [disabled]="!listo()">{{ actual() ? 'Guardar' : 'Crear proceso' }}</button>
   </div>
 </form>
 

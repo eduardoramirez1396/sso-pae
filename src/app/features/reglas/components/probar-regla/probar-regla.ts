@@ -4,7 +4,9 @@ import { CatalogosService } from '@features/catalogos/services/catalogos.service
 import { ALCANCES } from '@features/situaciones/data/alcances.data';
 import { Alcance } from '@features/situaciones/models/situacion.model';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
+import { ItemMenu } from '@core/interfaz/interfaz.model';
 import { Icono } from '@shared/ui/icono/icono';
+import { Menu } from '@shared/ui/menu-contextual/menu.directive';
 import { Caso, ResultadoCaso } from '../../models/caso.model';
 import { Dato } from '../../models/dato.model';
 import { CasosService } from '../../services/casos.service';
@@ -22,7 +24,7 @@ const idDonde = (a: Alcance) => `en:${a}`;
 
 @Component({
   selector: 'app-probar-regla',
-  imports: [CampoValor, Icono, RouterLink],
+  imports: [CampoValor, Icono, Menu, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'tarjeta block overflow-clip' },
   templateUrl: './probar-regla.html',
@@ -152,6 +154,16 @@ export class ProbarRegla {
 
   protected llenar(c: Caso, dato: string, v: string): void {
     this.casosService.cambiar(this.editor.codigo(), c.id, { datos: { ...c.datos, [dato]: v } });
+  }
+
+  protected readonly menu = (): ItemMenu[] => [
+    { id: 'duplicar', etiqueta: 'Duplicar', icono: 'copiar' },
+    { id: 'quitar', etiqueta: 'Quitar', icono: 'papelera', tono: 'peligro', separa: true },
+  ];
+
+  protected hacer(que: string, c: Caso): void {
+    if (que === 'quitar') this.quitar(c.id);
+    else this.elegido.set(this.casosService.agregar(this.editor.codigo(), c).id);
   }
 
   protected quitar(id: string): void {

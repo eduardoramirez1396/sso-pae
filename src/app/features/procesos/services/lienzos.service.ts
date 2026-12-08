@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { Almacen } from '@core/almacenamiento/almacen';
 import { Lienzo } from '../models/lienzo.model';
 import { Punto } from '../utils/lienzo.util';
+import { Lados } from '../utils/ruta.util';
 
 const VACIO: Lienzo = { lugares: {}, traidas: [] };
 
@@ -19,13 +20,15 @@ export class LienzosService {
     this.fijar(proceso, { ...l, lugares: { ...l.lugares, ...lugares } });
   }
 
-  soltar(proceso: string, regla: string): void {
+  // Sin lados, la línea vuelve a acomodarse sola.
+  ponerLados(proceso: string, linea: string, lados?: Lados): void {
     const l = this.de(proceso);
-    this.fijar(proceso, { ...l, lugares: Object.fromEntries(Object.entries(l.lugares).filter(([c]) => c !== regla)) });
+    const { [linea]: antes, ...otras } = l.lados ?? {};
+    if (lados || antes) this.fijar(proceso, { ...l, lados: lados ? { ...otras, [linea]: lados } : otras });
   }
 
   ordenar(proceso: string): void {
-    this.fijar(proceso, { ...this.de(proceso), lugares: {} });
+    this.fijar(proceso, { ...this.de(proceso), lugares: {}, lados: {} });
   }
 
   traer(proceso: string, regla: string): void {

@@ -15,18 +15,13 @@ import { InterfazService } from '@core/interfaz/interfaz.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
 import { TIPOS_DATO } from '@features/reglas/data/tipos-dato.data';
+import { TIPOS_REGLA } from '@features/reglas/data/tipos-regla.data';
 import { TipoDato } from '@features/reglas/models/dato.model';
 import { TipoRegla } from '@features/reglas/models/regla.model';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { Selector } from '@shared/ui/selector/selector';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
 import { ProcesosService } from '../../services/procesos.service';
-
-const EJEMPLOS: Record<TipoRegla, string> = {
-  tabla: 'Quién puede postular',
-  formula: 'Kilos por entregar',
-  parametro: 'Plazo para atender',
-};
 
 // Solo pide el nombre. Lo demás lo toma del proceso y se completa al abrirla.
 @Component({
@@ -36,7 +31,7 @@ const EJEMPLOS: Record<TipoRegla, string> = {
   host: { class: 'animar-aparecer absolute z-30 block', '(keydown.escape)': 'cancelada.emit()' },
   template: `
     <form
-      class="rounded-xl border-[1.5px] border-marca-500 bg-white p-3 shadow-lg ring-4 ring-marca-100"
+      class="rounded-xl border-[1.5px] border-marca-500 bg-white p-3 shadow-lg ring-4 ring-marca-100 scroll-mb-4 max-lg:scroll-mb-24"
       novalidate
       (submit)="$event.preventDefault(); crear()">
       <label class="etiqueta" for="rr-nombre">Nombre de la regla</label>
@@ -46,7 +41,7 @@ const EJEMPLOS: Record<TipoRegla, string> = {
         class="campo"
         maxlength="80"
         autocomplete="off"
-        [placeholder]="EJEMPLOS[tipo()]"
+        [placeholder]="ejemplo()"
         [value]="nombre()"
         [attr.aria-invalid]="!!nombre() && !!error()"
         (input)="nombre.set(caja.value)" />
@@ -86,7 +81,7 @@ export class ReglaRapida {
   readonly cancelada = output<void>();
 
   private readonly caja = viewChild.required<ElementRef<HTMLInputElement>>('caja');
-  protected readonly EJEMPLOS = EJEMPLOS;
+  protected readonly ejemplo = computed(() => TIPOS_REGLA.find((t) => t.id === this.tipo())!.uno);
   protected readonly nombre = signal('');
   protected readonly responde = linkedSignal<TipoDato>(() => (this.tipo() === 'tabla' ? 'sino' : 'numero'));
   protected readonly tipos = computed(() =>

@@ -53,6 +53,13 @@
         <app-selector
           class="w-52 max-sm:w-full"
           [compacto]="true"
+          [opciones]="categorias()"
+          placeholder="Todas las categorías"
+          etiqueta="Filtrar por categoría"
+          [(valor)]="categoria" />
+        <app-selector
+          class="w-48 max-xl:hidden"
+          [compacto]="true"
           [opciones]="sistemas()"
           placeholder="Todos los sistemas"
           etiqueta="Filtrar por sistema"

@@ -128,6 +128,14 @@ export class EditorReglaStore {
     this.cambiar({ formulas: this.contenido().formulas.map((f) => (f.id === id ? { ...f, pasos: fn(f.pasos) } : f)) });
   }
 
+  duplicarFormula(id: string): void {
+    const f = this.contenido().formulas.find((x) => x.id === id);
+    if (!f) return;
+    const copia = { ...structuredClone(f), id: uuid(), nombre: `Copia de ${f.nombre}`.slice(0, 50) };
+    this.cambiar({ formulas: this.contenido().formulas.flatMap((x) => (x.id === id ? [x, copia] : [x])) });
+    this.formulaAbierta.set(copia.id);
+  }
+
   quitarFormula(id: string): void {
     if (this.usosFormula(id).length) return;
     this.cambiar({ formulas: this.contenido().formulas.filter((f) => f.id !== id) });

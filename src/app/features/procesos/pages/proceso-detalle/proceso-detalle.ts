@@ -48,10 +48,11 @@ export class ProcesoDetalle {
   protected readonly VISTAS = VISTAS;
   // La vista va en la dirección: al volver de una regla se sigue donde estaba.
   protected readonly vista = computed<Vista>(
-    () => VISTAS.find((v) => v.id === this.ver())?.id ?? (innerWidth < 1024 ? 'lista' : 'conexiones'),
+    () => VISTAS.find((v) => v.id === this.ver())?.id ?? (innerWidth < 768 ? 'lista' : 'conexiones'),
   );
   protected readonly sistema = signal('');
   protected readonly estado = signal('');
+  protected readonly categoria = signal('');
   protected readonly puedeCrear = computed(() => this.sesionService.puede('REG/REG/REG') && !!this.actual()?.activo);
   protected readonly puedeEditar = computed(() => this.sesionService.puede('REG/PRO/MOD'));
 
@@ -62,6 +63,7 @@ export class ProcesoDetalle {
     this.todas().filter(
       (r) =>
         (!this.sistema() || ultima(r).contenido.sistemas.includes(this.sistema())) &&
+        (!this.categoria() || ultima(r).contenido.categoria === this.categoria()) &&
         (!this.estado() || this.estadoDe(r).t === this.estado()),
     ),
   );
@@ -70,6 +72,9 @@ export class ProcesoDetalle {
       valor: id,
       etiqueta: this.catalogosService.nombreSistema(id),
     })),
+  );
+  protected readonly categorias = computed<OpcionSelector[]>(() =>
+    this.reglasService.categorias(this.proceso()).map((c) => ({ valor: c, etiqueta: c })),
   );
   protected readonly estados = computed<OpcionSelector[]>(() =>
     [...new Set(this.todas().map((r) => this.estadoDe(r).t))].map((t) => ({ valor: t, etiqueta: t })),

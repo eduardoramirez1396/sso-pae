@@ -7,11 +7,12 @@ import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { EditorReglaStore } from '../../services/editor-regla.store';
 import { ReglasService } from '../../services/reglas.service';
+import { CampoProposito } from '../campo-proposito/campo-proposito';
 import { fechaCorta } from '../../utils/valor.util';
 
 @Component({
   selector: 'app-ficha-regla',
-  imports: [CampoFecha, CampoSustento, Selector],
+  imports: [CampoFecha, CampoProposito, CampoSustento, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   templateUrl: './ficha-regla.html',
@@ -35,7 +36,7 @@ export class FichaRegla {
     const c = this.c();
     const desde = c.desde ? `Desde el ${fechaCorta(c.desde)}` : 'Desde que se publique';
     return [
-      { t: 'Descripción', v: c.descripcion },
+      { t: 'Para qué sirve', v: c.descripcion },
       { t: 'Sistema', v: c.sistemas.map(this.catalogosService.nombreSistema).join(', ') },
       { t: 'Categoría', v: c.categoria },
       { t: 'Vigencia', v: `${desde}${c.hasta ? ` hasta el ${fechaCorta(c.hasta)}` : ', sin fecha de fin'}` },

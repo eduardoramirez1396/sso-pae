@@ -115,24 +115,100 @@ body.jalando * {
   }
   /* De aquí se jala la línea. La zona que responde es más grande que el dibujo. */
   .punto-salida {
-    @apply absolute top-1/2 right-0 grid size-9 translate-x-1/2 -translate-y-1/2 cursor-crosshair touch-none place-items-center rounded-full;
+    @apply absolute grid size-7 -translate-x-1/2 -translate-y-1/2 cursor-crosshair touch-none place-items-center rounded-full;
+  }
+  .punto-salida.arriba {
+    @apply top-0 left-1/2;
+  }
+  .punto-salida.derecha {
+    @apply top-1/2 left-full;
+  }
+  .punto-salida.abajo {
+    @apply top-full left-1/2;
+  }
+  .punto-salida.izquierda {
+    @apply top-1/2 left-0;
   }
   .punto-salida::before {
     content: '';
-    @apply size-3.5 rounded-full border-2 border-white bg-marca-500 transition-transform duration-300;
+    @apply size-3 rounded-full border-2 border-white bg-marca-500;
     box-shadow: 0 0 0 1.5px var(--color-marca-500);
+    transition:
+      scale 200ms ease-out,
+      opacity 200ms ease-out;
   }
-  .punto-salida:hover::before,
-  .punto-salida:focus-visible::before {
-    @apply scale-150;
+  /* Los otros tres aparecen al acercarse, para no llenar el lienzo de puntos. */
+  .punto-salida:not(.derecha)::before {
+    opacity: 0;
+    scale: 0.3;
+  }
+  .nodo:hover .punto-salida::before,
+  .nodo:focus-within .punto-salida::before {
+    opacity: 1;
+    scale: 1;
+  }
+  .nodo .punto-salida:hover::before,
+  .nodo .punto-salida:focus-visible::before,
+  .nodo .punto-salida.marcado::before {
+    opacity: 1;
+    scale: 1.5;
+  }
+  @media (hover: none) {
+    .punto-salida:not(.derecha)::before {
+      opacity: 0.6;
+      scale: 0.7;
+    }
   }
   .nudo {
     @apply absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-slate-300 bg-white text-slate-500 transition-colors hover:border-marca-500 hover:text-marca-700;
+  }
+  .nudo.corto {
+    @apply size-3.5;
+  }
+  .nudo.corto app-icono {
+    @apply hidden;
   }
   .nudo.viva {
     @apply border-marca-500 text-marca-700;
   }
   .nudo.pendiente {
     @apply border-amber-500 bg-amber-50 text-amber-700;
+  }
+}
+
+/* El lienzo en toda la pantalla, por encima del menú y la cabecera. */
+html.con-lienzo-grande {
+  overflow: hidden;
+}
+html.con-lienzo-grande #contenido {
+  position: relative;
+  z-index: 50;
+}
+.en-grande {
+  position: fixed !important;
+  inset: 0;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  animation: agrandar 260ms ease-out;
+}
+.en-grande app-paleta-reglas {
+  overflow-y: auto;
+}
+.en-grande .lienzo {
+  overflow: auto;
+}
+@media (width < 48rem) {
+  .en-grande app-paleta-reglas {
+    max-height: 60dvh;
+    flex-shrink: 0;
+  }
+  .en-grande .lienzo {
+    min-height: 0;
+  }
+}
+@keyframes agrandar {
+  from {
+    opacity: 0.4;
+    scale: 0.97;
   }
 }

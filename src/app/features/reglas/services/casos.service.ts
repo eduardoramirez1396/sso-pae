@@ -1,17 +1,23 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { Almacen } from '@core/almacenamiento/almacen';
 import { uuid } from '@core/cripto/aleatorio.util';
+import { SesionService } from '@features/ingreso/services/sesion.service';
 import { Caso } from '../models/caso.model';
 
 // Casos para probar una regla antes de aprobarla. No son parte de la regla: no cambian sus versiones.
 @Injectable({ providedIn: 'root' })
 export class CasosService {
+  private readonly sesionService = inject(SesionService);
+
   private readonly almacen = new Almacen<Record<string, Caso[]>>('casos', () => ({}));
+
+  // Quien solo consulta puede probar lo que quiera, pero no cambia los casos de los demás.
+  private readonly soloAqui = signal<Record<string, Caso[]>>({});
 
   readonly todos = this.almacen.valor.asReadonly();
 
   de(regla: string): Caso[] {
-    return this.almacen.valor()[regla] ?? [];
+    return (this.guarda() ? undefined : this.soloAqui()[regla]) ?? this.almacen.valor()[regla] ?? [];
   }
 
   agregar(regla: string, copia?: Caso): Caso {
@@ -42,6 +48,11 @@ export class CasosService {
   }
 
   private fijar(regla: string, l: Caso[]): void {
-    this.almacen.fijar({ ...this.almacen.valor(), [regla]: l });
+    if (this.guarda()) this.almacen.fijar({ ...this.almacen.valor(), [regla]: l });
+    else this.soloAqui.update((x) => ({ ...x, [regla]: l }));
+  }
+
+  private guarda(): boolean {
+    return this.sesionService.puede('REG/REG/MOD');
   }
 }

@@ -8,6 +8,7 @@ import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { Columna } from '@shared/ui/tabla/columna.model';
 import { Tabla } from '@shared/ui/tabla/tabla';
 import { Marca, Regla } from '../../models/regla.model';
+import { AccionesReglaService } from '../../services/acciones-regla.service';
 import { ReglasService } from '../../services/reglas.service';
 import { estadoRegla, ultima } from '../../utils/version.util';
 
@@ -25,6 +26,8 @@ import { estadoRegla, ultima } from '../../utils/version.util';
       buscador="Buscar una regla"
       [exportar]="null"
       vacio="No hay reglas por aprobar ni por publicar."
+      [acciones]="menu"
+      (accion)="accionesService.hacer($event.id, $event.fila.codigo)"
       (abrir)="abrir($event)" />
   `,
 })
@@ -32,9 +35,11 @@ export class PorAprobar {
   private readonly reglasService = inject(ReglasService);
   private readonly procesosService = inject(ProcesosService);
   private readonly relojService = inject(RelojService);
+  protected readonly accionesService = inject(AccionesReglaService);
   private readonly router = inject(Router);
 
   protected readonly filas = computed(() => [...this.reglasService.porAprobar(), ...this.reglasService.porPublicar()]);
+  protected readonly menu = (r: Regla) => this.accionesService.menu(r);
   protected readonly idFila = (r: Regla) => r.codigo;
   protected readonly columnas: Columna<Regla>[] = [
     { id: 'nombre', titulo: 'Regla', valor: (r) => ultima(r).contenido.nombre, sub: (r) => `${r.codigo} · versión ${ultima(r).n}` },

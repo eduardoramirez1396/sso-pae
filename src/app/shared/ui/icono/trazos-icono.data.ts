@@ -30,6 +30,8 @@ export const TRAZOS_ICONO: Record<string, string> = {
   'flecha-der': '<path d="M5 12h14M12 5l7 7-7 7"/>',
   'flecha-arriba': '<path d="M12 19V5M5 12l7-7 7 7"/>',
   'flecha-abajo': '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  agrandar: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',
+  achicar: '<path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/>',
   agarre:
     '<circle cx="9" cy="6" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.5" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.5" fill="currentColor" stroke="none"/>',
   buscar: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',

@@ -31,7 +31,7 @@ export function diferencias(a: ContenidoRegla, b: ContenidoRegla, fuente: Fuente
   };
   const fechaO = (f: string, si: string) => (f ? fechaCorta(f) : si);
   comparar('Nombre', a.nombre, b.nombre);
-  comparar('Descripción', a.descripcion, b.descripcion);
+  comparar('Para qué sirve', a.descripcion, b.descripcion);
   comparar('Categoría', a.categoria, b.categoria);
   comparar('Sistema', a.sistemas.map(sistema).join(', '), b.sistemas.map(sistema).join(', '));
   comparar('Tipo', nombreTipoRegla(a.tipo), nombreTipoRegla(b.tipo));

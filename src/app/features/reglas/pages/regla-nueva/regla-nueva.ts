@@ -12,21 +12,22 @@ import { OpcionesTarjeta } from '@shared/ui/opciones-tarjeta/opciones-tarjeta';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
+import { CampoProposito } from '../../components/campo-proposito/campo-proposito';
 import { DefinicionDatoCampos } from '../../components/definicion-dato/definicion-dato';
 import { TIPOS_REGLA } from '../../data/tipos-regla.data';
 import { DefinicionDato } from '../../models/dato.model';
+import { IdeaRegla } from '../../models/idea.model';
 import { TipoRegla } from '../../models/regla.model';
 import { NuevaRegla, ReglasService } from '../../services/reglas.service';
+import { ideasPara } from '../../utils/ideas.util';
 import { errorDefinicion, puedeCalcularse } from '../../utils/revisar.util';
 import { ultima } from '../../utils/version.util';
 
 type Ficha = Omit<NuevaRegla, 'tipo' | 'salida' | 'copiaDe'>;
 
-const EJEMPLOS: Record<TipoRegla, string> = { tabla: 'Tipo de alimento', formula: 'Kilos por entregar', parametro: 'Plazo para atender' };
-
 @Component({
   selector: 'app-regla-nueva',
-  imports: [CampoFecha, CampoSustento, DefinicionDatoCampos, Encabezado, Icono, OpcionesTarjeta, RouterLink, Selector],
+  imports: [CampoFecha, CampoProposito, CampoSustento, DefinicionDatoCampos, Encabezado, Icono, OpcionesTarjeta, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './regla-nueva.html',
 })
@@ -40,7 +41,7 @@ export class ReglaNueva {
   readonly proceso = input.required<string>();
 
   protected readonly TIPOS = TIPOS_REGLA;
-  protected readonly EJEMPLOS = EJEMPLOS;
+  protected readonly ejemplo = computed(() => `Por ejemplo, ${TIPOS_REGLA.find((t) => t.id === this.tipo())!.devuelve}`);
   // Empieza con lo que ya dice el proceso.
   protected readonly ficha = linkedSignal<Ficha>(() => {
     const p = this.procesosService.proceso(this.proceso());
@@ -102,6 +103,27 @@ export class ReglaNueva {
   protected poner(c: Partial<Ficha>): void {
     this.ficha.update((f) => ({ ...f, ...c }));
   }
+
+  // Si lo demás salió de una idea, sigue al nombre mientras se escribe.
+  protected nombrar(nombre: string): void {
+    const antes = this.ficha().nombre.trim();
+    const idea = antes && ideasPara(antes).find((i) => i.para === this.ficha().descripcion);
+    const para = idea && ideasPara(nombre).find((i) => i.tipo === idea.tipo)?.para;
+    this.poner({ nombre, ...(para ? { descripcion: para } : {}) });
+    if (antes && this.salida().nombre === antes) this.salida.update((s) => ({ ...s, nombre: nombre.trim().slice(0, 50) }));
+  }
+
+  protected usarIdea(i: IdeaRegla): void {
+    if (i.nombre) this.poner({ nombre: i.nombre });
+    const propia = this.salida();
+    const intacta = !propia.nombre || propia.nombre === this.deIdea;
+    this.elegirTipo(i.tipo);
+    if (!intacta) return;
+    const nombre = this.ficha().nombre.trim().slice(0, 50);
+    this.salida.set(structuredClone(i.salida) ?? { ...this.salida(), nombre });
+    this.deIdea = this.salida().nombre;
+  }
+  private deIdea = '';
 
   // Trae las condiciones y fórmulas de la otra regla, listas para cambiarlas.
   protected copiar(codigo: string): void {

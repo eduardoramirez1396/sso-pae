@@ -1,6 +1,7 @@
 @if (edita()) {
   <app-paleta-reglas
-    class="border-linea p-4 max-lg:border-b lg:w-[236px] lg:shrink-0 lg:border-r"
+    class="border-linea p-4 max-md:border-b md:w-[212px] md:shrink-0 md:border-r lg:w-[236px]"
+    [class.max-md:hidden]="!agregando() && !!codigos().length"
     [proceso]="proceso()"
     [puestas]="codigos()"
     [crea]="crea()"
@@ -10,16 +11,33 @@
     (traer)="traer($event)" />
 }
 <div class="flex min-w-0 flex-1 flex-col">
-  @if (edita() && codigos().length) {
+  @if (codigos().length || grande()) {
     <div
-      class="flex min-h-12 items-center gap-3 border-b border-linea px-4 py-1.5 text-[13px] transition-colors duration-300"
+      class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-linea px-4 py-1.5 text-[13px] transition-colors duration-300"
       [class]="eligiendo() ? 'bg-marca-50 font-medium text-marca-800' : 'text-tinta-2'">
-      <p class="min-w-0 flex-1" aria-live="polite">{{ guia() }}</p>
+      @if (grande()) {
+        <h2 class="seccion-titulo max-sm:hidden">{{ titulo() }}</h2>
+      }
+      <p class="min-w-0 flex-1 max-md:basis-full" aria-live="polite">{{ guia() }}</p>
+      @if (edita() && !eligiendo()) {
+        <button type="button" class="btn btn-sm md:hidden" [attr.aria-expanded]="agregando()" (click)="agregando.set(!agregando())">
+          <app-icono [n]="agregando() ? 'x' : 'mas'" [tam]="14" /> {{ agregando() ? 'Cerrar' : 'Agregar' }}
+        </button>
+      }
       @if (eligiendo()) {
         <button type="button" class="btn btn-sm" (click)="dejar()">{{ situacion() ? 'Listo' : 'Cancelar' }}</button>
-      } @else if (movidas()) {
+      } @else if (edita() && movidas()) {
         <button type="button" class="btn btn-sm" (click)="store.ordenar()"><app-icono n="rejilla" [tam]="14" /> Ordenar</button>
       }
+      <button
+        type="button"
+        class="btn btn-sm"
+        [title]="grande() ? 'Salir de ver en grande' : 'Ver en grande'"
+        [attr.aria-label]="grande() ? 'Salir de ver en grande' : 'Ver en grande'"
+        (click)="grande.set(!grande())">
+        <app-icono [n]="grande() ? 'achicar' : 'agrandar'" [tam]="14" />
+        <span class="max-sm:hidden">{{ grande() ? 'Salir' : 'Ver en grande' }}</span>
+      </button>
     </div>
   }
   <div #caja class="lienzo min-h-[460px] flex-1 overflow-x-auto" (scroll)="alDeslizar()">
@@ -46,13 +64,19 @@
             class="toque"
             [attr.d]="l.d"
             [appMenu]="menuLinea"
-            [menuDe]="l.a"
+            [menuDe]="l"
             [menuTitulo]="l.de + ' → ' + l.a"
             (menuElegido)="hacerLinea($event, l)"
             (mouseenter)="sobreLinea.set(l.id)"
             (mouseleave)="sobreLinea.set('')"
             (click)="$event.stopPropagation(); conexion.set(l.id)" />
-          <circle [attr.cx]="l.fin.x" [attr.cy]="l.fin.y" r="4" class="llegada" [class.pendiente]="l.pendiente" [class.viva]="l.viva" />
+          <path
+            class="llegada"
+            d="M-9 -5L0 0L-9 5Z"
+            [class.pendiente]="l.pendiente"
+            [class.viva]="l.viva"
+            [style.opacity]="l.opaca ? 0.25 : 1"
+            [attr.transform]="l.punta" />
         }
       </svg>
       @for (l of trazos(); track l.id) {
@@ -61,13 +85,14 @@
           class="nudo"
           [class.pendiente]="l.pendiente"
           [class.viva]="l.viva"
+          [class.corto]="l.largo < 60"
           [class.invisible]="!!tira()"
           [style.left.px]="l.medio.x"
           [style.top.px]="l.medio.y"
           [title]="l.pendiente ? 'Falta completar cómo la usa' : 'Ver cómo la usa'"
           [attr.aria-label]="'Cómo usa ' + l.a + ' a ' + l.de"
           [appMenu]="menuLinea"
-          [menuDe]="l.a"
+          [menuDe]="l"
           [menuTitulo]="l.de + ' → ' + l.a"
           (menuElegido)="hacerLinea($event, l)"
           (mouseenter)="sobreLinea.set(l.id)"
@@ -76,17 +101,17 @@
           <app-icono [n]="l.pendiente ? 'alerta' : 'conexion'" [tam]="12" />
         </button>
       }
-      @for (n of store.nodos(); track n.codigo) {
+      @for (n of fichas(); track n.codigo) {
         @let p = store.lugar(n.codigo);
         <app-nodo-regla
           [nodo]="n"
-          [modo]="modo(n.codigo)"
+          [modo]="n.modo"
           [conecta]="edita()"
-          [elegir]="textoElegir(n)"
-          [bloqueo]="bloqueo(n.codigo)"
+          [elegir]="n.elegir"
+          [bloqueo]="n.bloqueo"
+          [llega]="n.modo === 'encima' ? llega() : undefined"
           [class.z-10]="store.movida()?.codigo === n.codigo"
-          [style.left.px]="p.x"
-          [style.top.px]="p.y"
+          [style.translate]="p.x + 'px ' + p.y + 'px'"
           [style.width.px]="ANCHO"
           [style.height.px]="ALTO"
           [appSuelta]="recibeSituacion(n.codigo)"
@@ -100,8 +125,8 @@
           (focusin)="sobre.set(n.codigo)"
           (focusout)="sobre.set('')"
           (agarrar)="moverNodo($event, n.codigo)"
-          (jalar)="jalarLinea($event, n.codigo)"
-          (tocar)="tocarSalida($event, n.codigo)"
+          (jalar)="jalarLinea($event.e, $event.lado, n.codigo)"
+          (tocar)="tocarSalida($event.e, $event.lado, n.codigo)"
           (elegida)="elegirNodo(n.codigo)" />
       } @empty {
         @if (!nueva()) {
@@ -122,7 +147,7 @@
           <span
             class="pointer-events-none absolute z-30 w-max max-w-64 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium shadow"
             [class]="aviso() ? 'bg-red-700 text-white' : 'border border-marca-300 bg-white text-marca-800'"
-            [style.left.px]="t.hasta.x + 16"
+            [style.left.px]="cabe(t.hasta.x + 16, 256)"
             [style.top.px]="t.hasta.y + 14"
             >{{ aviso() || (t.fija ? 'Toca para crear una regla aquí' : 'Suelta para crear una regla aquí') }}</span
           >

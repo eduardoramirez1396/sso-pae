@@ -17,13 +17,17 @@ export function seguir(inicio: PointerEvent, s: Seguimiento, caja?: HTMLElement)
   // Cerca del borde, lo de atrás se mueve solo.
   const hacia = (p: number, a: number, b: number) => (p < a + BORDE ? -9 : p > b - BORDE ? 9 : 0);
   const acercar = () => {
-    const dy = hacia(y, 0, innerHeight);
     const r = caja?.getBoundingClientRect();
+    // En grande se desliza la caja; si no, la página.
+    const propia = !!caja && caja.scrollHeight > caja.clientHeight;
+    const dy = propia ? hacia(y, r!.top, r!.bottom) : hacia(y, 0, innerHeight);
     const dx = r ? hacia(x, r.left, r.right) : 0;
-    const antes = scrollY + (caja?.scrollLeft ?? 0);
-    if (dy) scrollBy({ top: dy, behavior: 'instant' });
+    const lugar = () => scrollY + (caja ? caja.scrollLeft + caja.scrollTop : 0);
+    const antes = lugar();
+    if (dy && propia) caja.scrollTop += dy;
+    else if (dy) scrollBy({ top: dy, behavior: 'instant' });
     if (dx) caja!.scrollLeft += dx;
-    if (antes !== scrollY + (caja?.scrollLeft ?? 0)) s.mover(x, y);
+    if (antes !== lugar()) s.mover(x, y);
     cuadro = requestAnimationFrame(acercar);
   };
   const mover = (e: PointerEvent) => {

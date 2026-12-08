@@ -31,7 +31,8 @@ import { Suelta } from '@shared/ui/jalar/suelta.directive';
 import { Menu } from '@shared/ui/menu-contextual/menu.directive';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
 import { ProcesosService } from '../../services/procesos.service';
-import { ALTO, ANCHO, caben, camino, dentro, entrada, libre, MARGEN, Punto, salida, trazo } from '../../utils/lienzo.util';
+import { ALTO, ANCHO, caben, dentro, libre, MARGEN, Punto } from '../../utils/lienzo.util';
+import { borde, correr, Lado, ladoCerca, ladoHacia, Lados, LADOS, trazoLibre } from '../../utils/ruta.util';
 import { ConexionReglas } from '../conexion-reglas/conexion-reglas';
 import { ModoNodo, Nodo, NodoRegla } from '../nodo-regla/nodo-regla';
 import { PaletaReglas } from '../paleta-reglas/paleta-reglas';
@@ -41,6 +42,13 @@ import { LienzoStore } from './lienzo.store';
 
 const VIAJE = 320;
 const FORMULARIO = 264;
+const TACTIL = matchMedia('(hover: none)').matches;
+const CON_MOUSE = 'Jala un punto verde hasta la regla que usa su resultado. Con clic derecho hay más opciones.';
+
+// El punto de la derecha es el de siempre: si se jala de ahí, la línea puede salir por donde convenga.
+const elegido = (l?: Lado) => (l === 'derecha' ? undefined : l);
+
+type Linea = ReturnType<LienzoStore['rutas']>[number];
 
 // Las reglas se conectan jalando una línea: el resultado de una entra en la otra.
 @Component({
@@ -48,7 +56,11 @@ const FORMULARIO = 264;
   imports: [ConexionReglas, Icono, Menu, NodoRegla, PaletaReglas, ReglaRapida, RenombrarRegla, Suelta],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [LienzoStore],
-  host: { class: 'tarjeta flex overflow-hidden max-lg:flex-col', '(document:keydown.escape)': 'dejar()' },
+  host: {
+    class: 'tarjeta flex overflow-hidden max-md:flex-col',
+    '[class.en-grande]': 'grande()',
+    '(document:keydown.escape)': 'escapar($event)',
+  },
   templateUrl: './lienzo-reglas.html',
 })
 export class LienzoReglas {
@@ -70,6 +82,7 @@ export class LienzoReglas {
   protected readonly ALTO = ALTO;
   protected readonly FORMULARIO = FORMULARIO;
 
+  protected readonly titulo = computed(() => this.procesosService.proceso(this.proceso())?.nombre ?? '');
   private readonly activo = computed(() => !!this.procesosService.proceso(this.proceso())?.activo);
   protected readonly edita = computed(() => this.activo() && this.sesionService.puede('REG/REG/MOD'));
   protected readonly crea = computed(() => this.edita() && this.sesionService.puede('REG/REG/REG'));
@@ -78,12 +91,15 @@ export class LienzoReglas {
 
   protected readonly sobre = signal('');
   protected readonly sobreLinea = signal('');
-  // La línea que se está jalando. Fija: se tocó el punto y falta tocar la otra regla.
-  protected readonly tira = signal<{ de: string; hasta: Punto; fija: boolean; quieta?: boolean } | null>(null);
-  protected readonly nueva = signal<{ tipo: TipoRegla; p: Punto; de?: string; queda: boolean } | null>(null);
+  // La línea que se está jalando y el punto del que sale. Fija: se tocó el punto y falta tocar la otra regla.
+  protected readonly tira = signal<{ de: string; lado?: Lado; hasta: Punto; fija: boolean; quieta?: boolean } | null>(null);
+  protected readonly nueva = signal<{ tipo: TipoRegla; p: Punto; de?: string; lado?: Lado; queda: boolean } | null>(null);
   protected readonly conexion = signal('');
   protected readonly nombrando = signal('');
   protected readonly situacion = signal('');
+  protected readonly grande = signal(false);
+  // En el celular las piezas se abren solo para agregar.
+  protected readonly agregando = signal(false);
 
   private readonly desde = computed(() => this.tira()?.de ?? '');
   private readonly errores = computed<Record<string, string>>(() =>
@@ -100,41 +116,49 @@ export class LienzoReglas {
     const directas = this.reglasService.conSituacion(this.situacion());
     return [...directas, ...this.reglasService.arrastradas(directas)].map((r) => r.codigo).filter((c) => this.codigos().includes(c));
   });
-  protected readonly eligiendo = computed(() => !!this.tira()?.fija || !!this.situacion());
+  protected readonly eligiendo = computed(() => this.fija() || !!this.situacion());
   protected readonly guia = computed(() => {
-    const t = this.tira();
-    if (t?.fija) return `¿Qué regla usa el resultado de ${this.nombre(t.de)}?`;
-    if (!this.situacion()) return 'Jala el punto verde de una regla hasta la que usa su resultado. Con clic derecho hay más opciones.';
+    if (this.fija()) return `¿Qué regla usa el resultado de ${this.nombre(this.desde())}?`;
+    if (!this.edita()) return 'Toca una línea para ver cómo una regla usa a la otra.';
+    if (!this.situacion()) return TACTIL ? 'Toca un punto verde y después la regla que usa su resultado.' : CON_MOUSE;
     const n = this.cambian().length;
     const cuantas = n ? `cambia ${n} ${n === 1 ? 'regla' : 'reglas'}` : 'no cambia ninguna regla';
     return `${this.situacion()} ${cuantas} de aquí. Toca otra si también debe cambiar.`;
   });
 
-  protected readonly trazos = computed(() =>
-    this.store.lineas().map((l) => {
-      const [a, b] = [salida(this.store.lugar(l.de)), entrada(this.store.lugar(l.a))];
-      const c = this.cambian();
-      return {
-        ...l,
-        ...camino(
-          a,
-          b,
-          this.codigos()
-            .filter((c) => c !== l.de && c !== l.a)
-            .map((c) => this.store.lugar(c)),
-        ),
-        fin: b,
-        viva: this.conexion() === l.id || this.sobreLinea() === l.id || this.sobre() === l.de || this.sobre() === l.a,
-        opaca: !!this.tira() || (!!this.situacion() && !(c.includes(l.de) && c.includes(l.a))),
-      };
-    }),
-  );
+  protected readonly trazos = computed(() => {
+    const c = this.cambian();
+    return this.store.rutas().map((l) => ({
+      ...l,
+      punta: `translate(${l.fin.x} ${l.fin.y}) rotate(${l.gira})`,
+      viva: this.conexion() === l.id || this.sobreLinea() === l.id || this.sobre() === l.de || this.sobre() === l.a,
+      opaca: !!this.desde() || (!!this.situacion() && !(c.includes(l.de) && c.includes(l.a))),
+    }));
+  });
+
+  // Si se suelta sobre un punto, la línea llega por ahí; si no, por el lado que convenga.
+  protected readonly llega = computed(() => {
+    const [t, d] = [this.tira(), this.destino()];
+    return t && d && d !== t.de ? ladoCerca(t.hasta, this.store.lugar(d)) : undefined;
+  });
+  private readonly sale = computed(() => this.tira()?.lado);
+  private readonly probada = computed(() => {
+    const [de, a] = [this.desde(), this.destino()];
+    return de && a && a !== de && !this.aviso() ? this.store.probar(de, a, { de: elegido(this.sale()), a: this.llega() }).d : '';
+  });
   protected readonly trazoTira = computed(() => {
     const t = this.tira();
     if (!t) return '';
-    const d = this.destino();
-    return trazo(salida(this.store.lugar(t.de)), d && d !== t.de && !this.aviso() ? entrada(this.store.lugar(d)) : t.hasta);
+    if (this.probada()) return this.probada();
+    const n = this.store.lugar(t.de);
+    const lado = t.lado ?? ladoHacia(n, t.hasta);
+    return trazoLibre(borde(n, lado), lado, t.hasta);
   });
+
+  // Lo que muestra cada ficha. Solo cambia si cambia la regla de la que se jala o la que está debajo del puntero.
+  protected readonly fichas = computed(() =>
+    this.store.nodos().map((n) => ({ ...n, modo: this.modo(n.codigo), elegir: this.textoElegir(n), bloqueo: this.bloqueo(n.codigo) })),
+  );
   protected readonly abierta = computed(() => this.trazos().find((l) => l.id === this.conexion()));
 
   // Lo que se abre encima entra siempre en lo que se está viendo.
@@ -154,7 +178,10 @@ export class LienzoReglas {
     effect(() => this.store.proceso.set(this.proceso()));
     this.animarLugares();
     this.medirAncho();
+    const raiz = document.documentElement.classList;
+    effect(() => void raiz.toggle('con-lienzo-grande', this.grande()));
     inject(DestroyRef).onDestroy(() => {
+      raiz.remove('con-lienzo-grande');
       this.parar();
       cancelAnimationFrame(this.cuadro);
     });
@@ -170,12 +197,12 @@ export class LienzoReglas {
   }
 
   // Al conectar, cada regla camina a su nuevo lugar y se lleva sus líneas.
+  private antes: Record<string, Punto> = {};
   private animarLugares(): void {
-    let antes: Record<string, Punto> = {};
     effect(() => {
       const a = this.store.lugares();
-      const de = untracked(() => this.store.paso()) ?? antes;
-      antes = a;
+      const de = untracked(() => this.store.paso()) ?? this.antes;
+      this.antes = a;
       cancelAnimationFrame(this.cuadro);
       const cambia = Object.keys(a).some((c) => de[c] && (de[c].x !== a[c].x || de[c].y !== a[c].y));
       if (!cambia || matchMedia('(prefers-reduced-motion: reduce)').matches) return this.store.paso.set(null);
@@ -203,8 +230,9 @@ export class LienzoReglas {
     return { x: x - r.left, y: y - r.top };
   }
 
-  protected modo(codigo: string): ModoNodo {
-    if (this.tira()) {
+  private readonly fija = computed(() => !!this.tira()?.fija);
+  private modo(codigo: string): ModoNodo {
+    if (this.desde()) {
       if (codigo === this.desde()) return '';
       if (this.errores()[codigo]) return 'noVale';
       return this.destino() === codigo ? 'encima' : 'vale';
@@ -216,8 +244,8 @@ export class LienzoReglas {
   }
 
   // Con un clic también se conecta o se prevé: sirve para el teclado y el celular.
-  protected textoElegir(n: Nodo): string {
-    if (this.tira()?.fija) return n.codigo === this.desde() ? '' : `${n.nombre} usa ${this.nombre(this.desde())}`;
+  private textoElegir(n: Nodo): string {
+    if (this.fija()) return n.codigo === this.desde() ? '' : `${n.nombre} usa ${this.nombre(this.desde())}`;
     if (!this.situacion() || this.cambianDirecto().includes(n.codigo)) return '';
     return `Prever ${this.situacion()} en ${n.nombre}`;
   }
@@ -226,15 +254,16 @@ export class LienzoReglas {
     this.situacion() ? this.reglasService.conSituacion(this.situacion()).map((r) => r.codigo) : [],
   );
 
-  protected bloqueo(codigo: string): string {
-    return this.tira() ? (this.errores()[codigo] ?? '') : this.situacion() ? this.errorPrever(this.situacion(), codigo) : '';
+  private bloqueo(codigo: string): string {
+    return this.desde() ? (this.errores()[codigo] ?? '') : this.situacion() ? this.errorPrever(this.situacion(), codigo) : '';
   }
 
   protected elegirNodo(codigo: string): void {
     const t = this.tira();
     if (t) {
+      const lados = { de: elegido(t.lado), a: this.llega() };
       this.tira.set(null);
-      this.conectar(t.de, codigo);
+      this.conectar(t.de, codigo, lados);
     } else this.prever(this.situacion(), codigo);
   }
 
@@ -251,7 +280,10 @@ export class LienzoReglas {
           this.store.movida.set({ codigo, p: { x: Math.max(4, p.x + q.x - desde.x), y: Math.max(4, p.y + q.y - desde.y) } });
         },
         soltar: () => {
-          this.store.fijar(codigo, this.store.movida()!.p);
+          const { p } = this.store.movida()!;
+          // Sigue desde donde se soltó, no desde donde estaba.
+          this.antes = { ...this.antes, [codigo]: p };
+          this.store.fijar(codigo, p);
           this.store.movida.set(null);
         },
         cancelar: () => this.store.movida.set(null),
@@ -260,42 +292,50 @@ export class LienzoReglas {
     );
   }
 
-  protected jalarLinea(e: PointerEvent, de: string): void {
+  protected jalarLinea(e: PointerEvent, lado: Lado, de: string): void {
     if (e.button || e.ctrlKey) return;
     this.parar = seguir(
       e,
       {
         empezar: () => this.cerrarTodo(),
-        mover: (x, y) => this.tira.set({ de, hasta: this.punto(x, y), fija: false }),
-        soltar: (x, y) => this.soltarLinea(de, x, y),
+        mover: (x, y) => this.tira.set({ de, lado, hasta: this.punto(x, y), fija: false }),
+        soltar: (x, y) => this.soltarLinea(x, y),
         cancelar: () => this.tira.set(null),
       },
       this.caja().nativeElement,
     );
   }
 
-  private soltarLinea(de: string, x: number, y: number): void {
-    const [a, hasta] = [this.destino(), this.tira()!.hasta];
+  private soltarLinea(x: number, y: number): void {
+    const { de, lado, hasta } = this.tira()!;
+    const [a, llega] = [this.destino(), this.llega()];
     this.tira.set(null);
     if (a === de) return;
-    if (a) return this.conectar(de, a);
+    if (a) return this.conectar(de, a, { de: elegido(lado), a: llega });
     const r = this.caja().nativeElement.getBoundingClientRect();
-    if (this.crea() && x > r.left && x < r.right && y > r.top && y < r.bottom) this.nuevaDesde(de, hasta);
+    if (this.crea() && x > r.left && x < r.right && y > r.top && y < r.bottom) this.nuevaDesde(de, hasta, lado);
   }
 
-  private nuevaDesde(de: string, p: Punto): void {
-    this.nueva.set({ tipo: 'tabla', de, queda: true, p: this.lugarLibre({ x: p.x, y: p.y - ALTO / 2 }) });
+  // Se soltó en un lugar vacío: la regla nueva queda ahí, con la línea ya puesta.
+  private nuevaDesde(de: string, p: Punto, lado?: Lado): void {
+    const n = this.store.lugar(de);
+    const hacia = lado ?? ladoHacia(n, p);
+    const q = {
+      x: hacia === 'derecha' ? p.x : hacia === 'izquierda' ? p.x - ANCHO : p.x - ANCHO / 2,
+      y: hacia === 'abajo' ? p.y : hacia === 'arriba' ? p.y - ALTO : p.y - ALTO / 2,
+    };
+    this.nueva.set({ tipo: 'tabla', de, lado: elegido(lado), queda: true, p: this.lugarLibre(q) });
   }
 
-  protected tocarSalida(e: MouseEvent, de: string): void {
+  protected tocarSalida(e: MouseEvent, lado: Lado, de: string): void {
     e.stopPropagation();
-    this.empezarLinea(de);
+    this.empezarLinea(de, lado);
   }
 
-  private empezarLinea(de: string): void {
+  private empezarLinea(de: string, lado?: Lado): void {
     this.cerrarTodo();
-    const s = salida(this.store.lugar(de));
-    this.tira.set({ de, hasta: { x: s.x + 30, y: s.y }, fija: true, quieta: true });
+    const s = borde(this.store.lugar(de), lado ?? 'derecha');
+    this.tira.set({ de, lado, hasta: correr(s, lado ?? 'derecha', 30), fija: true, quieta: true });
   }
 
   protected seguirMouse(e: PointerEvent): void {
@@ -307,14 +347,24 @@ export class LienzoReglas {
     const t = this.tira();
     if (e.target !== this.plano().nativeElement) return;
     this.cerrarTodo();
-    if (t?.fija && this.crea()) this.nuevaDesde(t.de, this.punto(e.clientX, e.clientY));
+    if (t?.fija && this.crea()) this.nuevaDesde(t.de, this.punto(e.clientX, e.clientY), t.lado);
   }
 
   protected dejar(): void {
-    if (this.tira() || this.situacion()) this.cerrarTodo();
+    this.cerrarTodo();
+  }
+
+  // Esc cierra primero lo que esté abierto y después deja de verse en grande.
+  protected escapar(e: Event): void {
+    if (this.tira() || this.situacion()) return this.cerrarTodo();
+    const encima = (e.target as HTMLElement).closest?.(
+      'app-regla-rapida, app-renombrar-regla, app-conexion-reglas, app-selector, [role=menu]',
+    );
+    if (this.grande() && !encima && !e.defaultPrevented) this.grande.set(false);
   }
 
   private cerrarTodo(): void {
+    this.agregando.set(false);
     this.tira.set(null);
     this.nueva.set(null);
     this.nombrando.set('');
@@ -364,7 +414,7 @@ export class LienzoReglas {
     const n = this.nueva();
     this.nueva.set(null);
     if (n?.queda) this.store.fijar(codigo, n.p);
-    if (n?.de) this.conectar(n.de, codigo);
+    if (n?.de) this.conectar(n.de, codigo, { de: n.lado });
     else this.interfazService.avisar(`Se creó ${codigo}. Ábrela para completarla.`);
   }
 
@@ -392,20 +442,36 @@ export class LienzoReglas {
     this.nueva.set({ tipo: id as TipoRegla, queda: true, p: this.lugarLibre(this.lugarMenu) });
   }
 
-  protected readonly menuLinea = (a: string): ItemMenu[] => {
-    const error = this.reglasService.errorTocar(a);
+  protected readonly menuLinea = (l: Linea): ItemMenu[] => {
+    const error = this.reglasService.errorTocar(l.a);
     const quitar: ItemMenu = { id: 'quitar', etiqueta: 'Quitar la conexión', icono: 'papelera', tono: 'peligro', separa: true };
     return [
       { id: 'ver', etiqueta: 'Ver cómo la usa', icono: 'ojo' },
-      { id: 'abrir', etiqueta: `Abrir ${a}`, icono: 'entrar' },
-      ...(this.edita() ? [{ ...quitar, ...(error ? { deshabilitado: true, ayuda: error } : {}) }] : []),
+      { id: 'abrir', etiqueta: `Abrir ${l.a}`, icono: 'entrar' },
+      ...(this.edita()
+        ? [
+            { id: 'de', etiqueta: 'Que salga por otro lado', icono: 'salir', separa: true },
+            { id: 'a', etiqueta: 'Que llegue por otro lado', icono: 'entrar' },
+            ...(l.lados ? [{ id: 'sola', etiqueta: 'Que se acomode sola', icono: 'chispas' }] : []),
+            { ...quitar, ...(error ? { deshabilitado: true, ayuda: error } : {}) },
+          ]
+        : []),
     ];
   };
 
-  protected hacerLinea(id: string, l: { id: string; de: string; a: string }): void {
+  protected hacerLinea(id: string, l: Linea): void {
     if (id === 'ver') this.conexion.set(l.id);
     else if (id === 'quitar') this.quitar(l.de, l.a);
+    else if (id === 'sola') this.store.ponerLados(l.id);
+    else if (id === 'de' || id === 'a') this.elegirLado(l, id);
     else void this.router.navigate(['/reglas', l.a]);
+  }
+
+  private elegirLado(l: Linea, punta: 'de' | 'a'): void {
+    const items = LADOS.map((x) => ({ id: x.id, etiqueta: x.t, icono: x.icono, deshabilitado: l.lados?.[punta] === x.id }));
+    const { x, y } = this.ventanaMenu;
+    const titulo = punta === 'de' ? `¿Por dónde sale de ${l.de}?` : `¿Por dónde llega a ${l.a}?`;
+    this.interfazService.abrirMenu(x, y, items, (lado) => this.store.ponerLados(l.id, { ...l.lados, [punta]: lado as Lado }), titulo);
   }
 
   protected readonly menuNodo = (codigo: string): ItemMenu[] => {
@@ -452,10 +518,10 @@ export class LienzoReglas {
     this.hacer(codigo, `${codigo} ahora se llama ${nombre}.`, () => this.reglasService.renombrar(codigo, nombre));
   }
 
-  private conectar(de: string, a: string): void {
+  private conectar(de: string, a: string, lados: Lados = {}): void {
     this.hacer(a, `${this.nombre(a)} ahora usa ${this.nombre(de)}.`, () => {
       this.reglasService.conectar(de, a);
-      this.store.enderezar(de, a);
+      if (lados.de || lados.a) this.store.ponerLados(`${de}>${a}`, lados);
     });
   }
 
@@ -463,7 +529,10 @@ export class LienzoReglas {
     this.conexion.set('');
     // La de otro proceso sigue a la vista, por si se conecta con otra.
     if (this.reglasService.regla(de)?.proceso !== this.proceso()) this.store.traer(de);
-    this.hacer(a, `${this.nombre(a)} ya no usa ${this.nombre(de)}.`, () => this.reglasService.desconectar(de, a));
+    this.hacer(a, `${this.nombre(a)} ya no usa ${this.nombre(de)}.`, () => {
+      this.reglasService.desconectar(de, a);
+      this.store.ponerLados(`${de}>${a}`);
+    });
   }
 
   protected prever(situacion: string, codigo: string): void {

@@ -7,6 +7,8 @@ export interface Proceso {
   dueno: string;
   sistemas: string[];
   sustento: string;
+  // Para agrupar sus reglas.
+  categorias: string[];
   activo: boolean;
 }
 

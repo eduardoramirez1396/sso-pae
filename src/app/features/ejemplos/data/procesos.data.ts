@@ -9,6 +9,7 @@ export const PROCESOS: Proceso[] = [
     dueno: 'Sede central · UTI',
     sistemas: ['consola'],
     sustento: 'Directiva de seguridad de la información (dato ficticio).',
+    categorias: ['Autenticación'],
     activo: true,
   },
   {
@@ -19,6 +20,7 @@ export const PROCESOS: Proceso[] = [
     dueno: 'Sede central · Unidad de Compras',
     sistemas: ['cgc-web', 'portal-proveedores'],
     sustento: 'Manual de compras (dato ficticio).',
+    categorias: ['Acceso a la información', 'Comités', 'Convocatorias', 'Evaluación'],
     activo: true,
   },
   {
@@ -29,6 +31,7 @@ export const PROCESOS: Proceso[] = [
     dueno: 'Sede central · Unidad de Operaciones',
     sistemas: ['sgi-web', 'app-campo'],
     sustento: 'Especificaciones técnicas de alimentos (dato ficticio).',
+    categorias: ['Calidad', 'Planificación'],
     activo: true,
   },
   {
@@ -39,6 +42,7 @@ export const PROCESOS: Proceso[] = [
     dueno: 'Sede central · Unidad de Operaciones',
     sistemas: ['sgi-web', 'cgc-web'],
     sustento: 'Bases y contrato del proveedor (dato ficticio).',
+    categorias: ['Valorización'],
     activo: true,
   },
   {
@@ -49,6 +53,7 @@ export const PROCESOS: Proceso[] = [
     dueno: 'Sede central · Unidad de Supervisión',
     sistemas: ['sgi-web', 'app-campo'],
     sustento: 'Protocolo de atención de alertas (dato ficticio).',
+    categorias: ['Alertas', 'Visitas'],
     activo: true,
   },
 ];

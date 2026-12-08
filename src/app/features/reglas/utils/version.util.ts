@@ -1,3 +1,4 @@
+import { isoLocal } from '@core/tiempo/fechas.util';
 import { Tono } from '@shared/models/tono.model';
 import { Regla, VersionRegla } from '../models/regla.model';
 import { fechaCorta } from './valor.util';
@@ -15,6 +16,16 @@ export function regia(r: Regla, dia: string): VersionRegla | undefined {
 }
 
 export const vigente = regia;
+
+// Las que rigieron en un día, en orden. Casi siempre es una; son más si ese mismo día se publicó otra.
+export function delDia(r: Regla, dia: string): { v: VersionRegla; desde?: number; hasta?: number }[] {
+  const v = regia(r, dia);
+  if (!v) return [];
+  const t = v.publicada?.t;
+  if (!t || v.contenido.desde !== dia || isoLocal(t) !== dia) return [{ v }];
+  const antes = delDia({ ...r, versiones: r.versiones.filter((x) => x.n < v.n) }, dia);
+  return [...antes.map((x, k) => (k === antes.length - 1 ? { ...x, hasta: t } : x)), { v, desde: t }];
+}
 
 export const publicadaAntes = (r: Regla, n: number): VersionRegla | undefined =>
   enUso(r)

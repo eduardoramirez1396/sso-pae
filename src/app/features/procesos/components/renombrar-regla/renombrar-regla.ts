@@ -19,7 +19,7 @@ import { ultima } from '@features/reglas/utils/version.util';
   host: { class: 'animar-aparecer absolute z-30 block', '(keydown.escape)': 'cancelado.emit()' },
   template: `
     <form
-      class="rounded-xl border-[1.5px] border-marca-500 bg-white p-3 shadow-lg ring-4 ring-marca-100"
+      class="rounded-xl border-[1.5px] border-marca-500 bg-white p-3 shadow-lg ring-4 ring-marca-100 scroll-mb-4 max-lg:scroll-mb-24"
       novalidate
       (submit)="$event.preventDefault(); !error() && nuevo.emit(nombre().trim())">
       <label class="etiqueta" for="rn-nombre">Nombre de {{ codigo() }}</label>

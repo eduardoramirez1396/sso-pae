@@ -55,14 +55,18 @@
     <h2 class="seccion-titulo px-4 pt-4 pb-2">¿Cuál regía un día?</h2>
     <div class="px-4 pb-4">
       <app-fecha idCampo="v-dia" placeholder="Elige una fecha" [valor]="dia()" (valorChange)="dia.set($event)" />
-      @if (regiaEse(); as x) {
-        <p class="mt-2 flex items-center gap-2 text-[13.5px]" aria-live="polite">
-          <b class="flex-1">{{ x.t }}</b>
-          @if (x.n) {
+      <div aria-live="polite">
+        @for (x of regiaEse(); track x.n) {
+          <p class="mt-2 flex items-center gap-2 text-[13.5px]">
+            <b class="flex-1">{{ x.t }}</b>
             <a class="enlace" [routerLink]="[]" [queryParams]="{ v: x.n }">Verla</a>
+          </p>
+        } @empty {
+          @if (dia()) {
+            <p class="mt-2 text-[13.5px] font-semibold">Ese día no regía ninguna versión.</p>
           }
-        </p>
-      }
+        }
+      </div>
     </div>
     @if (situaciones().length) {
       <h2 class="seccion-titulo border-t border-linea px-4 pt-4 pb-2">Situaciones que la cambiaron</h2>
