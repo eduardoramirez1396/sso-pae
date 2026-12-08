@@ -9,6 +9,14 @@
       {{ g.t }}
     </button>
   }
+  @if (!editor.contenido().formulas.length) {
+    <button
+      type="button"
+      class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-marca-700 hover:bg-marca-50"
+      (click)="editor.agregarFormula()">
+      <app-icono n="mas" [tam]="14" /> Fórmula
+    </button>
+  }
   <label class="relative ml-auto min-w-32 flex-1 sm:max-w-44">
     <app-icono n="buscar" [tam]="14" class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-tenue" />
     <input

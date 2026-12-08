@@ -112,9 +112,18 @@
       [valor]="tipo()"
       (valorChange)="elegirTipo($event)" />
     <div>
-      <app-definicion-dato titulo="Qué devuelve" [ejemplo]="ejemplo()" [(def)]="salida" />
-      <p class="error-campo" aria-live="polite">{{ errorCalculo() }}</p>
+      <label class="etiqueta requerido" for="r-responde">Qué responde</label>
+      <input
+        #responde
+        id="r-responde"
+        class="campo max-w-xl"
+        maxlength="50"
+        autocomplete="off"
+        [placeholder]="ejemplo()"
+        [value]="salida().nombre"
+        (input)="salida.set({ ...salida(), nombre: responde.value })" />
     </div>
+    <app-respuesta-regla [calcula]="tipo() === 'formula'" [(def)]="salida" />
   </section>
 
   <section class="tarjeta tarjeta-cuerpo lg:col-span-2">

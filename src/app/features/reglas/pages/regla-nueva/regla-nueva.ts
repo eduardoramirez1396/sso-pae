@@ -14,7 +14,7 @@ import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
 import { CampoProposito } from '../../components/campo-proposito/campo-proposito';
-import { DefinicionDatoCampos } from '../../components/definicion-dato/definicion-dato';
+import { RespuestaRegla } from '../../components/respuesta-regla/respuesta-regla';
 import { TIPOS_REGLA } from '../../data/tipos-regla.data';
 import { DefinicionDato } from '../../models/dato.model';
 import { IdeaRegla } from '../../models/idea.model';
@@ -28,7 +28,7 @@ type Ficha = Omit<NuevaRegla, 'tipo' | 'salida' | 'copiaDe'>;
 
 @Component({
   selector: 'app-regla-nueva',
-  imports: [CampoFecha, CampoProposito, CampoSustento, DefinicionDatoCampos, Encabezado, Icono, OpcionesTarjeta, RouterLink, Selector],
+  imports: [CampoFecha, CampoProposito, CampoSustento, Encabezado, Icono, OpcionesTarjeta, RespuestaRegla, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './regla-nueva.html',
 })
@@ -43,7 +43,7 @@ export class ReglaNueva {
   readonly proceso = input.required<string>();
 
   protected readonly TIPOS = TIPOS_REGLA;
-  protected readonly ejemplo = computed(() => `Por ejemplo, ${TIPOS_REGLA.find((t) => t.id === this.tipo())!.devuelve}`);
+  protected readonly ejemplo = computed(() => `Por ejemplo, ${TIPOS_REGLA.find((t) => t.id === this.tipo())!.responde}`);
   // Empieza con lo que ya dice el proceso.
   protected readonly ficha = linkedSignal<Ficha>(() => {
     const p = this.procesosService.proceso(this.proceso());
@@ -74,10 +74,7 @@ export class ReglaNueva {
     })),
   );
   protected readonly errorNombre = computed(() => this.reglasService.errorNombre(this.ficha().nombre, this.proceso()));
-  protected readonly errorSalida = computed(() => errorDefinicion(this.salida()) || this.errorCalculo());
-  protected readonly errorCalculo = computed(() =>
-    this.tipo() === 'formula' && !puedeCalcularse(this.salida()) ? 'Lo que se calcula es un número o una fecha.' : '',
-  );
+  protected readonly errorSalida = computed(() => errorDefinicion(this.salida()));
   protected readonly errorHasta = computed(() => {
     const { desde, hasta } = this.ficha();
     return desde && hasta && hasta < desde ? 'Debe ser después del inicio.' : '';
@@ -134,10 +131,17 @@ export class ReglaNueva {
     this.poner({ descripcion: this.ficha().descripcion || c.descripcion, sistemas: c.sistemas });
   }
 
+  // La lista que había antes de elegir Se calcula, por si se regresa.
+  private sinCalcular: DefinicionDato | null = null;
+
   protected elegirTipo(t: TipoRegla): void {
+    const calculaba = this.tipo() === 'formula';
+    if (t === this.tipo()) return;
     this.tipo.set(t);
     this.copiaDe.set('');
     const s = this.salida();
+    if (t === 'formula') this.sinCalcular = puedeCalcularse(s) ? null : s;
+    else if (calculaba && this.sinCalcular) return this.salida.set({ ...this.sinCalcular, nombre: s.nombre });
     // Una lista para decidir y un número para calcular: solo se sugiere si aún no se llenó.
     if (t === 'formula' && !puedeCalcularse(s)) this.salida.set({ nombre: s.nombre, tipo: 'numero' });
     else if (!s.opciones?.length && !s.unidad && !s.nombre)

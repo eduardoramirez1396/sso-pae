@@ -1,10 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, linkedSignal } from '@angular/core';
 import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { Toma } from '../../models/regla.model';
 import { EditorReglaStore } from '../../services/editor-regla.store';
 import { puedeCalcularse } from '../../utils/revisar.util';
 import { CampoValor } from '../campo-valor/campo-valor';
+
+const tono = (c: string) => ({ background: c, boxShadow: `0 0 0 6px ${c}`, borderRadius: '8px' });
+const RESALTE = [tono('var(--color-marca-200)'), { ...tono('var(--color-marca-200)'), offset: 0.35 }, tono('transparent')];
 
 // El valor que toma un ítem o la regla: escrito o sacado de una fórmula.
 @Component({
@@ -45,6 +48,8 @@ import { CampoValor } from '../campo-valor/campo-valor';
         [def]="editor.contenido().salida"
         [etiqueta]="etiqueta()"
         [vacio]="vacio()"
+        [creaOpcion]="true"
+        (opcionCreada)="editor.responder(item(), $event)"
         [valor]="toma().valor"
         (valorChange)="editor.cambiarToma(item(), { valor: $event, formula: undefined })" />
     }
@@ -73,6 +78,17 @@ export class TomaRegla {
       .filter((f) => this.editor.buscar()(f.id)?.tipo === salida.tipo)
       .map((f) => ({ valor: f.id, etiqueta: f.nombre || 'Sin nombre' }));
   });
+
+  constructor() {
+    const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    let antes = '';
+    // Al cambiar con qué responde, se ve dónde se llena ahora.
+    afterRenderEffect(() => {
+      const tipo = this.editor.contenido().salida.tipo;
+      if (antes && antes !== tipo) el.animate(RESALTE, { duration: 1800, easing: 'ease-out' });
+      antes = tipo;
+    });
+  }
 
   protected elegirModo(m: 'valor' | 'formula'): void {
     this.modo.set(m);

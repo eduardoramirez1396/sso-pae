@@ -26,11 +26,22 @@ export class FichaRegla {
   protected readonly c = this.editor.contenido;
   protected readonly categorias = computed(() => this.usoCategoriasService.opciones(this.editor.regla()!.proceso));
   protected readonly tema = computed(() => [this.c().nombre, this.c().descripcion, this.c().categoria].join(' '));
+
+  // Si la respuesta se llama igual que la regla, cambian juntas.
+  protected nombrar(nombre: string): void {
+    const { salida, nombre: antes } = this.c();
+    this.editor.cambiar({
+      nombre,
+      ...(salida.nombre === antes.slice(0, 50) ? { salida: { ...salida, nombre: nombre.slice(0, 50) } } : {}),
+    });
+  }
+
   protected readonly lectura = computed(() => {
     const c = this.c();
     const desde = c.desde ? `Desde el ${fechaCorta(c.desde)}` : 'Desde que se publique';
     return [
       { t: 'Para qué sirve', v: c.descripcion },
+      { t: 'Qué responde', v: c.salida.nombre },
       { t: 'Sistema', v: c.sistemas.map(this.catalogosService.nombreSistema).join(', ') },
       { t: 'Categoría', v: c.categoria },
       { t: 'Vigencia', v: `${desde}${c.hasta ? ` hasta el ${fechaCorta(c.hasta)}` : ', sin fecha de fin'}` },

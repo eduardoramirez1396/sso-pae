@@ -42,8 +42,8 @@
       <app-icono n="mas" [tam]="15" /> Condición
     </button>
     <div class="mt-2 grid items-center gap-x-3 gap-y-2 border-t border-linea pt-3 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
-      <span class="text-[13px] font-semibold whitespace-nowrap text-tenue">Toma el valor</span>
-      <app-toma-regla [toma]="item()" [item]="item().id" [etiqueta]="'Valor que toma el ítem ' + n()" />
+      <span class="text-[13px] font-semibold whitespace-nowrap text-tenue">Responde</span>
+      <app-toma-regla [toma]="item()" [item]="item().id" [etiqueta]="'Qué responde el ítem ' + n()" />
       <label class="text-[13px] font-semibold text-tenue" [for]="item().id + '-m'">Y le dice</label>
       <input
         #mensaje
@@ -69,7 +69,7 @@
       }
     </p>
     <p class="mt-1.5 flex items-center gap-2">
-      <span class="text-tenue">Toma el valor</span> <b>{{ toma() }}</b>
+      <span class="text-tenue">Responde</span> <b>{{ toma() }}</b>
     </p>
     @if (item().mensaje) {
       <p class="mt-1 text-[13px] text-tinta-2">{{ item().mensaje }}</p>

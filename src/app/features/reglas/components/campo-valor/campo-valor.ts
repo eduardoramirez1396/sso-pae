@@ -20,7 +20,7 @@ export class CampoValor {
   readonly invalido = input(false);
   readonly vacio = input('');
   readonly valor = model('');
-  // Solo en las listas: crear una opción nueva al escribirla.
+  // Solo en las listas: crear una respuesta nueva al escribirla.
   readonly creaOpcion = input(false);
   readonly opcionCreada = output<string>();
 

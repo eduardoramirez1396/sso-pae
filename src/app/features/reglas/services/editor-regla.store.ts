@@ -2,11 +2,14 @@ import { computed, effect, inject, Injectable, linkedSignal, signal, untracked }
 import { pestana } from '@core/almacenamiento/almacenamiento.util';
 import { uuid } from '@core/cripto/aleatorio.util';
 import { SesionService } from '@features/ingreso/services/sesion.service';
+import { textoCatalogo } from '@shared/utils/texto.util';
+import { DefinicionDato } from '../models/dato.model';
 import { Formula, PasoFormula } from '../models/formula.model';
 import { ContenidoRegla, ItemRegla, TipoRegla, Toma } from '../models/regla.model';
 import { BuscarDato, buscarEn } from '../utils/contexto.util';
 import { formulaNueva, itemNuevo } from '../utils/item.util';
 import { puedeCalcularse } from '../utils/revisar.util';
+import { limpio } from '../utils/valor.util';
 import { publicadaAntes, ultima } from '../utils/version.util';
 import { ReglasService } from './reglas.service';
 
@@ -31,6 +34,10 @@ export class EditorReglaStore {
   readonly formulaAbierta = signal<string | null>(null);
   // Lo que da cada fórmula con el caso abierto en la prueba.
   readonly calculado = signal<Record<string, string>>({});
+
+  // Lo que respondía cada ítem con otro tipo de respuesta, por si se vuelve a él.
+  private readonly dejadas = new Map<string, Record<string, Toma>>();
+  private sinCalcular: DefinicionDato | null = null;
 
   readonly regla = computed(() => this.reglasService.regla(this.codigo()));
   readonly version = computed(() => {
@@ -103,13 +110,18 @@ export class EditorReglaStore {
   }
 
   cambiarTipo(tipo: TipoRegla): void {
+    const { tipo: antes, salida: s } = this.contenido();
+    if (tipo === antes) return;
+    // Una lista no se calcula: se guarda aparte y vuelve al dejar de calcular.
+    if (tipo === 'formula') {
+      this.sinCalcular = puedeCalcularse(s) ? null : s;
+      if (this.sinCalcular) this.cambiarSalida({ nombre: s.nombre, tipo: 'numero' });
+    } else if (antes === 'formula' && this.sinCalcular) this.cambiarSalida({ ...this.sinCalcular, nombre: s.nombre });
     const c = this.contenido();
-    if (tipo === c.tipo) return;
     if (tipo === 'parametro') return this.cambiar({ tipo, formula: undefined });
     if (tipo === 'tabla') return this.cambiar({ tipo, ...(c.items.length ? {} : { items: [itemNuevo()] }) });
-    const salida = puedeCalcularse(c.salida) ? c.salida : { nombre: c.salida.nombre, tipo: 'numero' as const };
-    const formulas = c.formulas.length ? c.formulas : [formulaNueva(salida.nombre, salida.unidad)];
-    this.cambiar({ tipo, salida, formulas, formula: c.formula ?? formulas.at(-1)!.id, valor: '' });
+    const formulas = c.formulas.length ? c.formulas : [formulaNueva(c.salida.nombre, c.salida.unidad)];
+    this.cambiar({ tipo, formulas, formula: c.formula ?? formulas.at(-1)!.id, valor: '' });
   }
 
   agregarFormula(nombre = ''): string {
@@ -152,6 +164,31 @@ export class EditorReglaStore {
       ),
       ...(c.formula === id ? ['el resultado'] : []),
     ];
+  }
+
+  cambiarSalida(salida: DefinicionDato): void {
+    const c = this.contenido();
+    const otro = salida.tipo !== c.salida.tipo;
+    const puestas: Record<string, Toma> = Object.fromEntries([['', c], ...c.items.map((i) => [i.id, i])]);
+    if (otro) this.dejadas.set(this.codigo() + c.salida.tipo, puestas);
+    const antes = otro ? (this.dejadas.get(this.codigo() + salida.tipo) ?? {}) : puestas;
+    // Lo que ya no es una respuesta posible tampoco queda puesto en los ítems.
+    const alDia = (id: string): Toma => {
+      const { valor, formula } = antes[id] ?? { valor: '' };
+      if (formula) return c.formulas.some((f) => f.id === formula) ? { valor: '', formula } : { valor: '', formula: undefined };
+      return { valor: salida.tipo !== 'lista' || salida.opciones?.includes(valor) ? valor : '', formula: undefined };
+    };
+    this.cambiar({ salida, ...alDia(''), items: c.items.map((i) => ({ ...i, ...alDia(i.id) })) });
+  }
+
+  // Una respuesta nueva, escrita en el mismo ítem que la usa.
+  responder(item: string | null, texto: string): void {
+    const s = this.contenido().salida;
+    const l = s.opciones ?? [];
+    const ya = l.find((o) => limpio(o) === limpio(texto));
+    const valor = ya ?? textoCatalogo(texto);
+    if (!ya) this.cambiar({ salida: { ...s, opciones: [...l, valor] } });
+    this.cambiarToma(item, { valor, formula: undefined });
   }
 
   cambiarToma(item: string | null, t: Toma): void {

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
-import { Selector } from '@shared/ui/selector/selector';
+import { Etiquetas } from '@shared/ui/etiquetas/etiquetas';
 import { TIPOS_DATO } from '../../data/tipos-dato.data';
 import { DefinicionDato, TipoDato } from '../../models/dato.model';
 
@@ -7,7 +7,7 @@ let secuencia = 0;
 
 @Component({
   selector: 'app-definicion-dato',
-  imports: [Selector],
+  imports: [Etiquetas],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Se acomoda al ancho que le toca, no al de la pantalla: también va dentro de un ítem.
   host: { class: '@container block' },
@@ -15,7 +15,6 @@ let secuencia = 0;
 })
 export class DefinicionDatoCampos {
   readonly def = model.required<DefinicionDato>();
-  readonly titulo = input('Nombre');
   readonly ejemplo = input('');
 
   protected readonly TIPOS = TIPOS_DATO;

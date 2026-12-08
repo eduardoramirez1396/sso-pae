@@ -1,7 +1,7 @@
 import { DefinicionDato } from './dato.model';
 import { TipoRegla } from './regla.model';
 
-// Una idea llena de una vez para qué sirve la regla, cómo decide y qué devuelve.
+// Una idea llena de una vez para qué sirve la regla, cómo decide y qué responde.
 export interface IdeaRegla {
   // Sin nombre, es una idea para la regla que se está escribiendo.
   nombre?: string;

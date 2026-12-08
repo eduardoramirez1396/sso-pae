@@ -96,7 +96,7 @@ export class PiezasReglaService {
       },
       {
         id: 'resultados' as const,
-        t: 'Resultados',
+        t: 'Respuestas',
         piezas: !tabla
           ? []
           : [

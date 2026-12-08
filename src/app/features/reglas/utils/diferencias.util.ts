@@ -12,7 +12,7 @@ export type Diferencia = Cambio;
 const textoSalida = (d: DefinicionDato) => [d.nombre, d.unidad, d.opciones?.join(', ')].filter(Boolean).join(' · ');
 
 const toma = (c: ContenidoRegla, i: ItemRegla) =>
-  [`toma ${textoToma(c, i) || 'ningún valor'}`, ...(i.mensaje ? [`dice: ${i.mensaje}`] : [])].join(', ');
+  [`responde ${textoToma(c, i) || 'nada'}`, ...(i.mensaje ? [`dice: ${i.mensaje}`] : [])].join(', ');
 
 // Del mismo ítem, solo las condiciones y el valor que cambiaron.
 function cambioItem(i: ItemRegla, j: ItemRegla, tomas: [string, string], buscar: [BuscarDato, BuscarDato]): [string, string] {
@@ -35,7 +35,7 @@ export function diferencias(a: ContenidoRegla, b: ContenidoRegla, fuente: Fuente
   comparar('Categoría', a.categoria, b.categoria);
   comparar('Sistema', a.sistemas.map(sistema).join(', '), b.sistemas.map(sistema).join(', '));
   comparar('Tipo', nombreTipoRegla(a.tipo), nombreTipoRegla(b.tipo));
-  comparar('Devuelve', textoSalida(a.salida), textoSalida(b.salida));
+  comparar('Qué responde', textoSalida(a.salida), textoSalida(b.salida));
 
   const formulas = (c: ContenidoRegla) => (c.tipo === 'parametro' ? [] : c.formulas);
   const textoF = (f: Formula | undefined, buscar: BuscarDato) =>

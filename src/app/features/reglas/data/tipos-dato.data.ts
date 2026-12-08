@@ -9,6 +9,15 @@ export const TIPOS_DATO: { id: TipoDato; t: string; ejemplo: string }[] = [
   { id: 'texto', t: 'Texto', ejemplo: 'Cargo, observación' },
 ];
 
+// Con qué puede responder una regla, con una respuesta de ejemplo.
+export const RESPUESTAS: { id: TipoDato; t: string; ejemplo: string }[] = [
+  { id: 'lista', t: 'Lista', ejemplo: 'Una de varias' },
+  { id: 'sino', t: 'Sí o no', ejemplo: 'Cumple o no' },
+  { id: 'numero', t: 'Número', ejemplo: '5 días' },
+  { id: 'fecha', t: 'Fecha', ejemplo: '15/03/2027' },
+  { id: 'texto', t: 'Texto', ejemplo: 'Una frase' },
+];
+
 export const nombreTipo = (t: TipoDato) => TIPOS_DATO.find((x) => x.id === t)?.t ?? t;
 
 export const OPERADORES: Record<TipoDato, { op: Operador; t: string }[]> = {

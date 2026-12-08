@@ -1,6 +1,6 @@
 <div class="grid gap-3 @lg:grid-cols-[minmax(9rem,1fr)_auto]">
   <div>
-    <label class="etiqueta requerido" [for]="uid + '-nombre'">{{ titulo() }}</label>
+    <label class="etiqueta requerido" [for]="uid + '-nombre'">Nombre del dato</label>
     <input
       #cajaNombre
       class="campo"
@@ -44,16 +44,7 @@
   @if (def().tipo === 'lista') {
     <div class="animar-aparecer @lg:col-span-2">
       <label class="etiqueta requerido" [for]="uid + '-opciones'">Opciones</label>
-      <app-selector
-        [idCampo]="uid + '-opciones'"
-        [opciones]="[]"
-        [multiple]="true"
-        crear="opción"
-        verboCrear="Agregar"
-        [minimoCrear]="1"
-        placeholder="Escribe una opción y pulsa Enter"
-        [valores]="def().opciones ?? []"
-        (valoresChange)="cambiar({ opciones: $event })" />
+      <app-etiquetas [idCampo]="uid + '-opciones'" [valores]="def().opciones ?? []" (valoresChange)="cambiar({ opciones: $event })" />
     </div>
   }
 </div>

@@ -7,16 +7,7 @@
         @if (edita()) {
           <div>
             <label class="etiqueta" for="d-opciones">Opciones</label>
-            <app-selector
-              idCampo="d-opciones"
-              [opciones]="[]"
-              [multiple]="true"
-              crear="opción"
-              verboCrear="Agregar"
-              [minimoCrear]="1"
-              placeholder="Escribe una opción y pulsa Enter"
-              [valores]="def().opciones ?? []"
-              (valoresChange)="opciones($event)" />
+            <app-etiquetas idCampo="d-opciones" [fijas]="fijas()" [valores]="def().opciones ?? []" (valoresChange)="opciones($event)" />
             <p class="ayuda">Las que ya usan las reglas no se quitan. Puedes agregar más.</p>
           </div>
         } @else {
@@ -26,7 +17,7 @@
         <p class="text-[13px] text-tenue">No se cambia porque hay reglas que ya lo usan.</p>
       }
     } @else {
-      <app-definicion-dato titulo="Nombre del dato" ejemplo="Por ejemplo, Tipo de alimento" [(def)]="def" />
+      <app-definicion-dato ejemplo="Por ejemplo, Tipo de alimento" [(def)]="def" />
     }
     <p class="error-campo !mt-0" aria-live="polite">{{ def().nombre && (cambio() || !actual()) ? error() : '' }}</p>
   </section>

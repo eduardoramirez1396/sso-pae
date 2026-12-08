@@ -93,7 +93,7 @@ export function revisar(c: ContenidoRegla, fuente: Fuente, version: number, camb
       ),
     );
   if (c.tipo === 'formula' && !r.salida && !puedeCalcularse(c.salida)) r.salida = 'Lo que se calcula es un número o una fecha.';
-  if (c.tipo === 'formula') r.valor = c.formula ? (tomaBien(c) ? '' : 'Esa fórmula no da lo que la regla devuelve.') : 'Elige la fórmula.';
+  if (c.tipo === 'formula') r.valor = c.formula ? (tomaBien(c) ? '' : 'Esa fórmula no da lo que la regla responde.') : 'Elige la fórmula.';
   else if (c.tipo === 'parametro') r.valor = tomaBien(c) ? '' : c.valor ? 'El valor no corresponde.' : 'Escribe el valor.';
   else if ((c.valor || c.formula) && !tomaBien(c)) r.valor = 'El valor no corresponde.';
   if (c.tipo === 'tabla') {
@@ -109,14 +109,15 @@ export function revisar(c: ContenidoRegla, fuente: Fuente, version: number, camb
       const antes = firmas.get(firmaItem(i));
       if (!i.condiciones.length) r.items[i.id] = 'Agrega una condición.';
       else if (antes && !i.condiciones.some((x) => r.condiciones[x.id])) r.items[i.id] = `Pide lo mismo que el ítem ${antes}.`;
-      else if (!tomaBien(i)) r.items[i.id] = i.formula ? 'Esa fórmula no da lo que la regla devuelve.' : 'Falta el valor que toma.';
+      else if (!tomaBien(i)) r.items[i.id] = i.formula ? 'Esa fórmula no da lo que la regla responde.' : 'Falta lo que responde.';
       if (!antes) firmas.set(firmaItem(i), k + 1);
     });
   }
   if (c.desde && c.hasta && c.hasta < c.desde) r.hasta = 'Debe ser después del inicio.';
 
   const hay = (x: Record<string, string>) => Object.keys(x).length > 0;
-  if (r.salida) r.faltan.push('lo que devuelve');
+  const sinNombre = c.salida.nombre.trim().length < 2;
+  if (r.salida && !sinNombre) r.faltan.push('las respuestas posibles');
   if (hay(r.formulas)) r.faltan.push('terminar las fórmulas');
   if (c.tipo === 'parametro' && r.valor) r.faltan.push('el valor');
   if (c.tipo === 'formula' && r.valor && !hay(r.formulas)) r.faltan.push('elegir la fórmula');
@@ -125,6 +126,7 @@ export function revisar(c: ContenidoRegla, fuente: Fuente, version: number, camb
     else if (hay(r.items) || hay(r.condiciones) || r.valor) r.faltan.push('completar los ítems');
   }
   const antes = r.faltan.length;
+  if (sinNombre) r.faltan.push('qué responde');
   if (!c.sistemas.length) r.faltan.push('el sistema');
   if (!c.dueno) r.faltan.push('el dueño');
   if (!c.ambito) r.faltan.push('el ámbito');

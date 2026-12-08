@@ -4,7 +4,7 @@ import { InterfazService } from '@core/interfaz/interfaz.service';
 import { HistorialCambios } from '@features/bitacora/components/historial-cambios/historial-cambios';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { Encabezado } from '@shared/ui/encabezado/encabezado';
-import { Selector } from '@shared/ui/selector/selector';
+import { Etiquetas } from '@shared/ui/etiquetas/etiquetas';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
 import { DefinicionDatoCampos } from '../../components/definicion-dato/definicion-dato';
 import { nombreTipo } from '../../data/tipos-dato.data';
@@ -14,7 +14,7 @@ import { ReglasService } from '../../services/reglas.service';
 
 @Component({
   selector: 'app-dato-formulario',
-  imports: [DefinicionDatoCampos, Encabezado, HistorialCambios, RouterLink, Selector],
+  imports: [DefinicionDatoCampos, Encabezado, Etiquetas, HistorialCambios, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dato-formulario.html',
 })

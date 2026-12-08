@@ -14,7 +14,7 @@ import {
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
 import { CatalogosService } from '@features/catalogos/services/catalogos.service';
-import { TIPOS_DATO } from '@features/reglas/data/tipos-dato.data';
+import { RESPUESTAS } from '@features/reglas/data/tipos-dato.data';
 import { TIPOS_REGLA } from '@features/reglas/data/tipos-regla.data';
 import { TipoDato } from '@features/reglas/models/dato.model';
 import { TipoRegla } from '@features/reglas/models/regla.model';
@@ -85,9 +85,10 @@ export class ReglaRapida {
   protected readonly nombre = signal('');
   protected readonly responde = linkedSignal<TipoDato>(() => (this.tipo() === 'tabla' ? 'sino' : 'numero'));
   protected readonly tipos = computed(() =>
-    TIPOS_DATO.filter((t) => this.tipo() !== 'formula' || t.id === 'numero' || t.id === 'fecha').map((t) => ({
+    RESPUESTAS.filter((t) => this.tipo() !== 'formula' || t.id === 'numero' || t.id === 'fecha').map((t) => ({
       valor: t.id,
       etiqueta: t.t,
+      detalle: t.ejemplo,
     })),
   );
   // El proceso puede no decir todavía qué sistemas lo usan.

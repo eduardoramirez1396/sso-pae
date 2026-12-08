@@ -22,7 +22,7 @@ import { DefinicionDatoCampos } from '../definicion-dato/definicion-dato';
   host: { class: 'animar-aparecer block scroll-mt-20 scroll-mb-28 rounded-xl border border-marca-200 bg-marca-50/40 p-3.5' },
   template: `
     <form novalidate (submit)="$event.preventDefault(); guardar()">
-      <app-definicion-dato titulo="Nombre del dato" [(def)]="def" />
+      <app-definicion-dato [(def)]="def" />
       <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
         <p class="mr-auto text-[12.5px] text-red-700" aria-live="polite">{{ def().nombre ? error() : '' }}</p>
         <button type="button" class="btn btn-sm" (click)="cancelar.emit()">Cancelar</button>

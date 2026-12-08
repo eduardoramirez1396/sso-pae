@@ -89,7 +89,7 @@ export class ProcesoDetalle {
       titulo: 'Sistema',
       valor: (r) => ultima(r).contenido.sistemas.map(this.catalogosService.nombreSistema).join(', '),
     },
-    { id: 'devuelve', titulo: 'Devuelve', valor: (r) => ultima(r).contenido.salida.nombre, sub: (r) => this.resumen(r) },
+    { id: 'responde', titulo: 'Responde', valor: (r) => ultima(r).contenido.salida.nombre, sub: (r) => this.resumen(r) },
     { id: 'estado', titulo: 'Estado', movil: true, valor: (r) => this.estadoDe(r).t, tono: (r) => this.estadoDe(r).tono },
   ];
   protected readonly menu = (r: Regla) => this.accionesService.menu(r);

@@ -3,6 +3,7 @@ import { NuevaSituacion } from '@features/situaciones/components/nueva-situacion
 import { Icono } from '@shared/ui/icono/icono';
 import { Pieza } from '@shared/ui/jalar/pieza.directive';
 import { Dato } from '../../models/dato.model';
+import { EditorReglaStore } from '../../services/editor-regla.store';
 import { GrupoPiezas, PiezasReglaService, TipoPieza } from '../../services/piezas-regla.service';
 import { limpio } from '../../utils/valor.util';
 import { NuevoDato } from '../nuevo-dato/nuevo-dato';
@@ -26,6 +27,7 @@ const COLORES: Record<TipoPieza, string> = {
 })
 export class BandejaPiezas {
   protected readonly piezas = inject(PiezasReglaService);
+  protected readonly editor = inject(EditorReglaStore);
 
   protected readonly COLORES = COLORES;
   protected readonly texto = signal('');

@@ -1,18 +1,32 @@
 @if (editor.editable()) {
   <div class="par">
     <section class="tarjeta tarjeta-cuerpo flex flex-col gap-3">
-      <div>
-        <label class="etiqueta requerido" for="f-nombre">Nombre</label>
-        <input
-          #nombre
-          id="f-nombre"
-          class="campo"
-          maxlength="80"
-          autocomplete="off"
-          [value]="c().nombre"
-          [attr.aria-invalid]="!!editor.errorNombre()"
-          (input)="editor.cambiar({ nombre: nombre.value })" />
-        <p class="error-campo" aria-live="polite">{{ editor.errorNombre() }}</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="etiqueta requerido" for="f-nombre">Nombre</label>
+          <input
+            #nombre
+            id="f-nombre"
+            class="campo"
+            maxlength="80"
+            autocomplete="off"
+            [value]="c().nombre"
+            [attr.aria-invalid]="!!editor.errorNombre()"
+            (input)="nombrar(nombre.value)" />
+          <p class="error-campo" aria-live="polite">{{ editor.errorNombre() }}</p>
+        </div>
+        <div>
+          <label class="etiqueta requerido" for="f-responde">Qué responde</label>
+          <input
+            #responde
+            id="f-responde"
+            class="campo"
+            maxlength="50"
+            autocomplete="off"
+            [value]="c().salida.nombre"
+            (input)="editor.cambiarSalida({ ...c().salida, nombre: responde.value })" />
+          <p class="ayuda">Así la reciben los sistemas.</p>
+        </div>
       </div>
       <div class="flex flex-1 flex-col">
         <label class="etiqueta" for="f-descripcion">Para qué sirve</label>
