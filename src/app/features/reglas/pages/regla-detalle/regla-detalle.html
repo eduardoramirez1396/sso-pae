@@ -28,6 +28,9 @@
       }
     </p>
   }
+  @if (esperaOtra()) {
+    <p class="mt-2 text-[13px] text-tinta-2">La preparaste tú: la aprueba otra persona.</p>
+  }
   @if (devuelta()) {
     <div class="aviso-alerta mt-3">
       <app-icono n="alerta" [tam]="18" class="mt-px" /><span>{{ devuelta() }}</span>

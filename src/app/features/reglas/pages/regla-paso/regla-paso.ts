@@ -6,6 +6,7 @@ import { Encabezado } from '@shared/ui/encabezado/encabezado';
 import { mensajeError } from '@shared/utils/mensaje-error.util';
 import { MINIMO_MOTIVO } from '@shared/utils/motivo.util';
 import { Comparacion } from '../../components/comparacion/comparacion';
+import { AccionesReglaService } from '../../services/acciones-regla.service';
 import { ReglasService } from '../../services/reglas.service';
 import { fechaCorta } from '../../utils/valor.util';
 import { publicadaAntes, ultima, vigente } from '../../utils/version.util';
@@ -46,6 +47,7 @@ const PASOS: Record<Paso, { titulo: string; pregunta?: string; boton: string; li
 })
 export class ReglaPaso {
   private readonly reglasService = inject(ReglasService);
+  private readonly accionesService = inject(AccionesReglaService);
   private readonly sesionService = inject(SesionService);
   private readonly interfazService = inject(InterfazService);
   private readonly router = inject(Router);
@@ -119,7 +121,7 @@ export class ReglaPaso {
       case 'publicar':
         return r.activa && v.estado === 'aprobada' && puede('REG/REG/PUB');
       case 'devolver':
-        return r.activa && (!!v.pedida || v.estado === 'aprobada') && puede('REG/REG/APR');
+        return this.accionesService.puedeDevolver(r);
       case 'descartar':
         return r.activa && v.estado === 'borrador' && v.n > 1 && puede('REG/REG/MOD');
       default:

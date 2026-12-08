@@ -26,7 +26,7 @@ export class AccionesReglaService {
   siguiente(r: Regla): { id: Paso; t: string; icono: string } | null {
     const v = ultima(r);
     if (!r.activa) return null;
-    if (v.estado === 'borrador' && this.aprueba()) return { id: 'aprobar', t: 'Aprobar', icono: 'check' };
+    if (v.estado === 'borrador' && this.aprueba() && !this.reglasService.esMia(r)) return { id: 'aprobar', t: 'Aprobar', icono: 'check' };
     if (v.estado === 'borrador' && !v.pedida && this.edita()) return { id: 'pedir', t: 'Pedir aprobación', icono: 'enviar' };
     if (v.estado === 'aprobada' && this.publica()) return { id: 'publicar', t: 'Publicar', icono: 'rayo' };
     if (v.estado === 'publicada' && this.edita()) return { id: 'editar', t: 'Editar', icono: 'lapiz' };
@@ -35,11 +35,16 @@ export class AccionesReglaService {
 
   puedeDevolver(r: Regla): boolean {
     const v = ultima(r);
-    return r.activa && this.aprueba() && (!!v.pedida || v.estado === 'aprobada');
+    return r.activa && this.aprueba() && !this.reglasService.esMia(r) && (!!v.pedida || v.estado === 'aprobada');
   }
 
   puedeSeguir(r: Regla): boolean {
-    return !!ultima(r).pedida && this.edita() && !this.aprueba();
+    return !!ultima(r).pedida && this.edita() && (!this.aprueba() || this.reglasService.esMia(r));
+  }
+
+  // Podría aprobarla si no la hubiera preparado.
+  esperaOtra(r: Regla): boolean {
+    return r.activa && !!ultima(r).pedida && this.aprueba() && this.reglasService.esMia(r);
   }
 
   deCuidado(r: Regla): ItemMenu[] {

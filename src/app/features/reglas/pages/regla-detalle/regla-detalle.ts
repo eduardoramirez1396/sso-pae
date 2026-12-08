@@ -13,6 +13,7 @@ import { EditorRegla } from '../../components/editor-regla/editor-regla';
 import { FichaRegla } from '../../components/ficha-regla/ficha-regla';
 import { ProbarRegla } from '../../components/probar-regla/probar-regla';
 import { VersionesRegla } from '../../components/versiones-regla/versiones-regla';
+import { AccionesReglaService } from '../../services/acciones-regla.service';
 import { EditorReglaStore } from '../../services/editor-regla.store';
 import { PruebaReglaStore } from '../../services/prueba-regla.store';
 import { ReglasService } from '../../services/reglas.service';
@@ -36,6 +37,7 @@ const PESTANAS = [
 export class ReglaDetalle {
   protected readonly editor = inject(EditorReglaStore);
   private readonly reglasService = inject(ReglasService);
+  private readonly accionesService = inject(AccionesReglaService);
   private readonly procesosService = inject(ProcesosService);
   private readonly catalogosService = inject(CatalogosService);
   private readonly interfazService = inject(InterfazService);
@@ -56,6 +58,7 @@ export class ReglaDetalle {
     const d = this.editor.version()?.devuelta;
     return d && this.editor.version()?.estado === 'borrador' ? `${d.por} la devolvió: ${d.motivo}.` : '';
   });
+  protected readonly esperaOtra = computed(() => this.editor.esUltima() && this.accionesService.esperaOtra(this.editor.regla()!));
   // Una tabla necesita todo el ancho: la prueba va debajo.
   protected readonly ancha = computed(() => this.editor.contenido().tipo === 'tabla' && this.editor.enTabla());
   protected readonly cambios = computed(() => {

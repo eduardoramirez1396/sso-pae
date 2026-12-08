@@ -29,7 +29,7 @@ export class MarcoStore {
   readonly items = computed(() => MENU.filter((i) => i.permisos.some((p) => this.sesionService.puede(p))));
   private readonly pendientes = computed(
     () =>
-      (this.sesionService.puede('REG/REG/APR') ? this.reglasService.porAprobar().length : 0) +
+      (this.sesionService.puede('REG/REG/APR') ? this.reglasService.porAprobar().filter((r) => !this.reglasService.esMia(r)).length : 0) +
       (this.sesionService.puede('REG/REG/PUB') ? this.reglasService.porPublicar().length : 0),
   );
 

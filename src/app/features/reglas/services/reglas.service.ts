@@ -19,7 +19,7 @@ import { Diferencia, diferencias } from '../utils/diferencias.util';
 import { revisar, Revision, textoFaltan } from '../utils/revisar.util';
 import { limpio } from '../utils/valor.util';
 import { formulaNueva, itemNuevo } from '../utils/item.util';
-import { principal, regia, ultima, vigente } from '../utils/version.util';
+import { preparo, principal, regia, ultima, vigente } from '../utils/version.util';
 import { DatosService } from './datos.service';
 
 export type NuevaRegla = Omit<ContenidoRegla, 'valor' | 'formula' | 'formulas' | 'items'> & { copiaDe?: string };
@@ -56,6 +56,12 @@ export class ReglasService {
 
   regla(codigo: string): Regla | undefined {
     return this.lista().find((r) => r.codigo === codigo);
+  }
+
+  // Quien prepara una versión no la aprueba.
+  esMia(r: Regla): boolean {
+    const s = this.sesionService.actual();
+    return !!s && ultima(r).estado === 'borrador' && preparo(ultima(r), s.sub);
   }
 
   deProceso(proceso: string): Regla[] {
@@ -231,6 +237,7 @@ export class ReglasService {
       x.contenido = nuevo;
       x.cambio = cambio;
       x.editada = this.marca();
+      x.editores = [...new Set([...(x.editores ?? []), x.editada.sub])];
     });
     this.registrar('cambiar', r, `Versión ${v.n}.`, l);
   }
@@ -268,6 +275,7 @@ export class ReglasService {
 
   aprobar(codigo: string): void {
     const { r, v } = this.version(codigo, 'REG/REG/APR', 'borrador');
+    if (this.esMia(r)) throw new Error('La preparaste tú: la aprueba otra persona.');
     this.exigirCompleta(v);
     this.mutar(codigo, v.n, (x) => {
       x.estado = 'aprobada';

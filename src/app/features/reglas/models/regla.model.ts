@@ -63,6 +63,8 @@ export interface VersionRegla {
   cambio: string;
   creada: Marca;
   editada?: Marca;
+  // Todos los que la cambiaron, no solo el último: ninguno de ellos la aprueba.
+  editores?: string[];
   pedida?: Marca;
   devuelta?: Marca & { motivo: string };
   aprobada?: Marca;

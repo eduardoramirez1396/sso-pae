@@ -5,6 +5,9 @@ import { fechaCorta } from './valor.util';
 
 export const enUso = (r: Regla) => r.versiones.filter((v) => !v.descartada);
 
+// La creó o la cambió, aunque después la haya tocado otra persona.
+export const preparo = (v: VersionRegla, sub: string): boolean => [v.creada.sub, v.editada?.sub, ...(v.editores ?? [])].includes(sub);
+
 export const ultima = (r: Regla): VersionRegla => enUso(r).at(-1)!;
 
 // Rige la última publicada cuya fecha de inicio ya llegó. Si venció, no vuelve la anterior.

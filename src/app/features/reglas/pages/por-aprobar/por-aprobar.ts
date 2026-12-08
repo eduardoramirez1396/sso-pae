@@ -56,6 +56,7 @@ export class PorAprobar {
       titulo: 'Estado',
       movil: true,
       valor: (r) => (ultima(r).estado === 'aprobada' ? 'Por publicar' : 'Por aprobar'),
+      sub: (r) => (this.accionesService.esperaOtra(r) ? 'La aprueba otra persona' : ''),
       tono: (r) => estadoRegla(r, this.reglasService.hoy()).tono,
     },
   ];
