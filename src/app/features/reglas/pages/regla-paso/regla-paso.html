@@ -10,18 +10,27 @@
       </section>
     }
     <section class="tarjeta tarjeta-cuerpo grid gap-3">
-      @if (efectos().texto) {
-        <p class="font-medium">{{ efectos().texto }}</p>
-      }
-      @if (efectos().apoyadas.length) {
-        <p class="text-tinta-2">
-          {{ d.peligro ? 'La usan estas reglas' : 'También cambia lo que deciden' }}:
-          @for (x of efectos().apoyadas; track x.codigo; let ultimo = $last) {
-            <a class="enlace" [routerLink]="['/reglas', x.codigo]">{{ x.nombre }}</a>{{ ultimo ? '.' : ', ' }}
+      @if (bloqueo(); as x) {
+        <p class="text-amber-800">
+          {{ x.t }}
+          @for (r of x.reglas; track r.codigo; let ultimo = $last) {
+            <a class="enlace" [routerLink]="['/reglas', r.codigo]">{{ r.nombre }}</a>{{ ultimo ? '.' : ', ' }}
           }
         </p>
+      } @else {
+        @if (efectos().texto) {
+          <p class="font-medium">{{ efectos().texto }}</p>
+        }
+        @if (efectos().apoyadas.length) {
+          <p class="text-tinta-2">
+            También cambia lo que deciden:
+            @for (x of efectos().apoyadas; track x.codigo; let ultimo = $last) {
+              <a class="enlace" [routerLink]="['/reglas', x.codigo]">{{ x.nombre }}</a>{{ ultimo ? '.' : ', ' }}
+            }
+          </p>
+        }
       }
-      @if (d.pregunta) {
+      @if (d.pregunta && !bloqueo()) {
         <div>
           <label class="etiqueta requerido" for="paso-motivo">{{ d.pregunta }}</label>
           <textarea

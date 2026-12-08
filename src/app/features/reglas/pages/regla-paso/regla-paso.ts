@@ -57,7 +57,22 @@ export class ReglaPaso {
   protected readonly def = computed(() => PASOS[this.paso() as Paso] ?? null);
   protected readonly regla = computed(() => this.reglasService.regla(this.codigo()));
   protected readonly version = computed(() => ultima(this.regla()!));
-  protected readonly listo = computed(() => !this.def()?.pregunta || this.motivo().trim().length >= MINIMO_MOTIVO);
+  // Por qué todavía no se puede, con las reglas que hay que ver antes.
+  protected readonly bloqueo = computed(() => {
+    const p = this.paso();
+    const codigos =
+      p === 'publicar'
+        ? this.reglasService.usadasSinPublicar(this.version().contenido)
+        : p === 'desactivar'
+          ? this.reglasService.apoyadasEn(this.codigo()).map((r) => r.codigo)
+          : [];
+    if (!codigos.length) return null;
+    return {
+      t: p === 'publicar' ? 'Primero publica, porque esta regla las usa:' : 'No se puede desactivar mientras la usen:',
+      reglas: codigos.map((c) => ({ codigo: c, nombre: this.reglasService.nombre(this.reglasService.regla(c)!) })),
+    };
+  });
+  protected readonly listo = computed(() => !this.bloqueo() && (!this.def()?.pregunta || this.motivo().trim().length >= MINIMO_MOTIVO));
   private readonly anterior = computed(() => publicadaAntes(this.regla()!, this.version().n));
   protected readonly compara = computed(() => {
     const a = this.anterior();
@@ -72,7 +87,7 @@ export class ReglaPaso {
     const r = this.regla()!;
     const hoy = this.reglasService.hoy();
     const apoyadas = this.reglasService.apoyadasEn(r.codigo).map((x) => ({ codigo: x.codigo, nombre: this.reglasService.nombre(x) }));
-    if (this.paso() !== 'publicar') return { texto: '', apoyadas: this.paso() === 'desactivar' ? apoyadas : [] };
+    if (this.paso() !== 'publicar') return { texto: '', apoyadas: [] };
     const { desde } = this.version().contenido;
     const actual = vigente(r, hoy);
     const cuando = desde > hoy ? `el ${fechaCorta(desde)}` : 'hoy';

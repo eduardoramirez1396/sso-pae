@@ -234,12 +234,16 @@ export class ReglasService {
     this.registrar('aprobar', r, `Aprobó la versión ${v.n}.`);
   }
 
+  usadasSinPublicar(c: ContenidoRegla): string[] {
+    return reglasUsadas(c).filter((x) => !this.regla(x)?.activa || !vigente(this.regla(x)!, this.hoy()));
+  }
+
   publicar(codigo: string): void {
     const { r, v } = this.version(codigo, 'REG/REG/PUB', 'aprobada');
     if (!r.activa) throw new Error('La regla está desactivada.');
     const hoy = this.hoy();
     if (v.contenido.hasta && v.contenido.hasta < hoy) throw new Error('Su fecha de fin ya pasó. Devuélvela para corregirla.');
-    const falta = reglasUsadas(v.contenido).find((x) => !this.regla(x)?.activa || !vigente(this.regla(x)!, hoy));
+    const falta = this.usadasSinPublicar(v.contenido)[0];
     if (falta) throw new Error(`Primero publica ${falta}, porque esta regla la usa.`);
     this.mutar(codigo, v.n, (x) => {
       x.estado = 'publicada';
