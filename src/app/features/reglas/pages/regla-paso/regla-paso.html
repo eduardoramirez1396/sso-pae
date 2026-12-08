@@ -2,7 +2,7 @@
   <app-encabezado [titulo]="d.titulo" />
   <p class="mt-1 text-tinta-2">{{ version().contenido.nombre }} · versión {{ version().n }}</p>
 
-  <form class="mt-4 grid max-w-4xl gap-3" novalidate (submit)="$event.preventDefault(); confirmar()">
+  <form class="mt-4 grid gap-3" novalidate (submit)="$event.preventDefault(); confirmar()">
     @if (compara(); as c) {
       <section class="tarjeta overflow-hidden">
         <h2 class="seccion-titulo px-4 py-3">Lo que cambia</h2>

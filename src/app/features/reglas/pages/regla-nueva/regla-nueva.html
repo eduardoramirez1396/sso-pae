@@ -1,6 +1,6 @@
 <app-encabezado titulo="Nueva regla" />
 
-<form class="mt-4 grid items-start gap-3 xl:grid-cols-2" novalidate (submit)="$event.preventDefault(); crear()">
+<form class="par mt-4" novalidate (submit)="$event.preventDefault(); crear()">
   <section class="tarjeta tarjeta-cuerpo grid gap-3">
     <h2 class="seccion-titulo">La regla</h2>
     <div>
@@ -106,7 +106,7 @@
     </div>
   </section>
 
-  <section class="tarjeta tarjeta-cuerpo grid gap-4 xl:col-span-2">
+  <section class="tarjeta tarjeta-cuerpo grid gap-4 lg:col-span-2">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <h2 class="seccion-titulo flex-1" id="r-tipo">Cómo decide</h2>
       <app-selector
@@ -140,7 +140,7 @@
     </div>
   </section>
 
-  <div class="flex justify-end gap-2 xl:col-span-2">
+  <div class="flex justify-end gap-2 lg:col-span-2">
     <a class="btn" [routerLink]="['/procesos', proceso()]">Cancelar</a>
     <button type="submit" class="btn-primario" [disabled]="!lista()">Crear y armarla <app-icono n="flecha-der" [tam]="16" /></button>
   </div>

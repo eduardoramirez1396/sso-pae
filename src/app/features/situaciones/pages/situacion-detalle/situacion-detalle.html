@@ -23,12 +23,12 @@
     </div>
   }
 
-  <div class="mt-4 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
-    <section>
-      <h2 class="seccion-titulo mb-2">Lo que cambia</h2>
-      <ul class="grid gap-3">
+  <div class="par mt-4">
+    <section class="tarjeta">
+      <h2 class="seccion-titulo px-4 pt-4 pb-2">Lo que cambia</h2>
+      <ul class="divide-y divide-linea">
         @for (r of reglas(); track r.codigo) {
-          <li class="tarjeta tarjeta-cuerpo">
+          <li class="px-4 py-3">
             <div class="flex flex-wrap items-center gap-2">
               <a class="enlace" [routerLink]="['/reglas', r.codigo]">{{ r.nombre }}</a>
               <small class="text-tenue">{{ r.codigo }}</small>
@@ -37,32 +37,32 @@
               }
             </div>
             @for (i of r.items; track i.id) {
-              <p class="mt-2 flex items-baseline gap-2 text-[13.5px]">
+              <p class="mt-1 flex items-baseline gap-2 text-[13.5px]">
                 <span class="min-w-0 flex-1 text-tinta-2">{{ i.si ? 'Si ' + i.si : 'En todos los casos' }}</span>
                 <span class="i-info !whitespace-normal">{{ r.salida }}: {{ i.toma }}</span>
               </p>
             }
           </li>
         } @empty {
-          <li class="tarjeta tarjeta-cuerpo py-8 text-center text-tenue">
+          <li class="px-4 py-6 text-tenue">
             Ninguna regla la prevé todavía. En la regla, agrega un ítem con la condición Situación es {{ s.nombre }}.
           </li>
         }
+        @if (tambien().length) {
+          <li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
+            <span class="text-tinta-2">También cambian, porque usan estas reglas:</span>
+            @for (r of tambien(); track r.codigo) {
+              <a class="enlace" [routerLink]="['/reglas', r.codigo]">{{ r.nombre }}</a>
+            }
+          </li>
+        }
       </ul>
-      @if (tambien().length) {
-        <p class="tarjeta tarjeta-cuerpo mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span class="text-tinta-2">También cambian, porque usan estas reglas:</span>
-          @for (r of tambien(); track r.codigo) {
-            <a class="enlace" [routerLink]="['/reglas', r.codigo]">{{ r.nombre }}</a>
-          }
-        </p>
-      }
     </section>
-    <section>
-      <h2 class="seccion-titulo mb-2">Historial</h2>
-      <ol class="grid gap-3">
+    <section class="tarjeta">
+      <h2 class="seccion-titulo px-4 pt-4 pb-2">Historial</h2>
+      <ol class="divide-y divide-linea">
         @for (h of historial(); track h.id) {
-          <li class="tarjeta tarjeta-cuerpo">
+          <li class="px-4 py-3">
             <p class="flex items-center gap-2">
               <b class="flex-1">{{ h.donde }}</b><span [class]="'i-' + h.estado.tono">{{ h.estado.t }}</span>
             </p>
@@ -74,7 +74,7 @@
             }
           </li>
         } @empty {
-          <li class="tarjeta tarjeta-cuerpo py-8 text-center text-tenue">Nunca se activó.</li>
+          <li class="px-4 py-6 text-tenue">Nunca se activó.</li>
         }
       </ol>
     </section>

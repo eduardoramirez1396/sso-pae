@@ -12,8 +12,8 @@ import { SituacionesService } from '../../services/situaciones.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-encabezado [titulo]="actual() ? 'Editar situación' : 'Nueva situación'" />
-    <form class="mt-4 grid max-w-2xl gap-3" novalidate (submit)="$event.preventDefault(); guardar()">
-      <section class="tarjeta tarjeta-cuerpo grid gap-4">
+    <form class="mt-4 grid gap-3" novalidate (submit)="$event.preventDefault(); guardar()">
+      <section class="tarjeta tarjeta-cuerpo grid gap-4 lg:grid-cols-2">
         <div>
           <label class="etiqueta requerido" for="s-nombre">Nombre</label>
           <input

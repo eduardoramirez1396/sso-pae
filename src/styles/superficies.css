@@ -5,6 +5,30 @@
   .tarjeta-cuerpo {
     @apply p-3.5 sm:p-4;
   }
+  /* Tarjetas en grupo: todas del mismo ancho y del mismo alto, también entre filas. */
+  .tarjetas {
+    @apply grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3;
+  }
+  /* Dos tarjetas lado a lado: miden lo mismo y su contenido empieza arriba. */
+  .par {
+    @apply grid gap-3 lg:grid-cols-2;
+  }
+  .par > .tarjeta {
+    align-content: start;
+  }
+  .par > .tarjeta:only-of-type {
+    @apply lg:col-span-2;
+  }
+  /* El ítem que manda en el caso que se prueba. */
+  .item-regla {
+    transition:
+      background-color 300ms,
+      box-shadow 300ms;
+  }
+  .item-regla.marcado {
+    background: color-mix(in srgb, var(--color-marca-50) 60%, #fff);
+    box-shadow: inset 3px 0 0 var(--color-marca-500);
+  }
   .tarjeta-baja {
     @apply border-red-300 bg-red-50;
   }

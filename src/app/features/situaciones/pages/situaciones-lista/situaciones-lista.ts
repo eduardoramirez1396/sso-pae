@@ -20,7 +20,7 @@ import { enCurso, estadoActivacion, ESTADOS, textoAmbitos, textoPeriodo } from '
     </app-encabezado>
     <p class="mt-1 text-tinta-2">Cambian varias reglas a la vez por un tiempo. Al terminar, todo vuelve a lo normal.</p>
 
-    <div class="escalonar mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="tarjetas escalonar mt-4">
       @for (s of lista(); track s.id) {
         <a
           class="tarjeta tarjeta-cuerpo group flex flex-col hover:border-marca-300"

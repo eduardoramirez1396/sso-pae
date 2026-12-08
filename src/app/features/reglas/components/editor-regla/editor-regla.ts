@@ -18,7 +18,7 @@ import { TomaRegla } from '../toma-regla/toma-regla';
   imports: [DefinicionDatoCampos, FormulasRegla, Icono, ItemReglaTarjeta, TomaRegla],
   providers: [OpcionesReglaService],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'grid content-start gap-3' },
+  host: { class: 'tarjeta block divide-y divide-linea overflow-clip' },
   templateUrl: './editor-regla.html',
 })
 export class EditorRegla {

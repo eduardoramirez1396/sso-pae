@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { fechaHora } from '@core/tiempo/fechas.util';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
@@ -19,7 +19,7 @@ import { Comparacion } from '../comparacion/comparacion';
   selector: 'app-versiones-regla',
   imports: [CampoFecha, Comparacion, Icono, RouterLink, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'grid items-start gap-3 xl:grid-cols-[380px_minmax(0,1fr)]' },
+  host: { class: 'grid gap-3' },
   templateUrl: './versiones-regla.html',
 })
 export class VersionesRegla {
@@ -81,6 +81,13 @@ export class VersionesRegla {
       .filter((s) => l.has(s.nombre))
       .flatMap((s) => s.activaciones.map((a) => ({ id: a.id, s, donde: textoAmbitos(a), cuando: textoPeriodo(a) })));
   });
+
+  private readonly cuadro = viewChild<ElementRef<HTMLElement>>('cambio');
+
+  protected comparar(n: number): void {
+    this.b.set(String(n));
+    this.cuadro()?.nativeElement.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
 
   private rige(r: Regla, v: VersionRegla): string {
     const { desde, hasta } = v.contenido;

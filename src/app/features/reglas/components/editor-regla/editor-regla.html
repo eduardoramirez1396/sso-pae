@@ -1,10 +1,10 @@
-<section class="tarjeta tarjeta-cuerpo">
+<section class="tarjeta-cuerpo">
   @if (editor.editable()) {
     <div class="mb-3 grid gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-3" role="group" aria-label="Tipo de regla">
       @for (t of TIPOS; track t.id) {
         <button
           type="button"
-          class="rounded-lg px-3 py-2 text-[13.5px]"
+          class="rounded-lg px-1.5 py-2 text-[13px] whitespace-nowrap"
           [class]="c().tipo === t.id ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
           [attr.aria-pressed]="c().tipo === t.id"
           [title]="t.ejemplo"
@@ -75,14 +75,16 @@
     </app-item-regla>
   }
   @if (editor.editable()) {
-    <button
-      type="button"
-      class="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-marca-300 bg-white/80 font-medium text-marca-700 hover:bg-marca-50"
-      (click)="editor.agregarItem()">
-      <app-icono n="mas" [tam]="16" /> Agregar ítem
-    </button>
+    <div class="tarjeta-cuerpo">
+      <button
+        type="button"
+        class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-marca-300 font-medium text-marca-700 hover:bg-marca-50"
+        (click)="editor.agregarItem()">
+        <app-icono n="mas" [tam]="16" /> Agregar ítem
+      </button>
+    </div>
   }
-  <section class="tarjeta tarjeta-cuerpo flex flex-wrap items-center gap-3">
+  <section class="tarjeta-cuerpo flex flex-wrap items-center gap-3">
     <span class="text-[13px] font-semibold text-tenue">Si no cumple ninguno</span>
     @if (editor.editable()) {
       <app-toma-regla [toma]="c()" etiqueta="Valor si no cumple ninguno" vacio="No califica" />

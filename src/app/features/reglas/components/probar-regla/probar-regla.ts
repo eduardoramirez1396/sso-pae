@@ -19,7 +19,7 @@ import { CampoValor } from '../campo-valor/campo-valor';
   selector: 'app-probar-regla',
   imports: [CampoValor, Icono, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'grid content-start gap-3' },
+  host: { class: 'tarjeta block overflow-clip' },
   templateUrl: './probar-regla.html',
 })
 export class ProbarRegla {

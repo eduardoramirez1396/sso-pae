@@ -11,66 +11,70 @@
       {{ union() }}
     </button>
   }
-  <div class="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.1fr)_minmax(0,1.2fr)]">
-    <app-selector
-      [opciones]="opcionesService.datos()"
-      placeholder="Elige un dato"
-      etiqueta="Dato"
-      [requerido]="true"
-      crear="dato"
-      [creaFuera]="true"
-      (creado)="creando.set($event)"
-      [valor]="condicion().dato"
-      (valorChange)="elegirDato($event)" />
-    @if (dato(); as d) {
+  <div class="@container min-w-0 flex-1">
+    <div class="grid gap-2 @xs:grid-cols-2 @xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.1fr)_minmax(0,1.2fr)]">
       <app-selector
-        [opciones]="operadores()"
-        etiqueta="Comparación"
+        [opciones]="opcionesService.datos()"
+        placeholder="Elige un dato"
+        etiqueta="Dato"
         [requerido]="true"
-        [valor]="operador()"
-        (valorChange)="elegirOperador($event)" />
-      @if (condicion().otro) {
+        crear="dato"
+        [creaFuera]="true"
+        (creado)="creando.set($event)"
+        [valor]="condicion().dato"
+        (valorChange)="elegirDato($event)" />
+      @if (dato(); as d) {
         <app-selector
-          [opciones]="comparables()"
-          placeholder="Elige el otro dato"
-          [etiqueta]="'Con qué se compara ' + d.nombre"
+          [opciones]="operadores()"
+          etiqueta="Comparación"
           [requerido]="true"
-          [invalido]="mostrarError()"
-          [valor]="condicion().valores[0] ?? ''"
-          (valorChange)="cambio.emit({ valores: [$event] })" />
-      } @else if (d.tipo === 'lista') {
-        <app-selector
-          [multiple]="true"
-          [opciones]="opciones()"
-          placeholder="Elige una o varias"
-          [etiqueta]="'Valor de ' + d.nombre"
-          [invalido]="mostrarError()"
-          [crear]="creaOpciones() ? 'opción' : null"
-          verboCrear="Agregar"
-          [creaFuera]="true"
-          [minimoCrear]="1"
-          (creado)="nuevaOpcion($event)"
-          [valores]="condicion().valores"
-          (valoresChange)="cambio.emit({ valores: $event })" />
-      } @else {
-        <div class="grid gap-2" [class.grid-cols-2]="condicion().op === 'entre'">
-          <app-campo-valor
-            [def]="d"
-            [etiqueta]="'Valor de ' + d.nombre"
+          [valor]="operador()"
+          (valorChange)="elegirOperador($event)" />
+        @if (condicion().otro) {
+          <app-selector
+            class="@xs:@max-xl:col-span-2"
+            [opciones]="comparables()"
+            placeholder="Elige el otro dato"
+            [etiqueta]="'Con qué se compara ' + d.nombre"
+            [requerido]="true"
             [invalido]="mostrarError()"
             [valor]="condicion().valores[0] ?? ''"
-            (valorChange)="valor(0, $event)" />
-          @if (condicion().op === 'entre') {
+            (valorChange)="cambio.emit({ valores: [$event] })" />
+        } @else if (d.tipo === 'lista') {
+          <app-selector
+            class="@xs:@max-xl:col-span-2"
+            [multiple]="true"
+            [opciones]="opciones()"
+            placeholder="Elige una o varias"
+            [etiqueta]="'Valor de ' + d.nombre"
+            [invalido]="mostrarError()"
+            [crear]="creaOpciones() ? 'opción' : null"
+            verboCrear="Agregar"
+            [creaFuera]="true"
+            [minimoCrear]="1"
+            (creado)="nuevaOpcion($event)"
+            [valores]="condicion().valores"
+            (valoresChange)="cambio.emit({ valores: $event })" />
+        } @else {
+          <div class="grid gap-2 @xs:@max-xl:col-span-2" [class.grid-cols-2]="condicion().op === 'entre'">
             <app-campo-valor
               [def]="d"
-              [etiqueta]="'Hasta, ' + d.nombre"
+              [etiqueta]="'Valor de ' + d.nombre"
               [invalido]="mostrarError()"
-              [valor]="condicion().valores[1] ?? ''"
-              (valorChange)="valor(1, $event)" />
-          }
-        </div>
+              [valor]="condicion().valores[0] ?? ''"
+              (valorChange)="valor(0, $event)" />
+            @if (condicion().op === 'entre') {
+              <app-campo-valor
+                [def]="d"
+                [etiqueta]="'Hasta, ' + d.nombre"
+                [invalido]="mostrarError()"
+                [valor]="condicion().valores[1] ?? ''"
+                (valorChange)="valor(1, $event)" />
+            }
+          </div>
+        }
       }
-    }
+    </div>
   </div>
   <button
     type="button"

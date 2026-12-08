@@ -1,5 +1,5 @@
 <app-encabezado [titulo]="actual()?.nombre ?? 'Nuevo dato'" />
-<form class="mt-4 grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]" novalidate (submit)="$event.preventDefault(); guardar()">
+<form class="par mt-4" novalidate (submit)="$event.preventDefault(); guardar()">
   <section class="tarjeta tarjeta-cuerpo grid gap-4">
     @if (reglas().length || !edita()) {
       <p class="text-tinta-2">{{ lectura() }}</p>
@@ -29,12 +29,6 @@
       <app-definicion-dato titulo="Nombre del dato" ejemplo="Por ejemplo, Tipo de alimento" [(def)]="def" />
     }
     <p class="error-campo !mt-0" aria-live="polite">{{ def().nombre && (cambio() || !actual()) ? error() : '' }}</p>
-    <div class="flex justify-end gap-2">
-      <a class="btn" routerLink="/datos">{{ edita() ? 'Cancelar' : 'Volver' }}</a>
-      @if (edita() && (!reglas().length || def().tipo === 'lista')) {
-        <button type="submit" class="btn-primario" [disabled]="!!error() || !cambio()">{{ actual() ? 'Guardar' : 'Crear dato' }}</button>
-      }
-    </div>
   </section>
   @if (actual()) {
     <section class="tarjeta tarjeta-cuerpo">
@@ -52,4 +46,10 @@
       </ul>
     </section>
   }
+  <div class="flex justify-end gap-2 lg:col-span-2">
+    <a class="btn" routerLink="/datos">{{ edita() ? 'Cancelar' : 'Volver' }}</a>
+    @if (edita() && (!reglas().length || def().tipo === 'lista')) {
+      <button type="submit" class="btn-primario" [disabled]="!!error() || !cambio()">{{ actual() ? 'Guardar' : 'Crear dato' }}</button>
+    }
+  </div>
 </form>

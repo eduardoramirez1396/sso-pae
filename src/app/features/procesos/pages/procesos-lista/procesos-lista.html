@@ -18,7 +18,7 @@
     (input)="texto.set(caja.value)" />
 </label>
 
-<div class="escalonar mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+<div class="tarjetas escalonar mt-4">
   @for (p of procesos(); track p.codigo) {
     <a
       [routerLink]="['/procesos', p.codigo]"

@@ -1,6 +1,6 @@
 @if (actual(); as s) {
   <app-encabezado [titulo]="(termina() ? 'Terminar ' : 'Activar ') + s.nombre" />
-  <form class="mt-4 grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]" novalidate (submit)="$event.preventDefault(); confirmar()">
+  <form class="par mt-4" novalidate (submit)="$event.preventDefault(); confirmar()">
     <section class="tarjeta tarjeta-cuerpo grid gap-4 sm:grid-cols-2">
       @if (termina()) {
         <p class="sm:col-span-2">Las reglas vuelven a lo normal en {{ donde() }}. Queda guardado todo lo que se decidió mientras duró.</p>
@@ -54,12 +54,6 @@
             (input)="sustento.set(x.value)"></textarea>
         </div>
       }
-      <div class="flex justify-end gap-2 sm:col-span-2">
-        <a class="btn" [routerLink]="['/situaciones', s.id]">Cancelar</a>
-        <button type="submit" class="btn-primario" [disabled]="!listo()">
-          {{ termina() ? 'Terminar situación' : 'Activar situación' }}
-        </button>
-      </div>
     </section>
     <section class="tarjeta tarjeta-cuerpo">
       <h2 class="seccion-titulo">{{ termina() ? 'Vuelven a lo normal' : 'Reglas que cambian' }}</h2>
@@ -73,5 +67,11 @@
         }
       </ul>
     </section>
+    <div class="flex justify-end gap-2 lg:col-span-2">
+      <a class="btn" [routerLink]="['/situaciones', s.id]">Cancelar</a>
+      <button type="submit" class="btn-primario" [disabled]="!listo()">
+        {{ termina() ? 'Terminar situación' : 'Activar situación' }}
+      </button>
+    </div>
   </form>
 }

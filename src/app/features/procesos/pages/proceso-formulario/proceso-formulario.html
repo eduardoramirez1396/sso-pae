@@ -1,29 +1,25 @@
 <app-encabezado [titulo]="actual() ? 'Editar proceso' : 'Nuevo proceso'" />
 
-<form class="mt-4 grid items-start gap-3 lg:grid-cols-2" novalidate (submit)="$event.preventDefault(); guardar()">
+<form class="par mt-4" novalidate (submit)="$event.preventDefault(); guardar()">
   <section class="tarjeta tarjeta-cuerpo grid gap-4">
-    <div class="flex items-start gap-3">
-      <span class="mt-6 inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-marca-50 text-marca-700"
-        ><app-icono [n]="d().icono" [tam]="21"
-      /></span>
-      <div class="min-w-0 flex-1">
-        <label class="etiqueta requerido" for="p-nombre">Nombre</label>
-        <input
-          #nombre
-          id="p-nombre"
-          class="campo"
-          maxlength="60"
-          autocomplete="off"
-          placeholder="Por ejemplo, Alimentación"
-          [value]="d().nombre"
-          [attr.aria-invalid]="tocado() && !!error()"
-          aria-describedby="p-error"
-          (input)="poner({ nombre: nombre.value }); tocado.set(true)" />
-        <p id="p-error" class="error-campo" aria-live="polite">{{ tocado() ? error() : '' }}</p>
-        @if (codigo()) {
-          <p class="ayuda">Sus reglas se llamarán {{ codigo() }}-01, {{ codigo() }}-02…</p>
-        }
-      </div>
+    <h2 class="seccion-titulo">El proceso</h2>
+    <div>
+      <label class="etiqueta requerido" for="p-nombre">Nombre</label>
+      <input
+        #nombre
+        id="p-nombre"
+        class="campo"
+        maxlength="60"
+        autocomplete="off"
+        placeholder="Por ejemplo, Alimentación"
+        [value]="d().nombre"
+        [attr.aria-invalid]="tocado() && !!error()"
+        aria-describedby="p-error"
+        (input)="poner({ nombre: nombre.value }); tocado.set(true)" />
+      <p id="p-error" class="error-campo" aria-live="polite">{{ tocado() ? error() : '' }}</p>
+      @if (codigo()) {
+        <p class="ayuda">Sus reglas se llamarán {{ codigo() }}-01, {{ codigo() }}-02…</p>
+      }
     </div>
     <div>
       <label class="etiqueta" for="p-descripcion">Qué decide este proceso</label>
@@ -60,10 +56,7 @@
   </section>
 
   <section class="tarjeta tarjeta-cuerpo grid gap-4">
-    <div>
-      <h2 class="seccion-titulo">Para sus reglas</h2>
-      <p class="text-[13px] text-tenue">Cada regla nueva empieza con estos datos. Se pueden cambiar en cada una.</p>
-    </div>
+    <h2 class="seccion-titulo">Con qué empiezan sus reglas</h2>
     <div>
       <label class="etiqueta" for="p-dueno">Unidad responsable</label>
       <app-selector
@@ -72,16 +65,6 @@
         placeholder="Quién responde por sus reglas"
         [valor]="d().dueno"
         (valorChange)="poner({ dueno: $event })" />
-    </div>
-    <div>
-      <label class="etiqueta" for="p-sistemas">Sistemas que las usan</label>
-      <app-selector
-        idCampo="p-sistemas"
-        [multiple]="true"
-        [opciones]="catalogosService.sistemas()"
-        placeholder="Elige uno o varios"
-        [valores]="d().sistemas"
-        (valoresChange)="poner({ sistemas: $event })" />
     </div>
     <div>
       <label class="etiqueta" for="p-sustento">Sustento normativo</label>
@@ -94,6 +77,16 @@
         placeholder="Norma o documento que respalda el proceso"
         [value]="d().sustento"
         (input)="poner({ sustento: sustento.value })"></textarea>
+    </div>
+    <div>
+      <label class="etiqueta" for="p-sistemas">Sistemas que las usan</label>
+      <app-selector
+        idCampo="p-sistemas"
+        [multiple]="true"
+        [opciones]="catalogosService.sistemas()"
+        placeholder="Elige uno o varios"
+        [valores]="d().sistemas"
+        (valoresChange)="poner({ sistemas: $event })" />
     </div>
   </section>
 
@@ -109,7 +102,7 @@
 </form>
 
 @if (cambiandoEstado() && actual(); as p) {
-  <section class="tarjeta tarjeta-cuerpo animar-aparecer mt-3 max-w-xl">
+  <section class="tarjeta tarjeta-cuerpo animar-aparecer mt-3">
     @if (p.activo && activas()) {
       <p>
         Primero desactiva {{ activas() === 1 ? 'su regla' : 'sus ' + activas() + ' reglas' }}.

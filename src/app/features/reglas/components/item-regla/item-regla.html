@@ -1,4 +1,4 @@
-<div class="tarjeta tarjeta-cuerpo transition-colors" [class.!border-marca-400]="marcado()">
+<div class="item-regla tarjeta-cuerpo" [class.marcado]="marcado()">
   <div class="flex items-center gap-2">
     <ng-content select="[agarre]" />
     <h3 class="text-[13.5px] font-semibold">Ítem {{ n() }}</h3>
@@ -60,7 +60,7 @@
         }
       }
     </p>
-    <p class="mt-2.5 flex items-center gap-2 border-t border-linea pt-2.5">
+    <p class="mt-1.5 flex items-center gap-2">
       <span class="text-tenue">Toma el valor</span> <b>{{ toma() }}</b>
     </p>
     @if (item().mensaje) {
