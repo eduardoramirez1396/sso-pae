@@ -6,7 +6,27 @@ import { aNumero, limpio, partes, unir } from './valor.util';
 export const ESPERA = 'Debe responder';
 
 const DICEN_ESPERA = [limpio(ESPERA), 'debia responder', 'debe dar', 'esperado', 'respuesta', 'responde', 'resultado'];
-const DICEN_CASO = ['caso', 'nombre', 'nombre del caso', 'expediente', 'codigo'];
+const DICEN_CASO = ['caso', 'nombre', 'nombre del caso', 'nombre ie', 'colegio', 'expediente', 'codigo', 'cod modular', 'codigo modular'];
+// No cambian de qué es la columna: TIPO_RACION es el Tipo de ración, NIVEL el Nivel educativo y N° USUARIOS los Estudiantes atendidos.
+const SOBRAN = new Set([
+  'de',
+  'del',
+  'el',
+  'la',
+  'los',
+  'las',
+  'en',
+  'por',
+  'y',
+  'n',
+  'n°',
+  'nº',
+  'nro',
+  'numero',
+  'atendidos',
+  'educativo',
+]);
+const IGUALES: Record<string, string> = { usuarios: 'estudiantes', alumnos: 'estudiantes' };
 
 // Qué columna trae cada cosa. Sin columna: -1.
 export interface MapaCasos {
@@ -25,7 +45,23 @@ export interface CasoLeido {
   espera: string;
 }
 
+const sueltas = (t: string) => limpio(partirTitulo(t).nombre.replace(/[_.]+/g, ' '));
 const palabras = (t: string) => t.split(' ').filter((p) => p.length > 3);
+
+export const claveTitulo = (t: string): string =>
+  sueltas(t)
+    .split(' ')
+    .filter((p) => !SOBRAN.has(p))
+    .map((p) => IGUALES[p] ?? p)
+    .join(' ');
+
+// La columna que se llama así, aunque lo escriba distinto.
+export function columnaDe(titulos: string[], ...nombres: string[]): number {
+  const exacta = titulos.findIndex((t) => nombres.some((n) => limpio(t) === limpio(n)));
+  if (exacta >= 0) return exacta;
+  const claves = nombres.map(claveTitulo).filter(Boolean);
+  return titulos.findIndex((t) => claves.includes(claveTitulo(t)));
+}
 
 // Precio es Precio por ración, si no hay otro dato ni otra columna que se le parezca.
 function parecer(nombres: string[], campos: Dato[], datos: Record<string, number>): string[] {
@@ -44,21 +80,39 @@ function parecer(nombres: string[], campos: Dato[], datos: Record<string, number
   return solos.map((x) => x.id);
 }
 
-export function reconocer(titulos: string[], campos: Dato[], salida: DefinicionDato): MapaCasos {
-  const nombres = titulos.map((t) => limpio(partirTitulo(t).nombre));
-  const hallar = (l: string[]) => nombres.findIndex((n) => l.includes(n));
-  const datos = Object.fromEntries(campos.map((c) => [c.id, hallar([limpio(c.nombre)])]));
-  const parecidos = parecer(nombres, campos, datos);
-  const libre = (k: number) => k >= 0 && !Object.values(datos).includes(k);
-  const espera = [hallar([limpio(salida.nombre)]), hallar(DICEN_ESPERA)].find(libre) ?? -1;
-  // El nombre del caso es lo primero que no es un dato: un expediente, un colegio, un proveedor.
-  const suelta = nombres.findIndex((n, k) => libre(k) && k !== espera && !!n && !DICEN_NUMERO.includes(n));
-  const caso = [nombres.findIndex((n, k) => DICEN_CASO.includes(n) && libre(k) && k !== espera), suelta].find((k) => k >= 0) ?? -1;
-  return { datos, parecidos, caso, espera };
+export function reconocerDatos(titulos: string[], campos: Dato[]): Pick<MapaCasos, 'datos' | 'parecidos'> {
+  const datos = Object.fromEntries(campos.map((c) => [c.id, columnaDe(titulos, c.nombre)]));
+  return { datos, parecidos: parecer(titulos.map(sueltas), campos, datos) };
 }
 
-function leerDato(c: Dato, t: string): { valor: string; error: string } {
-  if (!t) return { valor: '', error: '' };
+// El nombre del caso es lo primero que no es un dato: un expediente, un colegio, un proveedor.
+export function reconocerCaso(titulos: string[], usadas: number[]): number {
+  const nombres = titulos.map(sueltas);
+  const libre = (k: number) => k >= 0 && !usadas.includes(k);
+  const dicho = DICEN_CASO.map((n) => nombres.indexOf(n)).find(libre);
+  return dicho ?? nombres.findIndex((n, k) => libre(k) && !!n && !DICEN_NUMERO.includes(n));
+}
+
+export function reconocer(titulos: string[], campos: Dato[], salida: DefinicionDato): MapaCasos {
+  const { datos, parecidos } = reconocerDatos(titulos, campos);
+  const usadas = Object.values(datos);
+  const nombres = titulos.map(sueltas);
+  const espera =
+    [columnaDe(titulos, salida.nombre), nombres.findIndex((n) => DICEN_ESPERA.includes(n))].find((k) => k >= 0 && !usadas.includes(k)) ??
+    -1;
+  return { datos, parecidos, caso: reconocerCaso(titulos, [...usadas, espera]), espera };
+}
+
+// Un guion solo es una celda sin dato.
+const VACIA = /^[-–—]+$/;
+
+export interface Leido {
+  valor: string;
+  error: string;
+}
+
+export function leerDato(c: Dato, t: string): Leido {
+  if (!t || VACIA.test(t)) return { valor: '', error: '' };
   if (c.varias) {
     const { valores, nuevas } = opcionesDe(t, c.opciones ?? []);
     return { valor: unir(valores), error: nuevas.length ? porQueNo(c, nuevas[0]) : '' };

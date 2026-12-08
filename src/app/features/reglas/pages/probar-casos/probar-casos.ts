@@ -9,7 +9,7 @@ import { OpcionSelector } from '@shared/ui/selector/opcion-selector.model';
 import { Selector } from '@shared/ui/selector/selector';
 import { CasosService } from '../../services/casos.service';
 import { EditorReglaStore } from '../../services/editor-regla.store';
-import { Contestado, FilaProbada, MAXIMO, MuchosCasosStore } from '../../services/muchos-casos.store';
+import { Contestado, FilaProbada, MuchosCasosStore } from '../../services/muchos-casos.store';
 import { PruebaReglaStore } from '../../services/prueba-regla.store';
 import { ReglasService } from '../../services/reglas.service';
 import { ESPERA } from '../../utils/casos-hoja.util';
@@ -43,7 +43,6 @@ export class ProbarCasos {
 
   readonly codigo = input.required<string>();
 
-  protected readonly MAXIMO = conMiles(String(MAXIMO));
   protected readonly ESPERA = ESPERA;
   protected readonly miles = (n: number) => conMiles(String(n));
 
@@ -155,14 +154,7 @@ export class ProbarCasos {
   // Se abre en la regla, donde se ve paso a paso por qué respondió eso.
   protected ver(f: FilaProbada): void {
     const { [SITUACION]: _s, ...datos } = f.caso.datos;
-    const igual = (a: Record<string, string>) =>
-      JSON.stringify(
-        Object.entries(a)
-          .filter(([, v]) => v)
-          .sort(),
-      );
-    const ya = this.casosService.de(this.codigo()).find((c) => igual(c.datos) === igual(datos));
-    const { id } = ya ?? this.casosService.agregar(this.codigo(), { datos }, f.caso.nombre.slice(0, 40));
+    const { id } = this.casosService.conDatos(this.codigo(), datos, f.caso.nombre);
     void this.router.navigate(['/reglas', this.codigo()], { queryParams: { caso: id } });
   }
 

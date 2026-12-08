@@ -1,0 +1,153 @@
+<div class="flex items-center gap-3 px-4 py-3">
+  <div class="min-w-0 flex-1">
+    <h2 class="seccion-titulo">{{ regla().contenido.nombre }}</h2>
+    @if (regla().contenido.descripcion) {
+      <p class="text-[13.5px] text-tinta-2">{{ regla().contenido.descripcion }}</p>
+    }
+  </div>
+  <a class="btn btn-sm" [routerLink]="['/reglas', codigo()]">Ver la regla</a>
+</div>
+
+@if (noVienen().length) {
+  <div class="border-t border-linea bg-slate-50 px-4 py-3">
+    <p class="text-[13.5px] text-tinta-2">No vino en el archivo. Lo que escribas vale para todas las filas.</p>
+    <div class="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+      @for (d of noVienen(); track d.id) {
+        <div class="min-w-0">
+          <span class="etiqueta truncate" [title]="d.nombre">{{ d.nombre }}</span>
+          @if (buscando().includes(d.id)) {
+            <app-selector
+              placeholder="¿Qué columna es?"
+              [opciones]="opciones(d.id)"
+              [etiqueta]="'Columna de ' + d.nombre"
+              valor=""
+              (valorChange)="elegir(d.id, $event)" />
+          } @else {
+            <app-campo-valor
+              [def]="d"
+              [etiqueta]="d.nombre + ', igual para todas'"
+              [valor]="corrida.fijos()[d.id] ?? ''"
+              (valorChange)="corrida.fijar(d.id, $event)" />
+            @if (!corrida.fijos()[d.id]) {
+              <button type="button" class="enlace mt-1 text-[12.5px]" (click)="buscar(d.id)">Está en una columna</button>
+            }
+          }
+        </div>
+      }
+    </div>
+  </div>
+}
+@if (elegidas().length) {
+  <div class="flex flex-wrap gap-x-4 gap-y-2 border-t border-linea px-4 py-3">
+    @for (d of elegidas(); track d.id) {
+      <div class="flex items-center gap-2">
+        <span class="text-[13.5px] text-tinta-2">{{ d.nombre }}</span>
+        <app-selector
+          class="w-52"
+          placeholder="¿Qué columna es?"
+          [compacto]="true"
+          [opciones]="opciones(d.id)"
+          [etiqueta]="'Columna de ' + d.nombre"
+          [valor]="'' + corrida.columnas()[d.id]"
+          (valorChange)="elegir(d.id, $event)" />
+      </div>
+    }
+  </div>
+}
+
+@if (hecha(); as h) {
+  @if (filtros().length > 1) {
+    <div class="flex flex-wrap gap-1.5 border-t border-linea px-4 py-3" role="group" aria-label="Qué filas ver">
+      @for (f of filtros(); track f.id) {
+        <button
+          type="button"
+          class="chip-filtro"
+          [class.activo]="filtro() === f.id"
+          [attr.aria-pressed]="filtro() === f.id"
+          (click)="filtro.set(f.id)">
+          {{ f.t }} <b class="num font-semibold">{{ miles(f.n) }}</b>
+        </button>
+      }
+    </div>
+  }
+  @if (h.total || h.comparadas) {
+    <p class="num border-t border-linea px-4 py-2.5 text-[13.5px] text-tinta-2">
+      @if (h.total) {
+        Todas suman <b class="text-tinta">{{ h.total }}</b>.
+      }
+      @if (h.comparadas) {
+        El archivo ya lo traía en {{ miles(h.comparadas) }} filas:
+        <b [class]="h.distintas.size ? 'text-red-700' : 'text-emerald-700'">{{
+          h.distintas.size ? miles(h.distintas.size) + ' no coinciden' : 'todas coinciden'
+        }}</b>.
+      }
+    </p>
+  }
+  <div class="max-h-[65vh] overflow-auto border-t border-linea">
+    <table class="hoja">
+      <thead>
+        <tr>
+          <th scope="col" class="numero"><span class="solo-lector">Fila</span></th>
+          <th scope="col">Caso</th>
+          <th scope="col" class="responde">{{ regla().contenido.salida.nombre }}</th>
+          @if (h.archivo >= 0) {
+            <th scope="col">En el archivo</th>
+          }
+          @if (conMensaje()) {
+            <th scope="col">Mensaje</th>
+          }
+          @for (d of vienen(); track d.id) {
+            <th scope="col">{{ d.nombre }}</th>
+          }
+          <th scope="col"><span class="solo-lector">Ver por qué</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (f of visibles(); track f.k) {
+          <tr>
+            <th scope="row" class="numero">{{ f.k + 1 }}</th>
+            <td>
+              <span class="celda font-medium">{{ nombre(f.fila, f.k) }}</span>
+            </td>
+            <td class="responde">
+              <span class="celda num" [class]="f.r.falta ? 'font-normal text-amber-800' : ''">{{ f.r.texto }}</span>
+            </td>
+            @if (h.archivo >= 0) {
+              <td [class.mal]="f.distinta">
+                <span class="celda num">{{ f.fila[h.archivo] }}</span>
+              </td>
+            }
+            @if (conMensaje()) {
+              <td>
+                <span class="celda">{{ f.r.valor ? f.r.mensaje : '' }}</span>
+              </td>
+            }
+            @for (d of vienen(); track d.id) {
+              <td>
+                <span class="celda num">{{ f.fila[corrida.columnas()[d.id]] }}</span>
+              </td>
+            }
+            <td class="w-11">
+              <button
+                type="button"
+                class="btn-icono"
+                title="Ver por qué"
+                [attr.aria-label]="'Ver por qué en ' + nombre(f.fila, f.k)"
+                (click)="ver(f.fila, f.k)">
+                <app-icono n="chevron-der" [tam]="16" />
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (filas().length > visibles().length) {
+    <div class="flex items-center gap-3 border-t border-linea px-4 py-2.5 text-[13px] text-tenue">
+      <span class="flex-1">Se ven {{ miles(visibles().length) }} de {{ miles(filas().length) }}</span>
+      <button type="button" class="btn btn-sm" (click)="mas()">Ver más</button>
+    </div>
+  }
+} @else {
+  <p class="border-t border-linea px-4 py-4 text-tinta-2" role="status">Corriendo…</p>
+}

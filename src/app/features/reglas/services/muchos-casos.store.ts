@@ -7,7 +7,6 @@ import { CasosPegadosService } from './casos-pegados.service';
 import { EditorReglaStore } from './editor-regla.store';
 import { PruebaReglaStore, Respuesta } from './prueba-regla.store';
 
-export const MAXIMO = 5000;
 // Cuánto trabaja seguido antes de dejar respirar a la pantalla.
 const TANDA = 40;
 
@@ -47,7 +46,6 @@ export class MuchosCasosStore {
   readonly titulos = computed(() => this.hoja()?.[0] ?? []);
   private readonly filas = computed(() => this.hoja()?.slice(1) ?? []);
   readonly total = computed(() => this.filas().length);
-  readonly demasiados = computed(() => this.total() > MAXIMO);
   // Qué columna trae cada dato: se reconoce por el título y se puede corregir.
   private readonly reconocido = computed(() => reconocer(this.titulos(), this.campos(), this.editor.contenido().salida));
   readonly mapa = linkedSignal(() => this.reconocido());
@@ -62,7 +60,7 @@ export class MuchosCasosStore {
     const usadas = new Set([...Object.values(datos), caso, espera]);
     return this.titulos().flatMap((t, k) => (t && !usadas.has(k) ? [{ t, k }] : []));
   });
-  private readonly leidos = computed(() => (this.demasiados() ? [] : leerCasos(this.filas(), this.mapa(), this.campos())));
+  private readonly leidos = computed(() => leerCasos(this.filas(), this.mapa(), this.campos()));
 
   readonly hechos = signal(0);
   readonly probadas = signal<FilaProbada[]>([]);

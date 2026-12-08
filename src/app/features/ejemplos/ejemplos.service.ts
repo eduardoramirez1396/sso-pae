@@ -3,7 +3,6 @@ import { guardar, leer } from '@core/almacenamiento/almacenamiento.util';
 import { BitacoraService } from '@core/auditoria/bitacora.service';
 import { Proceso } from '@features/procesos/models/proceso.model';
 import { ProcesosService } from '@features/procesos/services/procesos.service';
-import { Caso } from '@features/reglas/models/caso.model';
 import { Regla } from '@features/reglas/models/regla.model';
 import { CasosService } from '@features/reglas/services/casos.service';
 import { DatosService } from '@features/reglas/services/datos.service';
@@ -21,6 +20,7 @@ import { seguridad } from './data/seguridad.data';
 import { situaciones } from './data/situaciones.data';
 import { supervision } from './data/supervision.data';
 import { eventosDe } from './utils/eventos.util';
+import { con, libre, sumarDatos, sumarReglas, tocada } from './utils/sumar.util';
 
 const VERSION = 6;
 // A quien ya tenía los ejemplos solo se le suma lo nuevo: lo demás no se toca.
@@ -53,25 +53,12 @@ export class EjemplosService {
     // Si algo ya existe con otro código, los ejemplos pasan a usar ese.
     const cambio = new Map<string, string>();
     const procesos = this.procesos(cambio);
-    const datos = this.datos(cambio);
+    const datos = sumarDatos(this.datosService.lista(), DATOS, cambio, 'ejemplo');
     const guardadas = this.reglasService.lista().map(alDia);
     // Los ejemplos que nadie tocó se cambian por los nuevos; los demás se quedan como están.
     const previas = guardadas.filter(tocada);
     const casos = { ...this.casosService.todos() };
-    const reglas: Regla[] = [];
-    for (const e of todas(ahora)) {
-      const proceso = cambio.get(e.regla.proceso) ?? e.regla.proceso;
-      const nombre = ultima(e.regla).contenido.nombre;
-      const suyas = [...previas, ...reglas].filter((r) => r.proceso === proceso);
-      const mismo = (r: Regla) => r.proceso === proceso && limpio(ultima(r).contenido.nombre) === limpio(nombre);
-      const igual = suyas.find(mismo);
-      const codigo = (igual ?? guardadas.find(mismo))?.codigo ?? this.libre(proceso, e.regla.codigo, suyas);
-      if (codigo !== e.regla.codigo) cambio.set(`regla:${e.regla.codigo}`, `regla:${codigo}`);
-      if (igual) continue;
-      reglas.push({ ...con(cambio, e.regla), codigo, proceso });
-      const ya = casos[codigo] ?? [];
-      casos[codigo] = [...ya, ...con<Caso[]>(cambio, e.casos).filter((c) => !ya.some((x) => x.nombre === c.nombre))];
-    }
+    const reglas = sumarReglas(todas(ahora), { guardadas, previas, casos, cambio });
     const propias = this.situacionesService.lista().map((s) => ({ ...s, alcance: s.alcance ?? 'lugar' }));
     const nuevas = this.situacionesNuevas(ahora);
 
@@ -116,7 +103,7 @@ export class EjemplosService {
     for (const { regla, casos: suyos, proceso, suya } of ejemplos) {
       const usa = regla.versiones.flatMap((v) => usados(v.contenido));
       if (!REGLAS_NUEVAS.includes(regla.codigo) || !proceso || suya || usa.some((x) => faltan.has(x))) continue;
-      const codigo = this.libre(
+      const codigo = libre(
         proceso,
         regla.codigo,
         reglas.filter((r) => r.proceso === proceso),
@@ -153,28 +140,6 @@ export class EjemplosService {
     }
     return l;
   }
-
-  private datos(cambio: Map<string, string>) {
-    const l = [...this.datosService.lista()];
-    for (const d of DATOS) {
-      const k = l.findIndex((x) => limpio(x.nombre) === limpio(d.nombre));
-      const igual = l[k];
-      if (!igual) l.push(d);
-      else if (igual.tipo !== d.tipo) l.push({ ...d, nombre: `${d.nombre} (ejemplo)` });
-      else {
-        if (igual.id !== d.id) cambio.set(d.id, igual.id);
-        if (igual.opciones) l[k] = { ...igual, opciones: [...new Set([...igual.opciones, ...(d.opciones ?? [])])] };
-      }
-    }
-    return l;
-  }
-
-  private libre(proceso: string, codigo: string, suyas: Regla[]): string {
-    const propuesto = `${proceso}-${codigo.split('-')[1]}`;
-    if (!suyas.some((r) => r.codigo === propuesto)) return propuesto;
-    const n = Math.max(...suyas.map((r) => Number(r.codigo.split('-')[1]))) + 1;
-    return `${proceso}-${String(n).padStart(2, '0')}`;
-  }
 }
 
 const todas = (ahora: number) => [seguridad, compras, alimentacion, pagos, supervision].flatMap((f) => f(ahora));
@@ -184,16 +149,3 @@ const alDia = (r: Regla): Regla => ({
   ...r,
   versiones: r.versiones.map((v) => ({ ...v, contenido: { ...v.contenido, formulas: v.contenido.formulas ?? [] } })),
 });
-
-function tocada(r: Regla): boolean {
-  const marcas = r.versiones.flatMap((v) => [v.creada, v.editada, v.pedida, v.devuelta, v.aprobada, v.publicada, v.descartada]);
-  return !r.activa || marcas.some((m) => m && !m.sub.startsWith('ejemplo-'));
-}
-
-function con<T>(cambio: Map<string, string>, x: T): T {
-  return JSON.parse(JSON.stringify(x), (_, v: unknown) => {
-    if (typeof v === 'string') return cambio.get(v) ?? v;
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
-    return Object.fromEntries(Object.entries(v).map(([k, y]) => [cambio.get(k) ?? k, y as unknown]));
-  }) as T;
-}

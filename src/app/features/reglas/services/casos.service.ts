@@ -4,6 +4,14 @@ import { uuid } from '@core/cripto/aleatorio.util';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { Caso } from '../models/caso.model';
 
+const conValor = (d: Record<string, string>) =>
+  JSON.stringify(
+    Object.entries(d)
+      .filter(([, v]) => v)
+      .sort(),
+  );
+const mismos = (a: Record<string, string>, b: Record<string, string>) => conValor(a) === conValor(b);
+
 // Casos para probar una regla antes de aprobarla. No son parte de la regla: no cambian sus versiones.
 @Injectable({ providedIn: 'root' })
 export class CasosService {
@@ -27,6 +35,12 @@ export class CasosService {
     const c: Caso = { id: uuid(), nombre: nombre || `Caso ${n}`, datos: { ...copia?.datos } };
     this.fijar(regla, [...this.de(regla), c]);
     return c;
+  }
+
+  // El que ya tiene esos datos, o uno nuevo.
+  conDatos(regla: string, datos: Record<string, string>, nombre: string): Caso {
+    const ya = this.de(regla).find((c) => mismos(c.datos, datos));
+    return ya ?? this.agregar(regla, { datos }, nombre.slice(0, 40));
   }
 
   cambiar(regla: string, id: string, cambio: Partial<Omit<Caso, 'id'>>): void {

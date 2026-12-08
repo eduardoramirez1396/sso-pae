@@ -38,11 +38,12 @@ export class EditorFormula {
   protected readonly creando = signal<{ paso: string; nombre: string } | null>(null);
   protected readonly DECIMALES = [0, 1, 2, 3];
   protected readonly SOBRAN = [
-    { corta: false, t: 'Redondear' },
-    { corta: true, t: 'Cortar' },
+    { corta: undefined, sube: undefined, t: 'Redondear' },
+    { corta: true, sube: undefined, t: 'Cortar' },
+    { corta: undefined, sube: true, t: 'Hacia arriba' },
   ];
-  // El mismo número en las dos formas, para ver la diferencia.
-  protected readonly muestra = computed(() => `7.4896 queda en ${ajustar(7.4896, this.formula().decimales, this.formula().corta)}`);
+  // El mismo número en cada forma, para ver la diferencia.
+  protected readonly muestra = computed(() => `7.4216 queda en ${ajustar(7.4216, this.formula().decimales, this.formula())}`);
   private readonly orden = computed(() => this.editor.contenido().formulas.findIndex((f) => f.id === this.formula().id));
   private readonly buscar = computed(() => buscarAntes(this.editor.contenido().formulas, this.orden(), this.reglasService.fuente));
   private readonly tipos = computed(() => tiposPorPaso(this.formula(), this.buscar()));

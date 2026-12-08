@@ -1,7 +1,18 @@
 import { sinTildes } from '@shared/utils/texto.util';
 import { DefinicionDato } from '../models/dato.model';
 
-export const limpio = (t: string) => sinTildes(t.trim().replace(/\s+/g, ' '));
+const MUCHOS = 20_000;
+const limpios = new Map<string, string>();
+
+// Al probar miles de casos se compara siempre lo mismo: se guarda lo ya limpiado.
+export function limpio(t: string): string {
+  let x = limpios.get(t);
+  if (x === undefined) {
+    if (limpios.size > MUCHOS) limpios.clear();
+    limpios.set(t, (x = sinTildes(t.trim().replace(/\s+/g, ' '))));
+  }
+  return x;
+}
 
 export function aNumero(t: string): number {
   const v = t.trim();
@@ -35,8 +46,12 @@ export function valorValido(def: DefinicionDato, v: string): boolean {
   return true;
 }
 
-// 1 día, 5 días; 1 sol, 10 soles.
-export const enSingular = (u: string) => u.replace(/([lnrs])es$|s$/, '$1');
+// 1 día, 5 días; 1 sol, 10 soles; 1 envase, 2 envases; 1 ración, 3 raciones; 1 vez, 4 veces.
+export const enSingular = (u: string) =>
+  u
+    .replace(/iones$/, 'ión')
+    .replace(/ces$/, 'z')
+    .replace(/([lnr]|[^a]s)es$|s$/, '$1');
 
 export function textoValor(def: DefinicionDato, v: string): string {
   if (!v) return '';

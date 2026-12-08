@@ -1,5 +1,8 @@
 @if (actual(); as p) {
   <app-encabezado [titulo]="p.nombre">
+    @if (activas()) {
+      <a class="btn" [routerLink]="['/procesos', p.codigo, 'corrida']"><app-icono n="play" [tam]="15" /> Hacer una corrida</a>
+    }
     @if (puedeEditar()) {
       <a class="btn" [routerLink]="['/procesos', p.codigo, 'editar']"><app-icono n="lapiz" [tam]="15" /> Editar</a>
     }

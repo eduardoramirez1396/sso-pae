@@ -6,7 +6,7 @@ function separador(t: string): string {
   return fuera.split(';').length > fuera.split(',').length ? ';' : ',';
 }
 
-// Las filas de una hoja, sin las que vienen vacías y todas del mismo largo.
+// Las filas de una hoja, sin las que vienen vacías.
 export function leerHoja(texto: string, sep = separador(texto)): string[][] {
   const t = texto.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
   const filas: string[][] = [[]];
@@ -30,7 +30,12 @@ export function leerHoja(texto: string, sep = separador(texto)): string[][] {
     } else celda += x;
   }
   cerrar();
-  const llenas = filas.filter((f) => f.some(Boolean));
-  const ancho = Math.max(0, ...llenas.map((f) => f.reduce((n, x, k) => (x ? k + 1 : n), 0)));
-  return llenas.map((f) => Array.from({ length: ancho }, (_, k) => f[k] ?? ''));
+  return parejas(filas.filter((f) => f.some(Boolean)));
+}
+
+// Todas del mismo largo, sin las columnas vacías del final.
+export function parejas(filas: string[][]): string[][] {
+  let ancho = 0;
+  for (const f of filas) for (let k = f.length; k > ancho; k--) if (f[k - 1]) ancho = k;
+  return filas.map((f) => (f.length === ancho ? f : Array.from({ length: ancho }, (_, k) => f[k] ?? '')));
 }

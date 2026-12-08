@@ -51,7 +51,7 @@ export function textoFormula(f: Formula, buscar: BuscarDato): string {
     nivel = p.op === 'tope' || p.op === 'minimo' || cuenta ? 0 : fuerte ? 2 : 1;
   });
   if (!t) return '…';
-  return f.corta ? `${t}, sin redondear` : t;
+  return f.corta ? `${t}, sin redondear` : f.sube ? `${t}, hacia arriba` : t;
 }
 
 export function textoToma(c: ContenidoRegla, x: Toma): string {

@@ -1,16 +1,13 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { LUGAR } from '@features/alcances/data/alcances.data';
-import { AlcancesService } from '@features/alcances/services/alcances.service';
-import { CatalogosService } from '@features/catalogos/services/catalogos.service';
-import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { ResultadoCaso } from '../models/caso.model';
 import { Dato } from '../models/dato.model';
 import { ContenidoRegla, VersionRegla } from '../models/regla.model';
-import { cuentaHabiles, datosPedidos, idDonde, SITUACION, situacionesPrevistas, UNE } from '../utils/contexto.util';
+import { datosPedidos, SITUACION, UNE } from '../utils/contexto.util';
 import { evaluar, sinValor } from '../utils/evaluar.util';
 import { fechaCorta, textoValor } from '../utils/valor.util';
 import { enUso, regia, vigente } from '../utils/version.util';
 import { DatosService } from './datos.service';
+import { DondeService } from './donde.service';
 import { EditorReglaStore } from './editor-regla.store';
 import { ReglasService } from './reglas.service';
 
@@ -29,9 +26,7 @@ export class PruebaReglaStore {
   private readonly editor = inject(EditorReglaStore);
   private readonly datosService = inject(DatosService);
   private readonly reglasService = inject(ReglasService);
-  private readonly situacionesService = inject(SituacionesService);
-  private readonly alcancesService = inject(AlcancesService);
-  private readonly catalogosService = inject(CatalogosService);
+  private readonly dondeService = inject(DondeService);
 
   // Al comparar con lo que rige hoy se piden también los datos de esa versión.
   readonly compara = signal(false);
@@ -63,31 +58,14 @@ export class PruebaReglaStore {
       .map(this.datosService.dato)
       .filter((d): d is Dato => !!d),
   );
-  readonly previstas = computed(() => {
-    const l = new Set(this.enTodos((c) => situacionesPrevistas(c, this.reglasService.fuente, this.sinElla())));
-    return this.situacionesService.lista().filter((s) => l.has(s.nombre));
-  });
-  readonly habiles = computed(() => this.contenidos().some((c) => cuentaHabiles(c, this.reglasService.fuente, this.sinElla())));
-  readonly donde = computed<Dato[]>(() => {
-    const l = new Set(this.previstas().map((s) => s.alcance));
-    if (this.habiles()) l.add(LUGAR);
-    return this.alcancesService
-      .lista()
-      .filter((a) => l.has(a.id))
-      .map((a): Dato =>
-        a.id === LUGAR
-          ? { id: idDonde(a.id), nombre: a.dato, tipo: 'lista', opciones: this.catalogosService.territorios() }
-          : { id: idDonde(a.id), nombre: a.dato, tipo: 'texto' },
-      );
-  });
+  readonly previstas = computed(() => this.dondeService.previstas(this.contenidos(), this.sinElla()));
+  readonly habiles = computed(() => this.dondeService.habiles(this.contenidos(), this.sinElla()));
+  readonly donde = computed<Dato[]>(() => this.dondeService.campos(this.previstas(), this.habiles()));
   readonly campos = computed(() => [...this.donde(), ...this.datos()]);
 
   // Las que hoy están activas para el lugar, el lote, el proveedor o el colegio de este caso.
   activas(datos: Record<string, string>): string[] {
-    const l = this.situacionesService.deCaso(
-      Object.fromEntries(this.alcancesService.lista().map((a) => [a.id, datos[idDonde(a.id)] ?? ''])),
-    );
-    return l.filter((s) => this.previstas().some((x) => x.nombre === s));
+    return this.dondeService.activas(datos, this.previstas());
   }
 
   responder(datos: Record<string, string>, pasan: string[]): Respuesta {

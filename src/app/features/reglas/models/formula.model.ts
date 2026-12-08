@@ -20,5 +20,7 @@ export interface Formula {
   decimales: number;
   // Los decimales que sobran se quitan sin redondear: 7.489 queda en 7.48.
   corta?: boolean;
+  // Se completa al que sigue: 32.6 latas son 33.
+  sube?: boolean;
   pasos: PasoFormula[];
 }

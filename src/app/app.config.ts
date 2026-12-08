@@ -10,15 +10,19 @@ import {
 import { ACTOR_ACTUAL } from '@core/auditoria/actor-actual.token';
 import { UsoCategoriasService } from '@features/categorias/services/uso-categorias.service';
 import { EjemplosService } from '@features/ejemplos/ejemplos.service';
+import { PlantillasService } from '@features/ejemplos/plantillas.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideAppInitializer(() => {
+    provideAppInitializer(async () => {
+      const usoCategoriasService = inject(UsoCategoriasService);
+      const plantillasService = inject(PlantillasService);
       inject(EjemplosService).iniciar();
-      inject(UsoCategoriasService).completar();
+      await plantillasService.iniciar();
+      usoCategoriasService.completar();
     }),
     provideRouter(
       routes,

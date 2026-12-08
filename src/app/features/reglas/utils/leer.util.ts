@@ -12,7 +12,7 @@ export function numeroDe(texto: string, unidad = ''): string {
   let t = limpio(texto).replace(/^'/, '');
   const u = limpio(unidad);
   if (u === 'soles') t = t.replace(/^s\/\.?\s*/, '');
-  for (const x of [u, enSingular(u)]) if (x && t.endsWith(x)) t = t.slice(0, -x.length).trim();
+  for (const x of [u, limpio(enSingular(u))]) if (x && t.endsWith(x)) t = t.slice(0, -x.length).trim();
   t = t.replace(/(\d) (?=\d{3}\b)/g, '$1');
   if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replaceAll(',', '');
   else if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replaceAll('.', '').replace(',', '.');

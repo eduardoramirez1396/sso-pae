@@ -1,0 +1,87 @@
+<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Qué caso correr">
+  @for (c of casos(); track c.id) {
+    <button
+      type="button"
+      class="chip-filtro"
+      [class.activo]="abierto()?.id === c.id"
+      [attr.aria-pressed]="abierto()?.id === c.id"
+      (click)="elige.emit(c.id)">
+      {{ c.nombre }}
+    </button>
+  }
+  <button type="button" class="btn btn-sm" (click)="agregar()"><app-icono n="mas" [tam]="15" /> Agregar caso</button>
+</div>
+@if (abierto(); as c) {
+  <div class="mt-3 flex max-w-md items-end gap-1">
+    <div class="min-w-0 flex-1">
+      <label class="etiqueta" for="nombre-corrida">Nombre del caso</label>
+      <input
+        #nombre
+        id="nombre-corrida"
+        class="campo"
+        maxlength="40"
+        autocomplete="off"
+        [value]="c.nombre"
+        (change)="nombrar(c, nombre.value)" />
+    </div>
+    <button type="button" class="btn-icono" aria-label="Quitar el caso" title="Quitar el caso" (click)="quitar(c.id)">
+      <app-icono n="papelera" [tam]="16" />
+    </button>
+  </div>
+}
+
+<ol class="mt-3 grid gap-3">
+  @for (p of pasos(); track p.nombre; let k = $index) {
+    <li class="tarjeta grid overflow-clip lg:grid-cols-[3fr_2fr]">
+      <div class="tarjeta-cuerpo min-w-0">
+        <h2 class="seccion-titulo flex items-center gap-2.5">
+          <span class="num grid size-6 place-items-center rounded-full bg-marca-50 text-[13px] text-marca-700">{{ k + 1 }}</span>
+          {{ p.nombre }}
+        </h2>
+        @if (p.campos.length) {
+          <div class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 xl:grid-cols-3">
+            @for (d of p.campos; track d.id) {
+              <div class="min-w-0">
+                <span class="etiqueta truncate" [title]="d.nombre">{{ d.nombre }}</span>
+                <app-campo-valor
+                  [def]="d"
+                  [etiqueta]="d.nombre"
+                  [valor]="abierto()?.datos?.[d.id] ?? ''"
+                  (valorChange)="llenar(d.id, $event)" />
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="mt-2 text-[13.5px] text-tenue">Usa lo de los pasos anteriores.</p>
+        }
+      </div>
+      <ul class="min-w-0 border-linea max-lg:border-t lg:border-l" aria-live="polite">
+        @for (x of p.reglas; track x.regla.codigo) {
+          <li class="border-b border-linea last:border-0">
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50"
+              [title]="'Ver la regla ' + x.regla.codigo"
+              (click)="ver(x.regla)">
+              <span class="min-w-0 flex-1">
+                <span class="block">{{ x.regla.contenido.nombre }}</span>
+                @if (x.r.mensaje && x.r.valor) {
+                  <small class="block text-[12.5px] text-tinta-2">{{ x.r.mensaje }}</small>
+                }
+                @if (x.r.version) {
+                  <small class="block text-[12.5px] text-tinta-2">Versión {{ x.r.version }}</small>
+                }
+              </span>
+              @if (x.r.falta) {
+                <span class="max-w-[50%] text-right text-[13px] text-amber-800">{{ x.r.falta }}</span>
+              } @else {
+                <b class="num max-w-[50%] text-right">{{ x.r.texto }}</b>
+              }
+              <app-icono n="chevron-der" [tam]="15" class="text-tenue" />
+            </button>
+          </li>
+        }
+      </ul>
+    </li>
+  }
+</ol>

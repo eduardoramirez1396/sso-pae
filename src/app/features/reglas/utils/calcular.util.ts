@@ -24,14 +24,17 @@ export function aniosEntre(desde: string, hasta: string): number {
 const CHICO = 1e-6;
 const GRANDE = 1e15;
 
-export function ajustar(n: number, decimales: number, corta = false): string {
+export type Sobra = Pick<Formula, 'corta' | 'sube'>;
+
+export function ajustar(n: number, decimales: number, { corta, sube }: Sobra = {}): string {
   const signo = n < 0 ? -1 : 1;
   const a = Math.abs(n);
   if (a < CHICO) return (0).toFixed(decimales);
   if (a >= GRANDE) return n.toFixed(decimales);
   // Con 15 cifras se va el ruido de la cuenta: 7.48 no se vuelve 7.4799999.
   const x = Number(`${Number(a.toPrecision(15))}e${decimales}`);
-  const t = (signo * Number(`${corta ? Math.trunc(x) : Math.round(x)}e-${decimales}`)).toFixed(decimales);
+  const entero = corta ? Math.trunc(x) : sube ? Math.ceil(x) : Math.round(x);
+  const t = (signo * Number(`${entero}e-${decimales}`)).toFixed(decimales);
   return Number(t) === 0 ? (0).toFixed(decimales) : t;
 }
 
@@ -94,5 +97,5 @@ export function calcular(f: Formula, buscar: BuscarDato, valorDe: ValorDe, calen
     entero = false;
   }
   if (fecha) return { valor: fecha, falta: '' };
-  return Number.isFinite(n) ? { valor: ajustar(n, entero ? 0 : f.decimales, f.corta), falta: '' } : falta('No se pudo calcular');
+  return Number.isFinite(n) ? { valor: ajustar(n, entero ? 0 : f.decimales, f), falta: '' } : falta('No se pudo calcular');
 }

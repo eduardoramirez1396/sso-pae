@@ -1,0 +1,22 @@
+@if (actual(); as p) {
+  <app-encabezado [titulo]="'Corrida de ' + p.nombre">
+    <a class="btn" [routerLink]="['/procesos', p.codigo]"><app-icono n="flecha-izq" [tam]="15" /> Volver al proceso</a>
+  </app-encabezado>
+  <div class="mt-2.5 inline-flex max-w-full overflow-x-auto rounded-xl bg-slate-100 p-1" role="group" aria-label="Con qué correr">
+    @for (v of VISTAS; track v.id) {
+      <button
+        type="button"
+        class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px]"
+        [class]="vista() === v.id ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
+        [attr.aria-pressed]="vista() === v.id"
+        (click)="ir({ ver: v.id })">
+        <app-icono [n]="v.icono" [tam]="15" /> {{ v.t }}
+      </button>
+    }
+  </div>
+  @if (vista() === 'caso') {
+    <app-corrida-caso class="mt-3" [proceso]="p.codigo" [caso]="caso()" (elige)="ir({ caso: $event })" />
+  } @else {
+    <app-corrida-hoja class="mt-3" [proceso]="p.codigo" />
+  }
+}

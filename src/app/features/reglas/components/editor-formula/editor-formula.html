@@ -47,9 +47,11 @@
           <button
             type="button"
             class="h-8 rounded-md px-3 text-[13px]"
-            [class]="!!formula().corta === s.corta ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
-            [attr.aria-pressed]="!!formula().corta === s.corta"
-            (click)="editor.cambiarFormula(formula().id, { corta: s.corta || undefined })">
+            [class]="
+              formula().corta === s.corta && formula().sube === s.sube ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'
+            "
+            [attr.aria-pressed]="formula().corta === s.corta && formula().sube === s.sube"
+            (click)="editor.cambiarFormula(formula().id, { corta: s.corta, sube: s.sube })">
             {{ s.t }}
           </button>
         }

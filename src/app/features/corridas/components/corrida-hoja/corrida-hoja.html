@@ -1,0 +1,65 @@
+@if (!corrida.hoja()) {
+  <section class="tarjeta tarjeta-cuerpo">
+    <app-pega-hoja
+      texto="Copia los casos en Excel, uno por fila y con sus títulos, y pégalos aquí"
+      [maximo]="MAXIMO"
+      (filas)="corrida.pegar($event)" />
+    <p class="mt-3 text-[13.5px] text-tinta-2">Columnas que reconoce: {{ reconoce() }}. Lo que no venga se completa después.</p>
+  </section>
+} @else {
+  <div class="flex flex-wrap items-center gap-2">
+    <p class="flex-1 text-tinta-2" role="status">
+      <b class="num text-tinta">{{ miles(corrida.filas().length) }}</b> filas
+      @if (corrida.corriendo()) {
+        · Corriendo {{ corrida.hechasVan() }} de {{ corrida.reglas().length }} reglas…
+      }
+    </p>
+    <button type="button" class="btn btn-sm" (click)="corrida.pegar(null)">Traer otro</button>
+    <button type="button" class="btn btn-sm" [disabled]="corrida.corriendo()" (click)="descargar()">
+      <app-icono n="descargar" [tam]="15" /> Descargar
+    </button>
+  </div>
+  <div class="mt-3 grid items-start gap-3 lg:grid-cols-[20rem_minmax(0,1fr)]">
+    <nav class="tarjeta overflow-auto max-lg:max-h-72 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)]" aria-label="Reglas de la corrida">
+      @for (p of corrida.pasos(); track p.nombre; let k = $index) {
+        <h2 class="ey sticky top-0 z-10 border-b border-linea bg-slate-50 px-4 py-2">{{ k + 1 }}. {{ p.nombre }}</h2>
+        <ul>
+          @for (r of p.reglas; track r.codigo) {
+            @let h = corrida.hechas().get(r.codigo);
+            @let esta = elegida()?.codigo === r.codigo;
+            <li class="border-b border-linea">
+              <button
+                type="button"
+                class="block w-full px-4 py-2.5 text-left"
+                [class]="esta ? 'bg-marca-50' : 'hover:bg-slate-50'"
+                [attr.aria-current]="esta"
+                (click)="corrida.elegida.set(r.codigo)">
+                <span class="flex items-center gap-2">
+                  <span class="min-w-0 flex-1" [class.font-semibold]="esta">{{ r.contenido.nombre }}</span>
+                  @if (h?.distintas?.size; as n) {
+                    <span class="i-peligro num">{{ miles(n) }} {{ n === 1 ? 'distinta' : 'distintas' }}</span>
+                  } @else if (h?.comparadas) {
+                    <span class="i-ok">Igual</span>
+                  }
+                </span>
+                @if (h) {
+                  <small class="num block truncate text-[12.5px]" [class]="sinRespuesta(h) ? 'text-amber-800' : 'text-tinta-2'">{{
+                    resumen(h)
+                  }}</small>
+                  @if (!sinRespuesta(h) && sin(r); as t) {
+                    <small class="block truncate text-[12.5px] text-amber-800" [title]="t">{{ t }}</small>
+                  }
+                } @else {
+                  <small class="block text-[12.5px] text-tenue">…</small>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </nav>
+    @if (elegida(); as r) {
+      <app-detalle-regla [regla]="r" />
+    }
+  </div>
+}

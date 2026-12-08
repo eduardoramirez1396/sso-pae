@@ -45,3 +45,6 @@ Thumbs.db
 
 # macOS
 .DS_Store
+
+# Plantillas con cifras de trabajo: se comparten aparte, nunca por aquí.
+/public/plantillas/

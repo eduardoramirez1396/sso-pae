@@ -40,6 +40,11 @@ export const routes: Routes = [
         loadComponent: () => import('@features/procesos/pages/proceso-detalle/proceso-detalle').then((m) => m.ProcesoDetalle),
       },
       {
+        path: 'procesos/:proceso/corrida',
+        data: { amplio: true },
+        loadComponent: () => import('@features/corridas/pages/corrida/corrida').then((m) => m.Corrida),
+      },
+      {
         path: 'procesos/:proceso/nueva-regla',
         data: { amplio: true },
         canActivate: [conPermiso('REG/REG/REG')],
