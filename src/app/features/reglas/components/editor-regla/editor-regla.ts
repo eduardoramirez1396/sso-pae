@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { ExportadorService } from '@core/exportar/exportador.service';
 import { Arrastre } from '@shared/ui/arrastre/arrastre';
 import { Icono } from '@shared/ui/icono/icono';
@@ -29,6 +30,7 @@ const TANDA = 30;
   selector: 'app-editor-regla',
   imports: [
     BandejaPiezas,
+    DecimalPipe,
     FormulasRegla,
     Icono,
     ItemReglaTarjeta,

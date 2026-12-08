@@ -15,13 +15,13 @@ export class Almacen<T> {
   mutar(fn: (borrador: T) => void): void {
     const copia = structuredClone(this.valor());
     fn(copia);
-    this.valor.set(copia);
-    guardar(this.clave, copia);
+    this.fijar(copia);
   }
 
   fijar(v: T): void {
-    this.valor.set(v);
+    // Primero se guarda: si no hay lugar, la pantalla no muestra lo que no quedó guardado.
     guardar(this.clave, v);
+    this.valor.set(v);
   }
 
   existe(): boolean {

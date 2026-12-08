@@ -41,6 +41,11 @@ export class LienzosService {
     this.fijar(proceso, { ...l, traidas: l.traidas.filter((x) => x !== regla) });
   }
 
+  quitar(proceso: string): void {
+    const { [proceso]: suyo, ...otros } = this.almacen.valor();
+    if (suyo) this.almacen.fijar(otros);
+  }
+
   private fijar(proceso: string, l: Lienzo): void {
     this.almacen.fijar({ ...this.almacen.valor(), [proceso]: l });
   }

@@ -1,0 +1,95 @@
+<app-encabezado [titulo]="actual() ? 'Editar resultado' : 'Nuevo resultado'" />
+
+<form class="par mt-4" novalidate (submit)="$event.preventDefault(); guardar()">
+  <section class="tarjeta tarjeta-cuerpo grid content-start gap-4">
+    <h2 class="seccion-titulo">Qué tabla sale</h2>
+    <div>
+      <label class="etiqueta requerido" for="r-nombre">Nombre</label>
+      <input
+        #nombre
+        id="r-nombre"
+        class="campo"
+        maxlength="60"
+        autocomplete="off"
+        placeholder="Por ejemplo, Costo por ítem"
+        [value]="d().nombre"
+        [attr.aria-invalid]="tocado() && !!error()"
+        aria-describedby="r-error"
+        (input)="poner({ nombre: nombre.value }); tocado.set(true)" />
+      <p id="r-error" class="error-campo" aria-live="polite">{{ tocado() ? error() : '' }}</p>
+    </div>
+    <div>
+      <label class="etiqueta requerido" for="r-por">Una fila por cada</label>
+      <app-selector
+        idCampo="r-por"
+        [multiple]="true"
+        [opciones]="por()"
+        placeholder="Elige uno o varios"
+        [valores]="d().por"
+        (valoresChange)="poner({ por: $event })" />
+    </div>
+    <div>
+      <label class="etiqueta" for="r-suma">Qué suma</label>
+      <app-selector
+        idCampo="r-suma"
+        [multiple]="true"
+        [opciones]="numeros()"
+        placeholder="Elige uno o varios"
+        [valores]="d().suma"
+        (valoresChange)="poner({ suma: $event })" />
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta-cuerpo grid content-start gap-4">
+    <h2 class="seccion-titulo">Qué filas del archivo entran</h2>
+    <div>
+      <label class="etiqueta" for="r-cuenta">Cada fila del archivo es</label>
+      <input
+        #cuenta
+        id="r-cuenta"
+        class="campo"
+        maxlength="30"
+        autocomplete="off"
+        placeholder="Colegios, proveedores, actas…"
+        [value]="d().cuenta"
+        (input)="poner({ cuenta: cuenta.value })" />
+    </div>
+    <div>
+      <label class="etiqueta" for="r-solo">Solo entran según</label>
+      <app-selector
+        idCampo="r-solo"
+        [opciones]="listas()"
+        placeholder="Entran todas"
+        [valor]="d().solo?.dato ?? ''"
+        (valorChange)="soloDe($event)" />
+    </div>
+    @if (d().solo; as s) {
+      <div class="animar-aparecer">
+        <label class="etiqueta" for="r-valores">Si es</label>
+        <app-selector
+          idCampo="r-valores"
+          [multiple]="true"
+          [opciones]="valoresSolo()"
+          placeholder="Elige uno o varios"
+          [valores]="s.valores"
+          (valoresChange)="soloCon($event)" />
+      </div>
+    }
+  </section>
+
+  <div class="flex flex-wrap justify-end gap-2 lg:col-span-2">
+    @if (actual()) {
+      @if (quitando()) {
+        <span class="mr-auto flex flex-wrap items-center gap-2 max-sm:w-full" role="alert">
+          <span class="text-[13.5px]">Deja de salir en la corrida.</span>
+          <button type="button" class="btn !text-red-700" (click)="quitar()">Sí, quitar</button>
+          <button type="button" class="btn" (click)="quitando.set(false)">No</button>
+        </span>
+      } @else {
+        <button type="button" class="btn mr-auto" (click)="quitando.set(true)"><app-icono n="papelera" [tam]="15" /> Quitar</button>
+      }
+    }
+    <a class="btn" [routerLink]="volver()" [queryParams]="EXCEL">Cancelar</a>
+    <button type="submit" class="btn-primario" [disabled]="!listo()">{{ actual() ? 'Guardar' : 'Crear resultado' }}</button>
+  </div>
+</form>

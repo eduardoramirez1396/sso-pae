@@ -3,12 +3,12 @@ import { Dato } from '@features/reglas/models/dato.model';
 import { Regla } from '@features/reglas/models/regla.model';
 import { limpio } from '@features/reglas/utils/valor.util';
 import { ultima } from '@features/reglas/utils/version.util';
-import { Ejemplo } from '../models/ejemplo.model';
+import { Plantilla } from '../models/plantilla.model';
 
 // Los códigos que aquí se llaman de otra forma.
 export type Cambio = Map<string, string>;
 
-// Alguien la creó o la cambió: ya no es solo un ejemplo.
+// Alguien la creó o la cambió: ya no es solo la de la plantilla.
 export function tocada(r: Regla): boolean {
   const marcas = r.versiones.flatMap((v) => [v.creada, v.editada, v.pedida, v.devuelta, v.aprobada, v.publicada, v.descartada]);
   return !r.activa || marcas.some((m) => m && !m.sub.startsWith('ejemplo-'));
@@ -22,7 +22,7 @@ export function con<T>(cambio: Cambio, x: T): T {
   }) as T;
 }
 
-export function libre(proceso: string, codigo: string, suyas: Regla[]): string {
+function libre(proceso: string, codigo: string, suyas: Regla[]): string {
   const propuesto = `${proceso}-${codigo.split('-')[1]}`;
   if (!suyas.some((r) => r.codigo === propuesto)) return propuesto;
   const n = Math.max(...suyas.map((r) => Number(r.codigo.split('-')[1]))) + 1;
@@ -30,13 +30,13 @@ export function libre(proceso: string, codigo: string, suyas: Regla[]): string {
 }
 
 // El dato que ya existe se usa tal como está; solo se le suman las opciones que le falten.
-export function sumarDatos(previos: Dato[], nuevos: Dato[], cambio: Cambio, apellido: string): Dato[] {
+export function sumarDatos(previos: Dato[], nuevos: Dato[], cambio: Cambio): Dato[] {
   const l = [...previos];
   for (const d of nuevos) {
     const k = l.findIndex((x) => limpio(x.nombre) === limpio(d.nombre));
     const igual = l[k];
     if (!igual) l.push(d);
-    else if (igual.tipo !== d.tipo) l.push({ ...d, nombre: `${d.nombre} (${apellido})` });
+    else if (igual.tipo !== d.tipo) l.push({ ...d, nombre: `${d.nombre} (plantilla)` });
     else {
       if (igual.id !== d.id) cambio.set(d.id, igual.id);
       if (igual.opciones) l[k] = { ...igual, opciones: unirOpciones(igual.opciones, d.opciones ?? []) };
@@ -56,19 +56,19 @@ interface Guardado {
 }
 
 // Las que todavía no están en su proceso, con un código libre y sus casos.
-export function sumarReglas(ejemplos: Ejemplo[], { guardadas, previas, casos, cambio }: Guardado): Regla[] {
+export function sumarReglas(p: Plantilla, { guardadas, previas, casos, cambio }: Guardado): Regla[] {
   const reglas: Regla[] = [];
-  for (const e of ejemplos) {
-    const proceso = cambio.get(e.regla.proceso) ?? e.regla.proceso;
-    const nombre = ultima(e.regla).contenido.nombre;
-    const suyas = [...previas, ...reglas].filter((r) => r.proceso === proceso);
+  for (const regla of p.reglas) {
+    const proceso = cambio.get(regla.proceso) ?? regla.proceso;
+    const nombre = ultima(regla).contenido.nombre;
     const mismo = (r: Regla) => r.proceso === proceso && limpio(ultima(r).contenido.nombre) === limpio(nombre);
-    const igual = suyas.find(mismo);
-    const codigo = (igual ?? guardadas.find(mismo))?.codigo ?? libre(proceso, e.regla.codigo, suyas);
-    if (codigo !== e.regla.codigo) cambio.set(`regla:${e.regla.codigo}`, `regla:${codigo}`);
+    const igual = previas.find(mismo);
+    const suyas = [...guardadas, ...reglas].filter((r) => r.proceso === proceso);
+    const codigo = (igual ?? guardadas.find(mismo))?.codigo ?? libre(proceso, regla.codigo, suyas);
+    if (codigo !== regla.codigo) cambio.set(`regla:${regla.codigo}`, `regla:${codigo}`);
     if (igual) continue;
-    reglas.push({ ...con(cambio, e.regla), codigo, proceso });
-    sumarCasos(casos, codigo, con(cambio, e.casos));
+    reglas.push({ ...con(cambio, regla), codigo, proceso });
+    sumarCasos(casos, codigo, con(cambio, p.casos[regla.codigo] ?? []));
   }
   return reglas;
 }

@@ -45,6 +45,18 @@ export const routes: Routes = [
         loadComponent: () => import('@features/corridas/pages/corrida/corrida').then((m) => m.Corrida),
       },
       {
+        path: 'procesos/:proceso/resultados/nuevo',
+        canActivate: [conPermiso('REG/PRO/MOD')],
+        loadComponent: () =>
+          import('@features/resultados/pages/resultado-formulario/resultado-formulario').then((m) => m.ResultadoFormulario),
+      },
+      {
+        path: 'procesos/:proceso/resultados/:id',
+        canActivate: [conPermiso('REG/PRO/MOD')],
+        loadComponent: () =>
+          import('@features/resultados/pages/resultado-formulario/resultado-formulario').then((m) => m.ResultadoFormulario),
+      },
+      {
         path: 'procesos/:proceso/nueva-regla',
         data: { amplio: true },
         canActivate: [conPermiso('REG/REG/REG')],

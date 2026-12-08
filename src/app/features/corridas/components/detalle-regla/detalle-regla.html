@@ -8,52 +8,7 @@
   <a class="btn btn-sm" [routerLink]="['/reglas', codigo()]">Ver la regla</a>
 </div>
 
-@if (noVienen().length) {
-  <div class="border-t border-linea bg-slate-50 px-4 py-3">
-    <p class="text-[13.5px] text-tinta-2">No vino en el archivo. Lo que escribas vale para todas las filas.</p>
-    <div class="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-      @for (d of noVienen(); track d.id) {
-        <div class="min-w-0">
-          <span class="etiqueta truncate" [title]="d.nombre">{{ d.nombre }}</span>
-          @if (buscando().includes(d.id)) {
-            <app-selector
-              placeholder="¿Qué columna es?"
-              [opciones]="opciones(d.id)"
-              [etiqueta]="'Columna de ' + d.nombre"
-              valor=""
-              (valorChange)="elegir(d.id, $event)" />
-          } @else {
-            <app-campo-valor
-              [def]="d"
-              [etiqueta]="d.nombre + ', igual para todas'"
-              [valor]="corrida.fijos()[d.id] ?? ''"
-              (valorChange)="corrida.fijar(d.id, $event)" />
-            @if (!corrida.fijos()[d.id]) {
-              <button type="button" class="enlace mt-1 text-[12.5px]" (click)="buscar(d.id)">Está en una columna</button>
-            }
-          }
-        </div>
-      }
-    </div>
-  </div>
-}
-@if (elegidas().length) {
-  <div class="flex flex-wrap gap-x-4 gap-y-2 border-t border-linea px-4 py-3">
-    @for (d of elegidas(); track d.id) {
-      <div class="flex items-center gap-2">
-        <span class="text-[13.5px] text-tinta-2">{{ d.nombre }}</span>
-        <app-selector
-          class="w-52"
-          placeholder="¿Qué columna es?"
-          [compacto]="true"
-          [opciones]="opciones(d.id)"
-          [etiqueta]="'Columna de ' + d.nombre"
-          [valor]="'' + corrida.columnas()[d.id]"
-          (valorChange)="elegir(d.id, $event)" />
-      </div>
-    }
-  </div>
-}
+<app-columnas-datos [datos]="regla().pide" />
 
 @if (hecha(); as h) {
   @if (filtros().length > 1) {
@@ -107,7 +62,7 @@
           <tr>
             <th scope="row" class="numero">{{ f.k + 1 }}</th>
             <td>
-              <span class="celda font-medium">{{ nombre(f.fila, f.k) }}</span>
+              <span class="celda font-medium">{{ corrida.nombre(f.k) }}</span>
             </td>
             <td class="responde">
               <span class="celda num" [class]="f.r.falta ? 'font-normal text-amber-800' : ''">{{ f.r.texto }}</span>
@@ -132,8 +87,8 @@
                 type="button"
                 class="btn-icono"
                 title="Ver por qué"
-                [attr.aria-label]="'Ver por qué en ' + nombre(f.fila, f.k)"
-                (click)="ver(f.fila, f.k)">
+                [attr.aria-label]="'Ver por qué en ' + corrida.nombre(f.k)"
+                (click)="ver(f.k)">
                 <app-icono n="chevron-der" [tam]="16" />
               </button>
             </td>

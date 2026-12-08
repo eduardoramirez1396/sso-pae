@@ -20,13 +20,40 @@
     </button>
   </div>
   <div class="mt-3 grid items-start gap-3 lg:grid-cols-[20rem_minmax(0,1fr)]">
-    <nav class="tarjeta overflow-auto max-lg:max-h-72 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)]" aria-label="Reglas de la corrida">
+    <nav
+      class="tarjeta overflow-auto max-lg:max-h-72 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)]"
+      aria-label="Resultados y reglas de la corrida">
+      @if (corrida.resultados().length || edita()) {
+        <h2 class="ey sticky top-0 z-10 border-b border-linea bg-slate-50 px-4 py-2">Resultados</h2>
+        <ul>
+          @for (r of corrida.resultados(); track r.id) {
+            @let esta = resultado()?.id === r.id;
+            <li class="border-b border-linea">
+              <button
+                type="button"
+                class="block w-full px-4 py-2.5 text-left"
+                [class]="esta ? 'bg-marca-50 font-semibold' : 'hover:bg-slate-50'"
+                [attr.aria-current]="esta"
+                (click)="corrida.elegida.set(r.id); corrida.abierta.set('')">
+                {{ r.nombre }}
+              </button>
+            </li>
+          }
+          @if (edita()) {
+            <li class="border-b border-linea px-4 py-2.5">
+              <a class="enlace inline-flex items-center gap-1 text-[13.5px]" [routerLink]="['/procesos', proceso(), 'resultados', 'nuevo']"
+                ><app-icono n="mas" [tam]="14" /> Nuevo resultado</a
+              >
+            </li>
+          }
+        </ul>
+      }
       @for (p of corrida.pasos(); track p.nombre; let k = $index) {
         <h2 class="ey sticky top-0 z-10 border-b border-linea bg-slate-50 px-4 py-2">{{ k + 1 }}. {{ p.nombre }}</h2>
         <ul>
           @for (r of p.reglas; track r.codigo) {
             @let h = corrida.hechas().get(r.codigo);
-            @let esta = elegida()?.codigo === r.codigo;
+            @let esta = !resultado() && elegida()?.codigo === r.codigo;
             <li class="border-b border-linea">
               <button
                 type="button"
@@ -58,7 +85,9 @@
         </ul>
       }
     </nav>
-    @if (elegida(); as r) {
+    @if (resultado(); as r) {
+      <app-detalle-resultado [resultado]="r" />
+    } @else if (elegida(); as r) {
       <app-detalle-regla [regla]="r" />
     }
   </div>

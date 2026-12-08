@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { ExportadorService } from '@core/exportar/exportador.service';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
@@ -13,7 +13,7 @@ let secuenciaTabla = 0;
 
 @Component({
   selector: 'app-tabla',
-  imports: [Icono, NgTemplateOutlet, Selector],
+  imports: [DecimalPipe, Icono, NgTemplateOutlet, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .pag-btn {
@@ -175,7 +175,7 @@ export class Tabla<T> implements OnInit {
     const cols = this.columnas();
     const encabezados = cols.map((c) => c.titulo);
     const filas = this.filtradas().map((f) =>
-      cols.map((c) => [c.valor(f), c.sub?.(f)].filter((x) => x && x !== '—').join(' · ') || c.valor(f)),
+      cols.map((c) => c.exporta?.(f) ?? ([c.valor(f), c.sub?.(f)].filter((x) => x && x !== '—').join(' · ') || c.valor(f))),
     );
     const nombre = this.nombreExport();
     if (forma === 'csv') this.exportadorService.csv(nombre, encabezados, filas);

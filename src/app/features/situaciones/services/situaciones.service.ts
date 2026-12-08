@@ -16,6 +16,7 @@ import { exigirMotivo } from '@shared/utils/motivo.util';
 import { palabras, parecidas } from '@shared/utils/palabras.util';
 import { textoCatalogo } from '@shared/utils/texto.util';
 import { AMBITO_NACIONAL } from '@features/catalogos/data/ambito.data';
+import { SITUACIONES } from '../data/situaciones.data';
 import { Activacion, Situacion } from '../models/situacion.model';
 import { activasDe, buscarSituaciones, cubre, dondeActivas, enCurso, textoPeriodo } from '../utils/situacion.util';
 
@@ -45,7 +46,7 @@ export class SituacionesService {
   private readonly bitacoraService = inject(BitacoraService);
   private readonly relojService = inject(RelojService);
   private readonly alcancesService = inject(AlcancesService);
-  private readonly almacen = new Almacen<Situacion[]>('situaciones', () => []);
+  private readonly almacen = new Almacen<Situacion[]>('situaciones', () => SITUACIONES);
 
   readonly hoy = computed(() => isoLocal(this.relojService.ahoraSig()));
   readonly lista = computed(() => [...this.almacen.valor()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')));

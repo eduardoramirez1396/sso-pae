@@ -12,6 +12,8 @@ export interface Fuente {
   dato: BuscarDato;
   // La que rige hoy; con un día, la que regía entonces.
   regla: (codigo: string, dia?: string) => ContenidoRegla | undefined;
+  // Todas las que se publicaron: un caso con fecha puede caer en cualquiera.
+  publicadas: (codigo: string) => ContenidoRegla[];
   calendario: (unidad: string) => Calendario;
 }
 
@@ -75,44 +77,47 @@ export const usados = (c: ContenidoRegla): string[] => [
 
 export const reglasUsadas = (c: ContenidoRegla): string[] => usados(c).map(codigoRegla).filter(Boolean);
 
+// Lo que puede responder otra regla: la de hoy y, si el caso trae la fecha que manda, también las de otros años.
+function posibles(codigo: string, fuente: Fuente, vistas: string[], conDia: boolean): ContenidoRegla[] {
+  const hoy = vistas.includes(codigo) ? undefined : fuente.regla(codigo);
+  if (!hoy) return [];
+  return conDia || hoy.manda ? [...new Set([hoy, ...fuente.publicadas(codigo)])] : [hoy];
+}
+
 // Los datos que debe mandar el sistema, contando los que piden las reglas en las que se apoya.
-export function datosPedidos(c: ContenidoRegla, fuente: Fuente, vistas: string[] = []): string[] {
+export function datosPedidos(c: ContenidoRegla, fuente: Fuente, vistas: string[] = [], conDia = !!c.manda): string[] {
   const propias = new Set(c.formulas.map((f) => f.id));
   const l = usados(c).flatMap((id) => {
     const codigo = codigoRegla(id);
     if (!codigo) return propias.has(id) ? [] : [id];
-    const otra = vistas.includes(codigo) ? undefined : fuente.regla(codigo);
-    return otra ? datosPedidos(otra, fuente, [...vistas, codigo]) : [];
+    return posibles(codigo, fuente, vistas, conDia).flatMap((x) => datosPedidos(x, fuente, [...vistas, codigo], conDia || !!x.manda));
   });
   return [...new Set(l)];
 }
 
 // Las situaciones que cambian el resultado, también por las reglas en las que se apoya.
-export function situacionesPrevistas(c: ContenidoRegla, fuente: Fuente, vistas: string[] = []): string[] {
+export function situacionesPrevistas(c: ContenidoRegla, fuente: Fuente, vistas: string[] = [], conDia = !!c.manda): string[] {
   const propias = c.tipo === 'tabla' ? c.items.flatMap((i) => i.condiciones.flatMap((x) => (x.dato === SITUACION ? x.valores : []))) : [];
-  const otras = reglasUsadas(c).flatMap((codigo) => {
-    const otra = vistas.includes(codigo) ? undefined : fuente.regla(codigo);
-    return otra ? situacionesPrevistas(otra, fuente, [...vistas, codigo]) : [];
-  });
+  const otras = reglasUsadas(c).flatMap((codigo) =>
+    posibles(codigo, fuente, vistas, conDia).flatMap((x) => situacionesPrevistas(x, fuente, [...vistas, codigo], conDia || !!x.manda)),
+  );
   return [...propias, ...otras];
 }
 
 // Si cuenta días hábiles, ella o alguna en la que se apoya.
-export function cuentaHabiles(c: ContenidoRegla, fuente: Fuente, vistas: string[] = []): boolean {
+export function cuentaHabiles(c: ContenidoRegla, fuente: Fuente, vistas: string[] = [], conDia = !!c.manda): boolean {
   if (c.tipo === 'parametro') return false;
   return (
     c.formulas.some(conHabiles) ||
-    reglasUsadas(c).some((codigo) => {
-      const otra = vistas.includes(codigo) ? undefined : fuente.regla(codigo);
-      return !!otra && cuentaHabiles(otra, fuente, [...vistas, codigo]);
-    })
+    reglasUsadas(c).some((codigo) =>
+      posibles(codigo, fuente, vistas, conDia).some((x) => cuentaHabiles(x, fuente, [...vistas, codigo], conDia || !!x.manda)),
+    )
   );
 }
 
-export function dependeDe(c: ContenidoRegla, codigo: string, fuente: Fuente, vistas: string[] = []): boolean {
+export function dependeDe(c: ContenidoRegla, codigo: string, fuente: Fuente, vistas: string[] = [], conDia = !!c.manda): boolean {
   return reglasUsadas(c).some((x) => {
     if (x === codigo) return true;
-    const otra = vistas.includes(x) ? undefined : fuente.regla(x);
-    return !!otra && dependeDe(otra, codigo, fuente, [...vistas, x]);
+    return posibles(x, fuente, vistas, conDia).some((o) => dependeDe(o, codigo, fuente, [...vistas, x], conDia || !!o.manda));
   });
 }

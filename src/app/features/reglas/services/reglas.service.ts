@@ -19,7 +19,7 @@ import { Diferencia, diferencias } from '../utils/diferencias.util';
 import { revisar, Revision, textoFaltan } from '../utils/revisar.util';
 import { limpio } from '../utils/valor.util';
 import { formulaNueva, itemNuevo } from '../utils/item.util';
-import { preparo, principal, regia, ultima, vigente } from '../utils/version.util';
+import { preparo, principal, publicadas, regia, ultima, vigente } from '../utils/version.util';
 import { DatosService } from './datos.service';
 
 export type NuevaRegla = Omit<ContenidoRegla, 'valor' | 'formula' | 'formulas' | 'items'> & { copiaDe?: string };
@@ -51,6 +51,7 @@ export class ReglasService {
       const r = this.regla(codigo);
       return r && (dia ? regia(r, dia) : principal(r, this.hoy()))?.contenido;
     },
+    publicadas: (codigo) => publicadas(this.regla(codigo)).map((v) => v.contenido),
     calendario: this.feriadosService.calendario,
   };
 

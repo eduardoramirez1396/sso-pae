@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, model, output, signal } from '@angular/core';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { Icono } from '@shared/ui/icono/icono';
@@ -23,14 +24,17 @@ import {
   RESPONDE,
 } from '../../utils/pegar-tabla.util';
 import { OpcionesReglaService } from '../../services/opciones-regla.service';
+import { conMiles } from '../../utils/valor.util';
 
-const MAXIMO = 500;
+const MAXIMO = 5_000;
+// De una tabla larga se muestran las primeras filas y todas las que tienen algo por corregir.
+const A_LA_VISTA = 100;
 const LISTA = new Intl.ListFormat('es');
 
 // Una tabla de Excel se revisa aquí antes de volverse los ítems de la regla.
 @Component({
   selector: 'app-pegar-tabla',
-  imports: [Icono, PegaHoja, Selector],
+  imports: [DecimalPipe, Icono, PegaHoja, Selector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   templateUrl: './pegar-tabla.html',
@@ -67,9 +71,10 @@ export class PegarTabla {
   protected readonly hoja = computed(() => (this.repite() ? repetirDeArriba(this.pegada(), this.mapa()) : this.pegada()));
   protected readonly conHuecos = computed(() => {
     const { filas } = this.pegada();
-    return this.mapa().some(
-      (id, k) => ![RESPONDE, MENSAJE, NADA].includes(id) && filas.some((f, j) => j > 0 && !f[k] && filas.slice(0, j).some((g) => g[k])),
-    );
+    return this.mapa().some((id, k) => {
+      const primera = [RESPONDE, MENSAJE, NADA].includes(id) ? -1 : filas.findIndex((f) => f[k]);
+      return primera >= 0 && filas.some((f, j) => j > primera && !f[k]);
+    });
   });
   protected readonly leida = computed(() =>
     interpretar(this.hoja(), this.mapa(), {
@@ -80,6 +85,11 @@ export class PegarTabla {
     }),
   );
   protected readonly malas = computed(() => new Map(this.leida().errores.map((e) => [`${e.fila}|${e.columna}`, e.t])));
+  protected readonly vistas = computed(() => {
+    const malas = new Set(this.leida().errores.map((e) => e.fila));
+    return this.hoja().filas.flatMap((f, j) => (j < A_LA_VISTA || malas.has(j) ? [{ f, j }] : []));
+  });
+  protected readonly ocultas = computed(() => this.hoja().filas.length - this.vistas().length);
   protected readonly errores = computed(() => {
     const listas = new Set(this.porAgregar().flatMap((f) => f.opciones));
     // Lo que se arregla agregando opciones ya se dice aparte.
@@ -95,7 +105,7 @@ export class PegarTabla {
   protected readonly habia = computed(() => this.editor.contenido().items.filter((i) => conDato(i).length).length);
   protected readonly problema = computed(() => {
     const n = this.hoja().filas.length;
-    if (n > MAXIMO) return `Son ${n} filas. Se pueden usar hasta ${MAXIMO}.`;
+    if (n > MAXIMO) return `Son ${conMiles(String(n))} filas. Se pueden usar hasta ${conMiles(String(MAXIMO))}.`;
     return (
       this.leida().aviso ||
       this.leida()

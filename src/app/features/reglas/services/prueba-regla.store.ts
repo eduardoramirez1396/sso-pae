@@ -5,7 +5,7 @@ import { ContenidoRegla, VersionRegla } from '../models/regla.model';
 import { datosPedidos, SITUACION, UNE } from '../utils/contexto.util';
 import { evaluar, sinValor } from '../utils/evaluar.util';
 import { fechaCorta, textoValor } from '../utils/valor.util';
-import { enUso, regia, vigente } from '../utils/version.util';
+import { publicadas, regia, sinRegir, vigente } from '../utils/version.util';
 import { DatosService } from './datos.service';
 import { DondeService } from './donde.service';
 import { EditorReglaStore } from './editor-regla.store';
@@ -41,7 +41,7 @@ export class PruebaReglaStore {
   private readonly contenidos = computed<ContenidoRegla[]>(() => {
     const c = this.editor.contenido();
     const hoy = this.compara() ? this.deHoy()?.contenido : undefined;
-    const otras = c.manda || hoy?.manda ? enUso(this.editor.regla()!).filter((v) => v.estado === 'publicada') : [];
+    const otras = c.manda || hoy?.manda ? publicadas(this.editor.regla()) : [];
     return [c, ...(hoy ? [hoy] : []), ...otras.map((v) => v.contenido)];
   });
 
@@ -117,7 +117,7 @@ export class PruebaReglaStore {
   }
 
   private readonly sinFecha = (manda: string) => sinValor(`Falta ${this.datosService.dato(manda)?.nombre}`);
-  private readonly sinRegir = (dia: string) => sinValor(`Ninguna versión regía el ${fechaCorta(dia)}`);
+  private readonly sinRegir = (dia: string) => sinValor(sinRegir(this.editor.regla()!, dia));
 
   private deVersion(v: VersionRegla, datos: Record<string, string>, pasan: string[], dia?: string, nota = ''): Respuesta {
     return { contenido: v.contenido, n: v.n, r: this.evaluar(v.contenido, datos, pasan, dia), nota };

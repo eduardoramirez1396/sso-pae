@@ -9,9 +9,9 @@ import {
 } from '@angular/router';
 import { ACTOR_ACTUAL } from '@core/auditoria/actor-actual.token';
 import { UsoCategoriasService } from '@features/categorias/services/uso-categorias.service';
-import { EjemplosService } from '@features/ejemplos/ejemplos.service';
-import { PlantillasService } from '@features/ejemplos/plantillas.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
+import { LimpiezaService } from '@features/plantillas/limpieza.service';
+import { PlantillasService } from '@features/plantillas/plantillas.service';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -20,7 +20,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(async () => {
       const usoCategoriasService = inject(UsoCategoriasService);
       const plantillasService = inject(PlantillasService);
-      inject(EjemplosService).iniciar();
+      inject(LimpiezaService).iniciar();
       await plantillasService.iniciar();
       usoCategoriasService.completar();
     }),

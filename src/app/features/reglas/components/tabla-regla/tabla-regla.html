@@ -1,3 +1,15 @@
+@if (conBuscador()) {
+  <div class="flex flex-wrap items-center gap-3 border-b border-linea px-3.5 py-2.5 sm:px-4">
+    <label class="relative min-w-0 flex-1">
+      <span class="solo-lector">Buscar en la tabla</span>
+      <app-icono n="buscar" [tam]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-tenue" />
+      <input #caja class="campo pl-9" type="search" placeholder="Buscar en la tabla" [value]="texto()" (input)="texto.set(caja.value)" />
+    </label>
+    @if (texto()) {
+      <span class="num text-[13px] text-tenue">{{ halladas().length | number }} de {{ filas().length | number }}</span>
+    }
+  </div>
+}
 <div class="max-h-[70vh] overflow-auto" (paste)="pegar($event)">
   <table class="hoja">
     <thead>
@@ -38,13 +50,14 @@
       </tr>
     </thead>
     <tbody>
-      @for (f of filas(); track f.item.id; let k = $index) {
+      @for (f of visibles(); track f.item.id) {
+        @let k = f.k;
         <tr
           [class.marcado]="editor.itemProbado() === f.item.id"
           [appMenu]="acciones(k)"
           [menuTitulo]="'Fila ' + (k + 1)"
           (menuElegido)="hacer($event, k)">
-          <th scope="row" class="numero" [class.mal]="f.error" [title]="f.error">{{ k + 1 }}</th>
+          <th scope="row" class="numero" [class.mal]="f.error" [title]="f.error">{{ k + 1 | number }}</th>
           @if (f.entera) {
             <td [attr.colspan]="columnas().length || 1">
               <span class="celda">
@@ -96,6 +109,13 @@
       }
     </tbody>
   </table>
+  @if (halladas().length > visibles().length) {
+    <div class="sticky left-0 p-3 text-center">
+      <button type="button" class="btn btn-sm" (click)="verMas()">Ver más filas</button>
+    </div>
+  } @else if (!visibles().length && texto()) {
+    <p class="sticky left-0 px-4 py-8 text-center text-tenue">Ninguna fila tiene eso.</p>
+  }
 </div>
 @if (editor.editable()) {
   <div class="border-t border-linea px-3.5 py-2">

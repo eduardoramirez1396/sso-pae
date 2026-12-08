@@ -7,8 +7,8 @@ import { DondeService } from '@features/reglas/services/donde.service';
 import { ReglasService } from '@features/reglas/services/reglas.service';
 import { datosPedidos, SITUACION, UNE } from '@features/reglas/utils/contexto.util';
 import { evaluar } from '@features/reglas/utils/evaluar.util';
-import { fechaCorta, textoValor } from '@features/reglas/utils/valor.util';
-import { enUso, principal, regia } from '@features/reglas/utils/version.util';
+import { textoValor } from '@features/reglas/utils/valor.util';
+import { principal, publicadas, regia, sinRegir } from '@features/reglas/utils/version.util';
 import { PasoCorrida, ReglaCorrida, RespuestaCorrida } from '../models/corrida.model';
 
 const LISTA = new Intl.ListFormat('es');
@@ -52,10 +52,11 @@ export class CorridasService {
     if (manda && !dia) return nada(`Falta ${this.datosService.dato(manda)?.nombre}`);
     // Lo que todavía no se publica también se corre.
     const v = dia && publicadas(r).length ? regia(r, dia) : principal(r, this.reglasService.hoy());
-    if (!v) return nada(`Ninguna versión regía el ${fechaCorta(dia)}`);
+    if (!v) return nada(sinRegir(r, dia));
     const situacion = this.dondeService.activas(datos, regla.previstas).join(UNE);
     const x = evaluar(v.contenido, { ...datos, [SITUACION]: situacion }, this.reglasService.fuente, {
       vistas: [regla.codigo],
+      soloValor: true,
       ...(dia ? { dia } : {}),
     });
     const falta = x.valor ? '' : faltan.length && !x.falta.startsWith('Falta') ? decir(faltan) : x.falta;
@@ -78,7 +79,5 @@ export class CorridasService {
     return { codigo: r.codigo, contenido: v.contenido, pide: [...donde, ...datos.filter((d): d is Dato => !!d)], previstas };
   }
 }
-
-const publicadas = (r: Regla) => enUso(r).filter((v) => v.estado === 'publicada');
 
 const nada = (falta: string): RespuestaCorrida => ({ texto: falta, valor: '', mensaje: '', falta, version: null });

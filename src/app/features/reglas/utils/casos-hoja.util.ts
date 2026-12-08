@@ -103,8 +103,9 @@ export function reconocer(titulos: string[], campos: Dato[], salida: DefinicionD
   return { datos, parecidos, caso: reconocerCaso(titulos, [...usadas, espera]), espera };
 }
 
-// Un guion solo es una celda sin dato.
+// Un guion solo es una celda sin dato. En una lista, también el cero que deja un BUSCARV que no encontró nada.
 const VACIA = /^[-–—]+$/;
+const sinDato = (c: Dato, t: string) => VACIA.test(t) || (t === '0' && c.tipo === 'lista' && !c.opciones?.includes('0'));
 
 export interface Leido {
   valor: string;
@@ -112,7 +113,7 @@ export interface Leido {
 }
 
 export function leerDato(c: Dato, t: string): Leido {
-  if (!t || VACIA.test(t)) return { valor: '', error: '' };
+  if (!t || sinDato(c, t.trim())) return { valor: '', error: '' };
   if (c.varias) {
     const { valores, nuevas } = opcionesDe(t, c.opciones ?? []);
     return { valor: unir(valores), error: nuevas.length ? porQueNo(c, nuevas[0]) : '' };

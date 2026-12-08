@@ -1,10 +1,11 @@
 import { Calendario } from '@features/feriados/models/calendario.model';
 import { Intermedio, ResultadoCaso } from '../models/caso.model';
 import { Dato } from '../models/dato.model';
-import { Condicion, ContenidoRegla, Toma } from '../models/regla.model';
+import { Condicion, ContenidoRegla, ItemRegla, Toma } from '../models/regla.model';
 import { calcular, Calculo } from './calcular.util';
 import { buscarAntes, buscarEn, codigoRegla, EN_LUGAR, Fuente, NORMAL, SITUACION, UNE } from './contexto.util';
 import { textoCondicion } from './describir.util';
+import { indiceDe } from './indice.util';
 import { aNumero, fechaCorta, limpio, partes, textoValor } from './valor.util';
 
 function comparar(op: Condicion['op'], v: number | string, limites: (number | string)[]): boolean {
@@ -53,6 +54,8 @@ interface Contexto {
   // La fecha que manda en el caso. La siguen las reglas en las que se apoya, salvo que tengan la suya.
   dia?: string;
   calendario?: Calendario;
+  // Solo importa la respuesta, no por qué: se para en el primer ítem que se cumple.
+  soloValor?: boolean;
 }
 
 export const sinValor = (falta: string): ResultadoCaso => ({
@@ -72,7 +75,7 @@ export function evaluar(
   c: ContenidoRegla,
   datos: Record<string, string>,
   fuente: Fuente,
-  { vistas = [], dia, calendario = fuente.calendario(datos[EN_LUGAR] ?? '') }: Contexto = {},
+  { vistas = [], dia, calendario = fuente.calendario(datos[EN_LUGAR] ?? ''), soloValor }: Contexto = {},
 ): ResultadoCaso {
   const buscar = buscarEn(c.formulas, fuente);
   const hechos = new Map<string, Calculo>();
@@ -81,7 +84,7 @@ export function evaluar(
   const anotar = (id: string, x: Calculo, regla?: string): Calculo => {
     const d = buscar(id)!;
     hechos.set(id, x);
-    intermedios.push({ id, nombre: d.nombre, texto: textoValor(d, x.valor) || x.falta, ...(regla ? { regla } : {}) });
+    if (!soloValor) intermedios.push({ id, nombre: d.nombre, texto: textoValor(d, x.valor) || x.falta, ...(regla ? { regla } : {}) });
     return x;
   };
   const valorDe = (id: string): Calculo => {
@@ -96,7 +99,7 @@ export function evaluar(
       if (otra.manda && !suDia) return anotar(id, { valor: '', falta: `Falta ${fuente.dato(otra.manda)?.nombre}` }, codigo);
       const deEse = suDia ? fuente.regla(codigo, suDia) : otra;
       if (!deEse) return anotar(id, { valor: '', falta: `${otra.nombre} no regía el ${fechaCorta(suDia!)}` }, codigo);
-      const r = evaluar(deEse, datos, fuente, { vistas: [...vistas, codigo], dia: suDia, calendario });
+      const r = evaluar(deEse, datos, fuente, { vistas: [...vistas, codigo], dia: suDia, calendario, soloValor: true });
       return anotar(id, { valor: r.valor, falta: r.falta || `${otra.nombre} no da un valor` }, codigo);
     }
     return { valor: datos[id] || (id === SITUACION ? NORMAL : ''), falta: '' };
@@ -120,19 +123,34 @@ export function evaluar(
     const t = tomar({ valor: '', formula: c.formula });
     return resultado({ califica: !!t.valor }, t);
   }
+  const mirar = (x: Condicion, d: Dato) => {
+    const trae = valorDe(d.id).valor;
+    const contra = x.otro ? x.valores.map((v) => valorDe(v).valor) : x.valores;
+    return { trae, contra, cumple: cumple(x.op, d, trae, contra) };
+  };
+  if (soloValor) {
+    const bien = (x: Condicion) => {
+      const d = buscar(x.dato);
+      return !!d && mirar(x, d).cumple;
+    };
+    const decide = (i: ItemRegla) => i.condiciones.length > 0 && (i.union === 'y' ? i.condiciones.every(bien) : i.condiciones.some(bien));
+    const indice = indiceDe(c.items, buscar);
+    const lista = indice ? (indice.items.get(limpio(valorDe(indice.dato).valor)) ?? []) : c.items.keys();
+    for (const k of lista) if (decide(c.items[k])) return resultado({ item: k + 1, mensaje: c.items[k].mensaje ?? '' }, tomar(c.items[k]));
+    return resultado({ califica: false }, tomar(c));
+  }
   const items = c.items.map((i, k) => {
     const condiciones = i.condiciones.map((x) => {
       const d = buscar(x.dato);
       if (!d) return { texto: textoCondicion(x, buscar), cumple: false, trae: '' };
-      const trae = valorDe(d.id).valor;
-      const contra = x.otro ? x.valores.map((v) => valorDe(v).valor) : x.valores;
+      const { trae, contra, cumple } = mirar(x, d);
       const otro = x.otro ? buscar(x.valores[0] ?? '') : undefined;
       // Los textos se arman solo si alguien los lee: con miles de casos, casi ninguno se lee.
       return {
         get texto() {
           return textoCondicion(x, buscar);
         },
-        cumple: cumple(x.op, d, trae, contra),
+        cumple,
         get trae() {
           const tiene = trae ? `tiene ${textoValor(d, trae)}` : 'sin dato';
           return otro ? `${tiene}; ${otro.nombre}: ${textoValor(otro, contra[0]) || 'sin dato'}` : tiene;

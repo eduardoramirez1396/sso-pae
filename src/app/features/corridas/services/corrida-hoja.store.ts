@@ -1,8 +1,13 @@
 import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import { CasosService } from '@features/reglas/services/casos.service';
 import { CasosPegadosService } from '@features/reglas/services/casos-pegados.service';
 import { coincide, columnaDe, Leido, leerDato, reconocerCaso, reconocerDatos } from '@features/reglas/utils/casos-hoja.util';
+import { codigoRegla } from '@features/reglas/utils/contexto.util';
 import { aNumero, textoValor } from '@features/reglas/utils/valor.util';
 import { Dato } from '@features/reglas/models/dato.model';
+import { Resultado } from '@features/resultados/models/resultado.model';
+import { ResultadosService } from '@features/resultados/services/resultados.service';
+import { Lector } from '@features/resultados/utils/juntar.util';
 import { ReglaCorrida, RespuestaCorrida } from '../models/corrida.model';
 import { CorridasService } from './corridas.service';
 
@@ -12,6 +17,9 @@ const TANDA = 40;
 // Con más respuestas distintas, un número se lee mejor sumado.
 const POCAS = 8;
 const SEPARA = '\u0001';
+
+// Todo lo que nombra un resultado.
+export const columnasDe = (r: Resultado): string[] => [...new Set([...r.por, ...r.suma, ...(r.solo ? [r.solo.dato] : [])])];
 
 // Lo que una regla respondió a todas las filas.
 export interface ReglaHecha {
@@ -35,11 +43,19 @@ export interface ReglaHecha {
 export class CorridaHojaStore {
   private readonly corridasService = inject(CorridasService);
   private readonly pegadosService = inject(CasosPegadosService);
+  private readonly casosService = inject(CasosService);
+  private readonly resultadosService = inject(ResultadosService);
 
   readonly proceso = signal('');
   readonly pasos = computed(() => this.corridasService.pasos(this.proceso()));
   readonly reglas = computed(() => this.pasos().flatMap((p) => p.reglas));
-  readonly campos = computed(() => this.pasos().flatMap((p) => p.campos));
+  readonly resultados = computed(() => this.resultadosService.de(this.proceso()));
+  // Lo que piden las reglas y lo que solo usa un resultado.
+  readonly campos = computed(() => {
+    const l = new Map(this.pasos().flatMap((p) => p.campos.map((d) => [d.id, d] as const)));
+    for (const d of this.resultados().flatMap((r) => this.datosDeResultado(r))) if (!l.has(d.id)) l.set(d.id, d);
+    return [...l.values()];
+  });
 
   readonly hoja = computed(() => this.pegadosService.de(this.proceso()));
   readonly titulos = computed(() => this.hoja()?.[0] ?? []);
@@ -60,6 +76,9 @@ export class CorridaHojaStore {
   readonly hechasVan = computed(() => this.reglas().filter((r) => this.hechas().has(r.codigo)).length);
   readonly corriendo = signal(false);
   readonly elegida = linkedSignal<unknown, string>({ source: this.deQue, computation: () => '' });
+
+  // La fila abierta de un resultado.
+  readonly abierta = linkedSignal<unknown, string>({ source: this.deQue, computation: () => '' });
 
   private vuelta = 0;
 
@@ -88,7 +107,7 @@ export class CorridaHojaStore {
     const columnas = this.columnas();
     const fijos = this.fijos();
     this.corriendo.set(true);
-    for (const r of this.reglas()) {
+    for (const r of this.enOrden()) {
       const firma = r.pide.map((d) => (columnas[d.id] >= 0 ? `#${columnas[d.id]}` : (fijos[d.id] ?? ''))).join(SEPARA);
       const antes = this.hechas().get(r.codigo);
       if (antes?.firma === firma && antes.base.every((x, k) => x === base[k])) continue;
@@ -99,8 +118,70 @@ export class CorridaHojaStore {
     this.corriendo.set(false);
   }
 
+  // Lo que no es una regla: viene en el archivo o se escribe.
+  datosDeResultado(r: Resultado): Dato[] {
+    return columnasDe(r).flatMap((id) => (codigoRegla(id) ? [] : (this.resultadosService.columna(id) ?? [])));
+  }
+
+  // Con cuáles se puede empezar: lo que piden vino en el archivo y no suman dos veces lo mismo.
+  readonly salen = computed(() =>
+    this.resultados().filter((r) => this.datosDeResultado(r).every((d) => this.origen(d.id)) && !this.repite(r)),
+  );
+
+  // Si el mismo caso viene en muchas filas que para ese resultado son iguales, la suma sale de más.
+  // Pasa, por ejemplo, con un archivo que trae cada colegio una vez por alimento.
+  repite(r: Resultado): boolean {
+    const reglas = new Set(columnasDe(r).map(codigoRegla));
+    const pide = [...this.datosDeResultado(r), ...this.reglas().flatMap((x) => (reglas.has(x.codigo) ? x.pide : []))];
+    const columnas = new Set([this.caso(), ...pide.map((d) => this.columnas()[d.id])].filter((k) => k >= 0));
+    const filas = this.filas();
+    if (!(this.caso() >= 0) || filas.length < 2) return false;
+    const vistas = new Set(filas.map((f) => [...columnas].map((k) => f[k]).join(SEPARA)));
+    return vistas.size < filas.length / 2;
+  }
+
+  // De dónde sale lo que lee esa columna. Nada, si todavía no se sabe.
+  origen(id: string): unknown {
+    const codigo = codigoRegla(id);
+    if (codigo) return this.hechas().get(codigo);
+    const k = this.columnas()[id];
+    return k >= 0 ? `#${k}` : this.fijos()[id] || undefined;
+  }
+
+  lector(id: string): Lector {
+    const h = this.hechas().get(codigoRegla(id));
+    if (h) return (k) => h.respuestas[h.cual[k]].valor;
+    const d = this.resultadosService.columna(id)!;
+    const c = this.columnas()[id];
+    const fijo = this.fijos()[id] ?? '';
+    if (!(c >= 0)) return () => fijo;
+    const filas = this.filas();
+    const leidos = new Map<string, string>();
+    return (k) => {
+      const t = filas[k][c];
+      let v = leidos.get(t);
+      if (v === undefined) leidos.set(t, (v = leerDato(d, t).valor));
+      return v;
+    };
+  }
+
+  nombre(k: number): string {
+    return this.filas()[k][this.caso()] || `Fila ${k + 1}`;
+  }
+
+  // Guarda la fila como un caso de esa regla, para ver paso a paso por qué respondió eso.
+  comoCaso(r: ReglaCorrida, k: number): string {
+    return this.casosService.conDatos(r.codigo, this.datosDe(r, this.filas()[k]), this.nombre(k)).id;
+  }
+
+  // Primero las que necesita un resultado: es lo que se mira al abrir.
+  private enOrden(): ReglaCorrida[] {
+    const antes = new Set(this.resultados().flatMap(columnasDe).map(codigoRegla));
+    return [...this.reglas()].sort((a, b) => Number(antes.has(b.codigo)) - Number(antes.has(a.codigo)));
+  }
+
   // Los datos de una fila que necesita esa regla, ya leídos.
-  datosDe(r: ReglaCorrida, fila: string[]): Record<string, string> {
+  private datosDe(r: ReglaCorrida, fila: string[]): Record<string, string> {
     const leido = (d: Dato) => (this.columnas()[d.id] >= 0 ? leerDato(d, fila[this.columnas()[d.id]]).valor : (this.fijos()[d.id] ?? ''));
     return Object.fromEntries(r.pide.map((d) => [d.id, leido(d)]).filter(([, v]) => v));
   }

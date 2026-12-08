@@ -1,0 +1,46 @@
+@if (noVienen().length) {
+  <div class="border-t border-linea bg-slate-50 px-4 py-3">
+    <p class="text-[13.5px] text-tinta-2">No vino en el archivo. Lo que escribas vale para todas las filas.</p>
+    <div class="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+      @for (d of noVienen(); track d.id) {
+        <div class="min-w-0">
+          <span class="etiqueta truncate" [title]="d.nombre">{{ d.nombre }}</span>
+          @if (buscando().includes(d.id)) {
+            <app-selector
+              placeholder="¿Qué columna es?"
+              [opciones]="opciones(d.id)"
+              [etiqueta]="'Columna de ' + d.nombre"
+              valor=""
+              (valorChange)="elegir(d.id, $event)" />
+          } @else {
+            <app-campo-valor
+              [def]="d"
+              [etiqueta]="d.nombre + ', igual para todas'"
+              [valor]="corrida.fijos()[d.id] ?? ''"
+              (valorChange)="corrida.fijar(d.id, $event)" />
+            @if (!corrida.fijos()[d.id]) {
+              <button type="button" class="enlace mt-1 text-[12.5px]" (click)="buscar(d.id)">Está en una columna</button>
+            }
+          }
+        </div>
+      }
+    </div>
+  </div>
+}
+@if (elegidas().length) {
+  <div class="flex flex-wrap gap-x-4 gap-y-2 border-t border-linea px-4 py-3">
+    @for (d of elegidas(); track d.id) {
+      <div class="flex items-center gap-2">
+        <span class="text-[13.5px] text-tinta-2">{{ d.nombre }}</span>
+        <app-selector
+          class="w-52"
+          placeholder="¿Qué columna es?"
+          [compacto]="true"
+          [opciones]="opciones(d.id)"
+          [etiqueta]="'Columna de ' + d.nombre"
+          [valor]="'' + corrida.columnas()[d.id]"
+          (valorChange)="elegir(d.id, $event)" />
+      </div>
+    }
+  </div>
+}

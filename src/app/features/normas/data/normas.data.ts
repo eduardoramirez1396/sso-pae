@@ -12,13 +12,6 @@ const norma = (id: string, tipo: string, numero: string, nombre: string, palabra
   reemplazo: '',
 });
 
-// Los documentos que citan las reglas de ejemplo. No existen: por eso dicen que son ficticios.
-const documento = (id: string, tipo: string, nombre: string, palabras: string, antes: string[] = []): Norma => ({
-  ...norma(id, tipo, '', `${nombre} (dato ficticio)`, palabras),
-  estado: 'vigente',
-  ...(antes.length ? { antes: antes.map((x) => `${nombre}, ${x} (dato ficticio)`) } : {}),
-});
-
 // Normas públicas con las que empieza el catálogo.
 export const NORMAS: Norma[] = [
   norma(
@@ -102,17 +95,9 @@ export const NORMAS: Norma[] = [
     'Ley de Protección de Datos Personales',
     'datos personales, privacidad, montos, usuario, ingreso, información',
   ),
-  documento('ej-especificaciones', 'Otro documento', 'Especificaciones técnicas de alimentos', 'envase, vida útil, conservación'),
-  documento('ej-recepcion', 'Protocolo', 'Protocolo de recepción de alimentos', 'recepción, recibir, temperatura'),
-  documento('ej-raciones', 'Otro documento', 'Tabla de raciones', 'ración, kilos, cantidad'),
-  documento('ej-compras', 'Manual', 'Manual de compras', 'postulante, propuesta, puntaje', [
-    'evaluación de propuestas',
-    'registro de participantes',
-  ]),
-  documento('ej-comites', 'Otro documento', 'Lineamientos de comités de compra', 'comité, quórum'),
-  documento('ej-convocatoria', 'Bases', 'Bases de la convocatoria', 'convocatoria'),
-  documento('ej-contrato', 'Contrato', 'Bases y contrato del proveedor', 'penalidad, pago, atraso'),
-  documento('ej-plan', 'Otro documento', 'Plan anual de supervisión', 'visita, supervisión'),
-  documento('ej-alertas', 'Protocolo', 'Protocolo de atención de alertas', 'alerta'),
-  documento('ej-seguridad', 'Directiva', 'Directiva de seguridad de la información', 'contraseña, sesión'),
+  // La que citan las reglas de Seguridad. No existe: por eso dice que es ficticia.
+  {
+    ...norma('ej-seguridad', 'Directiva', '', 'Directiva de seguridad de la información (dato ficticio)', 'contraseña, sesión'),
+    estado: 'vigente',
+  },
 ];

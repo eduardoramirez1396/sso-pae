@@ -1,0 +1,78 @@
+<section class="tarjeta overflow-clip">
+  <div class="flex items-center gap-3 px-4 py-3">
+    <div class="min-w-0 flex-1">
+      @if (abierto()) {
+        <button type="button" class="enlace inline-flex items-center gap-1 text-[13px]" (click)="corrida.abierta.set('')">
+          <app-icono n="chevron-izq" [tam]="14" /> {{ resultado().nombre }}
+        </button>
+      }
+      <h2 class="seccion-titulo">{{ abierto() ? nombre() : resultado().nombre }}</h2>
+    </div>
+    @if (edita() && !abierto()) {
+      <a class="btn btn-sm" [routerLink]="['/procesos', corrida.proceso(), 'resultados', resultado().id]">Editar</a>
+    }
+  </div>
+  <app-columnas-datos [datos]="datos()" />
+  @if (!abierto() && totales().length) {
+    <dl class="flex flex-wrap gap-x-8 gap-y-2 border-t border-linea px-4 py-3">
+      @for (x of totales(); track x.t) {
+        <div>
+          <dt class="text-[12.5px] text-tinta-2">{{ x.t }}</dt>
+          <dd class="num text-[17px] font-semibold">
+            {{ x.v }}
+            @if (x.u) {
+              <small class="text-[13px] font-normal text-tinta-2">{{ x.u }}</small>
+            }
+          </dd>
+        </div>
+      }
+    </dl>
+    @if (fuera() || sin().length) {
+      <div class="grid gap-1 border-t border-linea px-4 py-2.5 text-[13.5px] text-tinta-2">
+        @if (fuera()) {
+          <p>{{ fuera() }}</p>
+        }
+        @for (x of sin(); track x.id) {
+          <p class="text-amber-800">
+            {{ x.t }}
+            @if (codigo(x.id); as c) {
+              <button type="button" class="enlace" (click)="corrida.elegida.set(c)">Ver por qué</button>
+            }
+          </p>
+        }
+      </div>
+    }
+  }
+  @if (repite()) {
+    <p class="border-t border-linea px-4 py-4 text-tinta-2">
+      En este archivo el mismo caso viene en varias filas. Si se juntan aquí, el total sale de más.
+    </p>
+  } @else if (!listo()) {
+    <p class="border-t border-linea px-4 py-4 text-tinta-2" role="status">
+      {{ faltan() ? 'Para esta tabla falta ' + faltan() + '.' : 'Corriendo…' }}
+    </p>
+  }
+</section>
+
+@if (abierto(); as g) {
+  <app-tabla
+    class="mt-3 block"
+    [filas]="g.filas"
+    [columnas]="columnasCaso()"
+    [idFila]="idCaso"
+    buscador="Buscar"
+    [exportar]="resultado().nombre + ' ' + nombre()"
+    (abrir)="ver($event)" />
+} @else if (hecho(); as h) {
+  @for (r of [resultado()]; track r.id) {
+    <app-tabla
+      class="mt-3 block"
+      [filas]="h.grupos"
+      [columnas]="columnas()"
+      [idFila]="idGrupo"
+      buscador="Buscar"
+      [exportar]="r.nombre"
+      vacio="Ninguna fila entra en esta tabla."
+      (abrir)="corrida.abierta.set(idGrupo($event))" />
+  }
+}

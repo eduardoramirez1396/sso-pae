@@ -1,9 +1,25 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, ElementRef, inject, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { ItemMenu } from '@core/interfaz/interfaz.model';
 import { InterfazService } from '@core/interfaz/interfaz.service';
 import { Icono } from '@shared/ui/icono/icono';
 import { Menu } from '@shared/ui/menu-contextual/menu.directive';
 import { leerHoja } from '@shared/utils/hoja.util';
+import { sinTildes } from '@shared/utils/texto.util';
 import { Dato } from '../../models/dato.model';
 import { ItemRegla } from '../../models/regla.model';
 import { EditorReglaStore } from '../../services/editor-regla.store';
@@ -13,6 +29,9 @@ import { CeldaRegla, Hacia } from '../celda-regla/celda-regla';
 
 const RESPONDE = 'responde';
 const MENSAJE = 'mensaje';
+// Una tabla puede traer miles de filas: se muestran de a pocas y se busca entre todas.
+const TANDA = 100;
+const MUCHAS = 30;
 
 interface Celda {
   columna: string;
@@ -22,6 +41,8 @@ interface Celda {
 
 interface Fila {
   item: ItemRegla;
+  // Qué lugar ocupa entre todas, aunque se esté buscando.
+  k: number;
   // Lo que no cabe en columnas se lee entero y se cambia como ítem.
   entera: string;
   celdas: Celda[];
@@ -31,7 +52,7 @@ interface Fila {
 // Los ítems vistos como una hoja: cada fila es un ítem y cada columna, un dato.
 @Component({
   selector: 'app-tabla-regla',
-  imports: [CeldaRegla, Icono, Menu],
+  imports: [CeldaRegla, DecimalPipe, Icono, Menu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   templateUrl: './tabla-regla.html',
@@ -40,6 +61,7 @@ export class TablaRegla {
   protected readonly editor = inject(EditorReglaStore);
   private readonly interfazService = inject(InterfazService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly pegada = output<string[][]>();
@@ -61,7 +83,7 @@ export class TablaRegla {
     const muestra = this.editor.editable();
     // La unidad ya está en el título.
     const sinUnidad = { ...c, salida: { ...c.salida, unidad: '' } };
-    return c.items.map((item) => {
+    return c.items.map((item, k) => {
       const cabe = cabeEnFila(item, buscar);
       const falta = muestra ? (r.items[item.id] ?? '') : '';
       const pide = conDato(item);
@@ -73,6 +95,7 @@ export class TablaRegla {
       const sinToma = falta.startsWith('Falta lo') || falta.startsWith('Esa');
       return {
         item,
+        k,
         entera: cabe ? '' : textoItem(item, buscar),
         celdas: [
           ...(cabe ? celdas : []),
@@ -84,6 +107,47 @@ export class TablaRegla {
       };
     });
   });
+
+  protected readonly texto = linkedSignal({ source: this.editor.codigo, computation: () => '' });
+  protected readonly conBuscador = computed(() => this.c().items.length > MUCHAS);
+  // Tiene que traer todas las palabras, en cualquier columna.
+  protected readonly halladas = computed(() => {
+    const palabras = this.conBuscador() ? sinTildes(this.texto()).split(/\s+/).filter(Boolean) : [];
+    if (!palabras.length) return this.filas();
+    return this.filas().filter((f) => {
+      const t = sinTildes([f.entera, ...f.celdas.map((x) => x.texto)].join(' '));
+      return palabras.every((p) => t.includes(p));
+    });
+  });
+  protected readonly hasta = linkedSignal({ source: () => [this.editor.codigo(), this.texto()], computation: () => TANDA });
+  protected readonly visibles = computed(() => this.halladas().slice(0, this.hasta()));
+
+  constructor() {
+    // La fila que respondió al caso queda a la vista, sin mover la página.
+    effect(() => {
+      const id = this.editor.itemProbado();
+      const k = id && untracked(this.conBuscador) ? untracked(this.filas).findIndex((f) => f.item.id === id) : -1;
+      if (k < 0) return;
+      this.mostrar(k);
+      afterNextRender(
+        () => {
+          const fila = this.el.querySelector<HTMLElement>('tr.marcado');
+          const caja = fila?.closest<HTMLElement>('.overflow-auto');
+          if (fila && caja) caja.scrollTop = fila.offsetTop - caja.clientHeight / 2;
+        },
+        { injector: this.injector },
+      );
+    });
+  }
+
+  protected verMas(): void {
+    this.hasta.update((n) => n + TANDA);
+  }
+
+  private mostrar(k: number): void {
+    if (untracked(this.texto)) this.texto.set('');
+    if (k >= untracked(this.hasta)) this.hasta.set(k + TANDA);
+  }
 
   protected dato = (id: string): Dato | null => this.columnas().find((d) => d.id === id) ?? null;
 
@@ -107,7 +171,7 @@ export class TablaRegla {
   }
 
   private mover(item: string, columna: string, dy: number, dx: number): void {
-    const l = this.c().items;
+    const l = this.visibles().map((f) => f.item);
     const orden = this.orden();
     let k = l.findIndex((i) => i.id === item) + dy;
     let j = orden.indexOf(columna) + dx;
@@ -158,7 +222,10 @@ export class TablaRegla {
 
   protected hacer(accion: string, k: number): void {
     const { id } = this.c().items[k];
-    if (accion === 'antes') this.editor.agregarItem(k);
+    if (accion === 'antes') {
+      this.editor.agregarItem(k);
+      this.mostrar(k);
+    }
     if (accion === 'duplicar') this.editor.duplicarItem(id);
     if (accion === 'subir') this.editor.moverItem(k, k - 1);
     if (accion === 'bajar') this.editor.moverItem(k, k + 1);
@@ -173,6 +240,7 @@ export class TablaRegla {
 
   protected agregar(): void {
     this.editor.agregarItem();
+    this.mostrar(this.c().items.length - 1);
     const ultimo = this.c().items.at(-1)!;
     this.cdr.detectChanges();
     this.el.querySelector<HTMLElement>(`[data-celda="${ultimo.id}|${this.orden()[0]}"]`)?.focus();

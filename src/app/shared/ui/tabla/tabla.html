@@ -35,7 +35,7 @@
         }
       </div>
       <span class="ml-auto text-[12.5px] text-tenue num"
-        >{{ filtradas().length }} {{ filtradas().length === 1 ? 'resultado' : 'resultados' }}</span
+        >{{ filtradas().length | number }} {{ filtradas().length === 1 ? 'resultado' : 'resultados' }}</span
       >
       @if (nombreExport()) {
         <button
@@ -64,6 +64,7 @@
               [class.sticky]="primera"
               [class.left-0]="primera"
               [class.z-10]="primera"
+              [class.text-right]="c.numero"
               [class.bg-slate-50]="primera">
               <button
                 type="button"
@@ -131,6 +132,8 @@
                   [class.left-0]="primera"
                   [class.bg-white]="primera"
                   [class.group-hover:bg-marca-50]="primera"
+                  [class.text-right]="c.numero"
+                  [class.num]="c.numero"
                   [class.max-w-[46vw]]="primera">
                   <ng-container *ngTemplateOutlet="celda; context: { $implicit: c, f: f, primera: primera }" />
                 </td>
@@ -174,8 +177,8 @@
   @if (listo() && filtradas().length) {
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-linea bg-white px-4 py-2.5 text-[13px]">
       <p class="text-tenue num" aria-live="polite">
-        <span class="font-medium text-tinta">{{ desde() }}–{{ hasta() }}</span> de
-        <span class="font-medium text-tinta">{{ filtradas().length }}</span>
+        <span class="font-medium text-tinta">{{ desde() | number }}–{{ hasta() | number }}</span> de
+        <span class="font-medium text-tinta">{{ filtradas().length | number }}</span>
       </p>
       <div class="flex items-center gap-6 max-sm:w-full max-sm:justify-between">
         @if (filtradas().length > 10) {
@@ -222,7 +225,7 @@
               (click)="ir(paginaReal() - 1)">
               <app-icono n="chevron-izq" [tam]="15" /> Anterior
             </button>
-            <span class="text-tenue num">{{ paginaReal() + 1 }} / {{ paginas() }}</span>
+            <span class="text-tenue num">{{ paginaReal() + 1 | number }} / {{ paginas() | number }}</span>
             <button
               type="button"
               class="pag-btn"

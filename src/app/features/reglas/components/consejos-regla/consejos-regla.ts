@@ -22,6 +22,7 @@ interface Consejo {
 }
 
 // De aquí en adelante se dice cuántos son y no cuáles.
+const LARGA = 100;
 const MUCHOS = 8;
 const POCOS = 3;
 
@@ -147,6 +148,8 @@ export class ConsejosRegla {
     );
     const sin = c.items.flatMap((_, k) => (tocados.has(k + 1) ? [] : [String(k + 1)]));
     if (sin.length === c.items.length) return [{ t: 'Ningún caso cumple un ítem todavía.' }];
+    // Una tabla así de larga no se prueba ítem por ítem, sino con un Excel.
+    if (c.items.length > LARGA) return [];
     if (sin.length > MUCHOS) return [{ t: `Ningún caso prueba ${sin.length} de los ${c.items.length} ítems.` }];
     return sin.length ? [{ t: `Ningún caso prueba ${sin.length > 1 ? 'los ítems' : 'el ítem'} ${LISTA.format(sin)}.` }] : [];
   }

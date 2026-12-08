@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Tono } from '@shared/models/tono.model';
+import { EstadoVisible } from '@features/reglas/utils/version.util';
 import { Icono } from '@shared/ui/icono/icono';
 import { Lado, LADOS } from '../../utils/ruta.util';
 
@@ -8,7 +8,7 @@ export interface Nodo {
   codigo: string;
   nombre: string;
   proceso: string;
-  estado: { t: string; tono: Tono };
+  estado: EstadoVisible;
   // Las que tiene previstas, juntas las que le pasan a lo mismo.
   situaciones: { icono: string; cuantas: number; nombres: string }[];
 }
@@ -46,7 +46,9 @@ const MODOS: Record<ModoNodo, string> = {
             ><app-icono [n]="s.icono" [tam]="14" />{{ s.cuantas > 1 ? s.cuantas : '' }}</span
           >
         }
-        <span class="ml-auto truncate !py-0 !text-[11px]" [class]="'i-' + n.estado.tono">{{ n.estado.t }}</span>
+        <span class="ml-auto truncate !py-0 !text-[11px]" [class]="'i-' + n.estado.tono" [title]="n.estado.t">{{
+          n.estado.corto ?? n.estado.t
+        }}</span>
       </span>
       <b class="mt-0.5 line-clamp-2 text-[13.5px] leading-[1.25] font-semibold">{{ n.nombre }}</b>
       @if (n.proceso) {

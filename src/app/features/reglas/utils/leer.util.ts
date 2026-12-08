@@ -59,7 +59,9 @@ export function leerValor(def: DefinicionDato, texto: string): string {
   if (def.tipo === 'fecha') return fechaDe(texto);
   const t = limpio(texto);
   if (def.tipo === 'sino') return SI.includes(t) ? 'Sí' : NO.includes(t) ? 'No' : '';
-  if (def.tipo === 'lista') return def.opciones?.find((o) => limpio(o) === t) ?? '';
+  // En las hojas que salen de un sistema, INICIAL_SECD es Inicial SECD.
+  if (def.tipo === 'lista')
+    return def.opciones?.find((o) => limpio(o) === t) ?? def.opciones?.find((o) => limpio(o) === limpio(t.replaceAll('_', ' '))) ?? '';
   return texto.trim();
 }
 

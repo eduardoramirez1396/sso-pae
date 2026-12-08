@@ -60,7 +60,7 @@
         </button>
       }
     </span>
-    <span class="num text-[13px] text-tenue">{{ c().items.length }} {{ c().items.length === 1 ? 'ítem' : 'ítems' }}</span>
+    <span class="num text-[13px] text-tenue">{{ c().items.length | number }} {{ c().items.length === 1 ? 'ítem' : 'ítems' }}</span>
     <span class="ml-auto flex flex-wrap items-center gap-2">
       @if (editor.enTabla() && !pegando()) {
         @if (editor.editable()) {

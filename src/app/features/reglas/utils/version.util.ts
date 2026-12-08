@@ -5,6 +5,8 @@ import { fechaCorta } from './valor.util';
 
 export const enUso = (r: Regla) => r.versiones.filter((v) => !v.descartada);
 
+export const publicadas = (r?: Regla) => (r ? enUso(r).filter((v) => v.estado === 'publicada') : []);
+
 // La creó o la cambió, aunque después la haya tocado otra persona.
 export const preparo = (v: VersionRegla, sub: string): boolean => [v.creada.sub, v.editada?.sub, ...(v.editores ?? [])].includes(sub);
 
@@ -19,6 +21,14 @@ export function regia(r: Regla, dia: string): VersionRegla | undefined {
 }
 
 export const vigente = regia;
+
+// Por qué ese día no respondió ninguna.
+export function sinRegir(r: Regla, dia: string): string {
+  const primera = publicadas(r)
+    .map((v) => v.contenido.desde)
+    .sort()[0];
+  return primera > dia ? `Rige desde el ${fechaCorta(primera)}` : `Ninguna versión regía el ${fechaCorta(dia)}`;
+}
 
 // Las que rigieron en un día, en orden. Casi siempre es una; son más si ese mismo día se publicó otra.
 export function delDia(r: Regla, dia: string): { v: VersionRegla; desde?: number; hasta?: number }[] {
@@ -41,6 +51,8 @@ export function principal(r: Regla, hoy: string): VersionRegla {
 
 export interface EstadoVisible {
   t: string;
+  // Para donde no entra entero.
+  corto?: string;
   tono: Tono;
 }
 
@@ -49,7 +61,10 @@ export function estadoVersion(r: Regla, v: VersionRegla, hoy: string): EstadoVis
   if (v.estado === 'borrador') return v.pedida ? { t: 'Por aprobar', tono: 'aviso' } : { t: 'Borrador', tono: 'neutra' };
   if (v.estado === 'aprobada') return { t: 'Aprobada', tono: 'info' };
   if (vigente(r, hoy) === v) return { t: 'Publicada', tono: 'ok' };
-  if (v.contenido.desde > hoy) return { t: `Publicada, rige desde el ${fechaCorta(v.contenido.desde)}`, tono: 'info' };
+  if (v.contenido.desde > hoy) {
+    const desde = fechaCorta(v.contenido.desde);
+    return { t: `Publicada, rige desde el ${desde}`, corto: `Desde ${desde}`, tono: 'info' };
+  }
   const despues = enUso(r).some((x) => x.n > v.n && x.estado === 'publicada' && x.contenido.desde <= hoy);
   return despues ? { t: 'Anterior', tono: 'neutra' } : { t: 'Vencida', tono: 'peligro' };
 }

@@ -7,6 +7,7 @@ import { Cambio } from '@core/auditoria/evento.model';
 import { uuid } from '@core/cripto/aleatorio.util';
 import { RelojService } from '@core/tiempo/reloj.service';
 import { SesionService } from '@features/ingreso/services/sesion.service';
+import { limpio } from '@features/reglas/utils/valor.util';
 import { exigirMotivo, MINIMO_MOTIVO, motivoLimpio } from '@shared/utils/motivo.util';
 import { estadoNorma } from '../data/estados-norma.data';
 import { NORMAS } from '../data/normas.data';
@@ -117,6 +118,12 @@ export class NormasService {
     return nueva;
   }
 
+  // Las que todavía no están en el catálogo.
+  sumar(l: Norma[]): void {
+    const nuevas = l.filter((n) => !this.lista().some((x) => limpio(corta(x)) === limpio(corta(n))));
+    if (nuevas.length) this.almacen.fijar([...this.lista(), ...nuevas]);
+  }
+
   quitar(id: string): void {
     this.sesionService.exigir('REG/REG/MOD');
     const n = this.norma(id);
@@ -145,6 +152,10 @@ export class NormasService {
     const [a, b] = [vigente(antes), vigente(ahora)];
     if (!b || a?.id === b.id) return [];
     return [{ campo: 'Archivo', antes: a ? nombreVersion(a) : '', ahora: nombreVersion(b), archivos: { antes: a, ahora: b } }];
+  }
+
+  cargar(l: Norma[]): void {
+    this.almacen.fijar(l);
   }
 
   private revisada(d: DatosNorma, propia = ''): DatosNorma {
