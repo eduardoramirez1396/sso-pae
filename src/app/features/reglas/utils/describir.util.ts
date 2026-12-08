@@ -25,9 +25,16 @@ export function textoFormula(f: Formula, buscar: BuscarDato): string {
   let t = '';
   // 2: producto o dato solo · 1: suma o resta · 0: con tope o mínimo
   let nivel = 2;
+  let fecha = false;
   f.pasos.forEach((p, k) => {
-    const o = operando(p);
-    if (!k) return void (t = o);
+    let o = operando(p);
+    if (!k) {
+      fecha = buscar(p.dato)?.tipo === 'fecha';
+      return void (t = o);
+    }
+    // A una fecha se le suman o restan días.
+    if (fecha && p.numero) o += p.numero === '1' ? ' día' : ' días';
+    if (p.op === 'dias' || p.op === 'anios') fecha = false;
     const fuerte = p.op === 'por' || p.op === 'entre' || p.op === 'porciento';
     if (p.op === 'dias') t = `días desde ${o} hasta ${t}`;
     else if (p.op === 'anios') t = `años desde ${o} hasta ${t}`;

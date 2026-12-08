@@ -74,8 +74,9 @@ export class TomaRegla {
   protected readonly modo = linkedSignal<'valor' | 'formula'>(() => (this.conFormula() ? 'formula' : 'valor'));
   protected readonly formulas = computed<OpcionSelector[]>(() => {
     const { formulas, salida } = this.editor.contenido();
+    // La elegida va siempre: mientras se arma, todavía no se sabe qué da.
     return formulas
-      .filter((f) => this.editor.buscar()(f.id)?.tipo === salida.tipo)
+      .filter((f) => f.id === this.toma().formula || this.editor.buscar()(f.id)?.tipo === salida.tipo)
       .map((f) => ({ valor: f.id, etiqueta: f.nombre || 'Sin nombre' }));
   });
 
