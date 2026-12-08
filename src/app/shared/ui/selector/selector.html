@@ -106,9 +106,9 @@
             <span class="block truncate">
               @for (p of partes(o.op.etiqueta); track $index) {
                 @if (p.m) {
-                  <mark class="rounded bg-amber-100 px-px text-inherit">{{ p.t }}</mark>
+                  <mark class="rounded bg-amber-100 text-inherit">{{ p.t }}</mark>
                 } @else {
-                  {{ p.t }}
+                  <span>{{ p.t }}</span>
                 }
               }
             </span>

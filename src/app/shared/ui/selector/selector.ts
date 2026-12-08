@@ -81,7 +81,9 @@ export class Selector {
   private readonly normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   protected readonly filtradas = computed(() => {
     const t = this.normal(this.texto().trim());
-    return this.todas().filter((o) => !t || this.normal(o.etiqueta).includes(t) || this.normal(o.detalle ?? '').includes(t));
+    // Al escribir un número para usarlo, no se busca en los códigos: 2 no es TRA-02.
+    const enDetalle = !(this.textoCrear() && /^-?[\d.,]+$/.test(t));
+    return this.todas().filter((o) => !t || this.normal(o.etiqueta).includes(t) || (enDetalle && this.normal(o.detalle ?? '').includes(t)));
   });
   protected readonly grupos = computed(() => {
     const mapa = new Map<string, { op: OpcionSelector; i: number }[]>();
