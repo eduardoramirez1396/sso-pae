@@ -55,6 +55,7 @@ export const DATOS: Dato[] = [
   numero('precio-racion', 'Precio por ración', 'soles'),
   numero('plazo-entrega', 'Plazo de entrega', 'días'),
   fecha('programada', 'Fecha programada'),
+  fecha('firma', 'Fecha de firma del contrato'),
   sino('justificado', 'Retraso justificado'),
   numero('deducciones', 'Deducciones', 'soles'),
   // Supervisión

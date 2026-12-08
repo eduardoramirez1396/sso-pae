@@ -50,6 +50,8 @@ export function pagos(ahora: number): Ejemplo[] {
     ['minimo', 0],
   );
 
+  const plazo = (n: number) => formula('f-limite', 'Entrega más el plazo', '', 0, ['mas', 'entrega'], ['masHabiles', n]);
+
   const valor = { estudiantes: '180', 'dias-atencion': '20', 'precio-racion': '3.5' };
   const aTiempo = { ...valor, 'plazo-entrega': '30', programada: dia(-10), entrega: dia(-10), justificado: 'No' };
   const tarde = { ...aTiempo, entrega: dia(-6) };
@@ -146,18 +148,17 @@ export function pagos(ahora: number): Ejemplo[] {
         nombre: 'Fecha límite del expediente de pago',
         descripcion: 'Hasta cuándo el proveedor presenta su expediente.',
         salida: { nombre: 'Fecha límite', tipo: 'fecha' },
+        manda: 'firma',
       },
       [
-        {
-          hace: 200,
-          formula: 'f-limite',
-          formulas: [formula('f-limite', 'Cinco días hábiles', '', 0, ['mas', 'entrega'], ['masHabiles', 5])],
-        },
+        { hace: 440, formula: 'f-limite', formulas: [plazo(10)] },
+        { hace: 200, cambio: 'Se acorta el plazo para los contratos nuevos.', formula: 'f-limite', formulas: [plazo(5)] },
       ],
       [
-        caso('Entrega antes de Fiestas Patrias', { entrega: '2026-07-22', 'en:lugar': 'UT Cusco' }),
-        caso('Noviembre en Amazonas', { entrega: '2026-11-11', 'en:lugar': 'UT Amazonas' }),
-        caso('Noviembre en Piura', { entrega: '2026-11-11', 'en:lugar': 'UT Piura' }),
+        caso('Antes de Fiestas Patrias', { firma: dia(-150), entrega: '2026-07-22', 'en:lugar': 'UT Cusco' }),
+        caso('Mismo día, contrato anterior', { firma: dia(-300), entrega: '2026-07-22', 'en:lugar': 'UT Cusco' }),
+        caso('Noviembre en Amazonas', { firma: dia(-150), entrega: '2026-11-11', 'en:lugar': 'UT Amazonas' }),
+        caso('Noviembre en Piura', { firma: dia(-150), entrega: '2026-11-11', 'en:lugar': 'UT Piura' }),
       ],
     ),
   ];

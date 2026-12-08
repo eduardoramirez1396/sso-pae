@@ -14,6 +14,7 @@ import { FichaRegla } from '../../components/ficha-regla/ficha-regla';
 import { ProbarRegla } from '../../components/probar-regla/probar-regla';
 import { VersionesRegla } from '../../components/versiones-regla/versiones-regla';
 import { EditorReglaStore } from '../../services/editor-regla.store';
+import { PruebaReglaStore } from '../../services/prueba-regla.store';
 import { ReglasService } from '../../services/reglas.service';
 import { reglasUsadas } from '../../utils/contexto.util';
 import { textoFaltan } from '../../utils/revisar.util';
@@ -30,7 +31,7 @@ const PESTANAS = [
   imports: [AccionesRegla, Comparacion, ConsejosRegla, EditorRegla, Encabezado, FichaRegla, Icono, ProbarRegla, RouterLink, VersionesRegla],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './regla-detalle.html',
-  providers: [EditorReglaStore],
+  providers: [EditorReglaStore, PruebaReglaStore],
 })
 export class ReglaDetalle {
   protected readonly editor = inject(EditorReglaStore);

@@ -10,7 +10,8 @@ export type BuscarDato = (id: string) => Dato | undefined;
 // De dónde salen los datos, las otras reglas y los días de trabajo.
 export interface Fuente {
   dato: BuscarDato;
-  regla: (codigo: string) => ContenidoRegla | undefined;
+  // La que rige hoy; con un día, la que regía entonces.
+  regla: (codigo: string, dia?: string) => ContenidoRegla | undefined;
   calendario: (unidad: string) => Calendario;
 }
 
@@ -68,8 +69,9 @@ const idsItems = (c: ContenidoRegla) =>
   c.tipo === 'tabla' ? c.items.flatMap((i) => i.condiciones.flatMap((x) => [x.dato, ...(x.otro ? x.valores : [])])) : [];
 
 // Todo lo que nombra la regla: datos, fórmulas y otras reglas.
-export const usados = (c: ContenidoRegla): string[] =>
-  c.tipo === 'parametro' ? [] : [...new Set([...idsItems(c), ...idsFormulas(c)].filter(Boolean))];
+export const usados = (c: ContenidoRegla): string[] => [
+  ...new Set([c.manda ?? '', ...(c.tipo === 'parametro' ? [] : [...idsItems(c), ...idsFormulas(c)])].filter(Boolean)),
+];
 
 export const reglasUsadas = (c: ContenidoRegla): string[] => usados(c).map(codigoRegla).filter(Boolean);
 

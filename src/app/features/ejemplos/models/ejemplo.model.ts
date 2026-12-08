@@ -7,7 +7,7 @@ export interface Ejemplo {
 }
 
 export type FichaEjemplo = Pick<ContenidoRegla, 'nombre' | 'descripcion' | 'categoria' | 'sistemas' | 'salida' | 'sustento' | 'dueno'> &
-  Partial<Pick<ContenidoRegla, 'tipo' | 'hasta'>>;
+  Partial<Pick<ContenidoRegla, 'tipo' | 'hasta' | 'manda'>>;
 
 // Lo que cambia entre una versión y otra.
 export interface VersionEjemplo extends Partial<Pick<ContenidoRegla, 'tipo' | 'valor' | 'formula' | 'formulas' | 'items'>> {

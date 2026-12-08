@@ -120,7 +120,7 @@ export class ConsejosRegla {
     const pasan = ['', ...this.previstas()];
     const tocados = new Set(
       casos.flatMap((k) =>
-        pasan.map((s) => evaluar(c, { ...k.datos, [SITUACION]: s }, this.reglasService.fuente, [this.editor.codigo()]).item),
+        pasan.map((s) => evaluar(c, { ...k.datos, [SITUACION]: s }, this.reglasService.fuente, { vistas: [this.editor.codigo()] }).item),
       ),
     );
     const sin = c.items.flatMap((_, k) => (tocados.has(k + 1) ? [] : [String(k + 1)]));

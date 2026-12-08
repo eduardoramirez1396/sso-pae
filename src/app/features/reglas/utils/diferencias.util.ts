@@ -9,6 +9,8 @@ import { fechaCorta } from './valor.util';
 
 export type Diferencia = Cambio;
 
+export const EL_DIA = 'El día en que se consulta';
+
 const textoSalida = (d: DefinicionDato) => [d.nombre, d.unidad, d.opciones?.join(', ')].filter(Boolean).join(' · ');
 
 const toma = (c: ContenidoRegla, i: ItemRegla) =>
@@ -70,6 +72,8 @@ export function diferencias(a: ContenidoRegla, b: ContenidoRegla, fuente: Fuente
   comparar(b.tipo === 'tabla' ? 'Si no cumple ninguno' : 'Valor', textoToma(a, a), textoToma(b, b));
   comparar('Rige desde', fechaO(a.desde, 'al publicar'), fechaO(b.desde, 'al publicar'));
   comparar('Hasta', fechaO(a.hasta, 'sin fin'), fechaO(b.hasta, 'sin fin'));
+  const manda = (c: ContenidoRegla) => (c.manda && fuente.dato(c.manda)?.nombre) || EL_DIA;
+  comparar('Qué fecha manda', manda(a), manda(b));
   comparar('Ámbito', a.ambito, b.ambito);
   comparar('Dueño', a.dueno, b.dueno);
   comparar('Sustento', a.sustento, b.sustento);

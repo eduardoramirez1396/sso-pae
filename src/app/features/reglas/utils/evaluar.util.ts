@@ -1,10 +1,11 @@
+import { Calendario } from '@features/feriados/models/calendario.model';
 import { Intermedio, ResultadoCaso } from '../models/caso.model';
 import { Dato } from '../models/dato.model';
 import { Condicion, ContenidoRegla, Toma } from '../models/regla.model';
 import { calcular, Calculo } from './calcular.util';
 import { buscarAntes, buscarEn, codigoRegla, EN_LUGAR, Fuente, NORMAL, SITUACION, UNE } from './contexto.util';
 import { textoCondicion } from './describir.util';
-import { aNumero, limpio, textoValor } from './valor.util';
+import { aNumero, fechaCorta, limpio, textoValor } from './valor.util';
 
 function comparar(op: Condicion['op'], v: number | string, limites: (number | string)[]): boolean {
   const [a, b] = limites;
@@ -46,13 +47,32 @@ export function cumple(op: Condicion['op'], dato: Dato, valor: string, contra: s
   return comparar(op, v, valores);
 }
 
+interface Contexto {
+  // Las que ya se están mirando, para no llamarse en círculo.
+  vistas?: string[];
+  // La fecha que manda en el caso. La siguen las reglas en las que se apoya, salvo que tengan la suya.
+  dia?: string;
+  calendario?: Calendario;
+}
+
+export const sinValor = (falta: string): ResultadoCaso => ({
+  califica: false,
+  valor: '',
+  item: null,
+  mensaje: '',
+  falta,
+  items: [],
+  intermedios: [],
+  saltados: [],
+  incompletos: [],
+});
+
 // Los ítems se revisan en orden y manda el primero que se cumple.
 export function evaluar(
   c: ContenidoRegla,
   datos: Record<string, string>,
   fuente: Fuente,
-  vistas: string[] = [],
-  calendario = fuente.calendario(datos[EN_LUGAR] ?? ''),
+  { vistas = [], dia, calendario = fuente.calendario(datos[EN_LUGAR] ?? '') }: Contexto = {},
 ): ResultadoCaso {
   const buscar = buscarEn(c.formulas, fuente);
   const hechos = new Map<string, Calculo>();
@@ -72,7 +92,11 @@ export function evaluar(
     const codigo = codigoRegla(id);
     const otra = codigo && !vistas.includes(codigo) ? fuente.regla(codigo) : undefined;
     if (otra) {
-      const r = evaluar(otra, datos, fuente, [...vistas, codigo], calendario);
+      const suDia = otra.manda ? datos[otra.manda] : dia;
+      if (otra.manda && !suDia) return anotar(id, { valor: '', falta: `Falta ${fuente.dato(otra.manda)?.nombre}` }, codigo);
+      const deEse = suDia ? fuente.regla(codigo, suDia) : otra;
+      if (!deEse) return anotar(id, { valor: '', falta: `${otra.nombre} no regía el ${fechaCorta(suDia!)}` }, codigo);
+      const r = evaluar(deEse, datos, fuente, { vistas: [...vistas, codigo], dia: suDia, calendario });
       return anotar(id, { valor: r.valor, falta: r.falta || `${otra.nombre} no da un valor` }, codigo);
     }
     return { valor: datos[id] || (id === SITUACION ? NORMAL : ''), falta: '' };

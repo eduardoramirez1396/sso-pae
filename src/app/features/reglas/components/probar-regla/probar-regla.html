@@ -2,7 +2,7 @@
   <section>
     <div class="flex items-center gap-2 px-4 py-3">
       <h2 class="seccion-titulo flex-1">Probar</h2>
-      @if (conCasos() && datos().length) {
+      @if (conCasos() && prueba.datos().length) {
         <button type="button" class="btn btn-sm" (click)="agregar()"><app-icono n="mas" [tam]="15" /> Agregar caso</button>
       }
     </div>
@@ -15,7 +15,7 @@
           Escribe el valor para probarla.
         }
       </p>
-    } @else if (!datos().length) {
+    } @else if (!prueba.datos().length) {
       <p class="border-t border-linea px-4 py-3.5 text-tenue">Elige los datos de la regla para probarla.</p>
     } @else {
       @if (situaciones().length) {
@@ -51,6 +51,9 @@
               (click)="abrir(x.caso.id)">
               <span class="min-w-0 flex-1"
                 ><b class="block truncate font-medium">{{ x.caso.nombre }}</b>
+                @if (x.nota) {
+                  <small class="block truncate text-[12px] text-tinta-2">{{ x.nota }}</small>
+                }
                 @if (x.suyas) {
                   <small class="block truncate text-[12px] text-sky-800">{{ x.suyas }}</small>
                 }
@@ -87,7 +90,7 @@
                       </button>
                     </div>
                   </div>
-                  @for (d of campos(); track d.id) {
+                  @for (d of prueba.campos(); track d.id) {
                     <div class="min-w-0">
                       <span class="etiqueta truncate">{{ d.nombre }}</span>
                       <app-campo-valor
@@ -99,7 +102,10 @@
                   }
                 </div>
                 <div class="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 text-[13px] text-tinta-2" aria-live="polite">
-                  <b class="num text-tinta">{{ titulo(x.r, x.texto) }}</b>
+                  <b class="num text-tinta">{{ titulo(x, x.texto) }}</b>
+                  @if (x.n !== editor.version()!.n) {
+                    <a class="enlace" [routerLink]="[]" [queryParams]="{ v: x.n }">Ver la versión {{ x.n }}</a>
+                  }
                   @if (x.r.mensaje) {
                     <p>{{ x.r.mensaje }}</p>
                   }

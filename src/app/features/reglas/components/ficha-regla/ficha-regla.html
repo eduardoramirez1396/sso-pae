@@ -95,6 +95,21 @@
           (valorChange)="editor.cambiar({ hasta: $event })" />
         <p class="error-campo" aria-live="polite">{{ editor.revision().hasta }}</p>
       </div>
+      <div class="sm:col-span-2">
+        <label class="etiqueta" for="f-manda">Qué fecha manda</label>
+        <app-selector
+          idCampo="f-manda"
+          [opciones]="fechas()"
+          crear="fecha"
+          [creaFuera]="true"
+          [placeholder]="EL_DIA"
+          [valor]="c().manda ?? ''"
+          (valorChange)="editor.cambiar({ manda: $event || undefined })"
+          (creado)="crearFecha($event)" />
+        @if (c().manda) {
+          <p class="ayuda">Cada caso usa la versión que regía ese día.</p>
+        }
+      </div>
       <div>
         <label class="etiqueta requerido" for="f-ambito">Ámbito</label>
         <app-selector

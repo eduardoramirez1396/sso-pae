@@ -43,6 +43,8 @@ export interface ContenidoRegla extends Toma {
   items: ItemRegla[];
   desde: string;
   hasta: string;
+  // El dato con la fecha que decide qué versión le toca a cada caso. Sin él, manda el día en que se consulta.
+  manda?: string;
   ambito: string;
   sustento: string;
   dueno: string;
