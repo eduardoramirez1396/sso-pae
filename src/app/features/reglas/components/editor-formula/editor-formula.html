@@ -41,6 +41,21 @@
         }
       </span>
     </div>
+    <div class="flex flex-wrap items-center gap-2 text-[13px] text-tenue sm:col-span-3">
+      <span class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Los decimales que sobran">
+        @for (s of SOBRAN; track s.t) {
+          <button
+            type="button"
+            class="h-8 rounded-md px-3 text-[13px]"
+            [class]="!!formula().corta === s.corta ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
+            [attr.aria-pressed]="!!formula().corta === s.corta"
+            (click)="editor.cambiarFormula(formula().id, { corta: s.corta || undefined })">
+            {{ s.t }}
+          </button>
+        }
+      </span>
+      <span class="num">{{ muestra() }}</span>
+    </div>
   }
 </div>
 

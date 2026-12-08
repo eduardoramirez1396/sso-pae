@@ -9,6 +9,7 @@ import { Formula, Operacion, PasoFormula } from '../../models/formula.model';
 import { EditorReglaStore } from '../../services/editor-regla.store';
 import { OpcionesReglaService } from '../../services/opciones-regla.service';
 import { ReglasService } from '../../services/reglas.service';
+import { ajustar } from '../../utils/calcular.util';
 import { buscarAntes, tiposPorPaso } from '../../utils/contexto.util';
 import { textoFormula } from '../../utils/describir.util';
 import { pasoNuevo } from '../../utils/item.util';
@@ -36,6 +37,12 @@ export class EditorFormula {
 
   protected readonly creando = signal<{ paso: string; nombre: string } | null>(null);
   protected readonly DECIMALES = [0, 1, 2, 3];
+  protected readonly SOBRAN = [
+    { corta: false, t: 'Redondear' },
+    { corta: true, t: 'Cortar' },
+  ];
+  // El mismo número en las dos formas, para ver la diferencia.
+  protected readonly muestra = computed(() => `7.4896 queda en ${ajustar(7.4896, this.formula().decimales, this.formula().corta)}`);
   private readonly orden = computed(() => this.editor.contenido().formulas.findIndex((f) => f.id === this.formula().id));
   private readonly buscar = computed(() => buscarAntes(this.editor.contenido().formulas, this.orden(), this.reglasService.fuente));
   private readonly tipos = computed(() => tiposPorPaso(this.formula(), this.buscar()));

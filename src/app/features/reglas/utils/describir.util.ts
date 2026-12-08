@@ -50,7 +50,8 @@ export function textoFormula(f: Formula, buscar: BuscarDato): string {
     }
     nivel = p.op === 'tope' || p.op === 'minimo' || cuenta ? 0 : fuerte ? 2 : 1;
   });
-  return t || '…';
+  if (!t) return '…';
+  return f.corta ? `${t}, sin redondear` : t;
 }
 
 export function textoToma(c: ContenidoRegla, x: Toma): string {

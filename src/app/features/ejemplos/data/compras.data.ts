@@ -237,5 +237,43 @@ export function compras(ahora: number): Ejemplo[] {
         caso('La segunda', { 'menor-monto': '580000', 'monto-propuesta': '650000' }),
       ],
     ),
+    ejemplo(
+      ahora,
+      'COM-06',
+      {
+        tipo: 'formula',
+        nombre: 'Precio por ración de la propuesta',
+        descripcion: 'El monto repartido entre las raciones, sin redondear.',
+        categoria: 'Evaluación',
+        sistemas: ['cgc-web'],
+        salida: { nombre: 'Precio por ración', tipo: 'numero', unidad: 'soles' },
+        sustento: 'Bases de la convocatoria (dato ficticio).',
+        dueno: DUENO,
+      },
+      [
+        {
+          hace: 110,
+          formula: 'f-precio',
+          formulas: [
+            {
+              ...formula(
+                'f-precio',
+                'Monto entre raciones',
+                'soles',
+                2,
+                ['mas', 'monto-propuesta'],
+                ['entre', 'estudiantes'],
+                ['entre', 'dias-atencion'],
+              ),
+              corta: true,
+            },
+          ],
+        },
+      ],
+      [
+        caso('Primaria', { 'monto-propuesta': '26960.4', estudiantes: '180', 'dias-atencion': '20' }),
+        caso('Exacto', { 'monto-propuesta': '26928', estudiantes: '180', 'dias-atencion': '20' }),
+      ],
+    ),
   ];
 }

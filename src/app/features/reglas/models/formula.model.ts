@@ -18,5 +18,7 @@ export interface Formula {
   nombre: string;
   unidad: string;
   decimales: number;
+  // Los decimales que sobran se quitan sin redondear: 7.489 queda en 7.48.
+  corta?: boolean;
   pasos: PasoFormula[];
 }

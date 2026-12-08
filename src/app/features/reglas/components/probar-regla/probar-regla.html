@@ -49,7 +49,7 @@
               class="flex w-full items-center gap-2.5 px-4 py-3 text-left hover:bg-slate-50"
               [attr.aria-expanded]="esAbierto"
               (click)="abrir(x.caso.id)">
-              <span class="min-w-0 flex-1"
+              <span class="min-w-[35%] flex-1"
                 ><b class="block truncate font-medium">{{ x.caso.nombre }}</b>
                 @if (x.nota) {
                   <small class="block truncate text-[12px] text-tinta-2">{{ x.nota }}</small>
@@ -59,11 +59,14 @@
                 }
               </span>
               @if (x.antes) {
-                <span class="text-[12px] text-tenue line-through">{{ x.antes }}</span>
+                <span class="min-w-0 truncate text-[12px] text-tenue line-through" [title]="x.antes">{{ x.antes }}</span>
               }
-              <span class="num i-neutra" [class]="x.r.valor ? '!border-slate-300 !bg-white !font-semibold !text-tinta' : ''">{{
-                x.texto
-              }}</span>
+              <span
+                class="num i-neutra !block min-w-0 truncate"
+                [title]="x.texto"
+                [class]="x.r.valor ? '!border-slate-300 !bg-white !font-semibold !text-tinta' : ''"
+                >{{ x.texto }}</span
+              >
               <app-icono n="chevron-abajo" [tam]="15" class="text-tenue transition-transform duration-300" [class.rotate-180]="esAbierto" />
             </button>
             @if (esAbierto) {
