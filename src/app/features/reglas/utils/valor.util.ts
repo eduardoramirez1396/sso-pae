@@ -28,7 +28,7 @@ export function valorValido(def: DefinicionDato, v: string): boolean {
 }
 
 // 1 día, 5 días; 1 sol, 10 soles.
-const enSingular = (u: string) => u.replace(/([lnrs])es$|s$/, '$1');
+export const enSingular = (u: string) => u.replace(/([lnrs])es$|s$/, '$1');
 
 export function textoValor(def: DefinicionDato, v: string): string {
   if (!v) return '';

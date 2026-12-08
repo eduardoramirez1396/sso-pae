@@ -38,7 +38,7 @@
   }
 </section>
 
-@if (editor.editable() && c().tipo !== 'parametro') {
+@if (editor.editable() && c().tipo !== 'parametro' && !(c().tipo === 'tabla' && (editor.enTabla() || pegando()))) {
   <app-bandeja-piezas />
 }
 
@@ -47,38 +47,94 @@
 }
 
 @if (c().tipo === 'tabla') {
-  @for (i of c().items; track i.id; let k = $index) {
-    <app-item-regla
-      [class]="arrastre.marca(i.id)"
-      [item]="i"
-      [n]="k + 1"
-      [marcado]="editor.itemProbado() === i.id"
-      (dragover)="arrastre.sobre($event, i.id)"
-      (drop)="soltar($event)">
-      @if (editor.editable() && c().items.length > 1) {
-        <span
-          agarre
-          class="agarre -ml-1 text-slate-400 max-lg:hidden"
-          draggable="true"
-          title="Arrastra para cambiar el orden"
-          (dragstart)="arrastre.inicio($event, i.id)"
-          (dragend)="arrastre.fin()"
-          ><app-icono n="agarre" [tam]="16"
-        /></span>
+  <div class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 sm:px-4">
+    <span class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Cómo verla">
+      @for (v of VISTAS; track v.t) {
+        <button
+          type="button"
+          class="h-8 rounded-md px-3 text-[13px]"
+          [class]="!pegando() && editor.enTabla() === v.id ? 'bg-white font-semibold text-marca-700 shadow-sm' : 'text-tinta-2'"
+          [attr.aria-pressed]="!pegando() && editor.enTabla() === v.id"
+          (click)="ver(v.id)">
+          {{ v.t }}
+        </button>
       }
-    </app-item-regla>
-  }
-  @if (editor.editable()) {
+    </span>
+    <span class="num text-[13px] text-tenue">{{ c().items.length }} {{ c().items.length === 1 ? 'ítem' : 'ítems' }}</span>
+    <span class="ml-auto flex flex-wrap items-center gap-2">
+      @if (editor.enTabla() && !pegando()) {
+        @if (editor.editable()) {
+          <app-selector
+            class="w-48"
+            [compacto]="true"
+            [opciones]="columnas()"
+            placeholder="Agregar columna"
+            etiqueta="Agregar columna"
+            crear="dato"
+            [creaFuera]="true"
+            (creado)="creando.set($event)"
+            valor=""
+            (valorChange)="editor.agregarColumna($event)" />
+        }
+        <button type="button" class="btn btn-sm" title="Para pegarla en Excel" (click)="copiar()">
+          <app-icono n="copiar" [tam]="15" /> Copiar
+        </button>
+      }
+      @if (editor.editable() && !pegando()) {
+        <button type="button" class="btn btn-sm" (click)="pegar(null)"><app-icono n="rejilla" [tam]="15" /> Pegar de Excel</button>
+      }
+    </span>
+  </div>
+  @if (creando(); as n) {
     <div class="tarjeta-cuerpo">
-      <button
-        type="button"
-        class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-marca-300 font-medium text-marca-700 hover:bg-marca-50"
-        [appSuelta]="piezas.enItem"
-        (soltada)="piezas.soltarEnNuevo($event.pieza)"
-        (click)="editor.agregarItem()">
-        <app-icono n="mas" [tam]="16" /> Agregar ítem
-      </button>
+      <app-nuevo-dato [nombre]="n" (listo)="editor.agregarColumna($event.id); creando.set(null)" (cancelar)="creando.set(null)" />
     </div>
+  }
+}
+
+@if (c().tipo === 'tabla' && pegando()) {
+  <app-pegar-tabla [(filas)]="pegada" (cerrar)="terminar()" />
+} @else if (c().tipo === 'tabla') {
+  @if (editor.enTabla()) {
+    <app-tabla-regla (pegada)="pegar($event)" (verItems)="ver(false)" />
+  } @else {
+    @for (i of items(); track i.id; let k = $index) {
+      <app-item-regla
+        [class]="arrastre.marca(i.id)"
+        [item]="i"
+        [n]="k + 1"
+        [marcado]="editor.itemProbado() === i.id"
+        (dragover)="arrastre.sobre($event, i.id)"
+        (drop)="soltar($event)">
+        @if (editor.editable() && c().items.length > 1) {
+          <span
+            agarre
+            class="agarre -ml-1 text-slate-400 max-lg:hidden"
+            draggable="true"
+            title="Arrastra para cambiar el orden"
+            (dragstart)="arrastre.inicio($event, i.id)"
+            (dragend)="arrastre.fin()"
+            ><app-icono n="agarre" [tam]="16"
+          /></span>
+        }
+      </app-item-regla>
+    }
+    @if (c().items.length > hasta()) {
+      <div class="tarjeta-cuerpo text-center">
+        <button type="button" class="btn btn-sm" (click)="verMas()">Ver más ítems</button>
+      </div>
+    } @else if (editor.editable()) {
+      <div class="tarjeta-cuerpo">
+        <button
+          type="button"
+          class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-marca-300 font-medium text-marca-700 hover:bg-marca-50"
+          [appSuelta]="piezas.enItem"
+          (soltada)="piezas.soltarEnNuevo($event.pieza)"
+          (click)="editor.agregarItem()">
+          <app-icono n="mas" [tam]="16" /> Agregar ítem
+        </button>
+      </div>
+    }
   }
   <section
     class="tarjeta-cuerpo flex flex-wrap items-center gap-3"

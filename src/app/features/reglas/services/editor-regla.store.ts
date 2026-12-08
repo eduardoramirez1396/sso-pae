@@ -6,12 +6,16 @@ import { textoCatalogo } from '@shared/utils/texto.util';
 import { DefinicionDato } from '../models/dato.model';
 import { Formula, PasoFormula } from '../models/formula.model';
 import { ContenidoRegla, ItemRegla, TipoRegla, Toma } from '../models/regla.model';
+import { columnasDe, conDato } from '../utils/celda.util';
 import { BuscarDato, buscarEn } from '../utils/contexto.util';
 import { formulaNueva, itemNuevo } from '../utils/item.util';
 import { puedeCalcularse } from '../utils/revisar.util';
 import { limpio } from '../utils/valor.util';
 import { publicadaAntes, ultima } from '../utils/version.util';
 import { ReglasService } from './reglas.service';
+
+// Desde aquí se lee mejor como tabla.
+const MUCHOS = 12;
 
 interface Edicion {
   contenido: ContenidoRegla;
@@ -82,6 +86,17 @@ export class EditorReglaStore {
   );
   readonly errorNombre = computed(() => this.reglasService.errorNombre(this.contenido().nombre, this.regla()!.proceso, this.codigo()));
 
+  private readonly cual = computed(() => `${this.codigo()}:${this.version()?.n ?? 0}`);
+  readonly enTabla = linkedSignal<string, boolean>({
+    source: this.cual,
+    computation: () => untracked(() => this.contenido().items.length > MUCHOS),
+  });
+  // Las columnas no cambian de sitio mientras se llena la tabla.
+  readonly columnas = linkedSignal<{ cual: string; usadas: string[] }, string[]>({
+    source: () => ({ cual: this.cual(), usadas: columnasDe(this.contenido().items, this.buscar()) }),
+    computation: ({ cual, usadas }, antes) => [...new Set([...(antes?.source.cual === cual ? antes.value : []), ...usadas])],
+  });
+
   constructor() {
     // Si la sesión se corta o se recarga la página, lo que se estaba editando sigue ahí.
     effect(() => {
@@ -107,6 +122,24 @@ export class EditorReglaStore {
 
   deshacer(): void {
     this.edicion.set(structuredClone(this.guardada()));
+    this.columnas.set(columnasDe(this.contenido().items, this.buscar()));
+  }
+
+  agregarColumna(dato: string): void {
+    this.columnas.update((l) => [...new Set([...l, dato])]);
+  }
+
+  quitarColumna(dato: string): void {
+    this.items(this.contenido().items.map((i) => ({ ...i, condiciones: i.condiciones.filter((c) => c.dato !== dato) })));
+    this.columnas.update((l) => l.filter((x) => x !== dato));
+  }
+
+  // La tabla que viene de Excel, en lugar de la que había o a continuación.
+  usarTabla(items: ItemRegla[], general: Toma | undefined, salida: DefinicionDato, reemplaza: boolean): void {
+    const c = this.contenido();
+    if (reemplaza) this.columnas.set([]);
+    this.cambiar({ salida, items: reemplaza ? items : [...c.items.filter((i) => conDato(i).length), ...items], ...general });
+    this.enTabla.set(true);
   }
 
   cambiarTipo(tipo: TipoRegla): void {

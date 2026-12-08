@@ -14,6 +14,8 @@ import { EN_LUGAR } from '../../utils/contexto.util';
 import { textoValor } from '../../utils/valor.util';
 import { CampoValor } from '../campo-valor/campo-valor';
 
+const CERCANOS = 6;
+
 @Component({
   selector: 'app-probar-regla',
   imports: [CampoValor, Icono, Menu, RouterLink],
@@ -57,7 +59,11 @@ export class ProbarRegla {
     const r = this.abierto()?.r;
     if (!r) return [];
     const items = r.item ? r.items.filter((i) => i.n === r.item) : r.items;
-    return items.map((i) => ({ n: i.n, condiciones: r.item ? i.condiciones : i.condiciones.filter((c) => !c.cumple) }));
+    const l = items.map((i) => ({ n: i.n, condiciones: r.item ? i.condiciones : i.condiciones.filter((c) => !c.cumple) }));
+    // En una tabla larga basta con los ítems a los que les faltó menos.
+    if (l.length <= CERCANOS) return l;
+    const menos = [...l].sort((a, b) => a.condiciones.length - b.condiciones.length || a.n - b.n).slice(0, CERCANOS);
+    return menos.sort((a, b) => a.n - b.n);
   });
   protected readonly api = computed(() => {
     const a = this.abierto();

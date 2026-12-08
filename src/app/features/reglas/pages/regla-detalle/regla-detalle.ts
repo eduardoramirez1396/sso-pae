@@ -56,6 +56,8 @@ export class ReglaDetalle {
     const d = this.editor.version()?.devuelta;
     return d && this.editor.version()?.estado === 'borrador' ? `${d.por} la devolvió: ${d.motivo}.` : '';
   });
+  // Una tabla necesita todo el ancho: la prueba va debajo.
+  protected readonly ancha = computed(() => this.editor.contenido().tipo === 'tabla' && this.editor.enTabla());
   protected readonly cambios = computed(() => {
     const a = this.editor.anterior();
     if (!a || this.editor.version()!.estado === 'publicada') return [];

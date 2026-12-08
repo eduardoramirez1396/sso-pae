@@ -1,0 +1,91 @@
+<section class="tarjeta-cuerpo animar-aparecer">
+  @if (!filas()) {
+    <app-pega-hoja (filas)="filas.set($event)">
+      <button type="button" class="btn-fantasma btn-sm" (click)="cerrar.emit()">Cancelar</button>
+    </app-pega-hoja>
+  } @else {
+    <div class="max-h-[60vh] overflow-auto rounded-xl border border-linea">
+      <table class="hoja">
+        <thead>
+          <tr>
+            <th scope="col" class="numero"><span class="solo-lector">Fila</span></th>
+            @for (t of hoja().titulos; track $index; let k = $index) {
+              <th scope="col" [class.responde]="mapa()[k] === '@responde'" [class.opacity-50]="mapa()[k] === '@nada'">
+                <span class="mb-1 block">{{ t || 'Sin título' }}</span>
+                <app-selector
+                  class="min-w-40 font-normal"
+                  [compacto]="true"
+                  [requerido]="true"
+                  [opciones]="opciones(k)"
+                  [etiqueta]="'Qué es la columna ' + (t || k + 1)"
+                  [valor]="mapa()[k]"
+                  (valorChange)="cambiar(k, $event)" />
+              </th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of hoja().filas; track $index; let j = $index) {
+            <tr>
+              <th scope="row" class="numero">{{ j + 1 }}</th>
+              @for (t of f; track $index; let k = $index) {
+                <td
+                  [class.responde]="mapa()[k] === '@responde'"
+                  [class.opacity-40]="mapa()[k] === '@nada'"
+                  [class.mal]="malas().has(j + '|' + k)"
+                  [title]="malas().get(j + '|' + k) ?? ''">
+                  <span class="celda">{{ t }}</span>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-3 grid gap-1.5 text-[13.5px]">
+      @if (conHuecos() || repite()) {
+        <label class="flex w-fit items-center gap-2">
+          <input #casilla type="checkbox" class="size-4 accent-marca-600" [checked]="repite()" (change)="repite.set(casilla.checked)" />
+          Las celdas vacías repiten la de arriba
+        </label>
+      }
+      @if (problema(); as t) {
+        <p class="text-red-700">{{ t }}</p>
+      } @else {
+        @for (d of nuevos(); track d.nombre) {
+          <p>
+            Se creará el dato <b>{{ d.nombre }}</b>: {{ d.detalle }}.
+          </p>
+        }
+        @for (f of porAgregar(); track f.dato.id) {
+          <p class="flex flex-wrap items-baseline gap-x-3 text-amber-800">
+            {{ f.dato.nombre }} no tiene {{ textoFaltan(f.opciones) }}.
+            <button type="button" class="enlace" (click)="aceptadas.set([...aceptadas(), f.dato.id])">
+              {{ f.opciones.length > 1 ? 'Agregarlas' : 'Agregarla' }} a la lista
+            </button>
+          </p>
+        }
+        @for (e of errores().slice(0, 5); track $index) {
+          <p class="text-red-700">Fila {{ e.fila + 1 }}, {{ hoja().titulos[e.columna] }}: {{ e.t }}</p>
+        }
+        @if (errores().length > 5) {
+          <p class="text-red-700">Y {{ errores().length - 5 }} celdas más en rojo.</p>
+        }
+      }
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+      <button type="button" class="btn-fantasma btn-sm mr-auto" (click)="filas.set(null)">
+        <app-icono n="flecha-izq" [tam]="15" /> Pegar otra
+      </button>
+      <button type="button" class="btn btn-sm" (click)="cerrar.emit()">Cancelar</button>
+      @if (habia()) {
+        <button type="button" class="btn btn-sm" [disabled]="!lista()" (click)="usar(false)">Agregar al final</button>
+      }
+      <button type="button" class="btn-suave btn-sm" [disabled]="!lista()" (click)="usar(true)">
+        {{ habia() ? 'Reemplazar ' + (habia() > 1 ? 'los ' + habia() + ' ítems' : 'el ítem') : 'Usar la tabla' }}
+      </button>
+    </div>
+  }
+</section>

@@ -1,14 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { SituacionesService } from '@features/situaciones/services/situaciones.service';
 import { Icono } from '@shared/ui/icono/icono';
+import { Condicion } from '../../models/regla.model';
 import { CasosService } from '../../services/casos.service';
 import { EditorReglaStore } from '../../services/editor-regla.store';
 import { ReglasService } from '../../services/reglas.service';
 import { DatosService } from '../../services/datos.service';
 import { conSituacion } from '../../utils/conectar.util';
-import { cubreTodo, sinDar, tapados } from '../../utils/consejos.util';
+import { textoCorto } from '../../utils/celda.util';
+import { sinResponder } from '../../utils/combinaciones.util';
+import { sinDar, tapados } from '../../utils/consejos.util';
 import { SITUACION, situacionesPrevistas } from '../../utils/contexto.util';
 import { evaluar } from '../../utils/evaluar.util';
+import { itemNuevo } from '../../utils/item.util';
 import { ultima } from '../../utils/version.util';
 
 interface Consejo {
@@ -16,6 +20,10 @@ interface Consejo {
   accion?: string;
   hacer?: () => void;
 }
+
+// De aquí en adelante se dice cuántos son y no cuáles.
+const MUCHOS = 8;
+const POCOS = 3;
 
 const LISTA = new Intl.ListFormat('es');
 const O = new Intl.ListFormat('es', { type: 'disjunction' });
@@ -77,9 +85,11 @@ export class ConsejosRegla {
     const c = this.editor.contenido();
     const faltan = sinDar(c);
     const l: Consejo[] = faltan.length ? [{ t: `Ningún ítem responde ${O.format(faltan)}.` }] : [];
-    if (c.valor || c.formula || cubreTodo(c, this.editor.buscar())) return l;
+    const huecos = c.valor || c.formula ? [] : sinResponder(c, this.editor.buscar());
+    if (huecos && !huecos.length) return l;
     // Si solo queda una respuesta sin dar, casi siempre es la de los demás.
     const sola = faltan.length === 1 ? faltan[0] : '';
+    if (huecos && !sola) return [...l, this.huecos(huecos)];
     return [
       ...(sola ? [] : l),
       {
@@ -87,6 +97,18 @@ export class ConsejosRegla {
         ...(sola ? { accion: `Sí, ${sola}`, hacer: () => this.editor.cambiarToma(null, { valor: sola, formula: undefined }) } : {}),
       },
     ];
+  }
+
+  // Los casos que quedaron sin respuesta, uno por uno si son pocos.
+  private huecos(l: Condicion[][]): Consejo {
+    const buscar = this.editor.buscar();
+    const primeros = l.slice(0, POCOS).map((x) => x.map((c) => textoCorto(c, buscar)).join(', '));
+    const mas = l.length - primeros.length;
+    return {
+      t: `Sin respuesta: ${primeros.join('; ')}${mas ? ` y ${mas} ${mas === 1 ? 'caso más' : 'casos más'}` : ''}.`,
+      accion: l.length > 1 ? 'Agregar esos ítems' : 'Agregar ese ítem',
+      hacer: () => this.editor.items([...this.editor.contenido().items, ...l.map((condiciones) => ({ ...itemNuevo(), condiciones }))]),
+    };
   }
 
   // Lo que ya prevén las reglas del mismo proceso.
@@ -124,6 +146,8 @@ export class ConsejosRegla {
       ),
     );
     const sin = c.items.flatMap((_, k) => (tocados.has(k + 1) ? [] : [String(k + 1)]));
+    if (sin.length === c.items.length) return [{ t: 'Ningún caso cumple un ítem todavía.' }];
+    if (sin.length > MUCHOS) return [{ t: `Ningún caso prueba ${sin.length} de los ${c.items.length} ítems.` }];
     return sin.length ? [{ t: `Ningún caso prueba ${sin.length > 1 ? 'los ítems' : 'el ítem'} ${LISTA.format(sin)}.` }] : [];
   }
 }

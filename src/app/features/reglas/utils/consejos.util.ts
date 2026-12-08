@@ -51,14 +51,3 @@ export function sinDar(c: ContenidoRegla): string[] {
   const dan = new Set([c.valor, ...c.items.map((i) => i.valor)]);
   return opciones.filter((o) => !dan.has(o));
 }
-
-// Los ítems ya reciben todas las opciones de un dato: no queda nadie fuera.
-export function cubreTodo(c: ContenidoRegla, buscar: BuscarDato): boolean {
-  const solas = c.items.filter((i) => i.condiciones.length === 1).map((i) => i.condiciones[0]);
-  return solas.some((s) => {
-    const d = buscar(s.dato);
-    const opciones = d?.tipo === 'sino' ? ['Sí', 'No'] : d?.tipo === 'lista' ? (d.opciones ?? []) : [];
-    const dichas = solas.filter((x) => x.dato === s.dato && !x.otro && x.op !== 'ninguno').flatMap((x) => x.valores);
-    return opciones.length > 0 && opciones.every((o) => dichas.includes(o));
-  });
-}

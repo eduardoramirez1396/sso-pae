@@ -1,0 +1,106 @@
+<div class="max-h-[70vh] overflow-auto" (paste)="pegar($event)">
+  <table class="hoja">
+    <thead>
+      <tr>
+        <th scope="col" class="numero"><span class="solo-lector">Fila</span></th>
+        @for (d of columnas(); track d.id) {
+          <th scope="col">
+            <span class="flex items-center gap-1">
+              {{ d.nombre }}
+              @if (d.unidad) {
+                <small class="font-normal">({{ d.unidad }})</small>
+              }
+              @if (editor.editable()) {
+                <button
+                  type="button"
+                  class="btn-icono -my-1 -mr-1 ml-auto size-7"
+                  [attr.aria-label]="'Quitar la columna ' + d.nombre"
+                  [title]="'Quitar la columna ' + d.nombre"
+                  (click)="editor.quitarColumna(d.id)">
+                  <app-icono n="x" [tam]="13" />
+                </button>
+              }
+            </span>
+          </th>
+        }
+        <th scope="col" class="responde">
+          {{ c().salida.nombre || 'Responde' }}
+          @if (c().salida.unidad) {
+            <small class="font-normal">({{ c().salida.unidad }})</small>
+          }
+        </th>
+        @if (conMensaje()) {
+          <th scope="col">Y le dice</th>
+        }
+        @if (editor.editable()) {
+          <th scope="col" class="w-11"><span class="solo-lector">Acciones</span></th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (f of filas(); track f.item.id; let k = $index) {
+        <tr
+          [class.marcado]="editor.itemProbado() === f.item.id"
+          [appMenu]="acciones(k)"
+          [menuTitulo]="'Fila ' + (k + 1)"
+          (menuElegido)="hacer($event, k)">
+          <th scope="row" class="numero" [class.mal]="f.error" [title]="f.error">{{ k + 1 }}</th>
+          @if (f.entera) {
+            <td [attr.colspan]="columnas().length || 1">
+              <span class="celda">
+                {{ f.entera }}
+                @if (editor.editable()) {
+                  <button type="button" class="enlace ml-1" (click)="verItems.emit()">Cambiar en Ítems</button>
+                }
+              </span>
+            </td>
+          }
+          @for (x of f.celdas; track x.columna) {
+            <td [class.responde]="x.columna === RESPONDE" [class.mal]="x.error" [title]="x.error">
+              @if (abierta()?.item === f.item.id && abierta()?.columna === x.columna) {
+                <app-celda-regla
+                  [item]="f.item"
+                  [dato]="dato(x.columna)"
+                  [mensaje]="x.columna === MENSAJE"
+                  [etiqueta]="nombre(x.columna) + ', fila ' + (k + 1)"
+                  (cambio)="cambiar(f.item, x.columna, $event)"
+                  (cerrar)="cerrar($event)" />
+              } @else if (editor.editable()) {
+                <button
+                  type="button"
+                  class="celda"
+                  [attr.data-celda]="f.item.id + '|' + x.columna"
+                  [attr.aria-label]="nombre(x.columna) + ', fila ' + (k + 1) + ': ' + (x.texto || 'vacía')"
+                  (click)="abrir(f.item.id, x.columna)"
+                  (keydown)="tecla($event, f.item, x.columna)">
+                  {{ x.texto }}
+                </button>
+              } @else {
+                <span class="celda">{{ x.texto }}</span>
+              }
+            </td>
+          }
+          @if (editor.editable()) {
+            <td class="text-center">
+              <button
+                type="button"
+                class="btn-icono size-8"
+                aria-haspopup="menu"
+                [attr.aria-label]="'Acciones de la fila ' + (k + 1)"
+                (click)="menu($event, k)">
+                <app-icono n="puntos" [tam]="15" />
+              </button>
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+@if (editor.editable()) {
+  <div class="border-t border-linea px-3.5 py-2">
+    <button type="button" class="btn-fantasma btn-sm !text-marca-700" (click)="agregar()">
+      <app-icono n="mas" [tam]="15" /> Agregar fila
+    </button>
+  </div>
+}

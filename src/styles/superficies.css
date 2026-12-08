@@ -118,3 +118,49 @@
     border: 0;
   }
 }
+
+/* Una tabla como la de Excel: líneas finas, títulos que no se van y celdas que se escriben. */
+@layer components {
+  .hoja {
+    @apply w-full border-separate border-spacing-0 text-left text-[13.5px];
+  }
+  .hoja th,
+  .hoja td {
+    @apply border-r border-b border-linea p-0 align-top last:border-r-0;
+  }
+  .hoja thead th {
+    @apply sticky top-0 z-10 bg-slate-50 px-3 py-2 text-[12.5px] font-semibold text-tinta-2;
+  }
+  .hoja .numero {
+    @apply sticky left-0 w-11 min-w-11 bg-slate-50 px-1 py-2 text-center text-[12px] font-normal text-tenue;
+    font-variant-numeric: tabular-nums;
+  }
+  .hoja thead .numero {
+    @apply z-20;
+  }
+  .hoja .celda {
+    @apply block min-h-9 w-full min-w-24 px-3 py-2 text-left;
+  }
+  .hoja button.celda:hover {
+    @apply bg-marca-50/60;
+  }
+  .hoja button.celda:focus-visible {
+    @apply relative z-[5] outline-2 -outline-offset-2 outline-marca-500;
+  }
+  .hoja td.responde {
+    @apply bg-marca-50/40 font-semibold;
+  }
+  .hoja thead th.responde {
+    @apply bg-marca-50 text-marca-800;
+  }
+  .hoja tr.marcado td {
+    background: color-mix(in srgb, var(--color-marca-100) 60%, #fff);
+  }
+  .hoja td.mal,
+  .hoja th.mal {
+    @apply bg-red-50 text-red-700;
+  }
+  .hoja td:has(app-celda-regla) {
+    @apply p-1;
+  }
+}
