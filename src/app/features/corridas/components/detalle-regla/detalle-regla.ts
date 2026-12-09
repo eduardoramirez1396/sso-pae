@@ -36,8 +36,8 @@ export class DetalleRegla {
     if (!h) return [];
     const l = [{ id: TODAS, t: 'Todas', n: this.corrida.filas().length }];
     if (h.distintas.size) l.push({ id: DISTINTAS, t: 'Distintas al archivo', n: h.distintas.size });
-    // Con muchos números distintos, filtrar por uno no ayuda.
-    if (h.resumen.length > 1 && !h.total) l.push(...h.resumen.slice(0, CHIPS).map((x) => ({ id: x.texto, t: x.texto, n: x.n })));
+    // Con muchas respuestas distintas, filtrar por una no ayuda.
+    if (h.resumen.length > 1 && !h.breve) l.push(...h.resumen.slice(0, CHIPS).map((x) => ({ id: x.texto, t: x.texto, n: x.n })));
     return l;
   });
   // Al cambiar de regla, primero lo que hay que mirar.

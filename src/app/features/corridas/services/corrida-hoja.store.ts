@@ -3,8 +3,9 @@ import { CasosService } from '@features/reglas/services/casos.service';
 import { CasosPegadosService } from '@features/reglas/services/casos-pegados.service';
 import { coincide, columnaDe, Leido, leerDato, reconocerCaso, reconocerDatos } from '@features/reglas/utils/casos-hoja.util';
 import { codigoRegla } from '@features/reglas/utils/contexto.util';
-import { aNumero, textoValor } from '@features/reglas/utils/valor.util';
+import { aNumero, conMiles, textoValor } from '@features/reglas/utils/valor.util';
 import { Dato } from '@features/reglas/models/dato.model';
+import { ContenidoRegla } from '@features/reglas/models/regla.model';
 import { Resultado } from '@features/resultados/models/resultado.model';
 import { ResultadosService } from '@features/resultados/services/resultados.service';
 import { Lector } from '@features/resultados/utils/juntar.util';
@@ -14,7 +15,7 @@ import { CorridasService } from './corridas.service';
 export const MAXIMO = 100_000;
 // Cuánto trabaja seguido antes de dejar respirar a la pantalla.
 const TANDA = 40;
-// Con más respuestas distintas, un número se lee mejor sumado.
+// Con más respuestas distintas, se dicen en una frase.
 const POCAS = 8;
 const SEPARA = '\u0001';
 
@@ -27,8 +28,8 @@ export interface ReglaHecha {
   respuestas: RespuestaCorrida[];
   cual: Uint32Array;
   resumen: { texto: string; n: number }[];
-  // Solo si es un número con muchas respuestas.
-  total: string;
+  // Con muchas respuestas distintas, una frase en vez de contarlas.
+  breve: string;
   // La columna del archivo que ya traía esa respuesta, o -1.
   archivo: number;
   // Cuántas filas se pudieron comparar con esa columna.
@@ -251,16 +252,29 @@ export class CorridaHojaStore {
     const porTexto = new Map<string, number>();
     respuestas.forEach((x, n) => porTexto.set(x.texto, (porTexto.get(x.texto) ?? 0) + cuentas[n]));
     const resumen = [...porTexto].map(([texto, n]) => ({ texto, n })).sort((a, b) => b.n - a.n);
-    const suma = respuestas.reduce((t, x, n) => t + (aNumero(x.valor) || 0) * cuentas[n], 0);
-    const muchas = salida.tipo === 'numero' && resumen.length > POCAS;
     return {
       respuestas,
       cual,
       resumen,
-      total: muchas ? textoValor(salida, String(Math.round(suma * 100) / 100)) : '',
+      breve: resumen.length > POCAS ? enBreve(r.contenido, respuestas, cuentas) : '',
       archivo,
       comparadas,
       distintas,
     };
   }
+}
+
+// Lo que se calcula se suma. Lo que sale de una tabla, como un precio o un plazo, va de tanto a tanto.
+function enBreve({ salida, valor, formula, items }: ContenidoRegla, respuestas: RespuestaCorrida[], cuentas: Uint32Array): string {
+  if (salida.tipo !== 'numero') return `${new Set(respuestas.map((x) => x.texto)).size} respuestas distintas`;
+  const l = respuestas.map((x) => aNumero(x.valor));
+  const calcula = [{ valor, formula }, ...items].every((x) => x.formula || !aNumero(x.valor));
+  if (calcula) {
+    const suma = l.reduce((t, x, n) => t + (x || 0) * cuentas[n], 0);
+    return `Suman ${textoValor(salida, String(Math.round(suma * 100) / 100))}`;
+  }
+  const hay = l.filter((x) => !Number.isNaN(x));
+  if (!hay.length) return '';
+  const [menor, mayor] = hay.reduce(([a, b], x) => [Math.min(a, x), Math.max(b, x)], [Infinity, -Infinity]);
+  return `De ${conMiles(String(menor))} a ${textoValor(salida, String(mayor))}`;
 }

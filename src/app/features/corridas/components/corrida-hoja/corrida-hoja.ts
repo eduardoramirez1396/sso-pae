@@ -58,7 +58,7 @@ export class CorridaHoja {
 
   // Lo más repetido, en una línea.
   protected resumen(h: ReglaHecha): string {
-    if (h.total) return `Suman ${h.total}`;
+    if (h.breve) return h.breve;
     if (h.resumen.length === 1) return h.resumen[0].texto;
     const l = h.resumen.slice(0, CABEN).map((x) => `${x.texto}: ${this.miles(x.n)}`);
     return l.join(' · ') + (h.resumen.length > CABEN ? '…' : '');
