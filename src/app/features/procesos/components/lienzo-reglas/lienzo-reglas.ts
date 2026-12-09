@@ -60,7 +60,7 @@ type Linea = ReturnType<LienzoStore['rutas']>[number];
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [LienzoStore],
   host: {
-    class: 'tarjeta flex overflow-hidden max-md:flex-col',
+    class: 'tarjeta flex overflow-clip max-md:flex-col',
     '[class.en-grande]': 'grande()',
     '(document:keydown.escape)': 'escapar($event)',
   },
@@ -81,6 +81,7 @@ export class LienzoReglas {
   readonly proceso = input.required<string>();
 
   private readonly caja = viewChild.required<ElementRef<HTMLElement>>('caja');
+  private readonly barra = viewChild<ElementRef<HTMLElement>>('barra');
   private readonly plano = viewChild.required<ElementRef<HTMLElement>>('plano');
   protected readonly ANCHO = ANCHO;
   protected readonly ALTO = ALTO;
@@ -408,7 +409,16 @@ export class LienzoReglas {
 
   protected abrirNueva(tipo: TipoRegla): void {
     this.cerrarTodo();
-    this.nueva.set({ tipo, queda: false, p: this.lugarLibre({ x: MARGEN + this.caja().nativeElement.scrollLeft, y: MARGEN }) });
+    const p = this.aLaVista();
+    // Si ya se bajó, la regla se queda donde se creó.
+    this.nueva.set({ tipo, queda: p.y > MARGEN, p: this.lugarLibre(p) });
+  }
+
+  // Donde empieza lo que se ve del lienzo.
+  private aLaVista(): Punto {
+    const caja = this.caja().nativeElement;
+    const tapa = Math.max(caja.getBoundingClientRect().top, this.barra()?.nativeElement.getBoundingClientRect().bottom ?? 0);
+    return { x: MARGEN + caja.scrollLeft, y: MARGEN + Math.max(0, tapa - this.plano().nativeElement.getBoundingClientRect().top) };
   }
 
   private lugarLibre(p: Punto): Punto {
@@ -545,7 +555,7 @@ export class LienzoReglas {
 
   protected abrirOtra(codigo: string, nombre: string): void {
     this.cerrarTodo();
-    const p = codigo ? this.store.lugar(codigo) : { x: MARGEN + this.caja().nativeElement.scrollLeft, y: MARGEN };
+    const p = codigo ? this.store.lugar(codigo) : this.aLaVista();
     this.otra.set({ p, codigo, nombre });
   }
 

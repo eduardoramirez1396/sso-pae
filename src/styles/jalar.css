@@ -182,13 +182,28 @@ body.jalando * {
   }
 }
 
-/* La paleta ocupa el alto del lienzo; lo que no entra de la lista se desliza. */
+/* La paleta y la barra se quedan a la vista al bajar; lo que no entra de la lista se desliza. */
 @media (width >= 48rem) {
   .paleta {
     min-height: var(--alto-paleta);
   }
+  .paleta app-paleta-reglas {
+    top: 4rem;
+    height: 100%;
+    max-height: calc(100dvh - 5.25rem);
+  }
+  .barra-lienzo {
+    top: 4rem;
+  }
   .en-grande .paleta {
     min-height: 0;
+  }
+  .en-grande .paleta app-paleta-reglas {
+    top: 0;
+    max-height: none;
+  }
+  .en-grande .barra-lienzo {
+    top: 0;
   }
 }
 
